@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"net/http"
 
+	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
 	feedbackhttp "gitee.com/oryjk/sumly/sumly_go/internal/feedback/adapters/http"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
@@ -61,6 +62,17 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 			}
 		}
 		dependencies.Feedback.RegisterAdminRoutes(admin, adminCfg)
+	}
+	if dependencies.Analytics != nil {
+		dependencies.Analytics.RegisterPublicRoutes(app)
+		var adminCfg analyticshttp.AdminRouteConfig
+		if dependencies.AppConfig != nil {
+			adminCfg = analyticshttp.AdminRouteConfig{
+				AuthMiddleware:         dependencies.AppConfig.AdminAuthMiddleware(),
+				RequirePasswordChanged: dependencies.AppConfig.RequirePasswordChangedMiddleware(),
+			}
+		}
+		dependencies.Analytics.RegisterAdminRoutes(admin, adminCfg)
 	}
 	if dependencies.Notifications != nil {
 		dependencies.Notifications.RegisterRoutes(app)

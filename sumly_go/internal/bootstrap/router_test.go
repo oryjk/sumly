@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
+	analyticsapp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/application"
+	analyticsdomain "gitee.com/oryjk/sumly/sumly_go/internal/analytics/domain"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
 	appconfigapp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/application"
 	appconfigdomain "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/domain"
@@ -598,5 +601,102 @@ func TestFeedbackRoutesWiringAuthAndPasswordGate(t *testing.T) {
 	failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/feedbacks", nil))
 	if fcRec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("fail-closed admin feedback status=%d want 503", fcRec.Code)
+	}
+}
+
+type routerAnalyticsUseCase struct {
+	lastTracked analyticsapp.TrackEventCommand
+	lastDays    int
+}
+
+func (r *routerAnalyticsUseCase) TrackEvent(_ context.Context, cmd analyticsapp.TrackEventCommand) error {
+	r.lastTracked = cmd
+	return nil
+}
+
+func (r *routerAnalyticsUseCase) GetSummary(_ context.Context, days int) (analyticsdomain.Summary, error) {
+	r.lastDays = days
+	return analyticsdomain.Summary{
+		Days:           days,
+		TotalEvents:    3,
+		UniqueInstalls: 2,
+		ByEvent: []analyticsdomain.EventSummaryItem{
+			{Event: analyticsdomain.EventAppOpen, Count: 3, UniqueInstalls: 2},
+		},
+	}, nil
+}
+
+func TestAnalyticsRoutesWiringAuthAndPasswordGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	analyticsUC := &routerAnalyticsUseCase{}
+	adminAuth := routerAdminAuth{
+		mustChangeByToken: map[string]appconfigdomain.AdminIdentity{
+			"initial-admin-token": {UserID: 1, Username: "admin", MustChangePassword: true},
+			"ready-admin-token":   {UserID: 2, Username: "ops-admin", MustChangePassword: false},
+		},
+	}
+
+	router := NewRouter(Dependencies{
+		AppConfig: appconfighttp.NewHandler(routerAppConfigUseCase{}, appconfighttp.HandlerOptions{
+			AdminAuth: adminAuth,
+		}),
+		Analytics: analyticshttp.NewHandler(analyticsUC),
+	})
+
+	// Public POST /api/v1/app/events works without auth
+	pubReq := httptest.NewRequest(http.MethodPost, "/api/v1/app/events", strings.NewReader(`{"install_id":"550e8400-e29b-41d4-a716-446655440000","event":"app_open","platform":"ios","app_version":"1.0.7","language":"zh-Hans"}`))
+	pubRec := httptest.NewRecorder()
+	router.ServeHTTP(pubRec, pubReq)
+	if pubRec.Code != http.StatusOK || pubRec.Body.String() != `{"code":0,"message":"ok","data":{"accepted":true}}` {
+		t.Fatalf("public analytics POST status=%d body=%s", pubRec.Code, pubRec.Body.String())
+	}
+	if analyticsUC.lastTracked.Event != "app_open" || analyticsUC.lastTracked.Platform != "ios" {
+		t.Fatalf("unexpected tracked command: %+v", analyticsUC.lastTracked)
+	}
+
+	// Admin CORS preflight on /api/v1/admin/analytics/summary
+	optReq := httptest.NewRequest(http.MethodOptions, "/api/v1/admin/analytics/summary", nil)
+	optReq.Header.Set("Origin", "https://oryjk.cn")
+	optReq.Header.Set("Access-Control-Request-Method", http.MethodGet)
+	optRec := httptest.NewRecorder()
+	router.ServeHTTP(optRec, optReq)
+	if optRec.Code != http.StatusNoContent || optRec.Header().Get("Access-Control-Allow-Origin") != "https://oryjk.cn" {
+		t.Fatalf("admin analytics preflight status=%d origin=%q", optRec.Code, optRec.Header().Get("Access-Control-Allow-Origin"))
+	}
+
+	// Admin unauthenticated -> 401
+	unauthRec := httptest.NewRecorder()
+	router.ServeHTTP(unauthRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/analytics/summary", nil))
+	if unauthRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauth admin analytics status=%d want 401", unauthRec.Code)
+	}
+
+	// Admin with MustChangePassword=true -> blocked with 403 (40301)
+	initReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/analytics/summary?days=14", nil)
+	initReq.Header.Set("Authorization", "Bearer initial-admin-token")
+	initRec := httptest.NewRecorder()
+	router.ServeHTTP(initRec, initReq)
+	if initRec.Code != http.StatusForbidden || !strings.Contains(initRec.Body.String(), "40301") {
+		t.Fatalf("initial admin analytics status=%d body=%s", initRec.Code, initRec.Body.String())
+	}
+
+	// Ready admin -> 200 with summary payload
+	readyReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/analytics/summary?days=14", nil)
+	readyReq.Header.Set("Authorization", "Bearer ready-admin-token")
+	readyRec := httptest.NewRecorder()
+	router.ServeHTTP(readyRec, readyReq)
+	if readyRec.Code != http.StatusOK || analyticsUC.lastDays != 14 || !strings.Contains(readyRec.Body.String(), `"total_events":3`) {
+		t.Fatalf("ready admin analytics status=%d days=%d body=%s", readyRec.Code, analyticsUC.lastDays, readyRec.Body.String())
+	}
+
+	// Without AppConfig, admin analytics route fails closed with 503
+	failClosedRouter := NewRouter(Dependencies{
+		Analytics: analyticshttp.NewHandler(analyticsUC),
+	})
+	fcRec := httptest.NewRecorder()
+	failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/analytics/summary", nil))
+	if fcRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("fail-closed admin analytics status=%d want 503", fcRec.Code)
 	}
 }

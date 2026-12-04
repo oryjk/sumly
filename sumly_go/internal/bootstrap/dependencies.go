@@ -8,6 +8,9 @@ import (
 	"sync"
 	"time"
 
+	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
+	analyticspostgres "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/postgres"
+	analyticsapplication "gitee.com/oryjk/sumly/sumly_go/internal/analytics/application"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
 	appconfigpassword "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/password"
 	appconfigpostgres "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/postgres"
@@ -78,6 +81,7 @@ type Dependencies struct {
 	Macro           *macrohttp.Handler
 	AppConfig       *appconfighttp.Handler
 	Feedback        *feedbackhttp.Handler
+	Analytics       *analyticshttp.Handler
 	AdminStaticDir  string
 }
 
@@ -333,6 +337,11 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	feedbackHandler := feedbackhttp.NewHandler(feedbackService, feedbackhttp.HandlerOptions{
 		Tokens: &authMiddleware,
 	})
+	analyticsService := analyticsapplication.NewService(
+		analyticspostgres.NewRepository(pool),
+		analyticsapplication.ServiceOptions{},
+	)
+	analyticsHandler := analyticshttp.NewHandler(analyticsService)
 
 	return Dependencies{
 		Holdings:        holdingshttp.NewHandler(holdingsapplication.NewService(holdingspostgres.NewRepository(pool))),
@@ -350,6 +359,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		Macro:           macroHandler,
 		AppConfig:       appConfigHandler,
 		Feedback:        feedbackHandler,
+		Analytics:       analyticsHandler,
 		AdminStaticDir:  config.AdminStaticDir,
 	}, closeAll, nil
 }
