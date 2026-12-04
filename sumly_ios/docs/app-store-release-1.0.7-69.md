@@ -48,3 +48,5 @@
 - 2026-12-04（北京时间）。素材来自 `main` 分支的 [`sumly-app-store-universal.png`](../../design/sumly-app-store-universal.png)，为 5244 × 2950 的 RGB PNG，SHA-256 为 `396844d339e1710558984c9779f1b0c4b97901d9503778347dc4e8e882673ec4`。
 - App Store Connect 素材 ID 为 `b1400019-623a-80b3-8005-f8fb1268a6c5`，兼容产品页面顶部区域和搜索结果。本次仅对该素材进行独立送审。
 - Apple 以现有 iOS 版本 `1.0.7`、构建 `69` 为审核背景。构建源码位于 `main` 分支，提交为 `b71bde412f7b29249354e4c4e98bc268a63c6152`。
+- 2026-12-04 14:21（北京时间），素材从 App Store Connect 素材库单独提交。推送核验确认 `origin/main` 包含素材提交 `f15043e898f4fee6cd162c6f2819293050597ba5`。
+- 审核单 `fb2be462-6a99-4958-acf3-1e1388e108f6` 仅包含该图像素材，提交后显示「等待审核」。主图的线上展示位置尚未发布。
