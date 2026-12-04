@@ -42,3 +42,9 @@
 - 版本 `1.0.7`，构建 `69`。复用 `main` 分支源码提交 `b71bde412f7b29249354e4c4e98bc268a63c6152` 的签名构建。提审前已核实 `origin/main`（`bf2b43ccf2005434697400e3b986f2e4546f4b79`）包含该源码提交与提审准备记录。
 - 在 App Store Connect 网页端将版本添加至现有 iOS 草稿并提交。此前的 ICP 提供商名称不符提示未再阻断提审。
 - Apple 确认已提交 1 个项目。审核单 `8d246dfc-67ff-435c-9a6a-e4134f6b19a2` 中仅包含 iOS `1.0.7 (69)`，审核单和版本项目均显示「等待审核」。
+
+## App Store 通用创意素材单独送审
+
+- 2026-12-04（北京时间）。素材来自 `main` 分支的 [`sumly-app-store-universal.png`](../../design/sumly-app-store-universal.png)，为 5244 × 2950 的 RGB PNG，SHA-256 为 `396844d339e1710558984c9779f1b0c4b97901d9503778347dc4e8e882673ec4`。
+- App Store Connect 素材 ID 为 `b1400019-623a-80b3-8005-f8fb1268a6c5`，兼容产品页面顶部区域和搜索结果。本次仅对该素材进行独立送审。
+- Apple 以现有 iOS 版本 `1.0.7`、构建 `69` 为审核背景。构建源码位于 `main` 分支，提交为 `b71bde412f7b29249354e4c4e98bc268a63c6152`。
