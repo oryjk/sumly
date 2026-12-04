@@ -692,7 +692,16 @@ struct GoldCalendarPosterSheet: View {
                             .padding(.vertical, 13)
                             .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
                         }
-                        .simultaneousGesture(TapGesture().onEnded { sharePulse += 1 })
+                        .simultaneousGesture(TapGesture().onEnded {
+                            sharePulse += 1
+                            ProductEventTracker.track(
+                                .shareCardTapped,
+                                props: [
+                                    "source": "calendar_poster",
+                                    "masked": maskSensitiveAmounts ? "true" : "false"
+                                ]
+                            )
+                        })
                     } else {
                         ProgressView(L10n.tr("正在生成海报…"))
                             .frame(maxWidth: .infinity)

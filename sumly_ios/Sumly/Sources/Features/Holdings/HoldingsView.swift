@@ -121,20 +121,23 @@ struct HoldingsView: View {
                     GoldVaultCard(
                         summary: GoldVaultSummary(records: activeRecords),
                         hideAmounts: hideAmounts,
+                        referencePrice: model.quote?.cnyPerGram,
                         onAddTap: { sheet = .add }
                     )
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
                     .listRowBackground(GoldTheme.background)
                     .listRowSeparator(.hidden)
-                    HoldingsInsightsSection(
-                        records: activeRecords,
-                        currentGrams: activeRecords.reduce(0) { $0 + $1.grams },
-                        referencePrice: model.quote?.cnyPerGram,
-                        hideAmounts: hideAmounts
-                    )
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
-                    .listRowBackground(GoldTheme.background)
-                    .listRowSeparator(.hidden)
+                    if !activeRecords.isEmpty {
+                        HoldingsInsightsSection(
+                            records: activeRecords,
+                            currentGrams: activeRecords.reduce(0) { $0 + $1.grams },
+                            referencePrice: model.quote?.cnyPerGram,
+                            hideAmounts: hideAmounts
+                        )
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+                        .listRowBackground(GoldTheme.background)
+                        .listRowSeparator(.hidden)
+                    }
                     filters.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
                     if visibleRecords.isEmpty {
                         emptyState.listRowInsets(EdgeInsets(top: 25, leading: 16, bottom: 0, trailing: 16))

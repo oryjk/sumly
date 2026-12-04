@@ -55,6 +55,7 @@ private struct GoldRootView: View {
             .environment(languageStore)
             .environment(\.locale, languageStore.effectiveLocale)
             .task {
+                ProductEventTracker.trackAppOpenIfNeeded()
                 async let restoreSession: Void = session.restore()
                 async let startMembership: Void = membership.start()
                 async let refreshRemoteConfig: Bool = remoteConfig.refresh()
@@ -62,7 +63,9 @@ private struct GoldRootView: View {
                 await session.checkAppleCredential(using: SystemAppleCredentialChecker())
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { Task {
+                if phase == .active {
+                    ProductEventTracker.trackAppOpenIfNeeded()
+                    Task {
                     async let restoreSession: Void = session.restore()
                     async let refreshMembership: Void = membership.refresh()
                     async let refreshRemoteConfig: Bool = remoteConfig.refresh()
@@ -138,6 +141,7 @@ private struct GoldWorkspaceView: View {
     @AppStorage(OnboardingStorageKey.visitedCalendar, store: .standard) private var visitedCalendar = false
     @State private var quoteStore = LiveGoldQuoteStore()
     @State private var showingAdd = false
+    @State private var showingCalculator = false
     @State private var showingOnboarding = false
     @State private var pendingAddAfterOnboarding = false
     @State private var hasEvaluatedOnboardingLaunch = false
@@ -278,10 +282,9 @@ private struct GoldWorkspaceView: View {
                         quoteStore: quoteStore,
                         bottomTabBarInset: tabBarLayout.homeAdditionalBottomInset,
                         isActive: selectedTab == 0,
-                        isMembershipActive: membership.isActive,
-                        chanlunRequiresMembership: remoteConfig.chanlunRequiresMembership,
                         onOpenHoldings: { selectedTab = 1 },
-                        onOpenChanlun: openChanlun
+                        onOpenCalculator: { showingCalculator = true },
+                        onOpenAddHolding: { showingAdd = true }
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 0 ? 1 : 0)
@@ -395,6 +398,13 @@ private struct GoldWorkspaceView: View {
         .sheet(isPresented: $showingAdd) {
             AddHoldingSheet(
                 defaultUnitPrice: quoteStore.quote(for: marketBasis)?.cnyPerGram,
+                marketBasis: marketBasis
+            )
+        }
+        .sheet(isPresented: $showingCalculator) {
+            GoldCalculatorSheet(
+                quote: quoteStore.quote(for: marketBasis),
+                quoteFailed: quoteStore.isFailed(for: marketBasis),
                 marketBasis: marketBasis
             )
         }

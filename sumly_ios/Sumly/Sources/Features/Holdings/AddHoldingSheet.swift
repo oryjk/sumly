@@ -650,6 +650,7 @@ struct AddHoldingSheet: View {
             ? (targetBook ?? book)
             : selectedBook
 
+        let isFirstHolding = existingRecords.isEmpty
         let priorBookRecords = existingRecords.filter {
             $0.bookName == destinationBook && $0.disposition == "holding"
         }
@@ -676,6 +677,13 @@ struct AddHoldingSheet: View {
         onSaved?()
 
         if editing == nil {
+            ProductEventTracker.track(
+                .holdingCreated,
+                props: [
+                    "is_first": isFirstHolding ? "true" : "false",
+                    "advanced_expanded": advanced ? "true" : "false"
+                ]
+            )
             receipt = HoldingReceiptSnapshot(
                 assetType: draft.assetType,
                 addedGrams: input.grams,

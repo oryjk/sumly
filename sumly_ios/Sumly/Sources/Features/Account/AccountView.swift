@@ -32,7 +32,14 @@ struct AccountView: View {
                 .goldTabBarContentSafeArea()
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $showSettings) {
-                    AccountSettingsView(session: session, cloud: cloud, languageStore: languageStore)
+                    AccountSettingsView(
+                        session: session,
+                        cloud: cloud,
+                        membership: membership,
+                        remoteConfig: remoteConfig,
+                        languageStore: languageStore,
+                        onOpenChanlun: onOpenChanlun
+                    )
                         .goldTabBarContentSafeArea()
                 }
                 .navigationDestination(isPresented: $showFeedback) {
@@ -265,15 +272,12 @@ struct AccountView: View {
 
     private func preferencesGroup(badge: AccountCloudStatusBadge) -> some View {
         let isMemberActive = membership?.isActive ?? false
-        let chanlunRequiresMembership = remoteConfig?.chanlunRequiresMembership ?? true
         let membershipEntryVisible = remoteConfig?.membershipEntryVisible ?? true
-        let freeAccessNotice = remoteConfig?.freeAccessNotice ?? ""
         let hasMembershipFeature = membership != nil || onOpenMembership != nil
         let showMembership = hasMembershipFeature && MembershipGate.shouldShowMembershipEntry(
             entryVisible: membershipEntryVisible,
             isMemberActive: isMemberActive
         )
-        let showChanlun = ChanlunWebConfiguration.current != nil && onOpenChanlun != nil
         let showOnboarding = onOpenOnboarding != nil
         return VStack(alignment: .leading, spacing: 8) {
             AccountSectionHeader(title: AccountProfileCopy.preferencesSectionTitle)
@@ -314,19 +318,6 @@ struct AccountView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 13)
-
-                if showChanlun, let onOpenChanlun {
-                    rowDivider
-                    Button(action: onOpenChanlun) {
-                        chanlunRowContent(
-                            requiresMembership: chanlunRequiresMembership,
-                            isMemberActive: isMemberActive,
-                            freeAccessNotice: freeAccessNotice
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("account.chanlun")
-                }
 
                 if showOnboarding, let onOpenOnboarding {
                     rowDivider

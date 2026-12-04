@@ -286,7 +286,20 @@ struct GoldVaultSummary: Equatable, Sendable {
 struct GoldVaultCard: View {
     let summary: GoldVaultSummary
     let hideAmounts: Bool
+    var referencePrice: Double? = nil
     var onAddTap: (() -> Void)? = nil
+
+    @AppStorage("holdings.savingGoalGrams") private var goalGrams: Double = 0
+    @State private var showingGoalEditor = false
+    @State private var goalInputText = ""
+
+    private var customGoalProgress: GoldSavingGoalProgress? {
+        GoldSavingGoalProgress.make(
+            targetGrams: goalGrams,
+            currentGrams: summary.totalGrams,
+            referencePrice: referencePrice
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -295,7 +308,11 @@ struct GoldVaultCard: View {
             if !summary.isEmpty {
                 categoryStrip
             }
-            milestoneSection
+            if let goal = customGoalProgress {
+                customGoalSection(goal)
+            } else {
+                milestoneSection
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -317,6 +334,29 @@ struct GoldVaultCard: View {
                 lineWidth: 1
             )
         )
+        .alert(L10n.tr("设定攒金目标"), isPresented: $showingGoalEditor) {
+            TextField(L10n.tr("目标克数（例如 100）"), text: $goalInputText)
+                .keyboardType(.decimalPad)
+            Button(L10n.tr("取消"), role: .cancel) {}
+            if goalGrams > 0 {
+                Button(L10n.tr("清除目标"), role: .destructive) { goalGrams = 0 }
+            }
+            Button(L10n.tr("保存")) {
+                if let parsed = Double(goalInputText.trimmingCharacters(in: .whitespacesAndNewlines)),
+                   parsed.isFinite, parsed > 0, parsed <= 1_000_000 {
+                    goalGrams = parsed
+                }
+            }
+        } message: {
+            Text(L10n.tr("设定你想积累的黄金目标克重，随时查看达成进度。"))
+        }
+    }
+
+    private func openGoalEditor() {
+        goalInputText = goalGrams > 0
+            ? goalGrams.formatted(.number.grouping(.never).precision(.fractionLength(0...2)))
+            : "100"
+        showingGoalEditor = true
     }
 
     private var headerRow: some View {
@@ -471,6 +511,66 @@ struct GoldVaultCard: View {
         }
     }
 
+    private func customGoalSection(_ progress: GoldSavingGoalProgress) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Label(L10n.tr("自定义目标"), systemImage: "flag.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(GoldTheme.goldSoft)
+                Spacer(minLength: 4)
+                Text(hideAmounts ? "••%" : "\(Int((progress.rawProgress * 100).rounded()))%")
+                    .font(.system(.caption, design: .rounded).bold())
+                    .monospacedDigit()
+                    .foregroundStyle(progress.isAchieved ? GoldTheme.down : GoldTheme.gold)
+                Button(L10n.tr("修改")) {
+                    openGoalEditor()
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(GoldTheme.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(GoldTheme.background, in: GoldTheme.capsuleShape)
+                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
+                .buttonStyle(.plain)
+            }
+
+            GeometryReader { geo in
+                let ratio = hideAmounts ? 0.0 : progress.clampedProgress
+                ZStack(alignment: .leading) {
+                    GoldTheme.capsuleShape
+                        .fill(GoldTheme.background)
+                    if ratio > 0 {
+                        GoldTheme.capsuleShape
+                            .fill(progress.isAchieved ? GoldTheme.down : GoldTheme.gold)
+                            .frame(width: max(8, geo.size.width * ratio))
+                    }
+                }
+            }
+            .frame(height: 7)
+            .animation(.easeOut(duration: 0.25), value: progress.clampedProgress)
+
+            HStack {
+                Text(hideAmounts
+                     ? L10n.tr("已攒 •••• g / 目标 •••• g")
+                     : L10n.fmt("已攒 %@ g / 目标 %@ g", progress.currentGrams.moneyText, progress.targetGrams.moneyText))
+                Spacer(minLength: 4)
+                if progress.isAchieved {
+                    Text(L10n.tr("已达成目标"))
+                        .foregroundStyle(GoldTheme.down)
+                } else if let budget = progress.estimatedRemainingCost {
+                    Text(hideAmounts ? L10n.tr("还差 •••• g") : L10n.fmt("还差 %@ g ≈ ¥%@", progress.remainingGrams.moneyText, budget.moneyText))
+                } else {
+                    Text(hideAmounts ? L10n.tr("还差 •••• g") : L10n.fmt("还差 %@ g", progress.remainingGrams.moneyText))
+                }
+            }
+            .font(.caption2)
+            .monospacedDigit()
+            .foregroundStyle(GoldTheme.textSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+        }
+    }
+
     private var milestoneSection: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
@@ -484,6 +584,17 @@ struct GoldVaultCard: View {
                     .font(.system(.caption, design: .rounded).bold())
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.gold)
+                Button(L10n.tr("定目标")) {
+                    openGoalEditor()
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(GoldTheme.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(GoldTheme.background, in: GoldTheme.capsuleShape)
+                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("vault.setGoalButton")
             }
 
             GeometryReader { geo in

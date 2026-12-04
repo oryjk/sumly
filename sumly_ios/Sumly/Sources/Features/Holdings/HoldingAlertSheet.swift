@@ -16,6 +16,26 @@ struct HoldingAlertSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "bell.badge")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(GoldTheme.gold)
+                            .padding(.top, 1)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.tr("当前为前台实时检查提醒"))
+                                .font(.footnote.bold())
+                                .foregroundStyle(GoldTheme.goldSoft)
+                            Text(L10n.tr("仅在打开「记金」并位于前台、获取到有效新行情时检查触发；锁屏或退出期间暂不支持后台推送。"))
+                                .font(.caption)
+                                .foregroundStyle(GoldTheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GoldTheme.gold.opacity(0.10), in: GoldTheme.subCardShape)
+                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.gold.opacity(0.32), lineWidth: 1))
+
                     Text(L10n.fmt("仅在你主动开启后提醒，使用%@参考金价。", basis.title))
                         .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     ForEach(alerts.indices, id: \.self) { i in
@@ -28,8 +48,6 @@ struct HoldingAlertSheet: View {
                             }
                         }.goldCard()
                     }
-                    Text(L10n.tr("提醒在 App 打开且处于前台、获得有效新行情时检查。持续后台监控尚未接入；提醒不会承诺锁屏期间实时触发。"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
                     Text(L10n.tr("首次开启先建立基线；仅从目标下方越过时通知。同一提醒冷却24小时，过时、异常或缺失行情不触发。"))
                         .font(.caption).foregroundStyle(GoldTheme.textSecondary)
                     if let error {
@@ -78,6 +96,13 @@ struct HoldingAlertSheet: View {
             try record.setAlerts(updated)
             try context.save()
             NotificationCenter.default.post(name: .holdingsLocalDataDidChange, object: nil)
+            let enabledCount = updated.filter(\.enabled).count
+            if enabledCount > 0 {
+                ProductEventTracker.track(
+                    .alertEnabled,
+                    props: ["enabled_count": "\(enabledCount)"]
+                )
+            }
             dismiss()
         }
         catch { context.rollback(); self.error = L10n.tr("提醒保存失败，请重试。") }

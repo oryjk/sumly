@@ -427,12 +427,12 @@ struct GoldTemperatureCard: View {
                 tint: GoldTheme.goldSoft
             )
             quickStatCell(
-                title: L10n.tr("10Y 实际利率"),
+                title: L10n.tr("美债实际利率"),
                 value: MacroPresentation.formatPercent(treasury?.yield10yRealPct),
                 tint: GoldTheme.text
             )
             quickStatCell(
-                title: L10n.tr("200日均线偏离"),
+                title: L10n.tr("距年线偏离"),
                 value: MacroPresentation.formatPercent(report.actionGuide.ma200DeviationPct, signed: true),
                 tint: MacroPresentation.changeColor(for: report.actionGuide.ma200DeviationPct)
             )

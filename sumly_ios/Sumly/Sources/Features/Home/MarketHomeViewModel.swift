@@ -126,7 +126,7 @@ final class MarketHomeViewModel {
     private(set) var showsInitialLoading = true
     var chartLoading: Bool { range == .realtime ? realtimeLoading : (dailyLoading || historyLoading) }
     var loading: Bool { (quote == nil && quoteLoading) || (points.isEmpty && chartLoading) }
-    private var quoteFailed = false
+    private(set) var quoteFailed = false
     private var dailyFailed = false
     private var realtimeFailed = false
     private var dailyService: any GoldPriceServicing

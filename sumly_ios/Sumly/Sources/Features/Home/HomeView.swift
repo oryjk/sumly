@@ -9,10 +9,9 @@ struct HomeView: View {
     private let macroService: any MacroServicing
     private let bottomTabBarInset: CGFloat?
     private let isActive: Bool
-    private let isMembershipActive: Bool
-    private let chanlunRequiresMembership: Bool
     private let onOpenHoldings: (() -> Void)?
-    private let onOpenChanlun: (() -> Void)?
+    private let onOpenCalculator: (() -> Void)?
+    private let onOpenAddHolding: (() -> Void)?
     @Query private var records: [HoldingRecord]
     @AppStorage("holdings.currentBook") private var currentBook = Self.defaultBookStorageName
     @AppStorage("holdings.hideAmounts") private var hideAmounts = false
@@ -20,6 +19,7 @@ struct HomeView: View {
     @State private var model: MarketHomeViewModel
     @State private var macroModel: MacroDashboardViewModel
     @State private var showingMacroDashboard = false
+    @State private var showingLocalCalculator = false
     @State private var macroLoadTrigger = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingHistorySources = false
@@ -41,10 +41,9 @@ struct HomeView: View {
         macroService: any MacroServicing = BackendMacroService(),
         bottomTabBarInset: CGFloat? = nil,
         isActive: Bool = true,
-        isMembershipActive: Bool = false,
-        chanlunRequiresMembership: Bool = true,
         onOpenHoldings: (() -> Void)? = nil,
-        onOpenChanlun: (() -> Void)? = nil
+        onOpenCalculator: (() -> Void)? = nil,
+        onOpenAddHolding: (() -> Void)? = nil
     ) {
         _highlightedBasis = State(initialValue: marketBasis.wrappedValue)
         _marketBasis = marketBasis
@@ -52,10 +51,9 @@ struct HomeView: View {
         self.macroService = macroService
         self.bottomTabBarInset = bottomTabBarInset
         self.isActive = isActive
-        self.isMembershipActive = isMembershipActive
-        self.chanlunRequiresMembership = chanlunRequiresMembership
         self.onOpenHoldings = onOpenHoldings
-        self.onOpenChanlun = onOpenChanlun
+        self.onOpenCalculator = onOpenCalculator
+        self.onOpenAddHolding = onOpenAddHolding
         let vm = MarketHomeViewModel(basis: marketBasis.wrappedValue)
         if let quoteStore {
             vm.applyExternalQuote(
@@ -68,13 +66,6 @@ struct HomeView: View {
         }
         _model = State(initialValue: vm)
         _macroModel = State(initialValue: MacroDashboardViewModel(service: macroService))
-    }
-
-    private var showsChanlunLockBadge: Bool {
-        MembershipGate.shouldShowChanlunLockBadge(
-            requiresMembership: chanlunRequiresMembership,
-            isMemberActive: isMembershipActive
-        )
     }
 
     private static let defaultBookStorageName = "默认账本"
@@ -98,6 +89,35 @@ struct HomeView: View {
     }
 
     var body: some View {
+        lifecycleContent
+            .sensoryFeedback(.selection, trigger: highlightedBasis)
+            .sheet(isPresented: $showingDates) {
+                ChartDateRangeSheet(bounds: model.fullDomain, window: model.xDomain, apply: model.setDateWindow)
+            }
+            .sheet(isPresented: $showingLocalCalculator) {
+                GoldCalculatorSheet(
+                    quote: model.quote ?? quoteStore?.quote(for: model.basis),
+                    quoteFailed: model.quoteFailed,
+                    marketBasis: model.basis
+                )
+            }
+            .sheet(item: $selectedPurchaseMarker) { resolved in
+                ChartPurchaseMarkerSheet(
+                    resolvedMarker: resolved,
+                    marketBasis: model.basis,
+                    hideAmounts: hideAmounts,
+                    currentQuote: model.quote ?? quoteStore?.quote(for: model.basis),
+                    recordLookup: { id in
+                        activeBookRecords.first(where: { $0.id == id }) ?? records.first(where: { $0.id == id })
+                    }
+                )
+            }
+            .sheet(isPresented: $showingHistorySources) {
+                historySourcesSheet
+            }
+    }
+
+    private var lifecycleContent: some View {
         NavigationStack {
             Group {
                 if model.showsInitialLoading {
@@ -157,46 +177,32 @@ struct HomeView: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: highlightedBasis)
-        .sheet(isPresented: $showingDates) {
-            ChartDateRangeSheet(bounds: model.fullDomain, window: model.xDomain, apply: model.setDateWindow)
-        }
-        .sheet(item: $selectedPurchaseMarker) { resolved in
-            ChartPurchaseMarkerSheet(
-                resolvedMarker: resolved,
-                marketBasis: model.basis,
-                hideAmounts: hideAmounts,
-                currentQuote: model.quote ?? quoteStore?.quote(for: model.basis),
-                recordLookup: { id in
-                    activeBookRecords.first(where: { $0.id == id }) ?? records.first(where: { $0.id == id })
-                }
-            )
-        }
-        .sheet(isPresented: $showingHistorySources) {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(L10n.tr("实时走势如何比较")).font(.headline)
-                        Text(L10n.tr("国内为 Au99.99 人民币/克报价；国际为伦敦金按汇率折算的人民币/克参考价，两者分别来自各自市场。"))
-                        Text(L10n.tr("实时页展示当日完整分时走势（国内连贯展示当日日盘 09:00–15:30 与夜盘 20:00–次日 02:30，国际展示完整 23 小时交易日），并以昨收虚线区分红涨绿跌。休市或非交易时段保留收盘前真实走势与时间，不补造价格。"))
-                        if model.basis == .domestic {
-                            Text(L10n.tr("国内 · Au99.99")).font(.headline)
-                            Text(L10n.tr("实时价格来自新浪 Au99.99 报价，历史日线来自上海黄金交易所。价格原始单位就是人民币/克，不做美元汇率换算。"))
-                            Text(L10n.tr("走势图只展示真实可用交易数据；周末、休市及缺失日期不补造价格。"))
-                        } else {
-                            Text(L10n.tr("1900–2015 · 年度均价参考")).font(.headline)
-                            Text(L10n.tr("来源为 USGS Data Series 140 的名义美元金价统计，按每吨换算为每金衡盎司。1900–1967 年依据世界市场均价，1968 年起依据 Engelhard 年均报价；不是同一市场的逐日收盘序列。年度点仅用当年 7 月定位。"))
-                            Link(L10n.tr("查看 USGS 原始资料"), destination: URL(string: "https://www.usgs.gov/media/files/gold-historical-statistics-data-series-140")!)
-                            Text(L10n.tr("2016 年起 · 每日收盘价")).font(.headline)
-                            Text(L10n.tr("来源为新浪伦敦金日线，仅展示截至昨天已有的交易日收盘数据。当天报价仅在实时走势中显示。周末、休市及缺失数据不补点。"))
-                            Text(L10n.tr("图中元/克按最新美元兑人民币汇率折算，不代表当年的人民币价格，也未作通胀调整。"))
-                        }
-                    }.padding(24)
-                }.background(GoldTheme.background).foregroundStyle(GoldTheme.text)
-                    .navigationTitle(L10n.tr("行情数据说明"))
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.tr("完成")) { showingHistorySources = false } } }
-            }.preferredColorScheme(.dark).tint(GoldTheme.gold)
-        }
+    }
+
+    private var historySourcesSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(L10n.tr("实时走势如何比较")).font(.headline)
+                    Text(L10n.tr("国内为 Au99.99 人民币/克报价；国际为伦敦金按汇率折算的人民币/克参考价，两者分别来自各自市场。"))
+                    Text(L10n.tr("实时页展示当日完整分时走势（国内连贯展示当日日盘 09:00–15:30 与夜盘 20:00–次日 02:30，国际展示完整 23 小时交易日），并以昨收虚线区分红涨绿跌。休市或非交易时段保留收盘前真实走势与时间，不补造价格。"))
+                    if model.basis == .domestic {
+                        Text(L10n.tr("国内 · Au99.99")).font(.headline)
+                        Text(L10n.tr("实时价格来自新浪 Au99.99 报价，历史日线来自上海黄金交易所。价格原始单位就是人民币/克，不做美元汇率换算。"))
+                        Text(L10n.tr("走势图只展示真实可用交易数据；周末、休市及缺失日期不补造价格。"))
+                    } else {
+                        Text(L10n.tr("1900–2015 · 年度均价参考")).font(.headline)
+                        Text(L10n.tr("来源为 USGS Data Series 140 的名义美元金价统计，按每吨换算为每金衡盎司。1900–1967 年依据世界市场均价，1968 年起依据 Engelhard 年均报价；不是同一市场的逐日收盘序列。年度点仅用当年 7 月定位。"))
+                        Link(L10n.tr("查看 USGS 原始资料"), destination: URL(string: "https://www.usgs.gov/media/files/gold-historical-statistics-data-series-140")!)
+                        Text(L10n.tr("2016 年起 · 每日收盘价")).font(.headline)
+                        Text(L10n.tr("来源为新浪伦敦金日线，仅展示截至昨天已有的交易日收盘数据。当天报价仅在实时走势中显示。周末、休市及缺失数据不补点。"))
+                        Text(L10n.tr("图中元/克按最新美元兑人民币汇率折算，不代表当年的人民币价格，也未作通胀调整。"))
+                    }
+                }.padding(24)
+            }.background(GoldTheme.background).foregroundStyle(GoldTheme.text)
+                .navigationTitle(L10n.tr("行情数据说明"))
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.tr("完成")) { showingHistorySources = false } } }
+        }.preferredColorScheme(.dark).tint(GoldTheme.gold)
     }
 
     private var dashboard: some View {
@@ -238,36 +244,35 @@ struct HomeView: View {
 
                         marketBasisPicker
 
-                        if ChanlunWebConfiguration.current != nil, let onOpenChanlun {
-                            HStack {
-                                Spacer()
-                                Button(action: onOpenChanlun) {
-                                    HStack(spacing: 3.5) {
-                                        Image(systemName: "chart.line.uptrend.xyaxis")
-                                            .font(.caption.weight(.semibold))
-                                        Text(L10n.tr("禅观"))
-                                            .font(.caption.weight(.semibold))
-                                        if showsChanlunLockBadge {
-                                            Image(systemName: "crown.fill")
-                                                .font(.system(size: 8.5, weight: .bold))
-                                                .foregroundStyle(GoldTheme.gold)
-                                        }
-                                    }
-                                    .foregroundStyle(GoldTheme.goldSoft)
-                                    .padding(.horizontal, showsChanlunLockBadge ? 8.5 : 10)
-                                    .frame(height: 34)
-                                    .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                                    .overlay(
-                                        GoldTheme.capsuleShape.strokeBorder(
-                                            showsChanlunLockBadge ? GoldTheme.gold.opacity(0.32) : GoldTheme.cardStroke,
-                                            lineWidth: 1
-                                        )
-                                    )
+                        HStack {
+                            Spacer()
+                            Button {
+                                if let onOpenCalculator {
+                                    onOpenCalculator()
+                                } else {
+                                    showingLocalCalculator = true
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(showsChanlunLockBadge ? L10n.tr("禅观，记金会员专属") : L10n.tr("禅观"))
-                                .accessibilityIdentifier("companion.chanlun")
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus.forwardslash.minus")
+                                        .font(.caption.weight(.semibold))
+                                    Text(L10n.tr("算一算"))
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .foregroundStyle(GoldTheme.goldSoft)
+                                .padding(.horizontal, 10)
+                                .frame(height: 34)
+                                .background(GoldTheme.card, in: GoldTheme.capsuleShape)
+                                .overlay(
+                                    GoldTheme.capsuleShape.strokeBorder(
+                                        GoldTheme.gold.opacity(0.32),
+                                        lineWidth: 1
+                                    )
+                                )
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L10n.tr("买前算一算"))
+                            .accessibilityIdentifier("home.calculatorEntryButton")
                         }
                     }
                     .padding(.top, 8)
@@ -304,6 +309,26 @@ struct HomeView: View {
                         }
                         .allowsHitTesting(outgoing == nil)
 
+                    if activeBookRecords.isEmpty {
+                        HomeEmptyHoldingsCard(
+                            onAddHolding: {
+                                if let onOpenAddHolding {
+                                    onOpenAddHolding()
+                                } else {
+                                    onOpenHoldings?()
+                                }
+                            },
+                            onOpenCalculator: {
+                                if let onOpenCalculator {
+                                    onOpenCalculator()
+                                } else {
+                                    showingLocalCalculator = true
+                                }
+                            }
+                        )
+                        .padding(.top, 14)
+                    }
+
                     GoldTemperatureCard(
                         temperature: macroModel.temperature,
                         treasury: macroModel.treasury?.summary,
@@ -312,7 +337,7 @@ struct HomeView: View {
                         onRetry: { Task { await macroModel.loadSummary(force: true) } },
                         onOpenDashboard: { showingMacroDashboard = true }
                     )
-                    .padding(.top, 14)
+                    .padding(.top, activeBookRecords.isEmpty ? 0 : 14)
 
                     HomeMarketMetricsCard(
                         model: model,
@@ -507,6 +532,66 @@ private struct HomeMarketMetricsCard: View {
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 零持仓新用户的首屏行动卡：把「记第一笔黄金」与「买前算一算」放到首屏即可触达。
+struct HomeEmptyHoldingsCard: View {
+    let onAddHolding: () -> Void
+    let onOpenCalculator: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                GoldMoneyBagShape()
+                    .fill(GoldTheme.gold)
+                    .frame(width: 24, height: 26)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.tr("算清每一克黄金的真实保本价"))
+                        .font(.subheadline.bold())
+                        .foregroundStyle(GoldTheme.text)
+                    Text(L10n.tr("3 秒记下已有持仓，或买前先算工费与回收损耗"))
+                        .font(.caption)
+                        .foregroundStyle(GoldTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: onAddHolding) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.caption.weight(.bold))
+                        Text(L10n.tr("记第一笔黄金"))
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundStyle(GoldTheme.onGold)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.emptyAddHolding")
+
+                Button(action: onOpenCalculator) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus.forwardslash.minus")
+                            .font(.caption.weight(.semibold))
+                        Text(L10n.tr("买前算一算"))
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundStyle(GoldTheme.gold)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
+                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.6), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.emptyCalculator")
+            }
+        }
+        .goldCard(padding: 16)
     }
 }
 

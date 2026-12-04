@@ -74,8 +74,16 @@ struct GoldReceiptShareImage: Transferable, Sendable {
 
 enum HoldingReceiptRenderer {
     @MainActor
-    static func renderImage(snapshot: HoldingReceiptSnapshot, width: CGFloat = 340, scale: CGFloat = 3.0) -> UIImage? {
-        let card = HoldingReceiptCardView(snapshot: snapshot)
+    static func renderImage(
+        snapshot: HoldingReceiptSnapshot,
+        maskSensitiveAmounts: Bool = false,
+        width: CGFloat = 340,
+        scale: CGFloat = 3.0
+    ) -> UIImage? {
+        let card = HoldingReceiptCardView(
+            snapshot: snapshot,
+            maskSensitiveAmounts: maskSensitiveAmounts
+        )
             .frame(width: width)
             .padding(18)
             .background(GoldTheme.background)
@@ -88,8 +96,18 @@ enum HoldingReceiptRenderer {
     }
 
     @MainActor
-    static func renderShareImage(snapshot: HoldingReceiptSnapshot, width: CGFloat = 340, scale: CGFloat = 3.0) -> GoldReceiptShareImage? {
-        guard let image = renderImage(snapshot: snapshot, width: width, scale: scale),
+    static func renderShareImage(
+        snapshot: HoldingReceiptSnapshot,
+        maskSensitiveAmounts: Bool = false,
+        width: CGFloat = 340,
+        scale: CGFloat = 3.0
+    ) -> GoldReceiptShareImage? {
+        guard let image = renderImage(
+            snapshot: snapshot,
+            maskSensitiveAmounts: maskSensitiveAmounts,
+            width: width,
+            scale: scale
+        ),
               let data = image.pngData() else { return nil }
         return GoldReceiptShareImage(pngData: data)
     }
@@ -99,6 +117,7 @@ enum HoldingReceiptRenderer {
 
 struct HoldingReceiptCardView: View {
     let snapshot: HoldingReceiptSnapshot
+    var maskSensitiveAmounts: Bool = false
 
     var body: some View {
         VStack(spacing: 18) {
@@ -209,7 +228,11 @@ struct HoldingReceiptCardView: View {
             // 累计持有与本次投入双栏指标
             HStack(spacing: 12) {
                 receiptMetric(title: L10n.tr("累计持有克重"), value: snapshot.totalBookGramsText, highlight: true)
-                receiptMetric(title: L10n.tr("本次入库投入"), value: "¥\(snapshot.totalCost.moneyText)", highlight: false)
+                receiptMetric(
+                    title: L10n.tr("本次入库投入"),
+                    value: maskSensitiveAmounts ? L10n.tr("••••") : "¥\(snapshot.totalCost.moneyText)",
+                    highlight: false
+                )
             }
 
             // 下一里程碑进度条
@@ -253,7 +276,7 @@ struct HoldingReceiptCardView: View {
                     .font(.caption2)
                     .foregroundStyle(GoldTheme.textFaint)
                 Spacer()
-                Text("Sumly")
+                Text(L10n.tr("记金 · Sumly"))
                     .font(.system(.caption2, design: .rounded).weight(.bold))
                     .foregroundStyle(GoldTheme.gold.opacity(0.75))
             }
@@ -304,6 +327,9 @@ struct HoldingReceiptSheet: View {
     let snapshot: HoldingReceiptSnapshot
     let onDone: () -> Void
 
+    @AppStorage("holdings.hideAmounts") private var globalHideAmounts = false
+    @State private var maskSensitiveAmounts = false
+    @State private var didInitPrivacy = false
     @State private var shareItem: GoldReceiptShareImage?
     @State private var previewUIImage: UIImage?
     @State private var shareTapCount = 0
@@ -311,7 +337,7 @@ struct HoldingReceiptSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 14) {
                     VStack(spacing: 4) {
                         Text(L10n.tr("入库成功"))
                             .font(.title3.bold())
@@ -320,17 +346,40 @@ struct HoldingReceiptSheet: View {
                             .font(.caption)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 4)
 
-                    HoldingReceiptCardView(snapshot: snapshot)
+                    HoldingReceiptCardView(
+                        snapshot: snapshot,
+                        maskSensitiveAmounts: maskSensitiveAmounts
+                    )
                         .shadow(color: GoldTheme.tabBarShadow, radius: 18, y: 10)
                 }
                 .padding(.horizontal, 18)
-                .padding(.bottom, 20)
+                .padding(.bottom, 12)
             }
             .background(GoldTheme.background)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: maskSensitiveAmounts ? "eye.slash.fill" : "eye.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GoldTheme.goldSoft)
+                        Text(L10n.tr("分享时隐藏投入金额"))
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(GoldTheme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Spacer(minLength: 8)
+                        Toggle("", isOn: $maskSensitiveAmounts)
+                            .labelsHidden()
+                            .tint(GoldTheme.gold)
+                            .accessibilityLabel(L10n.tr("分享时隐藏投入金额"))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(GoldTheme.card, in: GoldTheme.subCardShape)
+                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+
                     if let shareItem, let previewUIImage {
                         ShareLink(
                             item: shareItem,
@@ -350,7 +399,16 @@ struct HoldingReceiptSheet: View {
                             .background(GoldTheme.card, in: GoldTheme.capsuleShape)
                             .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.65), lineWidth: 1))
                         }
-                        .simultaneousGesture(TapGesture().onEnded { shareTapCount += 1 })
+                        .simultaneousGesture(TapGesture().onEnded {
+                            shareTapCount += 1
+                            ProductEventTracker.track(
+                                .shareCardTapped,
+                                props: [
+                                    "source": "receipt",
+                                    "masked": maskSensitiveAmounts ? "true" : "false"
+                                ]
+                            )
+                        })
                     }
 
                     Button(L10n.tr("完成"), action: onDone)
@@ -373,9 +431,19 @@ struct HoldingReceiptSheet: View {
         }
         .presentationBackground(GoldTheme.background)
         .presentationDragIndicator(.visible)
+        .sensoryFeedback(.selection, trigger: maskSensitiveAmounts)
         .sensoryFeedback(.impact(weight: .light), trigger: shareTapCount)
-        .task(id: "\(snapshot.id)-\(AppLanguage.resolvedLanguageCode)") {
-            let rendered = HoldingReceiptRenderer.renderImage(snapshot: snapshot)
+        .onAppear {
+            if !didInitPrivacy {
+                didInitPrivacy = true
+                maskSensitiveAmounts = globalHideAmounts
+            }
+        }
+        .task(id: "\(snapshot.id)-\(maskSensitiveAmounts)-\(AppLanguage.resolvedLanguageCode)") {
+            let rendered = HoldingReceiptRenderer.renderImage(
+                snapshot: snapshot,
+                maskSensitiveAmounts: maskSensitiveAmounts
+            )
             previewUIImage = rendered
             if let data = rendered?.pngData() {
                 shareItem = GoldReceiptShareImage(pngData: data)

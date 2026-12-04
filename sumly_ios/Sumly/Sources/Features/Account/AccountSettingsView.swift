@@ -1,9 +1,13 @@
 import SwiftUI
+import SwiftData
 
 struct AccountSettingsView: View {
     @Bindable var session: AuthSession
     var cloud: HoldingsCloud? = nil
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
     var languageStore: AppLanguageStore = .shared
+    var onOpenChanlun: (() -> Void)? = nil
     @AppStorage(GoldMarketBasis.storageKey) private var marketBasisRaw = GoldMarketBasis.initialDefault().rawValue
     @State private var confirmImport = false
     @State private var confirmConflict = false
@@ -33,6 +37,9 @@ struct AccountSettingsView: View {
                 storageCacheSection
                 feedbackSection
                 aboutAndComplianceSection
+                if ChanlunWebConfiguration.current != nil, let onOpenChanlun {
+                    experimentalSection(onOpenChanlun: onOpenChanlun)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
@@ -182,13 +189,22 @@ struct AccountSettingsView: View {
         }
     }
 
-    // MARK: - 4. 存储与缓存
+    // MARK: - 4. 数据备份与缓存
 
     private var storageCacheSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AccountSectionHeader(title: L10n.tr("存储与缓存"))
+            AccountSectionHeader(title: L10n.tr("数据与缓存"))
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
+                if let cloud {
+                    AccountSettingsCSVExportRow()
+                        .modelContainer(cloud.container)
+                } else {
+                    AccountSettingsCSVExportRowPlaceholder()
+                }
+
+                GoldTheme.cardStroke.frame(height: 1)
+
                 Button {
                     Task {
                         clearingCache = true
@@ -336,6 +352,57 @@ struct AccountSettingsView: View {
                 .foregroundStyle(GoldTheme.textFaint)
                 .padding(.horizontal, 4)
                 .padding(.top, 2)
+        }
+    }
+
+    // MARK: - 7. 实验室（非核心拓展入口）
+
+    private func experimentalSection(onOpenChanlun: @escaping () -> Void) -> some View {
+        let isMemberActive = membership?.isActive ?? false
+        let requiresMembership = remoteConfig?.chanlunRequiresMembership ?? true
+        let showsLock = MembershipGate.shouldShowChanlunLockBadge(
+            requiresMembership: requiresMembership,
+            isMemberActive: isMemberActive
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            AccountSectionHeader(title: L10n.tr("实验室"))
+
+            Button(action: onOpenChanlun) {
+                HStack(spacing: 12) {
+                    AccountRowIconBadge(systemName: "chart.line.uptrend.xyaxis")
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(L10n.tr("禅观"))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(GoldTheme.text)
+                            if showsLock {
+                                Text(MembershipCopy.chanlunMemberBadge)
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(GoldTheme.gold)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(GoldTheme.gold.opacity(0.14), in: GoldTheme.capsuleShape)
+                            }
+                        }
+                        Text(L10n.tr("高阶多周期走势与个人复盘视图"))
+                            .font(.caption)
+                            .foregroundStyle(GoldTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(GoldTheme.textFaint)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 13)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.chanlun")
+            .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
+            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -517,5 +584,86 @@ private struct AccountSettingsCloudSyncSection: View {
         .background(bg, in: GoldTheme.capsuleShape)
         .overlay(GoldTheme.capsuleShape.strokeBorder(stroke, lineWidth: 0.8))
         .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+/// 隔离持仓查询边界的一键 CSV 导出行：游客与登录账户均可随时导出全部记录备份。
+private struct AccountSettingsCSVExportRow: View {
+    @Query(sort: \HoldingRecord.timestamp, order: .reverse) private var records: [HoldingRecord]
+
+    private var csvFile: HoldingsCSVShareFile? {
+        guard !records.isEmpty else { return nil }
+        let rows = records.map(HoldingsCSVRow.init(record:))
+        return HoldingsCSVShareFile(
+            data: HoldingsCSVExporter.exportData(rows: rows),
+            filename: HoldingsCSVExporter.suggestedFilename()
+        )
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AccountRowIconBadge(systemName: "square.and.arrow.up.fill")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.tr("导出持仓数据 (CSV)"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GoldTheme.text)
+                Text(records.isEmpty
+                     ? L10n.tr("当前账本暂无可导出的持仓记录")
+                     : L10n.fmt("共 %lld 条记录 · 兼容 Excel 与表格软件", Int64(records.count)))
+                    .font(.caption)
+                    .foregroundStyle(GoldTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 8)
+            if let csvFile {
+                ShareLink(
+                    item: csvFile,
+                    preview: SharePreview(csvFile.filename, icon: Image(systemName: "tablecells"))
+                ) {
+                    Text(L10n.tr("导出"))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(GoldTheme.onGold)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
+                }
+                .accessibilityIdentifier("settings.exportCSV")
+            } else {
+                Text(L10n.tr("暂无记录"))
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(GoldTheme.textFaint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
+                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
+            }
+        }
+    }
+}
+
+private struct AccountSettingsCSVExportRowPlaceholder: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            AccountRowIconBadge(systemName: "square.and.arrow.up.fill")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.tr("导出持仓数据 (CSV)"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GoldTheme.text)
+                Text(L10n.tr("当前账本暂无可导出的持仓记录"))
+                    .font(.caption)
+                    .foregroundStyle(GoldTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 8)
+            Text(L10n.tr("暂无记录"))
+                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                .foregroundStyle(GoldTheme.textFaint)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(GoldTheme.background, in: GoldTheme.capsuleShape)
+                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
+        }
     }
 }

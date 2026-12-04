@@ -1,22 +1,31 @@
 import SwiftUI
 
 struct GoldCalculatorSheet: View {
-    let model: HoldingsViewModel
+    let quote: GoldQuote?
+    let quoteFailed: Bool
     let marketBasis: GoldMarketBasis
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HoldingDraft
     @State private var rules = false
     @State private var saving = false
     @State private var saved = false
+    @State private var didTrackOpen = false
     @AppStorage("holdings.hideAmounts") private var hidden = false
 
-    init(model: HoldingsViewModel, marketBasis: GoldMarketBasis) {
-        self.model = model; self.marketBasis = marketBasis
+    init(quote: GoldQuote?, quoteFailed: Bool = false, marketBasis: GoldMarketBasis) {
+        self.quote = quote
+        self.quoteFailed = quoteFailed
+        self.marketBasis = marketBasis
         var draft = HoldingDraft()
-        draft.priceText = model.quote.map { String($0.cnyPerGram) } ?? ""
+        draft.priceText = quote.map { String($0.cnyPerGram) } ?? ""
         _draft = State(initialValue: draft)
     }
-    private var result: GoldReturnResult? { draft.input.flatMap { GoldReturnCalculator.calculate($0, referencePrice: model.quote?.cnyPerGram) } }
+
+    init(model: HoldingsViewModel, marketBasis: GoldMarketBasis) {
+        self.init(quote: model.quote, quoteFailed: model.quoteFailed, marketBasis: marketBasis)
+    }
+
+    private var result: GoldReturnResult? { draft.input.flatMap { GoldReturnCalculator.calculate($0, referencePrice: quote?.cnyPerGram) } }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -49,7 +58,7 @@ struct GoldCalculatorSheet: View {
                         Text(hidden ? L10n.tr("回本所需涨幅 ••••") : result.requiredRisePercent.map { $0 > 0 ? L10n.fmt("当前参考价还需上涨约 %@%%", $0.moneyText) : L10n.tr("当前参考价已达到预计保本线") } ?? L10n.tr("暂无参考金价，保本价仍可计算"))
                             .font(.subheadline).foregroundStyle(GoldTheme.text)
                     } else { Text(L10n.tr("填写有效克重与报价，结果立即更新。")) .font(.footnote).foregroundStyle(GoldTheme.textSecondary) }
-                    Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed)).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    Text(GoldReturnPresentation.quoteStatus(quote, basis: marketBasis, failed: quoteFailed)).font(.caption).foregroundStyle(GoldTheme.textSecondary)
                     Text(L10n.tr("以上为估算，不代表渠道报价或购买建议。")) .font(.caption).foregroundStyle(GoldTheme.textSecondary)
                 }.padding(16)
             }.background(GoldTheme.background)
@@ -65,8 +74,19 @@ struct GoldCalculatorSheet: View {
                 .navigationTitle(L10n.tr("买前算一算")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("关闭")) { dismiss() } } }
         }.presentationBackground(GoldTheme.background)
+            .onAppear {
+                if !didTrackOpen {
+                    didTrackOpen = true
+                    ProductEventTracker.track(.calculatorOpened)
+                }
+            }
             .sheet(isPresented: $saving, onDismiss: { if saved { dismiss() } }) {
-                AddHoldingSheet(defaultUnitPrice: model.quote?.cnyPerGram, marketBasis: marketBasis, seed: draft, onSaved: { saved = true })
+                AddHoldingSheet(defaultUnitPrice: quote?.cnyPerGram, marketBasis: marketBasis, seed: draft, onSaved: {
+                    if !saved {
+                        saved = true
+                        ProductEventTracker.track(.calculatorSavedToHolding)
+                    }
+                })
             }
     }
 }
