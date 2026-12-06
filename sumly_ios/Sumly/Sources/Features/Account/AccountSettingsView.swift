@@ -473,6 +473,7 @@ private struct AccountSettingsCloudSyncSection: View {
                         }
                         .buttonStyle(GoldPrimaryButtonStyle())
                         .disabled(badge.isSyncing)
+                        .sensoryFeedback(.success, trigger: cloud.lastSyncedAt)
 
                         if badge.conflictCount > 0 {
                             Button(action: onRequestConflictResolution) {

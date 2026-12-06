@@ -3,39 +3,81 @@ import SwiftUI
 
 struct AppleEmailLinkSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: AppleEmailLinkModel
     @State private var operation: Task<Void, Never>?
+    @State private var keyboardTracker = AuthKeyboardTracker()
+    @State private var scrollContainerMaxY: CGFloat = 0
+    @FocusState private var focusedField: AuthFocusField?
 
     init(session: AuthSession, scope: AppleEmailLinkScope) {
         _model = State(initialValue: AppleEmailLinkModel(session: session, scope: scope))
     }
 
+    private var bottomKeyboardClearance: CGFloat {
+        AuthKeyboardAvoidanceLayout.bottomClearance(
+            scrollContainerMaxY: scrollContainerMaxY,
+            keyboardTopY: keyboardTracker.keyboardTopY,
+            isKeyboardVisible: keyboardTracker.isKeyboardVisible
+        )
+    }
+
+    private var scrollTrigger: AuthFocusScrollTrigger {
+        AuthFocusScrollTrigger(
+            field: focusedField,
+            expansionRevision: keyboardTracker.expansionRevision
+        )
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if model.completed {
-                        Label(L10n.tr("邮箱已绑定"), systemImage: "checkmark.circle").font(.title2.bold())
-                            .foregroundStyle(GoldTheme.goldSoft)
-                        Text(L10n.tr("现在可在 Android 使用此邮箱登录同一个记金账户。"))
-                            .foregroundStyle(GoldTheme.textSecondary)
-                    } else if model.verified {
-                        form
-                    } else {
-                        Text(L10n.tr("先验证当前记金账户使用的 Apple 账户，再绑定一个你能收信的邮箱。"))
-                            .foregroundStyle(GoldTheme.textSecondary)
-                        appleVerification
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if model.completed {
+                            Label(L10n.tr("邮箱已绑定"), systemImage: "checkmark.circle").font(.title2.bold())
+                                .foregroundStyle(GoldTheme.goldSoft)
+                            Text(L10n.tr("现在可在 Android 使用此邮箱登录同一个记金账户。"))
+                                .foregroundStyle(GoldTheme.textSecondary)
+                        } else if model.verified {
+                            form
+                        } else {
+                            Text(L10n.tr("先验证当前记金账户使用的 Apple 账户，再绑定一个你能收信的邮箱。"))
+                                .foregroundStyle(GoldTheme.textSecondary)
+                            appleVerification
+                        }
+                        if let error = model.error {
+                            Text(error).foregroundStyle(GoldTheme.up).font(.footnote)
+                                .accessibilityLabel(L10n.fmt("错误：%@", error))
+                        }
+                        if let message = model.message {
+                            Text(message).foregroundStyle(GoldTheme.goldSoft).font(.footnote)
+                        }
+                        if bottomKeyboardClearance > 0 {
+                            Color.clear
+                                .frame(height: bottomKeyboardClearance)
+                                .allowsHitTesting(false)
+                        }
+                    }.padding(24)
+                }
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { updateScrollContainerMaxY(proxy.frame(in: .global).maxY) }
+                            .onChange(of: proxy.frame(in: .global).maxY) { _, newValue in
+                                updateScrollContainerMaxY(newValue)
+                            }
                     }
-                    if let error = model.error {
-                        Text(error).foregroundStyle(GoldTheme.up).font(.footnote)
-                            .accessibilityLabel(L10n.fmt("错误：%@", error))
-                    }
-                    if let message = model.message {
-                        Text(message).foregroundStyle(GoldTheme.goldSoft).font(.footnote)
-                    }
-                }.padding(24)
+                )
+                .task(id: scrollTrigger) {
+                    guard let field = focusedField else { return }
+                    scrollToField(field, using: scrollProxy)
+                    try? await Task.sleep(for: .milliseconds(reduceMotion ? 80 : 180))
+                    guard !Task.isCancelled, focusedField == field else { return }
+                    scrollToField(field, using: scrollProxy)
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .goldKeyboardDismissable(showToolbar: true)
             .background(GoldTheme.background)
             .foregroundStyle(GoldTheme.text)
             .navigationTitle(L10n.tr("绑定邮箱登录"))
@@ -44,6 +86,7 @@ struct AppleEmailLinkSheet: View {
                 Button(model.completed ? L10n.tr("完成") : L10n.tr("关闭")) { dismiss() }
             } }
         }
+        .presentationBackground(GoldTheme.background)
         .preferredColorScheme(.dark)
         .tint(GoldTheme.gold)
         .task { await model.prepareApple() }
@@ -51,6 +94,22 @@ struct AppleEmailLinkSheet: View {
         .onDisappear {
             operation?.cancel()
             model.cancel()
+        }
+    }
+
+    private func updateScrollContainerMaxY(_ newValue: CGFloat) {
+        if abs(newValue - scrollContainerMaxY) > 1 {
+            scrollContainerMaxY = newValue
+        }
+    }
+
+    private func scrollToField(_ field: AuthFocusField, using scrollProxy: ScrollViewProxy) {
+        if reduceMotion {
+            scrollProxy.scrollTo(field, anchor: AuthKeyboardAvoidanceLayout.scrollAnchor)
+        } else {
+            withAnimation(.easeOut(duration: 0.22)) {
+                scrollProxy.scrollTo(field, anchor: AuthKeyboardAvoidanceLayout.scrollAnchor)
+            }
         }
     }
 
@@ -85,11 +144,20 @@ struct AppleEmailLinkSheet: View {
                 .foregroundStyle(GoldTheme.textSecondary)
             TextField(L10n.tr("邮箱地址"), text: $model.email)
                 .keyboardType(.emailAddress).textContentType(.emailAddress)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().authField()
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .submitLabel(.next)
+                .focused($focusedField, equals: .email)
+                .onSubmit { focusedField = .code }
+                .authField(isFocused: focusedField == .email)
+                .onTapGesture { focusedField = .email }
                 .accessibilityIdentifier("settings.appleEmailLink.email")
+                .id(AuthFocusField.email)
             HStack(spacing: 12) {
                 TextField(L10n.tr("6 位验证码"), text: $model.code)
-                    .keyboardType(.numberPad).textContentType(.oneTimeCode).authField()
+                    .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                    .focused($focusedField, equals: .code)
+                    .authField(isFocused: focusedField == .code)
+                    .onTapGesture { focusedField = .code }
                     .accessibilityIdentifier("settings.appleEmailLink.code")
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = model.remaining(at: context.date)
@@ -100,16 +168,44 @@ struct AppleEmailLinkSheet: View {
                     .accessibilityIdentifier("settings.appleEmailLink.send")
                 }
             }
-            SecureField(L10n.tr("设置邮箱登录密码"), text: $model.password).textContentType(.newPassword).authField()
-                .accessibilityIdentifier("settings.appleEmailLink.password")
-            Text(L10n.tr("密码需 8–128 个 Unicode 字符，最多 512 字节。"))
-                .font(.caption).foregroundStyle(GoldTheme.textSecondary)
-            SecureField(L10n.tr("再次输入密码"), text: $model.confirmation).textContentType(.newPassword).authField()
-                .accessibilityIdentifier("settings.appleEmailLink.confirmation")
-            if !model.confirmation.isEmpty && model.confirmation != model.password {
-                Text(L10n.tr("两次密码不一致")).font(.caption).foregroundStyle(GoldTheme.up)
+            .id(AuthFocusField.code)
+            VStack(alignment: .leading, spacing: 8) {
+                SecureField(L10n.tr("设置邮箱登录密码"), text: $model.password)
+                    .textContentType(.newPassword)
+                    .submitLabel(.next)
+                    .focused($focusedField, equals: .password)
+                    .onSubmit { focusedField = .confirmation }
+                    .authField(isFocused: focusedField == .password)
+                    .onTapGesture { focusedField = .password }
+                    .accessibilityIdentifier("settings.appleEmailLink.password")
+                Text(L10n.tr("密码需 8–128 个 Unicode 字符，最多 512 字节。"))
+                    .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                if !model.password.isEmpty && !AuthValidation.validPassword(model.password) {
+                    Text(L10n.tr("密码长度需为 8–128 个字符")).font(.caption).foregroundStyle(GoldTheme.up)
+                }
             }
+            .id(AuthFocusField.password)
+            VStack(alignment: .leading, spacing: 8) {
+                SecureField(L10n.tr("再次输入密码"), text: $model.confirmation)
+                    .textContentType(.newPassword)
+                    .submitLabel(.done)
+                    .focused($focusedField, equals: .confirmation)
+                    .onSubmit {
+                        focusedField = nil
+                        if model.canSubmit {
+                            operation = Task { await model.submit() }
+                        }
+                    }
+                    .authField(isFocused: focusedField == .confirmation)
+                    .onTapGesture { focusedField = .confirmation }
+                    .accessibilityIdentifier("settings.appleEmailLink.confirmation")
+                if !model.confirmation.isEmpty && model.confirmation != model.password {
+                    Text(L10n.tr("两次密码不一致")).font(.caption).foregroundStyle(GoldTheme.up)
+                }
+            }
+            .id(AuthFocusField.confirmation)
             Button {
+                focusedField = nil
                 operation = Task { await model.submit() }
             } label: {
                 HStack {

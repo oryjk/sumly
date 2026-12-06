@@ -165,8 +165,29 @@ private actor AppleEmailLinkFake: AuthServicing {
     let data = try #require(urlRequest.httpBody)
     let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: String])
     #expect(body == ["challenge_id": "challenge", "identity_token": "jwt", "authorization_code": "authcode"])
-    #expect(throws: AuthError.self) {
+    #expect(throws: AuthError.unauthorized) {
         try NativeAuthService.unwrap(Data(#"{"code":401,"message":"expired","data":null}"#.utf8), status: 401)
+    }
+    #expect(throws: AuthError.invalidCode) {
+        try NativeAuthService.unwrap(Data(#"{"code":401,"message":"invalid credentials","data":null}"#.utf8), status: 401, path: "email/register")
+    }
+    #expect(throws: AuthError.invalidCode) {
+        try NativeAuthService.unwrap(Data(#"{"code":401,"message":"invalid credentials","data":null}"#.utf8), status: 401, path: "email/reset-password")
+    }
+    #expect(throws: AuthError.invalidCode) {
+        try NativeAuthService.unwrap(Data(#"{"code":401,"message":"invalid credentials","data":null}"#.utf8), status: 401, path: "phone/login")
+    }
+    #expect(throws: AuthError.invalidCredentials) {
+        try NativeAuthService.unwrap(Data(#"{"code":401,"message":"invalid credentials","data":null}"#.utf8), status: 401, path: "email/login")
+    }
+    #expect(throws: AuthError.appleSignInFailed) {
+        try NativeAuthService.unwrap(Data(#"{"code":401,"message":"invalid credentials","data":null}"#.utf8), status: 401, path: "apple/login")
+    }
+    #expect(throws: AuthError.registrationConflict) {
+        try NativeAuthService.unwrap(Data(#"{"code":409,"message":"registration unavailable","data":null}"#.utf8), status: 409, path: "email/register")
+    }
+    #expect(throws: AuthError.rateLimited) {
+        try NativeAuthService.unwrap(Data(#"{"code":429,"message":"too many attempts; retry later","data":null}"#.utf8), status: 429, path: "email/code")
     }
     let bytes = try NativeAuthService.unwrap(Data(#"{"code":0,"message":"ok","data":{"apple":false,"phone":true,"email":false}}"#.utf8), status: 200)
     #expect(try AuthCoding.decode(AuthCapabilities.self, from: bytes).phone)

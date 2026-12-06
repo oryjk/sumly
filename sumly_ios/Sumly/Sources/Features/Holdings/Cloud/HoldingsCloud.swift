@@ -73,11 +73,41 @@ extension Notification.Name {
         return L10n.tr("已开启云同步，本机缓存支持离线记录。")
     }
 
-    /// Recomputes cached local dirty flag and guest record count outside SwiftUI `body` evaluation.
+    private static let importedGuestIDsKey = "holdings.importedGuestRecordIDs"
+
+    private var importedGuestRecordIDs: Set<UUID> {
+        let raw = defaults.stringArray(forKey: Self.importedGuestIDsKey) ?? []
+        return Set(raw.compactMap(UUID.init(uuidString:)))
+    }
+
+    private func rememberImportedGuestRecordIDs(_ ids: [UUID]) {
+        guard userID != nil, !ids.isEmpty else { return }
+        var combined = importedGuestRecordIDs
+        combined.formUnion(ids)
+        defaults.set(combined.map(\.uuidString).sorted(), forKey: Self.importedGuestIDsKey)
+    }
+
+    /// Recomputes cached local dirty flag and importable guest record count outside SwiftUI `body` evaluation.
     func refreshLocalStatus() {
         guard !retired else { return }
         lastObservedBooksRaw = defaults.string(forKey: "holdings.books")
-        let nextGuestCount = (try? guestContainer.mainContext.fetchCount(FetchDescriptor<HoldingRecord>())) ?? 0
+        let nextGuestCount: Int
+        if userID != nil {
+            let guestRecords = (try? guestContainer.mainContext.fetch(FetchDescriptor<HoldingRecord>())) ?? []
+            if guestRecords.isEmpty {
+                nextGuestCount = 0
+            } else {
+                let existingIDs = Set(((try? container.mainContext.fetch(FetchDescriptor<HoldingRecord>())) ?? []).map(\.id))
+                let importedIDs = importedGuestRecordIDs
+                nextGuestCount = guestRecords.reduce(into: 0) { count, record in
+                    if !existingIDs.contains(record.id), !importedIDs.contains(record.id) {
+                        count += 1
+                    }
+                }
+            }
+        } else {
+            nextGuestCount = (try? guestContainer.mainContext.fetchCount(FetchDescriptor<HoldingRecord>())) ?? 0
+        }
         if guestRecordCount != nextGuestCount {
             guestRecordCount = nextGuestCount
         }
@@ -298,6 +328,7 @@ extension Notification.Name {
             do {
                 for record in guest where !existing.contains(record.id) { context.insert(HoldingCloudRecord(record).makeRecord()) }
                 try context.save()
+                rememberImportedGuestRecordIDs(guest.map(\.id))
                 let books = (UserDefaults.standard.string(forKey: "holdings.books") ?? "默认账本").components(separatedBy: "\n")
                 defaults.set(Array(Set(try document().books + books)).sorted().joined(separator: "\n"), forKey: "holdings.books")
             } catch {

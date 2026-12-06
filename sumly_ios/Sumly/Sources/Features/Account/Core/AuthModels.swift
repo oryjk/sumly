@@ -81,11 +81,17 @@ enum AuthValidation {
 }
 enum AuthError: Error, LocalizedError, Equatable {
     case unauthorized, reauthenticate, accountMismatch, unavailable, network, malformed, stale, insecureURL, keychain(Int32)
+    case invalidCode, invalidCredentials, appleSignInFailed, rateLimited, registrationConflict
     case appleEmailAccountMismatch
     case server(Int, String)
     var errorDescription: String? {
         switch self {
         case .unauthorized: AuthL10n.tr("登录已失效，请重新登录。")
+        case .invalidCode: AuthL10n.tr("验证码错误或已过期，请重新获取。")
+        case .invalidCredentials: AuthL10n.tr("邮箱或密码错误，请核对后重试。")
+        case .appleSignInFailed: AuthL10n.tr("Apple 登录验证失败，请重试。")
+        case .rateLimited: AuthL10n.tr("操作过于频繁，请稍后再试。")
+        case .registrationConflict: AuthL10n.tr("该邮箱可能已注册，请直接登录或使用其他邮箱。")
         case .accountMismatch: AuthL10n.tr("登录的账户与待注销账户不一致，未切换账户。请使用原账户重新验证。")
         case .appleEmailAccountMismatch: AuthL10n.tr("请选择当前记金账户使用的 Apple 账户。")
         case .reauthenticate: AuthL10n.tr("注销账户前请重新登录，并在 5 分钟内再次确认注销。")

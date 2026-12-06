@@ -28,9 +28,22 @@ struct NativeAuthService: AuthServicing {
         if let bearer = request.bearer { result.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
         return result
     }
-    static func unwrap(_ data: Data, status: Int) throws -> Data {
+    static func unwrap(_ data: Data, status: Int, path: String = "") throws -> Data {
         guard data.count <= 1_048_576 else { throw AuthError.malformed }
-        if status == 401 { throw AuthError.unauthorized }
+        if status == 401 {
+            switch path {
+            case "email/register", "email/reset-password", "phone/login":
+                throw AuthError.invalidCode
+            case "email/login":
+                throw AuthError.invalidCredentials
+            case "apple/login":
+                throw AuthError.appleSignInFailed
+            default:
+                throw AuthError.unauthorized
+            }
+        }
+        if status == 429 { throw AuthError.rateLimited }
+        if path == "email/register", status == 409 { throw AuthError.registrationConflict }
         if status == 404 || status == 503 { throw AuthError.unavailable }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let code = object["code"] as? Int else { throw AuthError.malformed }
@@ -51,7 +64,7 @@ struct NativeAuthService: AuthServicing {
             )
             guard let http = response as? HTTPURLResponse else { throw AuthError.malformed }
             if request.path == "account", http.statusCode == 401 || http.statusCode == 403 { throw AuthError.reauthenticate }
-            return try Self.unwrap(data, status: http.statusCode)
+            return try Self.unwrap(data, status: http.statusCode, path: request.path)
         } catch let error as AuthError { throw error }
         catch is CancellationError { throw CancellationError() }
         catch { throw AuthError.network }

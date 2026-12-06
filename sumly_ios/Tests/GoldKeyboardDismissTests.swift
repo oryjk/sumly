@@ -227,6 +227,93 @@ struct GoldKeyboardDismissTests {
     }
 
     @MainActor
+    @Test("AuthKeyboardAvoidanceLayout 在系统避让与第三方输入法增高场景下计算底部滚动余量")
+    func authKeyboardAvoidanceLayoutComputesClearance() {
+        // 键盘隐藏时无额外底部空白
+        #expect(
+            AuthKeyboardAvoidanceLayout.bottomClearance(
+                scrollContainerMaxY: 932,
+                keyboardTopY: nil,
+                isKeyboardVisible: false
+            ) == 0
+        )
+
+        // 系统已将 ScrollView 收缩到键盘上方（无重叠）时，仍保留最小滚动余量，确保最底部输入框可滚至可视区中上部
+        #expect(
+            AuthKeyboardAvoidanceLayout.bottomClearance(
+                scrollContainerMaxY: 560,
+                keyboardTopY: 560,
+                isKeyboardVisible: true
+            ) == AuthKeyboardAvoidanceLayout.minimumBottomClearance
+        )
+
+        // 系统未收缩 ScrollView 或第三方输入法盖住底部（重叠 372pt）时，补足重叠高度 + 缓冲余量
+        #expect(
+            AuthKeyboardAvoidanceLayout.bottomClearance(
+                scrollContainerMaxY: 932,
+                keyboardTopY: 560,
+                isKeyboardVisible: true
+            ) == 372 + AuthKeyboardAvoidanceLayout.overlapBuffer
+        )
+    }
+
+    @MainActor
+    @Test("AuthKeyboardTracker 仅在键盘弹出或增高时递增滚动修订号，下滑收起时不反向触发滚动且无循环引用")
+    func authKeyboardTrackerTracksExpansionAndDeallocatesCleanly() {
+        let center = NotificationCenter()
+        weak var weakTracker: AuthKeyboardTracker?
+
+        do {
+            let tracker = AuthKeyboardTracker(
+                notificationCenter: center,
+                windowHeightProvider: { 932 }
+            )
+            weakTracker = tracker
+            #expect(tracker.isKeyboardVisible == false)
+            #expect(tracker.expansionRevision == 0)
+
+            // 键盘初次弹出：高度 336pt（minY = 596）
+            center.post(
+                name: UIResponder.keyboardWillShowNotification,
+                object: nil,
+                userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: CGRect(x: 0, y: 596, width: 430, height: 336))]
+            )
+            #expect(tracker.isKeyboardVisible == true)
+            #expect(tracker.keyboardTopY == 596)
+            #expect(tracker.keyboardVisibleHeight == 336)
+            #expect(tracker.expansionRevision == 1)
+
+            // 中文输入法候选栏 / 强密码条展开，高度增至 390pt（minY = 542）-> 应递增修订号重新定位
+            center.post(
+                name: UIResponder.keyboardWillChangeFrameNotification,
+                object: nil,
+                userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: CGRect(x: 0, y: 542, width: 430, height: 390))]
+            )
+            #expect(tracker.keyboardTopY == 542)
+            #expect(tracker.keyboardVisibleHeight == 390)
+            #expect(tracker.expansionRevision == 2)
+
+            // 交互式下滑收起键盘，高度减小到 220pt -> 不应递增修订号（避免与手势对抗）
+            center.post(
+                name: UIResponder.keyboardWillChangeFrameNotification,
+                object: nil,
+                userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: CGRect(x: 0, y: 712, width: 430, height: 220))]
+            )
+            #expect(tracker.isKeyboardVisible == true)
+            #expect(tracker.expansionRevision == 2)
+
+            // 键盘收起
+            center.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+            #expect(tracker.isKeyboardVisible == false)
+            #expect(tracker.keyboardTopY == nil)
+            #expect(tracker.keyboardVisibleHeight == 0)
+            #expect(tracker.expansionRevision == 2)
+        }
+
+        #expect(weakTracker == nil)
+    }
+
+    @MainActor
     private static func findTextFields(in root: UIView) -> [UITextField] {
         var found: [UITextField] = []
         if let field = root as? UITextField {

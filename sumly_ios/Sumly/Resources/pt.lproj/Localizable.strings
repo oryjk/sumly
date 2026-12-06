@@ -1868,3 +1868,7 @@
 "密码需 8–128 个 Unicode 字符，最多 512 字节。" = "A senha deve ter de 8 a 128 caracteres Unicode (máx. 512 bytes).";
 "密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "A senha deve ter de 8 a 128 caracteres Unicode (máx. 512 bytes); espaços são preservados.";
 "密码长度需为 8–128 个字符" = "A senha deve ter de 8 a 128 caracteres.";
+"验证码错误或已过期，请重新获取。" = "Código de verificação inválido ou expirado. Solicite um novo código.";
+"邮箱或密码错误，请核对后重试。" = "E-mail ou senha incorretos. Verifique e tente novamente.";
+"Apple 登录验证失败，请重试。" = "Falha na verificação do início de sessão com a Apple. Tente novamente.";
+"该邮箱可能已注册，请直接登录或使用其他邮箱。" = "Este e-mail pode já estar cadastrado. Tente entrar ou use outro e-mail.";
