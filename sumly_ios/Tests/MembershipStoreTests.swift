@@ -245,6 +245,28 @@ private final class MockAccountRenderStore: CredentialStoring {
     #expect(store.errorMessage == nil)
     #expect(store.statusMessage == nil)
 
+    // 4.1b 沙盒偶发返回 userCancelled 但权益已生效时自动补齐解锁
+    let now = Date()
+    let delayedRecord = MembershipTransactionRecord(
+        transactionID: 1099,
+        productID: MembershipPlan.yearly.rawValue,
+        purchaseDate: now,
+        expirationDate: now.addingTimeInterval(3600),
+        willAutoRenew: true,
+        isSandbox: true
+    )
+    await client.setPurchaseHandler { _ in
+        await client.setEntitlements([delayedRecord])
+        return .userCancelled
+    }
+    let recoveredFromCancel = await store.purchase(plan: .yearly)
+    #expect(recoveredFromCancel)
+    #expect(store.isActive)
+    #expect(store.statusMessage == MembershipCopy.purchaseSucceededNotice)
+    await client.setEntitlements([])
+    await store.refreshEntitlements()
+    #expect(!store.isActive)
+
     // 4.2 家长批准（pending）：给出明确提示、不激活
     await client.setPurchaseHandler { _ in .pending }
     let pending = await store.purchase(plan: .monthly)

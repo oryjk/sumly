@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import StoreKit
+import UIKit
 
 private let membershipLogger = Logger(subsystem: "com.oryjk.sumly", category: "Membership")
 
@@ -102,12 +103,12 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
     }
 
     func purchase(productID: String) async throws -> MembershipPurchaseOutcome {
+        let storefrontCountry = await Storefront.current?.countryCode ?? "unknown"
+        let canMakePayments = AppStore.canMakePayments
         let product: Product
         if let cached = await cache.product(for: productID) {
             product = cached
         } else {
-            let storefrontCountry = await Storefront.current?.countryCode ?? "unknown"
-            let canMakePayments = AppStore.canMakePayments
             membershipLogger.info(
                 "StoreKit purchase cache miss, fetching product: id=\(productID, privacy: .public), storefront=\(storefrontCountry, privacy: .public), canMakePayments=\(canMakePayments, privacy: .public)"
             )
@@ -131,27 +132,75 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
             product = matched
         }
 
-        let result = try await product.purchase()
+        let startedAt = Date()
+        let activeScene = await Self.activeWindowScene()
+        membershipLogger.info(
+            "StoreKit purchase starting: id=\(productID, privacy: .public), storefront=\(storefrontCountry, privacy: .public), hasScene=\(activeScene != nil, privacy: .public)"
+        )
+
+        let result: Product.PurchaseResult
+        if #available(iOS 18.2, *), let activeScene {
+            result = try await Self.purchaseOnMainActor(product: product, in: activeScene)
+        } else {
+            result = try await Self.purchaseOnMainActor(product: product)
+        }
+
+        let elapsedMs = Int(Date().timeIntervalSince(startedAt) * 1000)
         switch result {
         case .success(let verificationResult):
             switch verificationResult {
             case .verified(let transaction):
-                let record = await Self.makeTransactionRecord(from: transaction)
+                let record = await Self.makeTransactionRecord(from: transaction, fetchRenewalStatus: false)
                 await transaction.finish()
+                membershipLogger.info(
+                    "StoreKit purchase succeeded: id=\(productID, privacy: .public), txID=\(transaction.id, privacy: .public), isSandbox=\(record.isSandbox, privacy: .public), elapsedMs=\(elapsedMs, privacy: .public)"
+                )
                 return .purchased(record)
             case .unverified(_, let error):
                 membershipLogger.error(
-                    "StoreKit purchase transaction unverified: id=\(productID, privacy: .public), detail=\(String(describing: error), privacy: .public)"
+                    "StoreKit purchase transaction unverified: id=\(productID, privacy: .public), elapsedMs=\(elapsedMs, privacy: .public), detail=\(String(describing: error), privacy: .public)"
                 )
                 return .unverified(error.localizedDescription)
             }
         case .userCancelled:
+            membershipLogger.info(
+                "StoreKit purchase returned userCancelled: id=\(productID, privacy: .public), storefront=\(storefrontCountry, privacy: .public), hasScene=\(activeScene != nil, privacy: .public), elapsedMs=\(elapsedMs, privacy: .public)"
+            )
             return .userCancelled
         case .pending:
+            membershipLogger.info(
+                "StoreKit purchase returned pending: id=\(productID, privacy: .public), elapsedMs=\(elapsedMs, privacy: .public)"
+            )
             return .pending
         @unknown default:
             return .unverified(L10n.tr("无法识别的购买状态，请稍后重试。"))
         }
+    }
+
+    @MainActor
+    private static func activeWindowScene() -> UIWindowScene? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first(where: { $0.activationState == .foregroundActive })
+            ?? UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first
+    }
+
+    @available(iOS 18.2, *)
+    @MainActor
+    private static func purchaseOnMainActor(
+        product: Product,
+        in scene: UIWindowScene
+    ) async throws -> Product.PurchaseResult {
+        try await product.purchase(confirmIn: scene)
+    }
+
+    @MainActor
+    private static func purchaseOnMainActor(
+        product: Product
+    ) async throws -> Product.PurchaseResult {
+        try await product.purchase()
     }
 
     func syncAppStore() async throws {
@@ -220,9 +269,13 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
         )
     }
 
-    private static func makeTransactionRecord(from transaction: StoreKit.Transaction) async -> MembershipTransactionRecord {
+    private static func makeTransactionRecord(
+        from transaction: StoreKit.Transaction,
+        fetchRenewalStatus: Bool = true
+    ) async -> MembershipTransactionRecord {
         var willAutoRenew = true
-        if let status = await transaction.subscriptionStatus,
+        if fetchRenewalStatus,
+           let status = await Self.fetchSubscriptionStatusWithTimeout(for: transaction),
            case .verified(let renewalInfo) = status.renewalInfo {
             willAutoRenew = renewalInfo.willAutoRenew
         }
@@ -237,6 +290,24 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
             willAutoRenew: willAutoRenew,
             isSandbox: transaction.environment != .production
         )
+    }
+
+    private static func fetchSubscriptionStatusWithTimeout(
+        for transaction: StoreKit.Transaction,
+        timeout: Duration = .seconds(3)
+    ) async -> Product.SubscriptionInfo.Status? {
+        await withTaskGroup(of: Product.SubscriptionInfo.Status?.self) { group in
+            group.addTask {
+                await transaction.subscriptionStatus
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 }
 
@@ -422,6 +493,12 @@ final class MembershipStore {
                     return false
                 }
             case .userCancelled:
+                // 沙盒环境下偶发弹窗返回 userCancelled 但交易已落入 currentEntitlements 的情况，顺手复查一次权益避免漏解锁。
+                await refreshEntitlements()
+                if entitlement.isActive {
+                    statusMessage = MembershipCopy.purchaseSucceededNotice
+                    return true
+                }
                 return false
             case .pending:
                 statusMessage = MembershipCopy.pendingPurchaseNotice
