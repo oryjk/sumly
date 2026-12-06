@@ -154,7 +154,7 @@ internal object AuthValidation {
     private val codePattern = Regex("^[0-9]{6}$")
 
     fun validPassword(value: String): Boolean =
-        value.codePointCount(0, value.length) in 12..128 && value.toByteArray(Charsets.UTF_8).size <= 512
+        value.codePointCount(0, value.length) in 8..128 && value.toByteArray(Charsets.UTF_8).size <= 512
 
     fun email(value: String): String = value.trim().lowercase(Locale.ROOT)
 

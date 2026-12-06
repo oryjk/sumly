@@ -25,12 +25,12 @@ func TestNormalizationAndPasswordPolicy(t *testing.T) {
 			t.Fatal("invalid email accepted")
 		}
 	}
-	for _, s := range []string{strings.Repeat("字", 12), strings.Repeat(" ", 12), strings.Repeat("a", 128)} {
+	for _, s := range []string{strings.Repeat("字", 8), strings.Repeat(" ", 8), strings.Repeat("a", 128)} {
 		if e := ValidatePassword(s); e != nil {
 			t.Fatal(e)
 		}
 	}
-	for _, s := range []string{"short", strings.Repeat("a", 129)} {
+	for _, s := range []string{"short", strings.Repeat("a", 7), strings.Repeat("a", 129)} {
 		if ValidatePassword(s) == nil {
 			t.Fatal("invalid password")
 		}

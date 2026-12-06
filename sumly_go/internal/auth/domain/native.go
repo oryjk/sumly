@@ -41,7 +41,7 @@ func NormalizeEmail(s string) (string, error) {
 }
 func ValidatePassword(s string) error {
 	n := utf8.RuneCountInString(s)
-	if !utf8.ValidString(s) || n < 12 || n > 128 || len(s) > 512 {
+	if !utf8.ValidString(s) || n < 8 || n > 128 || len(s) > 512 {
 		return ErrInvalid
 	}
 	return nil

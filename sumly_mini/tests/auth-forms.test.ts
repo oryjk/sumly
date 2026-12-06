@@ -34,12 +34,12 @@ describe("邮箱", () => {
 });
 
 describe("密码", () => {
-  it("接受 12-128 个字符", () => {
-    expect(passwordProblem("abcdefghijkl")).toBeNull();
+  it("接受 8-128 个字符", () => {
+    expect(passwordProblem("abcdefgh")).toBeNull();
   });
 
   it("拒绝过短", () => {
-    expect(passwordProblem("abcdefghijk")).not.toBeNull();
+    expect(passwordProblem("abcdefg")).not.toBeNull();
   });
 
   it("拒绝超过 128 字符", () => {

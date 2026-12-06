@@ -29,7 +29,7 @@ export function normalizeEmail(value: string): string | null {
 /** 密码问题提示；通过返回 null。 */
 export function passwordProblem(value: string): string | null {
   const characters = [...value].length;
-  if (characters < 12) return "密码至少 12 个字符";
+  if (characters < 8) return "密码至少 8 个字符";
   if (characters > 128) return "密码最多 128 个字符";
   // 服务端按字节限制，这里同样按 UTF-8 字节校验
   const bytes = new TextEncoder().encode(value).length;

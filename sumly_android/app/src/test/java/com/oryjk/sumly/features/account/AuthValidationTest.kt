@@ -9,9 +9,9 @@ import org.junit.Test
 class AuthValidationTest {
     @Test
     fun passwordLengthIsMeasuredInUnicodeCodePointsWithoutTrimming() {
-        assertTrue(AuthValidation.validPassword(" " + "𐐀".repeat(10) + " "))
+        assertTrue(AuthValidation.validPassword(" " + "𐐀".repeat(6) + " "))
         assertTrue(AuthValidation.validPassword("𐐀".repeat(128)))
-        assertFalse(AuthValidation.validPassword("𐐀".repeat(11)))
+        assertFalse(AuthValidation.validPassword("𐐀".repeat(7)))
         assertFalse(AuthValidation.validPassword("𐐀".repeat(129)))
     }
 

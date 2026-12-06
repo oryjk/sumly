@@ -102,7 +102,7 @@ struct AppleEmailLinkSheet: View {
             }
             SecureField(L10n.tr("设置邮箱登录密码"), text: $model.password).textContentType(.newPassword).authField()
                 .accessibilityIdentifier("settings.appleEmailLink.password")
-            Text(L10n.tr("密码需 12–128 个 Unicode 字符，最多 512 字节。"))
+            Text(L10n.tr("密码需 8–128 个 Unicode 字符，最多 512 字节。"))
                 .font(.caption).foregroundStyle(GoldTheme.textSecondary)
             SecureField(L10n.tr("再次输入密码"), text: $model.confirmation).textContentType(.newPassword).authField()
                 .accessibilityIdentifier("settings.appleEmailLink.confirmation")

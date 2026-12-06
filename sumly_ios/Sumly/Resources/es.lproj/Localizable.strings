@@ -1863,3 +1863,8 @@
 "解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Desbloquea el historial de Temperatura del Oro, bonos de EE. UU. y CFTC";
 "追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Sigue la deuda de EE. UU., el tipo real a 10 años y percentiles históricos de los principales indicadores macro.";
 "黄金温度历史与多因子拆解" = "Historial de Temperatura del Oro y factores";
+
+/* Password 8-char minimum */
+"密码需 8–128 个 Unicode 字符，最多 512 字节。" = "La contraseña debe tener entre 8 y 128 caracteres Unicode (máx. 512 bytes).";
+"密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "La contraseña debe tener entre 8 y 128 caracteres Unicode (máx. 512 bytes); los espacios se conservan.";
+"密码长度需为 8–128 个字符" = "La contraseña debe tener entre 8 y 128 caracteres.";

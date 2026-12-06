@@ -617,7 +617,7 @@ paths:
                   type: "string"
                   minLength: 12
                   maxLength: 128
-                  description: "12–128 Unicode code points, at most 512 UTF-8 bytes; never trimmed."
+                  description: "8–128 Unicode code points, at most 512 UTF-8 bytes; never trimmed."
                 code:
                   type: "string"
                   pattern: "^[0-9]{6}$"
@@ -653,7 +653,7 @@ paths:
                   type: "string"
                   minLength: 12
                   maxLength: 128
-                  description: "12–128 Unicode code points, at most 512 UTF-8 bytes; never trimmed."
+                  description: "8–128 Unicode code points, at most 512 UTF-8 bytes; never trimmed."
               required: ["email", "password"]
               additionalProperties: false
 
@@ -689,7 +689,7 @@ paths:
                   type: "string"
                   minLength: 12
                   maxLength: 128
-                  description: "12–128 Unicode code points, at most 512 UTF-8 bytes; never trimmed."
+                  description: "8–128 Unicode code points, at most 512 UTF-8 bytes; never trimmed."
               required: ["email", "code", "new_password"]
               additionalProperties: false
 
@@ -739,7 +739,7 @@ paths:
                   type: "string"
                   minLength: 12
                   maxLength: 128
-                  description: "12–128 Unicode code points, at most 512 UTF-8 bytes."
+                  description: "8–128 Unicode code points, at most 512 UTF-8 bytes."
               required: ["email", "code", "password"]
               additionalProperties: false
       responses:

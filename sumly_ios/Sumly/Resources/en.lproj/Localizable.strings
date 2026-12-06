@@ -1863,3 +1863,8 @@
 "解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Unlock Gold Temperature history, US Treasury & CFTC macro dashboards";
 "追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Track US national debt, 10Y real yields, and multi-year percentiles across key macro indicators.";
 "黄金温度历史与多因子拆解" = "Gold Temperature History & Factor Breakdown";
+
+/* Password 8-char minimum */
+"密码需 8–128 个 Unicode 字符，最多 512 字节。" = "Password must be 8–128 Unicode characters (max 512 bytes).";
+"密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "Password must be 8–128 Unicode characters (max 512 bytes); spaces are preserved.";
+"密码长度需为 8–128 个字符" = "Password must be 8–128 characters.";

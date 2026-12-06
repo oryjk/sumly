@@ -64,7 +64,7 @@ enum AuthCoding {
 enum AuthValidation {
     // Unicode scalars agree with the backend's Unicode code-point count; never trim passwords.
     static func validPassword(_ value: String) -> Bool {
-        (12...128).contains(value.unicodeScalars.count) && value.utf8.count <= 512
+        (8...128).contains(value.unicodeScalars.count) && value.utf8.count <= 512
     }
     static func email(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     static func validEmail(_ value: String) -> Bool {

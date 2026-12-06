@@ -288,7 +288,7 @@ async function submitEmail() {
         <input
           class="auth-input"
           :value="newPassword"
-          placeholder="至少 12 个字符"
+          placeholder="至少 8 个字符"
           placeholder-class="auth-placeholder"
           @input="onNewPasswordInput"
         />
@@ -300,7 +300,7 @@ async function submitEmail() {
         <input
           class="auth-input"
           :value="password"
-          placeholder="至少 12 个字符"
+          placeholder="至少 8 个字符"
           placeholder-class="auth-placeholder"
           @input="onPasswordInput"
         />

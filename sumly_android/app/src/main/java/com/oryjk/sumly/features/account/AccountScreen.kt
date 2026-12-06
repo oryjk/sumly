@@ -427,7 +427,7 @@ private fun AuthFields(form: AccountForm, viewModel: AccountViewModel) {
     }
     if (requiresConfirmation) {
         SecretField("确认密码", form.confirmation, viewModel::inputConfirmation, enabled = !form.working)
-        Text("密码需包含 12–128 个字符。", color = GoldColors.Muted, style = MaterialTheme.typography.bodySmall)
+        Text("密码需包含 8–128 个字符。", color = GoldColors.Muted, style = MaterialTheme.typography.bodySmall)
     }
     if (phone && form.reauthentication == null) {
         Text("首次验证手机号会自动创建账号。", color = GoldColors.Muted, style = MaterialTheme.typography.bodySmall)

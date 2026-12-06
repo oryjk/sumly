@@ -88,8 +88,11 @@ struct AuthenticationSheet: View {
                 SecureField(model.mode == .reset ? L10n.tr("新密码") : L10n.tr("密码"), text: $model.password)
                     .textContentType(model.mode == .email ? .password : .newPassword).authField()
                 if model.mode == .register || model.mode == .reset {
-                    Text(L10n.tr("密码需 12–128 个 Unicode 字符，最多 512 字节；空格会保留。"))
+                    Text(L10n.tr("密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。"))
                         .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    if !model.password.isEmpty && !AuthValidation.validPassword(model.password) {
+                        Text(L10n.tr("密码长度需为 8–128 个字符")).font(.caption).foregroundStyle(GoldTheme.up)
+                    }
                     SecureField(L10n.tr("再次输入密码"), text: $model.confirmation).textContentType(.newPassword).authField()
                     if !model.confirmation.isEmpty && model.confirmation != model.password {
                         Text(L10n.tr("两次密码不一致")).font(.caption).foregroundStyle(GoldTheme.up)

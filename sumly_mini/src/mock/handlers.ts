@@ -115,7 +115,7 @@ export function tryMockHandler(method: RequestMethod, url: string, data: unknown
     if (typeof body.code !== "string" || body.code.length !== 6) {
       return failure("验证码无效", 401);
     }
-    if (typeof body.password === "string" && body.password.length >= 12) {
+    if (typeof body.password === "string" && body.password.length >= 8) {
       const nickname = typeof body.email === "string" ? body.email.split("@")[0] : "邮箱用户";
       setMockNickname(nickname || "邮箱用户");
     }
@@ -123,14 +123,14 @@ export function tryMockHandler(method: RequestMethod, url: string, data: unknown
     return loginResult();
   }
   if (path === "/auth/email/login" && method === "POST") {
-    if (typeof body.password !== "string" || body.password.length < 12) {
+    if (typeof body.password !== "string" || body.password.length < 8) {
       return failure("邮箱或密码不正确", 401);
     }
     mockProvider = "email";
     return loginResult();
   }
   if (path === "/auth/email/reset-password" && method === "POST") {
-    if (typeof body.new_password !== "string" || body.new_password.length < 12) {
+    if (typeof body.new_password !== "string" || body.new_password.length < 8) {
       return failure("密码不符合要求", 422);
     }
     return success({});
