@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"mime"
 	"net"
 	"net/mail"
 	"net/smtp"
@@ -75,7 +76,7 @@ func (s SMTP) Send(ctx context.Context, to, code, purpose string) error {
 	if e != nil {
 		return domain.ErrUnavailable
 	}
-	_, e = fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: Sumly verification code\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nYour Sumly verification code is %s. It expires in 5 minutes. If you did not request this, ignore this email.\r\n", s.From, to, code)
+	_, e = fmt.Fprint(w, formatVerificationEmail(s.From, to, code, purpose))
 	if e != nil {
 		return domain.ErrUnavailable
 	}
@@ -86,4 +87,35 @@ func (s SMTP) Send(ctx context.Context, to, code, purpose string) error {
 		return domain.ErrUnavailable
 	}
 	return nil
+}
+
+func formatVerificationEmail(from, to, code, purpose string) string {
+	subject, action := verificationEmailCopy(purpose)
+	fromHeader := (&mail.Address{Name: "记金", Address: from}).String()
+	encodedSubject := mime.BEncoding.Encode("UTF-8", subject)
+	body := fmt.Sprintf(
+		"您好，\r\n\r\n您正在%s，本次邮箱验证码为：%s\r\n\r\n验证码 5 分钟内有效，请勿向他人泄露。如非本人操作，请忽略此邮件。\r\n\r\n—— 记金（Sumly）\r\n",
+		action,
+		code,
+	)
+	return fmt.Sprintf(
+		"From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s",
+		fromHeader,
+		to,
+		encodedSubject,
+		body,
+	)
+}
+
+func verificationEmailCopy(purpose string) (subject, action string) {
+	switch strings.TrimSpace(purpose) {
+	case "register":
+		return "【记金】注册验证码", "注册记金账户"
+	case "reset_password":
+		return "【记金】重设密码验证码", "重设记金账户密码"
+	case "link":
+		return "【记金】绑定邮箱验证码", "绑定记金账户邮箱"
+	default:
+		return "【记金】邮箱验证码", "验证记金账户邮箱"
+	}
 }
