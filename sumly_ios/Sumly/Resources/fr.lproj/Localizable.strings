@@ -1851,3 +1851,15 @@
 "记金 · Sumly" = "Sumly";
 "距年线偏离" = "Écart moy. 200j";
 "高阶多周期走势与个人复盘视图" = "Vue multi-unités avancée et revue personnelle";
+
+/* Macro Membership Paywall */
+"CFTC 黄金期货持仓与全景雷达" = "Positions CFTC Or et radar macro";
+"会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。" = "Les outils membres organisent uniquement des données macro et de marché publiques pour un suivi personnel et ne constituent aucun conseil en investissement.";
+"您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板" = "Votre abonnement est actif. Accédez à tout moment au tableau complet de Température de l'Or et des données macro.";
+"打开宏观深度看板" = "Ouvrir le tableau macro";
+"查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解" = "Comparez la courbe 0–100° à l'historique du cours de l'or avec le détail des facteurs à court et long terme.";
+"每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照" = "Mise à jour quotidienne des indicateurs macro et des positions CFTC sur les contrats à terme sur l'or pour vos revues historiques.";
+"美国国债与利率深度面板" = "Tableau dette US et taux réels";
+"解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Débloquez l'historique Température de l'Or, dette US et CFTC";
+"追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Suivez la dette américaine, les taux réels à 10 ans et les centiles pluriannuels des indicateurs clés.";
+"黄金温度历史与多因子拆解" = "Historique Température de l'Or et facteurs";

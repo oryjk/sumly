@@ -148,7 +148,8 @@ private struct GoldWorkspaceView: View {
     @State private var showingChartOverlayHint = false
     @State private var chartOverlayHintTask: Task<Void, Never>?
     @State private var showingMembershipPaywall = false
-    @State private var pendingChanlunAfterPaywall = false
+    @State private var pendingMacroAfterPaywall = false
+    @State private var macroOpenToken = 0
     @State private var showingLoginForChanlun = false
     @State private var showingChanlun = false
 
@@ -185,8 +186,29 @@ private struct GoldWorkspaceView: View {
         )
     }
 
-    private var canAccessChanlun: Bool {
-        !remoteConfig.chanlunRequiresMembership || membership.isActive
+    private var canAccessMacroDashboard: Bool {
+        !remoteConfig.macroRequiresMembership || membership.isActive
+    }
+
+    private var showsMacroMembershipLock: Bool {
+        MembershipGate.shouldShowMacroLockBadge(
+            requiresMembership: remoteConfig.macroRequiresMembership,
+            isMemberActive: membership.isActive
+        )
+    }
+
+    private func requestOpenMacroDashboard() {
+        switch MembershipGate.evaluateMacroAccess(
+            isMemberActive: membership.isActive,
+            requiresMembership: remoteConfig.macroRequiresMembership
+        ) {
+        case .openPaywall:
+            pendingMacroAfterPaywall = true
+            showingMembershipPaywall = true
+        case .openDashboard:
+            selectedTab = 0
+            macroOpenToken += 1
+        }
     }
 
     private func openChanlun() {
@@ -194,12 +216,11 @@ private struct GoldWorkspaceView: View {
             hasChanlunConfig: ChanlunWebConfiguration.current != nil,
             isMemberActive: membership.isActive,
             isSignedIn: session.user != nil,
-            requiresMembership: remoteConfig.chanlunRequiresMembership
+            requiresMembership: false
         ) {
         case .unavailable:
             break
         case .openPaywall:
-            pendingChanlunAfterPaywall = true
             showingMembershipPaywall = true
         case .openLogin:
             pendingChanlunAfterLogin = true
@@ -210,7 +231,7 @@ private struct GoldWorkspaceView: View {
     }
 
     private func openMembership() {
-        pendingChanlunAfterPaywall = false
+        pendingMacroAfterPaywall = false
         showingMembershipPaywall = true
     }
 
@@ -282,6 +303,9 @@ private struct GoldWorkspaceView: View {
                         quoteStore: quoteStore,
                         bottomTabBarInset: tabBarLayout.homeAdditionalBottomInset,
                         isActive: selectedTab == 0,
+                        showsMacroMembershipLock: showsMacroMembershipLock,
+                        macroOpenToken: macroOpenToken,
+                        onRequestOpenMacroDashboard: requestOpenMacroDashboard,
                         onOpenHoldings: { selectedTab = 1 },
                         onOpenCalculator: { showingCalculator = true },
                         onOpenAddHolding: { showingAdd = true }
@@ -431,26 +455,27 @@ private struct GoldWorkspaceView: View {
             .presentationBackground(GoldTheme.background)
         }
         .sheet(isPresented: $showingMembershipPaywall, onDismiss: {
-            if pendingChanlunAfterPaywall {
-                pendingChanlunAfterPaywall = false
-                if canAccessChanlun {
-                    openChanlun()
+            if pendingMacroAfterPaywall {
+                pendingMacroAfterPaywall = false
+                if canAccessMacroDashboard {
+                    selectedTab = 0
+                    macroOpenToken += 1
                 }
             }
         }) {
             MembershipPaywallSheet(
                 membership: membership,
-                autoDismissOnUnlock: pendingChanlunAfterPaywall,
-                onOpenChanlun: ChanlunWebConfiguration.current != nil ? {
-                    pendingChanlunAfterPaywall = true
+                autoDismissOnUnlock: pendingMacroAfterPaywall,
+                onOpenMacroDashboard: {
+                    pendingMacroAfterPaywall = true
                     showingMembershipPaywall = false
-                } : nil
+                }
             )
         }
         .sheet(isPresented: $showingLoginForChanlun, onDismiss: {
             if session.user == nil {
                 pendingChanlunAfterLogin = false
-            } else if pendingChanlunAfterLogin && canAccessChanlun {
+            } else if pendingChanlunAfterLogin {
                 pendingChanlunAfterLogin = false
                 showingChanlun = true
             }
@@ -470,7 +495,6 @@ private struct GoldWorkspaceView: View {
             evaluateOnboardingLaunch()
             if pendingChanlunAfterLogin,
                session.user != nil,
-               canAccessChanlun,
                ChanlunWebConfiguration.current != nil {
                 pendingChanlunAfterLogin = false
                 showingChanlun = true

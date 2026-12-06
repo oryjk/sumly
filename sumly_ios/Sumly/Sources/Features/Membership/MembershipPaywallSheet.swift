@@ -5,10 +5,10 @@ import UIKit
 /// 高保真暗黑金「记金会员」订阅与管理弹窗（严格遵循 Apple App Store Review 3.1.1 / 3.1.2 / 5.1.1）。
 struct MembershipPaywallSheet: View {
     @Bindable var membership: MembershipStore
-    /// 当由「禅观」门禁拉起时设为 true：订阅或恢复解锁后平滑关闭弹窗并自动衔接打开禅观。
+    /// 当由「宏观深度看板」门禁拉起时设为 true：订阅或恢复解锁后平滑关闭弹窗并自动衔接进入宏观看板。
     var autoDismissOnUnlock: Bool = false
-    /// 已订阅态点击「立即打开禅观」或解锁后衔接回调。
-    var onOpenChanlun: (() -> Void)? = nil
+    /// 已订阅态点击「打开宏观深度看板」或解锁后衔接回调。
+    var onOpenMacroDashboard: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -20,7 +20,7 @@ struct MembershipPaywallSheet: View {
             membership: membership,
             selectedPlan: $selectedPlan,
             isOpeningManageSubscriptions: isOpeningManageSubscriptions,
-            showsChanlunAction: onOpenChanlun != nil,
+            showsMacroAction: onOpenMacroDashboard != nil,
             onClose: { dismiss() },
             onPurchase: { plan in
                 Task {
@@ -41,9 +41,9 @@ struct MembershipPaywallSheet: View {
             onRetryLoadProducts: {
                 Task { await membership.loadProducts() }
             },
-            onOpenChanlun: {
-                if let onOpenChanlun {
-                    onOpenChanlun()
+            onOpenMacroDashboard: {
+                if let onOpenMacroDashboard {
+                    onOpenMacroDashboard()
                 } else {
                     dismiss()
                 }
@@ -90,12 +90,12 @@ struct MembershipPaywallContent: View {
     @Bindable var membership: MembershipStore
     @Binding var selectedPlan: MembershipPlan
     var isOpeningManageSubscriptions: Bool = false
-    var showsChanlunAction: Bool = true
+    var showsMacroAction: Bool = true
     var onClose: () -> Void = {}
     var onPurchase: (MembershipPlan) -> Void = { _ in }
     var onRestore: () -> Void = {}
     var onRetryLoadProducts: () -> Void = {}
-    var onOpenChanlun: () -> Void = {}
+    var onOpenMacroDashboard: () -> Void = {}
     var onManageSubscriptions: () -> Void = {}
 
     private var savingsPercent: Int {
@@ -702,16 +702,16 @@ struct MembershipPaywallContent: View {
 
     private var activeActionsSection: some View {
         VStack(spacing: 10) {
-            if showsChanlunAction {
-                Button(action: onOpenChanlun) {
+            if showsMacroAction {
+                Button(action: onOpenMacroDashboard) {
                     HStack(spacing: 6) {
-                        Image(systemName: "chart.line.uptrend.xyaxis")
+                        Image(systemName: "thermometer.medium")
                             .font(.subheadline.weight(.bold))
-                        Text(MembershipCopy.openChanlunTitle)
+                        Text(MembershipCopy.openMacroDashboardTitle)
                     }
                 }
                 .buttonStyle(GoldPrimaryButtonStyle())
-                .accessibilityIdentifier("membership.openChanlun")
+                .accessibilityIdentifier("membership.openMacroDashboard")
             }
 
             Button(action: onManageSubscriptions) {

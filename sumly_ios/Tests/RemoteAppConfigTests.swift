@@ -58,12 +58,14 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     }
     """
     let decoded = try BackendRemoteAppConfigService.decodeEnvelope(Data(payloadJSON.utf8))
+    // 旧版后端 JSON 未返回 macro_requires_membership 时安全默认 true，不影响旧版本同时开启新版宏观门禁
+    #expect(decoded.membershipPaywall.macroRequiresMembership == true)
     #expect(decoded.membershipPaywall.chanlunRequiresMembership == false)
     #expect(decoded.membershipPaywall.membershipEntryVisible == false)
     #expect(decoded.membershipPaywall.freeAccessNotice == "限时免费")
     #expect(decoded.updatedAt == "2026-11-22T10:35:00Z")
 
-    // 字段缺失时安全默认值兜底（chanlun_requires_membership 必须默认 true）
+    // 字段缺失时安全默认值兜底（macro_requires_membership 必须默认 true）
     let partialJSON = """
     {
       "code": 0,
@@ -74,7 +76,8 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     }
     """
     let partialDecoded = try BackendRemoteAppConfigService.decodeEnvelope(Data(partialJSON.utf8))
-    #expect(partialDecoded.membershipPaywall.chanlunRequiresMembership == true)
+    #expect(partialDecoded.membershipPaywall.macroRequiresMembership == true)
+    #expect(partialDecoded.membershipPaywall.chanlunRequiresMembership == false)
     #expect(partialDecoded.membershipPaywall.membershipEntryVisible == true)
     #expect(partialDecoded.membershipPaywall.freeAccessNotice == "")
 
@@ -103,8 +106,9 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     )
     let store = RemoteAppConfigStore(service: service, userDefaults: defaults)
 
-    // 从未拉取过：安全默认收费，入口显示，无免费公告
-    #expect(store.chanlunRequiresMembership == true)
+    // 从未拉取过：安全默认开启宏观会员门禁，入口显示，无免费公告
+    #expect(store.macroRequiresMembership == true)
+    #expect(store.chanlunRequiresMembership == false)
     #expect(store.membershipEntryVisible == true)
     #expect(store.freeAccessNotice == "")
     #expect(store.lastSyncedAt == nil)
@@ -112,7 +116,7 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     // 首次拉取即断网：不得因断网把收费切免费
     let ok = await store.refresh()
     #expect(!ok)
-    #expect(store.chanlunRequiresMembership == true)
+    #expect(store.macroRequiresMembership == true)
     #expect(store.membershipEntryVisible == true)
     #expect(store.lastSyncedAt == nil)
 }
@@ -120,12 +124,13 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
 // MARK: - 3. 远程热切换免费与切回收费（门禁放行 + 皇冠标联动）
 
 @MainActor
-@Test func remoteConfigHotToggleBetweenFreeAndPaidControlsChanlunGateAndBadge() async {
+@Test func remoteConfigHotToggleBetweenFreeAndPaidControlsMacroGateAndBadge() async {
     let (defaults, suiteName) = makeIsolatedDefaults()
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
     let freeConfig = RemoteAppConfig(
         membershipPaywall: MembershipPaywallConfig(
+            macroRequiresMembership: false,
             chanlunRequiresMembership: false,
             membershipEntryVisible: true,
             freeAccessNotice: "限时免费"
@@ -134,7 +139,8 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     )
     let paidConfig = RemoteAppConfig(
         membershipPaywall: MembershipPaywallConfig(
-            chanlunRequiresMembership: true,
+            macroRequiresMembership: true,
+            chanlunRequiresMembership: false,
             membershipEntryVisible: true,
             freeAccessNotice: ""
         ),
@@ -146,83 +152,67 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
 
     // 初始安全默认：拦截未订阅用户并显示皇冠标
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: false,
-            isSignedIn: true,
-            requiresMembership: store.chanlunRequiresMembership
+            requiresMembership: store.macroRequiresMembership
         ) == .openPaywall
     )
     #expect(
-        MembershipGate.shouldShowChanlunLockBadge(
-            requiresMembership: store.chanlunRequiresMembership,
+        MembershipGate.shouldShowMacroLockBadge(
+            requiresMembership: store.macroRequiresMembership,
             isMemberActive: false
         ) == true
     )
 
-    // 1) 后台切换为免费（chanlun_requires_membership = false）：立即放行禅观且隐藏皇冠标
+    // 1) 后台切换为免费（macro_requires_membership = false）：立即放行宏观看板且隐藏皇冠标
     let switchedFree = await store.refresh()
     #expect(switchedFree)
-    #expect(store.chanlunRequiresMembership == false)
+    #expect(store.macroRequiresMembership == false)
     #expect(store.freeAccessNotice == "限时免费")
     #expect(store.lastSyncedAt != nil)
 
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: false,
-            isSignedIn: true,
-            requiresMembership: store.chanlunRequiresMembership
-        ) == .openChanlun
+            requiresMembership: store.macroRequiresMembership
+        ) == .openDashboard
     )
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
-            isMemberActive: false,
-            isSignedIn: false,
-            requiresMembership: store.chanlunRequiresMembership
-        ) == .openLogin
-    )
-    #expect(
-        MembershipGate.shouldShowChanlunLockBadge(
-            requiresMembership: store.chanlunRequiresMembership,
+        MembershipGate.shouldShowMacroLockBadge(
+            requiresMembership: store.macroRequiresMembership,
             isMemberActive: false
         ) == false
     )
 
-    // 2) 后台切回收费（chanlun_requires_membership = true）：立即恢复拦截与皇冠标
+    // 2) 后台切回收费（macro_requires_membership = true）：立即恢复拦截与皇冠标
     await service.setResult(.success(paidConfig))
     let switchedPaid = await store.refresh()
     #expect(switchedPaid)
-    #expect(store.chanlunRequiresMembership == true)
+    #expect(store.macroRequiresMembership == true)
     #expect(store.freeAccessNotice == "")
 
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: false,
-            isSignedIn: true,
-            requiresMembership: store.chanlunRequiresMembership
+            requiresMembership: store.macroRequiresMembership
         ) == .openPaywall
     )
     #expect(
-        MembershipGate.shouldShowChanlunLockBadge(
-            requiresMembership: store.chanlunRequiresMembership,
+        MembershipGate.shouldShowMacroLockBadge(
+            requiresMembership: store.macroRequiresMembership,
             isMemberActive: false
         ) == true
     )
     // 已订阅老会员始终放行且不显示皇冠锁标
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: true,
-            isSignedIn: true,
-            requiresMembership: store.chanlunRequiresMembership
-        ) == .openChanlun
+            requiresMembership: store.macroRequiresMembership
+        ) == .openDashboard
     )
     #expect(
-        MembershipGate.shouldShowChanlunLockBadge(
-            requiresMembership: store.chanlunRequiresMembership,
+        MembershipGate.shouldShowMacroLockBadge(
+            requiresMembership: store.macroRequiresMembership,
             isMemberActive: true
         ) == false
     )
@@ -245,7 +235,14 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
         ) == true
     )
 
-    // 后台开启入口：所有用户均可见
+    // 后台开启入口或宏观会员门禁开启：所有用户均可见
+    #expect(
+        MembershipGate.shouldShowMembershipEntry(
+            entryVisible: false,
+            macroRequiresMembership: true,
+            isMemberActive: false
+        ) == true
+    )
     #expect(
         MembershipGate.shouldShowMembershipEntry(
             entryVisible: true,
@@ -270,7 +267,8 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     // 5.1 先成功拉取收费态配置并落盘
     let paidSnapshot = RemoteAppConfig(
         membershipPaywall: MembershipPaywallConfig(
-            chanlunRequiresMembership: true,
+            macroRequiresMembership: true,
+            chanlunRequiresMembership: false,
             membershipEntryVisible: true,
             freeAccessNotice: ""
         ),
@@ -283,11 +281,12 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     // 断网刷新失败：保留收费态，绝不降级为免费
     await service.setResult(.failure(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)))
     #expect(!(await firstStore.refresh()))
-    #expect(firstStore.chanlunRequiresMembership == true)
+    #expect(firstStore.macroRequiresMembership == true)
 
     // 5.2 拉取限时免费配置并落盘，随后重启 App（新建 Store 实例）且处于断网状态
     let freeSnapshot = RemoteAppConfig(
         membershipPaywall: MembershipPaywallConfig(
+            macroRequiresMembership: false,
             chanlunRequiresMembership: false,
             membershipEntryVisible: false,
             freeAccessNotice: "限时免费"
@@ -302,13 +301,13 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     )
     let relaunchedStore = RemoteAppConfigStore(service: offlineService, userDefaults: defaults)
     // 冷启动直接命中本地持久化快照
-    #expect(relaunchedStore.chanlunRequiresMembership == false)
+    #expect(relaunchedStore.macroRequiresMembership == false)
     #expect(relaunchedStore.membershipEntryVisible == false)
     #expect(relaunchedStore.freeAccessNotice == "限时免费")
 
     // 服务端 503 失败：静默保留上次有效缓存
     #expect(!(await relaunchedStore.refresh()))
-    #expect(relaunchedStore.chanlunRequiresMembership == false)
+    #expect(relaunchedStore.macroRequiresMembership == false)
     #expect(relaunchedStore.membershipEntryVisible == false)
     #expect(relaunchedStore.freeAccessNotice == "限时免费")
 }

@@ -426,6 +426,7 @@ export default function App() {
 
     setSavingPaywall(true);
     const cleanedConfig: MembershipPaywallConfig = {
+      macro_requires_membership: draftPaywall.macro_requires_membership,
       chanlun_requires_membership: draftPaywall.chanlun_requires_membership,
       membership_entry_visible: draftPaywall.membership_entry_visible,
       free_access_notice: draftPaywall.free_access_notice.trim(),

@@ -100,70 +100,72 @@ private final class MockAccountRenderStore: CredentialStoring {
         "com.oryjk.sumly.membership.monthly"
     ])
     #expect(MembershipPlan.defaultSelection == .yearly)
-    #expect(MembershipPlan.yearly.fallbackDisplayPrice == "¥99")
+    #expect(MembershipPlan.yearly.fallbackDisplayPrice == "¥88")
     #expect(MembershipPlan.yearly.periodLabel == "1 年")
-    #expect(MembershipPlan.yearly.fallbackMonthlyEquivalentText == "折合 ¥8.25/月")
-    #expect(MembershipPlan.monthly.fallbackDisplayPrice == "¥39")
+    #expect(MembershipPlan.yearly.fallbackMonthlyEquivalentText == "折合 ¥7.33/月")
+    #expect(MembershipPlan.monthly.fallbackDisplayPrice == "¥18")
     #expect(MembershipPlan.monthly.periodLabel == "1 个月")
 
-    // (39 * 12 - 99) / (39 * 12) = 369 / 468 = 78.846% -> 79%
+    // (18 * 12 - 88) / (18 * 12) = 128 / 216 = 59.26% -> 59%
     let defaultSavings = MembershipPricing.yearlySavingsPercent(
         yearlyPrice: MembershipPlan.yearly.fallbackPrice,
         monthlyPrice: MembershipPlan.monthly.fallbackPrice
     )
-    #expect(defaultSavings == 79)
-    #expect(MembershipPricing.yearlyBadgeText(savingsPercent: defaultSavings) == "推荐 · 省 79%")
-    #expect(MembershipPricing.monthlyEquivalentText(yearlyPrice: Decimal(99)) == "折合 ¥8.25/月")
+    #expect(defaultSavings == 59)
+    #expect(MembershipPricing.yearlyBadgeText(savingsPercent: defaultSavings) == "推荐 · 省 59%")
+    #expect(MembershipPricing.monthlyEquivalentText(yearlyPrice: Decimal(88)) == "折合 ¥7.33/月")
 
-    // 动态价格场景（如促销价 ¥88 / 月卡 ¥29）
-    #expect(MembershipPricing.yearlySavingsPercent(yearlyPrice: Decimal(88), monthlyPrice: Decimal(29)) == 75)
+    // 动态价格场景（如促销价 ¥68 / 月卡 ¥18）
+    #expect(MembershipPricing.yearlySavingsPercent(yearlyPrice: Decimal(68), monthlyPrice: Decimal(18)) == 69)
     // 年卡高于 12 个月总价时省钱比例为 0，徽章退化为「推荐方案」
-    #expect(MembershipPricing.yearlySavingsPercent(yearlyPrice: Decimal(500), monthlyPrice: Decimal(30)) == 0)
+    #expect(MembershipPricing.yearlySavingsPercent(yearlyPrice: Decimal(500), monthlyPrice: Decimal(18)) == 0)
     #expect(MembershipPricing.yearlyBadgeText(savingsPercent: 0) == "推荐方案")
     // 非法价格回退默认值
-    #expect(MembershipPricing.yearlySavingsPercent(yearlyPrice: Decimal(0), monthlyPrice: Decimal(39)) == 79)
+    #expect(MembershipPricing.yearlySavingsPercent(yearlyPrice: Decimal(0), monthlyPrice: Decimal(18)) == 59)
 }
 
-// MARK: - 2. 未订阅拦截禅观与 Guideline 5.1.1(v) 游客可先购
+// MARK: - 2. 未订阅拦截宏观深度看板（支持游客直接订阅，符合 Guideline 5.1.1(v)）
 
-@Test func chanlunGateRequiresMembershipBeforeLoginAndAllowsGuestPurchase() {
-    // 游客未订阅：直接弹 Paywall（允许不注册先订阅，符合 Guideline 5.1.1(v)）
+@Test func macroGateRequiresMembershipAndAllowsGuestPurchase() {
+    // 未订阅：直接弹 Paywall（允许游客无需注册先完成订阅或恢复，符合 Guideline 5.1.1(v)）
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: false,
-            isSignedIn: false
+            requiresMembership: true
         ) == .openPaywall
     )
 
-    // 已登录但未订阅：拦截并弹 Paywall
+    // 已订阅：直接进入宏观深度看板
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
-            isMemberActive: false,
-            isSignedIn: true
-        ) == .openPaywall
-    )
-
-    // 游客购买解锁后：按既有逻辑先弹登录会话
-    #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: true,
+            requiresMembership: true
+        ) == .openDashboard
+    )
+
+    // 后台关闭宏观收费门禁：免费直接进入
+    #expect(
+        MembershipGate.evaluateMacroAccess(
+            isMemberActive: false,
+            requiresMembership: false
+        ) == .openDashboard
+    )
+
+    // 禅观当前不设会员拦截：有配置时直接按登录态流转
+    #expect(
+        MembershipGate.evaluateChanlunAccess(
+            hasChanlunConfig: true,
+            isMemberActive: false,
             isSignedIn: false
         ) == .openLogin
     )
-
-    // 已订阅且已登录：直接进入禅观
     #expect(
         MembershipGate.evaluateChanlunAccess(
             hasChanlunConfig: true,
-            isMemberActive: true,
+            isMemberActive: false,
             isSignedIn: true
         ) == .openChanlun
     )
-
-    // 配置不可用时安全跳过
     #expect(
         MembershipGate.evaluateChanlunAccess(
             hasChanlunConfig: false,
@@ -200,13 +202,12 @@ private final class MockAccountRenderStore: CredentialStoring {
     await store.loadProducts()
     #expect(!store.isActive)
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: store.isActive,
-            isSignedIn: true
+            requiresMembership: true
         ) == .openPaywall
     )
-    #expect(store.ctaTitle(for: .yearly) == "立即订阅 · ¥99/年")
+    #expect(store.ctaTitle(for: .yearly) == "立即订阅 · ¥88/年")
 
     let unlocked = await store.purchase(plan: .yearly)
     #expect(unlocked)
@@ -219,20 +220,12 @@ private final class MockAccountRenderStore: CredentialStoring {
     #expect(store.errorMessage == nil)
     #expect(store.statusMessage == MembershipCopy.purchaseSucceededNotice)
 
-    // 订阅成功后，门禁自动从 openPaywall 切换为 openChanlun（已登录）或 openLogin（游客）
+    // 订阅成功后，门禁自动从 openPaywall 切换为 openDashboard
     #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
+        MembershipGate.evaluateMacroAccess(
             isMemberActive: store.isActive,
-            isSignedIn: true
-        ) == .openChanlun
-    )
-    #expect(
-        MembershipGate.evaluateChanlunAccess(
-            hasChanlunConfig: true,
-            isMemberActive: store.isActive,
-            isSignedIn: false
-        ) == .openLogin
+            requiresMembership: true
+        ) == .openDashboard
     )
 }
 
@@ -290,8 +283,8 @@ private final class MockAccountRenderStore: CredentialStoring {
     await client.setProductsResult(.failure(MembershipStoreError.networkFailure("超时")))
     await store.loadProducts()
     #expect(store.productsLoadFailed)
-    #expect(store.displayPrice(for: .yearly) == "¥99")
-    #expect(store.displayPrice(for: .monthly) == "¥39")
+    #expect(store.displayPrice(for: .yearly) == "¥88")
+    #expect(store.displayPrice(for: .monthly) == "¥18")
 
     // 5.2 无有效订阅时恢复：给出清晰提示
     let emptyRestore = await store.restorePurchases()
@@ -593,7 +586,7 @@ private final class MockAccountRenderStore: CredentialStoring {
                 MembershipPaywallContent(
                     membership: activeStore,
                     selectedPlan: .constant(.yearly),
-                    showsChanlunAction: true
+                    showsMacroAction: true
                 )
                 .frame(width: 393, height: 830)
                 .clipShape(GoldTheme.cardShape)

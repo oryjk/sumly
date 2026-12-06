@@ -358,12 +358,7 @@ struct AccountSettingsView: View {
     // MARK: - 7. 实验室（非核心拓展入口）
 
     private func experimentalSection(onOpenChanlun: @escaping () -> Void) -> some View {
-        let isMemberActive = membership?.isActive ?? false
-        let requiresMembership = remoteConfig?.chanlunRequiresMembership ?? true
-        let showsLock = MembershipGate.shouldShowChanlunLockBadge(
-            requiresMembership: requiresMembership,
-            isMemberActive: isMemberActive
-        )
+        let showsLock = false
         return VStack(alignment: .leading, spacing: 8) {
             AccountSectionHeader(title: L10n.tr("实验室"))
 

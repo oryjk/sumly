@@ -1851,3 +1851,15 @@
 "记金 · Sumly" = "Sumly";
 "距年线偏离" = "vs 200-Day Avg";
 "高阶多周期走势与个人复盘视图" = "Advanced multi-timeframe chart & personal review view";
+
+/* Macro Membership Paywall */
+"CFTC 黄金期货持仓与全景雷达" = "CFTC Gold Futures & Macro Radar";
+"会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。" = "Membership tools only organize public macro and market data for personal tracking and review, and do not constitute trading or investment advice.";
+"您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板" = "Your membership is active. Access the full Gold Temperature and macro dashboards anytime.";
+"打开宏观深度看板" = "Open Macro Dashboard";
+"查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解" = "Compare 0–100° Gold Temperature trends against historical prices with short-term heat and long-term macro factor breakdowns.";
+"每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照" = "Daily-updated macro indicators and CFTC gold futures positioning changes for personal review and historical comparison.";
+"美国国债与利率深度面板" = "US Treasury & Real Yields Dashboard";
+"解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Unlock Gold Temperature history, US Treasury & CFTC macro dashboards";
+"追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Track US national debt, 10Y real yields, and multi-year percentiles across key macro indicators.";
+"黄金温度历史与多因子拆解" = "Gold Temperature History & Factor Breakdown";

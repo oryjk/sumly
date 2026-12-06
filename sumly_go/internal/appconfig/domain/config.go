@@ -23,8 +23,9 @@ const (
 	MaxNoteRunes             = 256
 )
 
-// MembershipPaywallConfig 控制禅观会员门禁、会员入口显隐与限时免费公告。
+// MembershipPaywallConfig 控制宏观深度看板与禅观会员门禁、会员入口显隐与限时免费公告。
 type MembershipPaywallConfig struct {
+	MacroRequiresMembership   bool   `json:"macro_requires_membership"`
 	ChanlunRequiresMembership bool   `json:"chanlun_requires_membership"`
 	MembershipEntryVisible    bool   `json:"membership_entry_visible"`
 	FreeAccessNotice          string `json:"free_access_notice"`
@@ -33,6 +34,7 @@ type MembershipPaywallConfig struct {
 // DefaultMembershipPaywallConfig 返回安全默认配置：即使库中缺行也默认收费，避免空行绕过付费。
 func DefaultMembershipPaywallConfig() MembershipPaywallConfig {
 	return MembershipPaywallConfig{
+		MacroRequiresMembership:   true,
 		ChanlunRequiresMembership: true,
 		MembershipEntryVisible:    true,
 		FreeAccessNotice:          "",
@@ -95,6 +97,7 @@ func ValidateKey(raw string) (string, error) {
 }
 
 type rawMembershipPaywallPayload struct {
+	MacroRequiresMembership   *bool   `json:"macro_requires_membership"`
 	ChanlunRequiresMembership *bool   `json:"chanlun_requires_membership"`
 	MembershipEntryVisible    *bool   `json:"membership_entry_visible"`
 	FreeAccessNotice          *string `json:"free_access_notice"`
@@ -138,7 +141,13 @@ func ValidateMembershipPaywall(raw json.RawMessage) (MembershipPaywallConfig, js
 		}
 	}
 
+	macroRequiresMembership := true
+	if payload.MacroRequiresMembership != nil {
+		macroRequiresMembership = *payload.MacroRequiresMembership
+	}
+
 	cfg := MembershipPaywallConfig{
+		MacroRequiresMembership:   macroRequiresMembership,
 		ChanlunRequiresMembership: *payload.ChanlunRequiresMembership,
 		MembershipEntryVisible:    *payload.MembershipEntryVisible,
 		FreeAccessNotice:          notice,

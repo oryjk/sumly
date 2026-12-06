@@ -58,7 +58,7 @@ export function PaywallControlCard({
 
   const isDirty = !arePaywallConfigsEqual(liveConfig, draftConfig);
   const paywallModeChanged =
-    liveConfig.chanlun_requires_membership !== draftConfig.chanlun_requires_membership;
+    liveConfig.macro_requires_membership !== draftConfig.macro_requires_membership;
   const entryVisibilityChanged =
     liveConfig.membership_entry_visible !== draftConfig.membership_entry_visible;
   const noticeChanged =
@@ -68,7 +68,7 @@ export function PaywallControlCard({
   const noticeTooLong = noticeLength > FREE_ACCESS_NOTICE_MAX_LENGTH;
   const canSave = isDirty && !saving && !noticeTooLong;
 
-  const isLivePaid = liveConfig.chanlun_requires_membership;
+  const isLivePaid = liveConfig.macro_requires_membership;
 
   async function handlePrimarySaveClick() {
     if (!canSave) {
@@ -177,10 +177,10 @@ export function PaywallControlCard({
 
         {/* Controls Body */}
         <div className="space-y-5 p-5 sm:p-7">
-          {/* Switch 1: Chanlun Requires Membership */}
+          {/* Switch 1: Macro Requires Membership */}
           <div
             className={`rounded-2xl border p-4 transition sm:p-5 ${
-              draftConfig.chanlun_requires_membership
+              draftConfig.macro_requires_membership
                 ? 'border-[#F2C512]/25 bg-[#191815]'
                 : 'border-[#3DD68C]/28 bg-[#161E19]'
             }`}
@@ -190,52 +190,52 @@ export function PaywallControlCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <Crown
                     className={`h-4 w-4 shrink-0 ${
-                      draftConfig.chanlun_requires_membership
+                      draftConfig.macro_requires_membership
                         ? 'text-[#F2C512]'
                         : 'text-[#3DD68C]'
                     }`}
                   />
                   <label
-                    htmlFor="switch-chanlun-paywall"
+                    htmlFor="switch-macro-paywall"
                     className="cursor-pointer text-base font-semibold text-[#F5F2EB]"
                   >
-                    禅观需要会员订阅
+                    宏观深度看板需要会员订阅
                   </label>
                   <span
                     className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                      draftConfig.chanlun_requires_membership
+                      draftConfig.macro_requires_membership
                         ? 'bg-[#FF5D5D]/15 text-[#FF8B8B]'
                         : 'bg-[#3DD68C]/15 text-[#4CE099]'
                     }`}
                   >
-                    {draftConfig.chanlun_requires_membership ? '开启 · 收费拦截' : '关闭 · 免费直开'}
+                    {draftConfig.macro_requires_membership ? '开启 · 收费拦截' : '关闭 · 免费直开'}
                   </span>
                 </div>
 
                 <p className="mt-2 text-xs leading-relaxed text-[#A7A094]">
-                  {draftConfig.chanlun_requires_membership ? (
+                  {draftConfig.macro_requires_membership ? (
                     <>
                       <strong className="font-medium text-[#E8E2D6]">开启效果：</strong>
-                      未订阅用户点击「禅观」时弹出记金会员订阅页（¥99/年 · ¥39/月），首页顶部胶囊显示金色皇冠锁标，订阅后自动进入禅观。
+                      首页免费保留「黄金温度计」摘要卡与总分；未订阅用户点击进入「宏观与美债深度看板」时弹出记金会员订阅页（¥88/年 · ¥18/月），订阅后自动进入看板。
                     </>
                   ) : (
                     <>
                       <strong className="font-medium text-[#5AE2A0]">关闭效果：</strong>
-                      全量用户点击「禅观」直接放行进入，首页皇冠锁标与「我的」页会员专属标自动隐藏，无需订阅即可免费体验。
+                      全量用户点击「黄金温度计」与「宏观与美债」直接进入完整深度看板，无需订阅即可免费查看。
                     </>
                   )}
                 </p>
               </div>
 
               <ToggleSwitch
-                id="switch-chanlun-paywall"
-                checked={draftConfig.chanlun_requires_membership}
+                id="switch-macro-paywall"
+                checked={draftConfig.macro_requires_membership}
                 onChange={(checked) =>
-                  onDraftChange({ ...draftConfig, chanlun_requires_membership: checked })
+                  onDraftChange({ ...draftConfig, macro_requires_membership: checked })
                 }
                 disabled={saving}
                 tone="gold"
-                ariaLabel="切换禅观是否需要会员订阅"
+                ariaLabel="切换宏观深度看板是否需要会员订阅"
               />
             </div>
           </div>
@@ -362,19 +362,19 @@ export function PaywallControlCard({
               <ul className="mt-2 space-y-1.5 text-xs text-[#DFD8CB]">
                 {paywallModeChanged ? (
                   <li className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[#A39C90]">禅观收费门禁：</span>
+                    <span className="text-[#A39C90]">宏观深度收费门禁：</span>
                     <span className="rounded bg-white/8 px-1.5 py-0.5 font-medium">
-                      {liveConfig.chanlun_requires_membership ? '收费中' : '免费开放'}
+                      {liveConfig.macro_requires_membership ? '收费中' : '免费开放'}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-[#F2C512]" />
                     <span
                       className={`rounded px-1.5 py-0.5 font-semibold ${
-                        draftConfig.chanlun_requires_membership
+                        draftConfig.macro_requires_membership
                           ? 'bg-[#FF5D5D]/20 text-[#FF8E8E]'
                           : 'bg-[#3DD68C]/20 text-[#5AE2A0]'
                       }`}
                     >
-                      {draftConfig.chanlun_requires_membership ? '恢复收费' : '切换为免费开放'}
+                      {draftConfig.macro_requires_membership ? '恢复收费' : '切换为免费开放'}
                     </span>
                   </li>
                 ) : null}
@@ -488,7 +488,7 @@ export function PaywallControlCard({
               <div className="flex items-center gap-3">
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
-                    draftConfig.chanlun_requires_membership
+                    draftConfig.macro_requires_membership
                       ? 'border-[#FF5D5D]/35 bg-[#FF5D5D]/15 text-[#FF7B7B]'
                       : 'border-[#3DD68C]/35 bg-[#3DD68C]/15 text-[#3DD68C]'
                   }`}
@@ -497,7 +497,7 @@ export function PaywallControlCard({
                 </div>
                 <div>
                   <h3 id="confirm-paywall-title" className="text-base font-semibold text-[#F5F2EB]">
-                    确认切换禅观付费状态
+                    确认切换宏观深度付费状态
                   </h3>
                   <p className="text-xs text-[#9D968A]">保存后将立即对线上全量客户端生效</p>
                 </div>
@@ -516,20 +516,20 @@ export function PaywallControlCard({
 
             <div className="mt-5 space-y-3 rounded-xl border border-white/8 bg-[#141416] p-4 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[#9A9387]">禅观付费门禁</span>
+                <span className="text-[#9A9387]">宏观深度付费门禁</span>
                 <span className="flex items-center gap-2 font-semibold">
                   <span className="text-[#B8B1A5]">
-                    {liveConfig.chanlun_requires_membership ? '收费中' : '免费开放'}
+                    {liveConfig.macro_requires_membership ? '收费中' : '免费开放'}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#F2C512]" />
                   <span
                     className={
-                      draftConfig.chanlun_requires_membership
+                      draftConfig.macro_requires_membership
                         ? 'text-[#FF7B7B]'
                         : 'text-[#3DD68C]'
                     }
                   >
-                    {draftConfig.chanlun_requires_membership
+                    {draftConfig.macro_requires_membership
                       ? '开启收费（需订阅解锁）'
                       : '免费开放（无需订阅直开）'}
                   </span>

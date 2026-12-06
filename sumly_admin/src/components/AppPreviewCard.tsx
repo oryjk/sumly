@@ -18,8 +18,8 @@ interface AppPreviewCardProps {
 }
 
 export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps) {
-  const requiresPaywall = config.chanlun_requires_membership;
-  const entryVisible = config.membership_entry_visible;
+  const requiresPaywall = config.macro_requires_membership;
+  const entryVisible = config.membership_entry_visible || config.macro_requires_membership;
   const notice = config.free_access_notice.trim();
 
   return (
@@ -49,11 +49,11 @@ export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps)
         </span>
       </div>
 
-      {/* Path 1: Non-subscribed user taps Chanlun */}
+      {/* Path 1: Non-subscribed user taps Macro Dashboard */}
       <div className="mt-5">
         <div className="mb-2.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-[#DFD8CB]">
-            路径 1 · 未订阅用户点击「禅观」
+            路径 1 · 未订阅用户点击「黄金温度 / 宏观与美债」
           </span>
           <span
             className={`text-[11px] font-medium ${
@@ -67,14 +67,14 @@ export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps)
         {/* Simulated Top Bar Pill */}
         <div className="rounded-xl border border-white/8 bg-[#141416] p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-[#7D776D]">首页顶部胶囊预览</span>
+            <span className="text-[11px] text-[#7D776D]">首页温度与宏观入口预览</span>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F2C512]/30 bg-[#211E17] px-3 py-1 text-xs font-medium text-[#F5F2EB]">
               {requiresPaywall ? (
                 <Crown className="h-3.5 w-3.5 text-[#F2C512]" />
               ) : (
                 <Sparkles className="h-3.5 w-3.5 text-[#3DD68C]" />
               )}
-              <span>禅观</span>
+              <span>宏观与美债</span>
               {!requiresPaywall && notice ? (
                 <span className="ml-0.5 max-w-[110px] truncate rounded-full bg-[#F2C512]/18 px-1.5 py-0.5 text-[10px] font-medium text-[#F2C512]">
                   {notice}
@@ -96,21 +96,21 @@ export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps)
             <div className="rounded-xl border border-[#FF5D5D]/30 bg-gradient-to-br from-[#2A1919] to-[#211A17] p-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#FF9B9B]">
                 <Lock className="h-4 w-4 text-[#FF5D5D]" />
-                弹出 ¥99/年 记金会员订阅页
+                弹出 ¥88/年 记金会员订阅页
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-[#C9B9B6]">
                 未订阅用户被拦截在 <code className="font-mono text-[#FFD58A]">MembershipPaywallSheet</code>，
-                展示年卡 ¥99 / 月卡 ¥39，完成订阅后自动打开禅观。
+                展示年卡 ¥88 / 月卡 ¥18，完成订阅后自动进入宏观深度看板。
               </p>
             </div>
           ) : (
             <div className="rounded-xl border border-[#3DD68C]/30 bg-gradient-to-br from-[#15281F] to-[#17211C] p-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#5AE2A0]">
                 <Unlock className="h-4 w-4 text-[#3DD68C]" />
-                直接打开禅观页面（免费直通）
+                直接打开宏观深度看板（免费直通）
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-[#B2D3C1]">
-                跳过付费墙直接放行，已登录用户直达禅观分析页面；首页皇冠锁标与「会员专属」徽标自动隐藏。
+                跳过付费墙直接放行，所有用户直达黄金温度历史、美国国债与 CFTC 持仓深度看板。
               </p>
               {notice ? (
                 <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-[#F2C512]/30 bg-[#F2C512]/12 px-2.5 py-1 text-[11px] text-[#FFE066]">
@@ -140,11 +140,11 @@ export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps)
         </div>
 
         <div className="space-y-2 rounded-xl border border-white/8 bg-[#141416] p-3.5">
-          {/* Chanlun row preview */}
+          {/* Macro row preview */}
           <div className="flex items-center justify-between rounded-lg border border-white/6 bg-[#1C1B19] px-3 py-2.5">
             <div className="flex items-center gap-2">
               <Sparkles className="h-3.5 w-3.5 text-[#F2C512]" />
-              <span className="text-xs font-medium text-[#EFECE4]">禅观</span>
+              <span className="text-xs font-medium text-[#EFECE4]">宏观深度看板</span>
             </div>
             <div className="flex items-center gap-1.5">
               {requiresPaywall ? (

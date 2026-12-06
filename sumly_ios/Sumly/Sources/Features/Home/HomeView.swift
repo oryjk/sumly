@@ -9,6 +9,9 @@ struct HomeView: View {
     private let macroService: any MacroServicing
     private let bottomTabBarInset: CGFloat?
     private let isActive: Bool
+    private let showsMacroMembershipLock: Bool
+    private let macroOpenToken: Int
+    private let onRequestOpenMacroDashboard: (() -> Void)?
     private let onOpenHoldings: (() -> Void)?
     private let onOpenCalculator: (() -> Void)?
     private let onOpenAddHolding: (() -> Void)?
@@ -41,6 +44,9 @@ struct HomeView: View {
         macroService: any MacroServicing = BackendMacroService(),
         bottomTabBarInset: CGFloat? = nil,
         isActive: Bool = true,
+        showsMacroMembershipLock: Bool = false,
+        macroOpenToken: Int = 0,
+        onRequestOpenMacroDashboard: (() -> Void)? = nil,
         onOpenHoldings: (() -> Void)? = nil,
         onOpenCalculator: (() -> Void)? = nil,
         onOpenAddHolding: (() -> Void)? = nil
@@ -51,6 +57,9 @@ struct HomeView: View {
         self.macroService = macroService
         self.bottomTabBarInset = bottomTabBarInset
         self.isActive = isActive
+        self.showsMacroMembershipLock = showsMacroMembershipLock
+        self.macroOpenToken = macroOpenToken
+        self.onRequestOpenMacroDashboard = onRequestOpenMacroDashboard
         self.onOpenHoldings = onOpenHoldings
         self.onOpenCalculator = onOpenCalculator
         self.onOpenAddHolding = onOpenAddHolding
@@ -72,6 +81,14 @@ struct HomeView: View {
 
     private var displayedBookName: String {
         currentBook == Self.defaultBookStorageName ? L10n.tr("默认账本") : currentBook
+    }
+
+    private func openMacroDashboard() {
+        if let onRequestOpenMacroDashboard {
+            onRequestOpenMacroDashboard()
+        } else {
+            showingMacroDashboard = true
+        }
     }
 
     private var activeBookRecords: [HoldingRecord] {
@@ -159,6 +176,11 @@ struct HomeView: View {
         .onChange(of: showingMacroDashboard) { _, isPresented in
             if !isPresented { ensureMacroSummaryLoaded() }
         }
+        .onChange(of: macroOpenToken) { _, token in
+            if token > 0 {
+                showingMacroDashboard = true
+            }
+        }
         .onChange(of: model.showsInitialLoading) { _, isLoading in
             if !isLoading { ensureMacroSummaryLoaded() }
         }
@@ -217,7 +239,7 @@ struct HomeView: View {
                     ZStack {
                         HStack {
                             Button {
-                                showingMacroDashboard = true
+                                openMacroDashboard()
                             } label: {
                                 let hasScore = macroModel.temperature?.hasAvailableData == true
                                 let pillTint = hasScore
@@ -229,12 +251,22 @@ struct HomeView: View {
                                     Text(hasScore ? String(format: "%.0f°", macroModel.temperature?.clampedScore ?? 0) : L10n.tr("温度"))
                                         .font(.caption.weight(.semibold))
                                         .monospacedDigit()
+                                    if showsMacroMembershipLock {
+                                        Image(systemName: "crown.fill")
+                                            .font(.system(size: 8.5, weight: .bold))
+                                            .foregroundStyle(GoldTheme.gold)
+                                    }
                                 }
                                 .foregroundStyle(pillTint)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, showsMacroMembershipLock ? 9 : 10)
                                 .frame(height: 34)
                                 .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+                                .overlay(
+                                    GoldTheme.capsuleShape.strokeBorder(
+                                        showsMacroMembershipLock ? GoldTheme.gold.opacity(0.32) : GoldTheme.cardStroke,
+                                        lineWidth: 1
+                                    )
+                                )
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(L10n.tr("查看黄金温度与美国国债"))
@@ -334,8 +366,9 @@ struct HomeView: View {
                         treasury: macroModel.treasury?.summary,
                         isLoading: macroModel.isSummaryLoading,
                         errorMessage: macroModel.temperatureError,
+                        showsMembershipLock: showsMacroMembershipLock,
                         onRetry: { Task { await macroModel.loadSummary(force: true) } },
-                        onOpenDashboard: { showingMacroDashboard = true }
+                        onOpenDashboard: openMacroDashboard
                     )
                     .padding(.top, activeBookRecords.isEmpty ? 0 : 14)
 

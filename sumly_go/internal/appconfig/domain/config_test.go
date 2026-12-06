@@ -11,6 +11,9 @@ import (
 
 func TestDefaultMembershipPaywallConfigIsFailClosed(t *testing.T) {
 	cfg := DefaultMembershipPaywallConfig()
+	if !cfg.MacroRequiresMembership {
+		t.Fatal("expected macro_requires_membership default to be true")
+	}
 	if !cfg.ChanlunRequiresMembership {
 		t.Fatal("expected chanlun_requires_membership default to be true")
 	}
@@ -50,16 +53,30 @@ func TestValidateKey(t *testing.T) {
 }
 
 func TestValidateMembershipPaywall(t *testing.T) {
-	t.Run("valid payload trims notice", func(t *testing.T) {
+	t.Run("valid payload trims notice and defaults macro flag", func(t *testing.T) {
 		raw := json.RawMessage(`{"chanlun_requires_membership": false, "membership_entry_visible": true, "free_access_notice": "  限时免费开放中  "}`)
 		cfg, normalized, err := ValidateMembershipPaywall(raw)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cfg.ChanlunRequiresMembership || !cfg.MembershipEntryVisible || cfg.FreeAccessNotice != "限时免费开放中" {
+		if !cfg.MacroRequiresMembership || cfg.ChanlunRequiresMembership || !cfg.MembershipEntryVisible || cfg.FreeAccessNotice != "限时免费开放中" {
 			t.Fatalf("unexpected cfg: %+v", cfg)
 		}
-		if !strings.Contains(string(normalized), `"free_access_notice":"限时免费开放中"`) {
+		if !strings.Contains(string(normalized), `"macro_requires_membership":true`) || !strings.Contains(string(normalized), `"free_access_notice":"限时免费开放中"`) {
+			t.Fatalf("unexpected normalized json: %s", string(normalized))
+		}
+	})
+
+	t.Run("explicit macro_requires_membership false preserved", func(t *testing.T) {
+		raw := json.RawMessage(`{"macro_requires_membership": false, "chanlun_requires_membership": false, "membership_entry_visible": false}`)
+		cfg, normalized, err := ValidateMembershipPaywall(raw)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.MacroRequiresMembership || cfg.ChanlunRequiresMembership || cfg.MembershipEntryVisible {
+			t.Fatalf("unexpected cfg: %+v", cfg)
+		}
+		if !strings.Contains(string(normalized), `"macro_requires_membership":false`) {
 			t.Fatalf("unexpected normalized json: %s", string(normalized))
 		}
 	})
@@ -139,7 +156,7 @@ func TestValidateConfigValueExtensionKeys(t *testing.T) {
 func TestDecodeMembershipPaywallOrDefault(t *testing.T) {
 	// Missing fields remain safe true
 	partial := DecodeMembershipPaywallOrDefault(json.RawMessage(`{"free_access_notice":"  hi  "}`))
-	if !partial.ChanlunRequiresMembership || !partial.MembershipEntryVisible || partial.FreeAccessNotice != "hi" {
+	if !partial.MacroRequiresMembership || !partial.ChanlunRequiresMembership || !partial.MembershipEntryVisible || partial.FreeAccessNotice != "hi" {
 		t.Fatalf("expected safe defaults for missing booleans, got %+v", partial)
 	}
 

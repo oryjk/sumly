@@ -60,27 +60,27 @@ enum MembershipPlan: String, CaseIterable, Identifiable, Codable, Sendable {
     /// App Store 价格尚未返回时的默认参考价（CNY）。
     var fallbackPrice: Decimal {
         switch self {
-        case .yearly: Decimal(99)
-        case .monthly: Decimal(39)
+        case .yearly: Decimal(88)
+        case .monthly: Decimal(18)
         }
     }
 
     var fallbackDisplayPrice: String {
         switch self {
-        case .yearly: "¥99"
-        case .monthly: "¥39"
+        case .yearly: "¥88"
+        case .monthly: "¥18"
         }
     }
 
     var fallbackMonthlyEquivalentText: String? {
         switch self {
-        case .yearly: L10n.fmt("折合 %@/月", "¥8.25")
+        case .yearly: L10n.fmt("折合 %@/月", "¥7.33")
         case .monthly: nil
         }
     }
 
-    /// 默认年卡相比 12 个月月卡的省钱百分比（(39 * 12 - 99) / (39 * 12) = 78.85% -> 79%）。
-    static let defaultYearlySavingsPercent = 79
+    /// 默认年卡相比 12 个月月卡的省钱百分比（(18 * 12 - 88) / (18 * 12) = 59.26% -> 59%）。
+    static let defaultYearlySavingsPercent = 59
 }
 
 // MARK: - 2. 价格与省钱比例纯逻辑
@@ -107,7 +107,7 @@ enum MembershipPricing {
     ) -> String {
         let yearlyDouble = NSDecimalNumber(decimal: yearlyPrice).doubleValue
         guard yearlyDouble.isFinite, yearlyDouble > 0 else {
-            return MembershipPlan.yearly.fallbackMonthlyEquivalentText ?? L10n.fmt("折合 %@/月", "¥8.25")
+            return MembershipPlan.yearly.fallbackMonthlyEquivalentText ?? L10n.fmt("折合 %@/月", "¥7.33")
         }
         let monthly = yearlyDouble / 12.0
         let formatter = NumberFormatter()
@@ -315,7 +315,12 @@ struct MembershipEntitlement: Equatable, Sendable {
     }
 }
 
-// MARK: - 5. 「禅观」权限门禁纯逻辑（遵循 Guideline 5.1.1(v)）
+// MARK: - 5. 宏观深度看板与会员入口权限门禁纯逻辑（遵循 Guideline 5.1.1(v)）
+
+enum MacroAccessDecision: Equatable, Sendable {
+    case openPaywall
+    case openDashboard
+}
 
 enum MembershipGateDecision: Equatable, Sendable {
     case unavailable
@@ -325,16 +330,33 @@ enum MembershipGateDecision: Equatable, Sendable {
 }
 
 enum MembershipGate {
-    /// 评估点击「禅观」时的下一步跳转：
-    /// 1. 禅观配置缺失 -> unavailable；
-    /// 2. 远程开关要求会员订阅且未开通会员 -> 直接弹出 Paywall（允许游客无需注册先完成 StoreKit 2 订阅或恢复，符合 5.1.1(v)）；
-    /// 3. 已放行（后台关闭付费门槛或已开通会员）但未登录 -> 按既有逻辑弹出登录页；
-    /// 4. 已放行且已登录 -> 直接打开禅观页面。
+    /// 评估点击「黄金温度与宏观深度看板」时的下一步跳转：
+    /// 1. 远程开关要求会员订阅且未开通会员 -> 直接弹出 Paywall（允许游客无需注册先完成 StoreKit 2 订阅或恢复，符合 5.1.1(v)）；
+    /// 2. 已开通会员或后台关闭付费门槛 -> 直接进入宏观深度看板。
+    static func evaluateMacroAccess(
+        isMemberActive: Bool,
+        requiresMembership: Bool = true
+    ) -> MacroAccessDecision {
+        if requiresMembership && !isMemberActive {
+            return .openPaywall
+        }
+        return .openDashboard
+    }
+
+    /// 首页温度胶囊与黄金温度计摘要卡上的会员皇冠标，仅在需要会员且当前未开通时显示。
+    static func shouldShowMacroLockBadge(
+        requiresMembership: Bool,
+        isMemberActive: Bool
+    ) -> Bool {
+        requiresMembership && !isMemberActive
+    }
+
+    /// 评估点击「禅观」时的下一步跳转（当前版本禅观不设会员门禁，保留参数以兼容单测与历史逻辑）。
     static func evaluateChanlunAccess(
         hasChanlunConfig: Bool,
         isMemberActive: Bool,
         isSignedIn: Bool,
-        requiresMembership: Bool = true
+        requiresMembership: Bool = false
     ) -> MembershipGateDecision {
         guard hasChanlunConfig else { return .unavailable }
         if requiresMembership && !isMemberActive {
@@ -343,7 +365,7 @@ enum MembershipGate {
         return isSignedIn ? .openChanlun : .openLogin
     }
 
-    /// 首页胶囊皇冠标与「我的」页「会员专属」徽标仅在需要会员且当前未开通时显示。
+    /// 兼容保留的锁标判断。
     static func shouldShowChanlunLockBadge(
         requiresMembership: Bool,
         isMemberActive: Bool
@@ -351,12 +373,13 @@ enum MembershipGate {
         requiresMembership && !isMemberActive
     }
 
-    /// 「我的」页「记金会员」入口：后台开启入口或用户已是有效会员时显示（确保老会员始终可查看有效期与管理订阅）。
+    /// 「我的」页「记金会员」入口：开启宏观会员门禁、后台开启入口或用户已是有效会员时显示（确保老会员始终可查看有效期与管理订阅）。
     static func shouldShowMembershipEntry(
         entryVisible: Bool,
+        macroRequiresMembership: Bool = false,
         isMemberActive: Bool
     ) -> Bool {
-        entryVisible || isMemberActive
+        entryVisible || macroRequiresMembership || isMemberActive
     }
 }
 
@@ -371,31 +394,31 @@ struct MembershipBenefit: Identifiable, Equatable, Sendable {
 
 enum MembershipCopy {
     static var title: String { L10n.tr("记金会员") }
-    static var subtitle: String { L10n.tr("解锁高阶多周期走势与复盘工具") }
-    static var activeMemberSubtitle: String { L10n.tr("您的会员权益已生效，可随时打开高阶多周期走势与复盘视图") }
+    static var subtitle: String { L10n.tr("解锁黄金温度历史、美债与 CFTC 宏观深度看板") }
+    static var activeMemberSubtitle: String { L10n.tr("您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板") }
     static var activeBadgeTitle: String { L10n.tr("已开通") }
     static var chanlunMemberBadge: String { L10n.tr("会员专属") }
-    static var accountInactiveSubtitle: String { L10n.tr("解锁高阶多周期走势与复盘工具") }
+    static var accountInactiveSubtitle: String { L10n.tr("解锁黄金温度历史、美债与 CFTC 宏观深度看板") }
 
     static var benefits: [MembershipBenefit] {
         [
             MembershipBenefit(
-                id: "advanced-chart-access",
-                iconSystemName: "chart.line.uptrend.xyaxis",
-                title: L10n.tr("解锁高阶多周期走势与复盘视图"),
-                detail: L10n.tr("完整使用高阶走势页面查看行情结构与历史复盘记录")
+                id: "macro-temperature-history",
+                iconSystemName: "thermometer.medium",
+                title: L10n.tr("黄金温度历史与多因子拆解"),
+                detail: L10n.tr("查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解")
             ),
             MembershipBenefit(
-                id: "multi-timeframe",
-                iconSystemName: "clock.arrow.circlepath",
-                title: L10n.tr("支持多周期图表查看"),
-                detail: L10n.tr("自由切换不同时间周期图表，便于日常记录与历史对照")
+                id: "macro-treasury-rates",
+                iconSystemName: "building.columns",
+                title: L10n.tr("美国国债与利率深度面板"),
+                detail: L10n.tr("追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势")
             ),
             MembershipBenefit(
-                id: "future-upgrades",
-                iconSystemName: "sparkles",
-                title: L10n.tr("持续获享后续会员专属工具升级"),
-                detail: L10n.tr("后续新增的高阶行情与个人数据整理工具将持续纳入会员权益")
+                id: "macro-cftc-panorama",
+                iconSystemName: "chart.bar.doc.horizontal",
+                title: L10n.tr("CFTC 黄金期货持仓与全景雷达"),
+                detail: L10n.tr("每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照")
             )
         ]
     }
@@ -405,14 +428,15 @@ enum MembershipCopy {
     }
 
     static var complianceDisclaimer: String {
-        L10n.tr("会员工具仅提供行情数据查看与个人复盘记录，不构成任何交易或投资建议。")
+        L10n.tr("会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。")
     }
 
     static var restoreButtonTitle: String { L10n.tr("恢复购买") }
     static var privacyPolicyTitle: String { L10n.tr("隐私政策") }
     static var termsOfUseTitle: String { L10n.tr("使用条款") }
     static var manageSubscriptionsTitle: String { L10n.tr("管理订阅") }
-    static var openChanlunTitle: String { L10n.tr("打开高阶走势视图") }
+    static var openMacroDashboardTitle: String { L10n.tr("打开宏观深度看板") }
+    static var openChanlunTitle: String { openMacroDashboardTitle }
     static var retryLoadProductsTitle: String { L10n.tr("当前显示参考价 · 点击重新拉取 App Store 价格") }
     static var purchasingStatusTitle: String { L10n.tr("正在连接 App Store…") }
     static var restoringStatusTitle: String { L10n.tr("正在恢复购买…") }

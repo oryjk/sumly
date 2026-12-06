@@ -82,13 +82,7 @@ struct AccountView: View {
         .sheet(isPresented: $showLocalPaywall) {
             if let membership {
                 MembershipPaywallSheet(
-                    membership: membership,
-                    onOpenChanlun: onOpenChanlun.map { action in
-                        {
-                            showLocalPaywall = false
-                            action()
-                        }
-                    }
+                    membership: membership
                 )
             }
         }
@@ -273,9 +267,11 @@ struct AccountView: View {
     private func preferencesGroup(badge: AccountCloudStatusBadge) -> some View {
         let isMemberActive = membership?.isActive ?? false
         let membershipEntryVisible = remoteConfig?.membershipEntryVisible ?? true
+        let macroRequiresMembership = remoteConfig?.macroRequiresMembership ?? true
         let hasMembershipFeature = membership != nil || onOpenMembership != nil
         let showMembership = hasMembershipFeature && MembershipGate.shouldShowMembershipEntry(
             entryVisible: membershipEntryVisible,
+            macroRequiresMembership: macroRequiresMembership,
             isMemberActive: isMemberActive
         )
         let showOnboarding = onOpenOnboarding != nil

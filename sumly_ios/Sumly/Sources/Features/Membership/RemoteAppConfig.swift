@@ -6,28 +6,33 @@ private let remoteConfigLogger = Logger(subsystem: "com.oryjk.sumly", category: 
 // MARK: - 1. 远程应用配置纯模型（Sendable）
 
 struct MembershipPaywallConfig: Codable, Equatable, Sendable {
+    var macroRequiresMembership: Bool
     var chanlunRequiresMembership: Bool
     var membershipEntryVisible: Bool
     var freeAccessNotice: String
 
-    /// 安全默认配置：默认收费、展示会员入口、无免费公告。
+    /// 安全默认配置：默认开启宏观深度会员门禁、展示会员入口、无免费公告。
     static let `default` = MembershipPaywallConfig(
-        chanlunRequiresMembership: true,
+        macroRequiresMembership: true,
+        chanlunRequiresMembership: false,
         membershipEntryVisible: true,
         freeAccessNotice: ""
     )
 
     init(
-        chanlunRequiresMembership: Bool = true,
+        macroRequiresMembership: Bool = true,
+        chanlunRequiresMembership: Bool = false,
         membershipEntryVisible: Bool = true,
         freeAccessNotice: String = ""
     ) {
+        self.macroRequiresMembership = macroRequiresMembership
         self.chanlunRequiresMembership = chanlunRequiresMembership
         self.membershipEntryVisible = membershipEntryVisible
         self.freeAccessNotice = freeAccessNotice.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     enum CodingKeys: String, CodingKey {
+        case macroRequiresMembership = "macro_requires_membership"
         case chanlunRequiresMembership = "chanlun_requires_membership"
         case membershipEntryVisible = "membership_entry_visible"
         case freeAccessNotice = "free_access_notice"
@@ -35,7 +40,8 @@ struct MembershipPaywallConfig: Codable, Equatable, Sendable {
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.chanlunRequiresMembership = try container.decodeIfPresent(Bool.self, forKey: .chanlunRequiresMembership) ?? true
+        self.macroRequiresMembership = try container.decodeIfPresent(Bool.self, forKey: .macroRequiresMembership) ?? true
+        self.chanlunRequiresMembership = try container.decodeIfPresent(Bool.self, forKey: .chanlunRequiresMembership) ?? false
         self.membershipEntryVisible = try container.decodeIfPresent(Bool.self, forKey: .membershipEntryVisible) ?? true
         let rawNotice = try container.decodeIfPresent(String.self, forKey: .freeAccessNotice) ?? ""
         self.freeAccessNotice = rawNotice.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -169,6 +175,10 @@ final class RemoteAppConfigStore {
         config.membershipPaywall
     }
 
+    var macroRequiresMembership: Bool {
+        config.membershipPaywall.macroRequiresMembership
+    }
+
     var chanlunRequiresMembership: Bool {
         config.membershipPaywall.chanlunRequiresMembership
     }
@@ -194,12 +204,12 @@ final class RemoteAppConfigStore {
             lastSyncedAt = .now
             Self.saveSnapshot(latest, to: userDefaults, key: storageKey)
             remoteConfigLogger.info(
-                "RemoteAppConfig refreshed: chanlunRequiresMembership=\(latest.membershipPaywall.chanlunRequiresMembership, privacy: .public), membershipEntryVisible=\(latest.membershipPaywall.membershipEntryVisible, privacy: .public)"
+                "RemoteAppConfig refreshed: macroRequiresMembership=\(latest.membershipPaywall.macroRequiresMembership, privacy: .public), chanlunRequiresMembership=\(latest.membershipPaywall.chanlunRequiresMembership, privacy: .public), membershipEntryVisible=\(latest.membershipPaywall.membershipEntryVisible, privacy: .public)"
             )
             return true
         } catch {
             remoteConfigLogger.warning(
-                "RemoteAppConfig refresh failed; keeping cached snapshot (chanlunRequiresMembership=\(self.config.membershipPaywall.chanlunRequiresMembership, privacy: .public)): \(error.localizedDescription, privacy: .public)"
+                "RemoteAppConfig refresh failed; keeping cached snapshot (macroRequiresMembership=\(self.config.membershipPaywall.macroRequiresMembership, privacy: .public)): \(error.localizedDescription, privacy: .public)"
             )
             return false
         }

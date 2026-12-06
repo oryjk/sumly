@@ -177,6 +177,7 @@ struct GoldTemperatureCard: View {
     let treasury: MacroTreasurySummary?
     let isLoading: Bool
     let errorMessage: String?
+    var showsMembershipLock: Bool = false
     let onRetry: () -> Void
     let onOpenDashboard: () -> Void
 
@@ -243,13 +244,18 @@ struct GoldTemperatureCard: View {
             Spacer(minLength: 4)
 
             Button(action: onOpenDashboard) {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
+                    if showsMembershipLock {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(GoldTheme.gold)
+                    }
                     Text(L10n.tr("宏观与美债"))
                         .font(.caption.weight(.medium))
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.bold))
                 }
-                .foregroundStyle(GoldTheme.textSecondary)
+                .foregroundStyle(showsMembershipLock ? GoldTheme.goldSoft : GoldTheme.textSecondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.tr("进入黄金温度与美国国债专题页"))
