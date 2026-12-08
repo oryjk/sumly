@@ -58,14 +58,36 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     }
     """
     let decoded = try BackendRemoteAppConfigService.decodeEnvelope(Data(payloadJSON.utf8))
-    // 旧版后端 JSON 未返回 macro_requires_membership 时安全默认 true，不影响旧版本同时开启新版宏观门禁
+    // 旧版后端 JSON 未返回 macro_requires_membership / pro_features_gate_enabled / onboarding_paywall_enabled 时安全默认 true
     #expect(decoded.membershipPaywall.macroRequiresMembership == true)
     #expect(decoded.membershipPaywall.chanlunRequiresMembership == false)
+    #expect(decoded.membershipPaywall.proFeaturesGateEnabled == true)
+    #expect(decoded.membershipPaywall.onboardingPaywallEnabled == true)
     #expect(decoded.membershipPaywall.membershipEntryVisible == false)
     #expect(decoded.membershipPaywall.freeAccessNotice == "限时免费")
     #expect(decoded.updatedAt == "2026-11-22T10:35:00Z")
 
-    // 字段缺失时安全默认值兜底（macro_requires_membership 必须默认 true）
+    // 新版后端显式返回 pro_features_gate_enabled=false 与 onboarding_paywall_enabled=false
+    let v109JSON = """
+    {
+      "code": 0,
+      "data": {
+        "membership_paywall": {
+          "macro_requires_membership": true,
+          "chanlun_requires_membership": false,
+          "pro_features_gate_enabled": false,
+          "onboarding_paywall_enabled": false,
+          "membership_entry_visible": true,
+          "free_access_notice": ""
+        }
+      }
+    }
+    """
+    let v109Decoded = try BackendRemoteAppConfigService.decodeEnvelope(Data(v109JSON.utf8))
+    #expect(v109Decoded.membershipPaywall.proFeaturesGateEnabled == false)
+    #expect(v109Decoded.membershipPaywall.onboardingPaywallEnabled == false)
+
+    // 字段缺失时安全默认值兜底（macro/pro/onboarding 必须默认 true）
     let partialJSON = """
     {
       "code": 0,
@@ -78,6 +100,8 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     let partialDecoded = try BackendRemoteAppConfigService.decodeEnvelope(Data(partialJSON.utf8))
     #expect(partialDecoded.membershipPaywall.macroRequiresMembership == true)
     #expect(partialDecoded.membershipPaywall.chanlunRequiresMembership == false)
+    #expect(partialDecoded.membershipPaywall.proFeaturesGateEnabled == true)
+    #expect(partialDecoded.membershipPaywall.onboardingPaywallEnabled == true)
     #expect(partialDecoded.membershipPaywall.membershipEntryVisible == true)
     #expect(partialDecoded.membershipPaywall.freeAccessNotice == "")
 
@@ -106,9 +130,11 @@ private func makeIsolatedDefaults() -> (UserDefaults, String) {
     )
     let store = RemoteAppConfigStore(service: service, userDefaults: defaults)
 
-    // 从未拉取过：安全默认开启宏观会员门禁，入口显示，无免费公告
+    // 从未拉取过：安全默认开启宏观与 Pro 会员门禁、新用户引导 Paywall，入口显示，无免费公告
     #expect(store.macroRequiresMembership == true)
     #expect(store.chanlunRequiresMembership == false)
+    #expect(store.proFeaturesGateEnabled == true)
+    #expect(store.onboardingPaywallEnabled == true)
     #expect(store.membershipEntryVisible == true)
     #expect(store.freeAccessNotice == "")
     #expect(store.lastSyncedAt == nil)

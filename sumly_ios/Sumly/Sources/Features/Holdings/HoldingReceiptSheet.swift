@@ -77,12 +77,14 @@ enum HoldingReceiptRenderer {
     static func renderImage(
         snapshot: HoldingReceiptSnapshot,
         maskSensitiveAmounts: Bool = false,
+        showWatermark: Bool = true,
         width: CGFloat = 340,
         scale: CGFloat = 3.0
     ) -> UIImage? {
         let card = HoldingReceiptCardView(
             snapshot: snapshot,
-            maskSensitiveAmounts: maskSensitiveAmounts
+            maskSensitiveAmounts: maskSensitiveAmounts,
+            showWatermark: showWatermark
         )
             .frame(width: width)
             .padding(18)
@@ -99,12 +101,14 @@ enum HoldingReceiptRenderer {
     static func renderShareImage(
         snapshot: HoldingReceiptSnapshot,
         maskSensitiveAmounts: Bool = false,
+        showWatermark: Bool = true,
         width: CGFloat = 340,
         scale: CGFloat = 3.0
     ) -> GoldReceiptShareImage? {
         guard let image = renderImage(
             snapshot: snapshot,
             maskSensitiveAmounts: maskSensitiveAmounts,
+            showWatermark: showWatermark,
             width: width,
             scale: scale
         ),
@@ -118,6 +122,7 @@ enum HoldingReceiptRenderer {
 struct HoldingReceiptCardView: View {
     let snapshot: HoldingReceiptSnapshot
     var maskSensitiveAmounts: Bool = false
+    var showWatermark: Bool = true
 
     var body: some View {
         VStack(spacing: 18) {
@@ -270,15 +275,28 @@ struct HoldingReceiptCardView: View {
             .background(GoldTheme.background.opacity(0.85), in: GoldTheme.subCardShape)
             .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
-            // 底部纪念铭文
+            // 底部纪念铭文与品牌角标水印
             HStack {
                 Text(L10n.tr("慢慢攒金，稳稳发光"))
                     .font(.caption2)
                     .foregroundStyle(GoldTheme.textFaint)
                 Spacer()
-                Text(L10n.tr("记金 · Sumly"))
-                    .font(.system(.caption2, design: .rounded).weight(.bold))
-                    .foregroundStyle(GoldTheme.gold.opacity(0.75))
+                if showWatermark {
+                    HStack(spacing: 3) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(GoldTheme.gold.opacity(0.85))
+                        Text(L10n.tr("记金 App"))
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(GoldTheme.goldSoft.opacity(0.88))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(GoldTheme.gold.opacity(0.10), in: GoldTheme.capsuleShape)
+                    .overlay(
+                        GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.28), lineWidth: 0.7)
+                    )
+                }
             }
         }
         .padding(20)
@@ -325,14 +343,39 @@ struct HoldingReceiptCardView: View {
 
 struct HoldingReceiptSheet: View {
     let snapshot: HoldingReceiptSnapshot
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
     let onDone: () -> Void
 
     @AppStorage("holdings.hideAmounts") private var globalHideAmounts = false
     @State private var maskSensitiveAmounts = false
+    @State private var removeWatermark = false
     @State private var didInitPrivacy = false
+    @State private var showingWatermarkPaywall = false
     @State private var shareItem: GoldReceiptShareImage?
     @State private var previewUIImage: UIImage?
     @State private var shareTapCount = 0
+
+    private var watermarkAccessDecision: ProFeatureAccessDecision {
+        guard let membership else { return .allow }
+        return MembershipGate.evaluateRemovePosterWatermark(
+            isMemberActive: membership.isActive,
+            proFeaturesGateEnabled: remoteConfig?.proFeaturesGateEnabled ?? true
+        )
+    }
+
+    private var removeWatermarkBinding: Binding<Bool> {
+        Binding(
+            get: { removeWatermark },
+            set: { nextValue in
+                if nextValue, case .openPaywall = watermarkAccessDecision {
+                    showingWatermarkPaywall = true
+                    return
+                }
+                removeWatermark = nextValue
+            }
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -350,7 +393,8 @@ struct HoldingReceiptSheet: View {
 
                     HoldingReceiptCardView(
                         snapshot: snapshot,
-                        maskSensitiveAmounts: maskSensitiveAmounts
+                        maskSensitiveAmounts: maskSensitiveAmounts,
+                        showWatermark: !removeWatermark
                     )
                         .shadow(color: GoldTheme.tabBarShadow, radius: 18, y: 10)
                 }
@@ -360,23 +404,45 @@ struct HoldingReceiptSheet: View {
             .background(GoldTheme.background)
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: maskSensitiveAmounts ? "eye.slash.fill" : "eye.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(GoldTheme.goldSoft)
-                        Text(L10n.tr("分享时隐藏投入金额"))
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(GoldTheme.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Spacer(minLength: 8)
-                        Toggle("", isOn: $maskSensitiveAmounts)
-                            .labelsHidden()
-                            .tint(GoldTheme.gold)
-                            .accessibilityLabel(L10n.tr("分享时隐藏投入金额"))
+                    VStack(spacing: 0) {
+                        HStack(spacing: 8) {
+                            Image(systemName: maskSensitiveAmounts ? "eye.slash.fill" : "eye.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(GoldTheme.goldSoft)
+                            Text(L10n.tr("分享时隐藏投入金额"))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(GoldTheme.text)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Spacer(minLength: 8)
+                            Toggle("", isOn: $maskSensitiveAmounts)
+                                .labelsHidden()
+                                .tint(GoldTheme.gold)
+                                .accessibilityLabel(L10n.tr("分享时隐藏投入金额"))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+
+                        GoldTheme.cardStroke.frame(height: 1).padding(.horizontal, 14)
+
+                        HStack(spacing: 8) {
+                            Image(systemName: "crown.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(GoldTheme.gold)
+                            Text(L10n.tr("去水印（会员）"))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(GoldTheme.text)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Spacer(minLength: 8)
+                            Toggle("", isOn: removeWatermarkBinding)
+                                .labelsHidden()
+                                .tint(GoldTheme.gold)
+                                .accessibilityLabel(L10n.tr("去水印（会员）"))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
                     .background(GoldTheme.card, in: GoldTheme.subCardShape)
                     .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
@@ -437,12 +503,28 @@ struct HoldingReceiptSheet: View {
             if !didInitPrivacy {
                 didInitPrivacy = true
                 maskSensitiveAmounts = globalHideAmounts
+                if case .allow = watermarkAccessDecision, membership != nil {
+                    removeWatermark = true
+                }
             }
         }
-        .task(id: "\(snapshot.id)-\(maskSensitiveAmounts)-\(AppLanguage.resolvedLanguageCode)") {
+        .sheet(isPresented: $showingWatermarkPaywall) {
+            if let membership {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: .posterWatermark,
+                    autoDismissOnUnlock: true,
+                    onUnlocked: {
+                        removeWatermark = true
+                    }
+                )
+            }
+        }
+        .task(id: "\(snapshot.id)-\(maskSensitiveAmounts)-\(removeWatermark)-\(AppLanguage.resolvedLanguageCode)") {
             let rendered = HoldingReceiptRenderer.renderImage(
                 snapshot: snapshot,
-                maskSensitiveAmounts: maskSensitiveAmounts
+                maskSensitiveAmounts: maskSensitiveAmounts,
+                showWatermark: !removeWatermark
             )
             previewUIImage = rendered
             if let data = rendered?.pngData() {

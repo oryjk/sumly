@@ -37,6 +37,58 @@ import UIKit
     #expect(OnboardingGate.evaluateLaunch(completedVersion: 0, existingHoldingCount: -3) == .present)
 }
 
+@Test func onboardingPaywallGateOnlyTriggersOnceForNewNonMemberWhenEnabled() {
+    // 全新非会员 + 远程开启 + 尚未弹出过 -> 触发
+    #expect(
+        OnboardingPaywallGate.shouldPresentAfterOnboarding(
+            onboardingPaywallEnabled: true,
+            isMemberActive: false,
+            paywallShownVersion: 0,
+            hadExistingHoldingsBeforeOnboarding: false
+        )
+    )
+
+    // 已有持仓老用户 -> 绝不打扰
+    #expect(
+        !OnboardingPaywallGate.shouldPresentAfterOnboarding(
+            onboardingPaywallEnabled: true,
+            isMemberActive: false,
+            paywallShownVersion: 0,
+            hadExistingHoldingsBeforeOnboarding: true
+        )
+    )
+
+    // 远程关闭 -> 不触发
+    #expect(
+        !OnboardingPaywallGate.shouldPresentAfterOnboarding(
+            onboardingPaywallEnabled: false,
+            isMemberActive: false,
+            paywallShownVersion: 0,
+            hadExistingHoldingsBeforeOnboarding: false
+        )
+    )
+
+    // 已是会员 -> 不触发
+    #expect(
+        !OnboardingPaywallGate.shouldPresentAfterOnboarding(
+            onboardingPaywallEnabled: true,
+            isMemberActive: true,
+            paywallShownVersion: 0,
+            hadExistingHoldingsBeforeOnboarding: false
+        )
+    )
+
+    // 本机已展示过当前版本 -> 不重复触发
+    #expect(
+        !OnboardingPaywallGate.shouldPresentAfterOnboarding(
+            onboardingPaywallEnabled: true,
+            isMemberActive: false,
+            paywallShownVersion: OnboardingPaywallGate.currentVersion,
+            hadExistingHoldingsBeforeOnboarding: false
+        )
+    )
+}
+
 // MARK: - QuickStartChecklistState 进度与显隐
 
 @Test func quickStartChecklistCalculatesProgressAndCompletionAccurately() {

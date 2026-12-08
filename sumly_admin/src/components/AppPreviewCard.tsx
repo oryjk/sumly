@@ -4,11 +4,13 @@ import {
   Crown,
   Eye,
   EyeOff,
+  Layers,
   Lock,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Unlock,
+  UserPlus,
 } from 'lucide-react';
 import type { MembershipPaywallConfig } from '../types/config';
 
@@ -19,7 +21,10 @@ interface AppPreviewCardProps {
 
 export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps) {
   const requiresPaywall = config.macro_requires_membership;
-  const entryVisible = config.membership_entry_visible || config.macro_requires_membership;
+  const proGateEnabled = config.pro_features_gate_enabled;
+  const onboardingPaywallEnabled = config.onboarding_paywall_enabled;
+  const entryVisible =
+    config.membership_entry_visible || config.macro_requires_membership || config.pro_features_gate_enabled;
   const notice = config.free_access_notice.trim();
 
   return (
@@ -96,11 +101,11 @@ export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps)
             <div className="rounded-xl border border-[#FF5D5D]/30 bg-gradient-to-br from-[#2A1919] to-[#211A17] p-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#FF9B9B]">
                 <Lock className="h-4 w-4 text-[#FF5D5D]" />
-                弹出 ¥88/年 记金会员订阅页
+                弹出记金会员订阅页（¥88/年 含3天试用）
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-[#C9B9B6]">
                 未订阅用户被拦截在 <code className="font-mono text-[#FFD58A]">MembershipPaywallSheet</code>，
-                展示年卡 ¥88 / 月卡 ¥18，完成订阅后自动进入宏观深度看板。
+                展示年卡 ¥88（含3天免费试用）/ 终身 ¥128 / 月卡 ¥18，完成订阅后自动进入宏观深度看板。
               </p>
             </div>
           ) : (
@@ -123,11 +128,88 @@ export function AppPreviewCard({ config, isDraftModified }: AppPreviewCardProps)
         </div>
       </div>
 
-      {/* Path 2: Account Page Membership Entry */}
+      {/* Path 2: Pro Features Gate */}
       <div className="mt-5">
         <div className="mb-2.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-[#DFD8CB]">
-            路径 2 · 「我的」页会员入口
+            路径 2 · Pro 进阶权益触发
+          </span>
+          <span
+            className={`text-[11px] font-medium ${
+              proGateEnabled ? 'text-[#FF8C8C]' : 'text-[#3DD68C]'
+            }`}
+          >
+            {proGateEnabled ? '门禁生效' : '全量免费'}
+          </span>
+        </div>
+
+        <div className="rounded-xl border border-white/8 bg-[#141416] p-3.5">
+          <div className="flex flex-wrap gap-1.5 text-[10px]">
+            {['多账本', '超 5 笔持仓', 'CSV 导出', '战报去水印', '多条目标提醒'].map((item) => (
+              <span
+                key={item}
+                className="inline-flex items-center gap-1 rounded-md border border-white/8 bg-[#1C1B19] px-2 py-0.5 text-[#D8D1C4]"
+              >
+                <Layers className="h-2.5 w-2.5 text-[#F2C512]/80" />
+                {item}
+              </span>
+            ))}
+          </div>
+
+          {proGateEnabled ? (
+            <div className="mt-2.5 rounded-lg border border-[#FF5D5D]/25 bg-[#2A1919]/75 px-3 py-2 text-[11px] leading-relaxed text-[#D8C5C2]">
+              未订阅用户触发上述进阶操作时弹出会员页（¥88/年 含3天试用 · ¥128 终身 · ¥18/月）；老用户历史持仓与账本永不锁死。
+            </div>
+          ) : (
+            <div className="mt-2.5 rounded-lg border border-[#3DD68C]/25 bg-[#15281F]/80 px-3 py-2 text-[11px] leading-relaxed text-[#B2D3C1]">
+              所有 Pro 进阶能力向全量用户免费放行，不触发会员订阅拦截。
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Path 3: Onboarding Paywall */}
+      <div className="mt-5">
+        <div className="mb-2.5 flex items-center justify-between">
+          <span className="text-xs font-semibold text-[#DFD8CB]">
+            路径 3 · 新用户首次引导结束
+          </span>
+          <span
+            className={`text-[11px] font-medium ${
+              onboardingPaywallEnabled ? 'text-[#F2C512]' : 'text-[#9B9488]'
+            }`}
+          >
+            {onboardingPaywallEnabled ? '展示首次 Paywall' : '直接进首页'}
+          </span>
+        </div>
+
+        <div className="rounded-xl border border-white/8 bg-[#141416] p-3.5">
+          <div className="flex items-start gap-2.5">
+            <UserPlus
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                onboardingPaywallEnabled ? 'text-[#F2C512]' : 'text-[#7C756A]'
+              }`}
+            />
+            <p className="text-[11px] leading-relaxed text-[#C2BBB0]">
+              {onboardingPaywallEnabled ? (
+                <>
+                  零持仓新用户完成首次引导后自动展示一次会员页（
+                  <span className="text-[#FFE066]">¥88/年 含3天试用 · ¥128 终身 · ¥18/月</span>
+                  ），关闭后进入首页，不重复打扰。
+                </>
+              ) : (
+                <>新用户完成首次引导后跳过会员页，直接进入首页开始记金。</>
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Path 4: Account Page Membership Entry */}
+      <div className="mt-5">
+        <div className="mb-2.5 flex items-center justify-between">
+          <span className="text-xs font-semibold text-[#DFD8CB]">
+            路径 4 · 「我的」页会员入口
           </span>
           <span
             className={`inline-flex items-center gap-1 text-[11px] font-medium ${

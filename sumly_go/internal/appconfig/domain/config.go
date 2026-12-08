@@ -23,10 +23,12 @@ const (
 	MaxNoteRunes             = 256
 )
 
-// MembershipPaywallConfig 控制宏观深度看板与禅观会员门禁、会员入口显隐与限时免费公告。
+// MembershipPaywallConfig 控制宏观深度看板、Pro 进阶权益门禁、新用户引导 Paywall、会员入口显隐与限时免费公告。
 type MembershipPaywallConfig struct {
 	MacroRequiresMembership   bool   `json:"macro_requires_membership"`
 	ChanlunRequiresMembership bool   `json:"chanlun_requires_membership"`
+	ProFeaturesGateEnabled    bool   `json:"pro_features_gate_enabled"`
+	OnboardingPaywallEnabled  bool   `json:"onboarding_paywall_enabled"`
 	MembershipEntryVisible    bool   `json:"membership_entry_visible"`
 	FreeAccessNotice          string `json:"free_access_notice"`
 }
@@ -36,6 +38,8 @@ func DefaultMembershipPaywallConfig() MembershipPaywallConfig {
 	return MembershipPaywallConfig{
 		MacroRequiresMembership:   true,
 		ChanlunRequiresMembership: true,
+		ProFeaturesGateEnabled:    true,
+		OnboardingPaywallEnabled:  true,
 		MembershipEntryVisible:    true,
 		FreeAccessNotice:          "",
 	}
@@ -99,6 +103,8 @@ func ValidateKey(raw string) (string, error) {
 type rawMembershipPaywallPayload struct {
 	MacroRequiresMembership   *bool   `json:"macro_requires_membership"`
 	ChanlunRequiresMembership *bool   `json:"chanlun_requires_membership"`
+	ProFeaturesGateEnabled    *bool   `json:"pro_features_gate_enabled"`
+	OnboardingPaywallEnabled  *bool   `json:"onboarding_paywall_enabled"`
 	MembershipEntryVisible    *bool   `json:"membership_entry_visible"`
 	FreeAccessNotice          *string `json:"free_access_notice"`
 }
@@ -145,10 +151,20 @@ func ValidateMembershipPaywall(raw json.RawMessage) (MembershipPaywallConfig, js
 	if payload.MacroRequiresMembership != nil {
 		macroRequiresMembership = *payload.MacroRequiresMembership
 	}
+	proFeaturesGateEnabled := true
+	if payload.ProFeaturesGateEnabled != nil {
+		proFeaturesGateEnabled = *payload.ProFeaturesGateEnabled
+	}
+	onboardingPaywallEnabled := true
+	if payload.OnboardingPaywallEnabled != nil {
+		onboardingPaywallEnabled = *payload.OnboardingPaywallEnabled
+	}
 
 	cfg := MembershipPaywallConfig{
 		MacroRequiresMembership:   macroRequiresMembership,
 		ChanlunRequiresMembership: *payload.ChanlunRequiresMembership,
+		ProFeaturesGateEnabled:    proFeaturesGateEnabled,
+		OnboardingPaywallEnabled:  onboardingPaywallEnabled,
 		MembershipEntryVisible:    *payload.MembershipEntryVisible,
 		FreeAccessNotice:          notice,
 	}

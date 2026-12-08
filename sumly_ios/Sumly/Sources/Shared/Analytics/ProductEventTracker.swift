@@ -8,6 +8,11 @@ enum ProductEventName: String, CaseIterable, Codable, Sendable {
     case calculatorSavedToHolding = "calculator_saved_to_holding"
     case alertEnabled = "alert_enabled"
     case shareCardTapped = "share_card_tapped"
+    case paywallImpression = "paywall_impression"
+    case paywallPlanSelect = "paywall_plan_select"
+    case paywallPurchaseStart = "paywall_purchase_start"
+    case paywallPurchaseSuccess = "paywall_purchase_success"
+    case paywallDismiss = "paywall_dismiss"
 }
 
 /// 上报至 `POST /api/v1/app/events` 的严格 JSON 载荷。

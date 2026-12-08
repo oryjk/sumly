@@ -92,7 +92,7 @@ export function AuditLogPanel({
               {(
                 [
                   { key: 'all', label: '全部' },
-                  { key: 'paywall', label: '禅观门禁' },
+                  { key: 'paywall', label: '付费门禁' },
                   { key: 'other', label: '扩展配置' },
                 ] as const
               ).map((tab) => (

@@ -4,6 +4,8 @@ struct GoldCalculatorSheet: View {
     let quote: GoldQuote?
     let quoteFailed: Bool
     let marketBasis: GoldMarketBasis
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HoldingDraft
     @State private var rules = false
@@ -12,17 +14,36 @@ struct GoldCalculatorSheet: View {
     @State private var didTrackOpen = false
     @AppStorage("holdings.hideAmounts") private var hidden = false
 
-    init(quote: GoldQuote?, quoteFailed: Bool = false, marketBasis: GoldMarketBasis) {
+    init(
+        quote: GoldQuote?,
+        quoteFailed: Bool = false,
+        marketBasis: GoldMarketBasis,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil
+    ) {
         self.quote = quote
         self.quoteFailed = quoteFailed
         self.marketBasis = marketBasis
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         var draft = HoldingDraft()
         draft.priceText = quote.map { String($0.cnyPerGram) } ?? ""
         _draft = State(initialValue: draft)
     }
 
-    init(model: HoldingsViewModel, marketBasis: GoldMarketBasis) {
-        self.init(quote: model.quote, quoteFailed: model.quoteFailed, marketBasis: marketBasis)
+    init(
+        model: HoldingsViewModel,
+        marketBasis: GoldMarketBasis,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil
+    ) {
+        self.init(
+            quote: model.quote,
+            quoteFailed: model.quoteFailed,
+            marketBasis: marketBasis,
+            membership: membership,
+            remoteConfig: remoteConfig
+        )
     }
 
     private var result: GoldReturnResult? { draft.input.flatMap { GoldReturnCalculator.calculate($0, referencePrice: quote?.cnyPerGram) } }
@@ -81,12 +102,19 @@ struct GoldCalculatorSheet: View {
                 }
             }
             .sheet(isPresented: $saving, onDismiss: { if saved { dismiss() } }) {
-                AddHoldingSheet(defaultUnitPrice: quote?.cnyPerGram, marketBasis: marketBasis, seed: draft, onSaved: {
-                    if !saved {
-                        saved = true
-                        ProductEventTracker.track(.calculatorSavedToHolding)
+                AddHoldingSheet(
+                    defaultUnitPrice: quote?.cnyPerGram,
+                    marketBasis: marketBasis,
+                    seed: draft,
+                    membership: membership,
+                    remoteConfig: remoteConfig,
+                    onSaved: {
+                        if !saved {
+                            saved = true
+                            ProductEventTracker.track(.calculatorSavedToHolding)
+                        }
                     }
-                })
+                )
             }
     }
 }

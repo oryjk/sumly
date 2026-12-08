@@ -125,14 +125,19 @@ func TestUpdateConfigNormalizesAndWritesAuditLog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPublicConfig failed: %v", err)
 	}
-	if pub.MembershipPaywall.ChanlunRequiresMembership || !pub.MembershipPaywall.MembershipEntryVisible || pub.MembershipPaywall.FreeAccessNotice != "限时免费体验" {
+	if !pub.MembershipPaywall.MacroRequiresMembership ||
+		pub.MembershipPaywall.ChanlunRequiresMembership ||
+		!pub.MembershipPaywall.ProFeaturesGateEnabled ||
+		!pub.MembershipPaywall.OnboardingPaywallEnabled ||
+		!pub.MembershipPaywall.MembershipEntryVisible ||
+		pub.MembershipPaywall.FreeAccessNotice != "限时免费体验" {
 		t.Fatalf("unexpected public config: %+v", pub.MembershipPaywall)
 	}
 
-	// Second update without description should preserve existing description and record old_value
+	// Second update without description should preserve existing description, record old_value, and persist explicit false for new flags
 	entry2, err := svc.UpdateConfig(context.Background(), UpdateConfigCommand{
 		Key:       domain.KeyMembershipPaywall,
-		ValueJSON: json.RawMessage(`{"chanlun_requires_membership": true, "membership_entry_visible": true, "free_access_notice": ""}`),
+		ValueJSON: json.RawMessage(`{"macro_requires_membership": false, "chanlun_requires_membership": true, "pro_features_gate_enabled": false, "onboarding_paywall_enabled": false, "membership_entry_visible": true, "free_access_notice": ""}`),
 		Operator:  "ops",
 		Note:      "恢复收费",
 	})
@@ -141,6 +146,16 @@ func TestUpdateConfigNormalizesAndWritesAuditLog(t *testing.T) {
 	}
 	if entry2.Description != "会员开关配置" {
 		t.Fatalf("expected preserved description, got %q", entry2.Description)
+	}
+	pub2, err := svc.GetPublicConfig(context.Background())
+	if err != nil {
+		t.Fatalf("second GetPublicConfig failed: %v", err)
+	}
+	if pub2.MembershipPaywall.MacroRequiresMembership ||
+		pub2.MembershipPaywall.ProFeaturesGateEnabled ||
+		pub2.MembershipPaywall.OnboardingPaywallEnabled ||
+		!pub2.MembershipPaywall.MembershipEntryVisible {
+		t.Fatalf("expected explicit false flags to persist in public config, got %+v", pub2.MembershipPaywall)
 	}
 
 	logs, err := svc.ListAuditLogs(context.Background(), 0)

@@ -5,9 +5,12 @@ struct HoldingsView: View {
     let marketBasis: GoldMarketBasis
     let cloud: HoldingsCloud?
     let quoteStore: LiveGoldQuoteStore?
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
     let isActive: Bool
     let onOpenCalendar: (() -> Void)?
     let onOpenChartOverlay: (() -> Void)?
+    let onRequireMembership: ((PaywallTrigger) -> Void)?
     let embedInNavigationStack: Bool
     @Query(sort: \HoldingRecord.timestamp, order: .reverse) private var records: [HoldingRecord]
     @Environment(\.modelContext) private var context
@@ -36,29 +39,80 @@ struct HoldingsView: View {
     @State private var explaining = false
     @State private var profitBreakdown = false
     @State private var disposing: HoldingRecord?
+    @State private var localPaywallTrigger: PaywallTrigger?
     @State private var error: String?
 
     init(
         marketBasis: GoldMarketBasis = .domestic,
         cloud: HoldingsCloud? = nil,
         quoteStore: LiveGoldQuoteStore? = nil,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil,
         isActive: Bool = true,
         onOpenCalendar: (() -> Void)? = nil,
         onOpenChartOverlay: (() -> Void)? = nil,
+        onRequireMembership: ((PaywallTrigger) -> Void)? = nil,
         embedInNavigationStack: Bool = true
     ) {
         self.cloud = cloud
         self.marketBasis = marketBasis
         self.quoteStore = quoteStore
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         self.isActive = isActive
         self.onOpenCalendar = onOpenCalendar
         self.onOpenChartOverlay = onOpenChartOverlay
+        self.onRequireMembership = onRequireMembership
         self.embedInNavigationStack = embedInNavigationStack
         let vm = HoldingsDesignPreview.makeModel(basis: marketBasis)
         if let quoteStore {
             vm.applyExternalQuote(quoteStore.quote(for: marketBasis), failed: quoteStore.isFailed(for: marketBasis))
         }
         _model = State(initialValue: vm)
+    }
+
+    private var shouldEnforceProGates: Bool {
+        (membership != nil || onRequireMembership != nil) && (remoteConfig?.proFeaturesGateEnabled ?? true)
+    }
+
+    private var isMemberActive: Bool {
+        membership?.isActive ?? false
+    }
+
+    private func triggerPaywall(_ trigger: PaywallTrigger) {
+        if let onRequireMembership {
+            onRequireMembership(trigger)
+        } else if membership != nil {
+            localPaywallTrigger = trigger
+        }
+    }
+
+    private func requestCreateNewBook() {
+        switch MembershipGate.evaluateCreateLedger(
+            existingLedgerCount: books.count,
+            isMemberActive: isMemberActive,
+            proFeaturesGateEnabled: shouldEnforceProGates
+        ) {
+        case .allow:
+            newBook = ""
+            showingNewBook = true
+        case .openPaywall(let trigger):
+            triggerPaywall(trigger)
+        }
+    }
+
+    private func requestAddHolding() {
+        switch MembershipGate.evaluateCreateHolding(
+            existingTotalHoldingCount: records.count,
+            isEditingExisting: false,
+            isMemberActive: isMemberActive,
+            proFeaturesGateEnabled: shouldEnforceProGates
+        ) {
+        case .allow:
+            sheet = .add
+        case .openPaywall(let trigger):
+            triggerPaywall(trigger)
+        }
     }
 
     private var books: [String] { Array(Set(savedBooks.components(separatedBy: "\n") + records.map(\.bookName) + ["默认账本"])).sorted() }
@@ -81,7 +135,14 @@ struct HoldingsView: View {
                         .goldTabBarContentSafeArea()
                         .toolbar(.hidden, for: .navigationBar)
                         .navigationDestination(item: $pushedDetail) { record in
-                            HoldingDetailView(record: record, model: model, marketBasis: marketBasis, embeddedInNavigationStack: true)
+                            HoldingDetailView(
+                                record: record,
+                                model: model,
+                                marketBasis: marketBasis,
+                                membership: membership,
+                                remoteConfig: remoteConfig,
+                                embeddedInNavigationStack: true
+                            )
                                 .goldTabBarContentSafeArea()
                         }
                 }
@@ -122,7 +183,7 @@ struct HoldingsView: View {
                         summary: GoldVaultSummary(records: activeRecords),
                         hideAmounts: hideAmounts,
                         referencePrice: model.quote?.cnyPerGram,
-                        onAddTap: { sheet = .add }
+                        onAddTap: { requestAddHolding() }
                     )
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
                     .listRowBackground(GoldTheme.background)
@@ -198,14 +259,59 @@ struct HoldingsView: View {
         .sensoryFeedback(.selection, trigger: batch)
         .sheet(item: $sheet) { page in
             switch page {
-            case .add: AddHoldingSheet(defaultUnitPrice: model.quote?.cnyPerGram, marketBasis: marketBasis)
-            case .calendar: HoldingsCalendarSheet(initialBook: book, hideAmounts: hideAmounts, marketBasis: marketBasis)
-            case .calculator: GoldCalculatorSheet(model: model, marketBasis: marketBasis)
-            case .overview: HoldingPortfolioSheet(records: activeRecords, model: model, basis: marketBasis)
-            case .history: HoldingsHistorySheet(records: bookRecords.filter { $0.disposition != "holding" }, hideAmounts: hideAmounts)
+            case .add:
+                AddHoldingSheet(
+                    defaultUnitPrice: model.quote?.cnyPerGram,
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            case .calendar:
+                HoldingsCalendarSheet(
+                    initialBook: book,
+                    hideAmounts: hideAmounts,
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig,
+                    onRequireMembership: onRequireMembership
+                )
+            case .calculator:
+                GoldCalculatorSheet(
+                    model: model,
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            case .overview:
+                HoldingPortfolioSheet(
+                    records: activeRecords,
+                    model: model,
+                    basis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            case .history:
+                HoldingsHistorySheet(records: bookRecords.filter { $0.disposition != "holding" }, hideAmounts: hideAmounts)
             }
         }
-        .sheet(item: $detail) { HoldingDetailView(record: $0, model: model, marketBasis: marketBasis) }
+        .sheet(item: $detail) {
+            HoldingDetailView(
+                record: $0,
+                model: model,
+                marketBasis: marketBasis,
+                membership: membership,
+                remoteConfig: remoteConfig
+            )
+        }
+        .sheet(item: $localPaywallTrigger) { trigger in
+            if let membership {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: trigger,
+                    autoDismissOnUnlock: true
+                )
+            }
+        }
         .sheet(isPresented: $profitBreakdown) { GoldProfitBreakdownSheet(records: activeRecords, quote: model.quote, basis: marketBasis, hidden: hideAmounts, quoteFailed: model.quoteFailed) }
         .sheet(isPresented: $explaining) { GoldCalculationSheet(records: activeRecords, quote: model.quote, basis: marketBasis, hideAmounts: hideAmounts, quoteFailed: model.quoteFailed) }
         .sheet(item: $disposing) { record in DisposeHoldingSheet(record: record) }
@@ -226,7 +332,7 @@ struct HoldingsView: View {
             ForEach(books.filter { $0 != book }, id: \.self) { target in
                 Button(HoldingRecord.localizedBookName(target)) { mutate { transferTargets.forEach { $0.bookName = target } }; selection = [] }
             }
-            if books.count == 1 { Button(L10n.tr("先新建账本")) { newBook = ""; showingNewBook = true } }
+            if books.count == 1 { Button(L10n.tr("先新建账本")) { requestCreateNewBook() } }
         }
         .alert(L10n.tr("保存失败"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button(L10n.tr("知道了")) {} } message: { Text(error ?? L10n.tr("请重试")) }
         .onChange(of: book) { selection = []; filter = .all }
@@ -237,7 +343,7 @@ struct HoldingsView: View {
             Menu {
                 ForEach(books, id: \.self) { name in Button { book = name } label: { Label(HoldingRecord.localizedBookName(name), systemImage: name == book ? "checkmark" : "book.closed") } }
                 Divider()
-                Button(L10n.tr("新建账本"), systemImage: "plus") { newBook = ""; showingNewBook = true }
+                Button(L10n.tr("新建账本"), systemImage: "plus") { requestCreateNewBook() }
             } label: {
                 HStack(spacing: 7) { Text(HoldingRecord.localizedBookName(book)).font(.system(size: 18, weight: .bold)).lineLimit(1); Image(systemName: "arrowtriangle.down.fill").font(.system(size: 12)) }
                 .foregroundStyle(GoldTheme.text)
@@ -300,7 +406,7 @@ struct HoldingsView: View {
             }
             Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed)).font(.caption2).foregroundStyle(GoldTheme.textSecondary)
             HStack(spacing: 12) {
-                action(activeRecords.isEmpty ? L10n.tr("记第一笔黄金") : L10n.tr("记一笔"), filled: true) { sheet = .add }
+                action(activeRecords.isEmpty ? L10n.tr("记第一笔黄金") : L10n.tr("记一笔"), filled: true) { requestAddHolding() }
                 action(L10n.tr("买前算一算"), filled: false) { sheet = .calculator }
             }
             HStack {
@@ -394,7 +500,7 @@ struct HoldingsView: View {
     private func handleQuickStartAction(_ action: QuickStartAction) {
         switch action {
         case .recordFirstHolding:
-            sheet = .add
+            requestAddHolding()
         case .viewChartOverlay:
             visitedChartOverlay = true
             onOpenChartOverlay?()

@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import UIKit
 import UniformTypeIdentifiers
 
@@ -32,6 +33,29 @@ struct GoldCalendarPosterSnapshot: Equatable, Sendable {
     let basis: GoldMarketBasis
     let layer: GoldCalendarLayer
     let maskSensitiveAmounts: Bool
+    let showWatermark: Bool
+
+    init(
+        year: Int,
+        month: Int,
+        monthSummary: GoldCalendarMonthSummary,
+        yearSnapshot: GoldCalendarYearSnapshot,
+        companion: GoldCalendarCompanionStats,
+        basis: GoldMarketBasis,
+        layer: GoldCalendarLayer,
+        maskSensitiveAmounts: Bool,
+        showWatermark: Bool = true
+    ) {
+        self.year = year
+        self.month = month
+        self.monthSummary = monthSummary
+        self.yearSnapshot = yearSnapshot
+        self.companion = companion
+        self.basis = basis
+        self.layer = layer
+        self.maskSensitiveAmounts = maskSensitiveAmounts
+        self.showWatermark = showWatermark
+    }
 
     var hasHoldings: Bool {
         companion.hasAnyRecords
@@ -556,16 +580,29 @@ struct GoldCalendarPosterCardView: View {
     }
 
     private var posterFooter: some View {
-        HStack {
+        HStack(spacing: 8) {
             Text(snapshot.basis == .international ? L10n.tr("慢慢攒金，稳稳发光 · 国际口径按当前汇率折算参考") : L10n.tr("慢慢攒金，稳稳发光 · 预估盈亏仅作客观记录参考"))
                 .font(.system(size: 8.5))
                 .foregroundStyle(GoldTheme.textFaint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 6)
-            Text("Sumly")
-                .font(.system(.caption2, design: .rounded).weight(.bold))
-                .foregroundStyle(GoldTheme.gold.opacity(0.8))
+            if snapshot.showWatermark {
+                HStack(spacing: 3) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(GoldTheme.gold.opacity(0.85))
+                    Text(L10n.tr("记金 App"))
+                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(GoldTheme.goldSoft.opacity(0.88))
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(GoldTheme.gold.opacity(0.10), in: GoldTheme.capsuleShape)
+                .overlay(
+                    GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.28), lineWidth: 0.7)
+                )
+            }
         }
     }
 }
@@ -575,20 +612,55 @@ struct GoldCalendarPosterCardView: View {
 struct GoldCalendarPosterSheet: View {
     let baseSnapshot: GoldCalendarPosterSnapshot
     let initialMode: GoldCalendarPosterMode
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
     @State private var mode: GoldCalendarPosterMode
     /// 分享海报默认开启脱敏，防止误晒具体金额与克重。
     @State private var maskSensitiveAmounts = true
+    /// 免费版默认保留克制「记金 App」品牌角标水印；会员可一键去水印。
+    @State private var removeWatermark = false
+    @State private var didInitWatermark = false
+    @State private var showingWatermarkPaywall = false
     @State private var shareItem: GoldCalendarShareImage?
     @State private var previewImage: UIImage?
     @State private var sharePulse = 0
 
-    init(snapshot: GoldCalendarPosterSnapshot, initialMode: GoldCalendarPosterMode = .monthly) {
+    init(
+        snapshot: GoldCalendarPosterSnapshot,
+        initialMode: GoldCalendarPosterMode = .monthly,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil
+    ) {
         self.baseSnapshot = snapshot
         self.initialMode = initialMode
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         _mode = State(initialValue: initialMode)
         _maskSensitiveAmounts = State(initialValue: true)
+    }
+
+    private var watermarkAccessDecision: ProFeatureAccessDecision {
+        guard let membership else { return .allow }
+        return MembershipGate.evaluateRemovePosterWatermark(
+            isMemberActive: membership.isActive,
+            proFeaturesGateEnabled: remoteConfig?.proFeaturesGateEnabled ?? true
+        )
+    }
+
+    private var removeWatermarkBinding: Binding<Bool> {
+        Binding(
+            get: { removeWatermark },
+            set: { nextValue in
+                if nextValue, case .openPaywall = watermarkAccessDecision {
+                    showingWatermarkPaywall = true
+                    return
+                }
+                removeWatermark = nextValue
+            }
+        )
     }
 
     private var effectiveSnapshot: GoldCalendarPosterSnapshot {
@@ -600,12 +672,13 @@ struct GoldCalendarPosterSheet: View {
             companion: baseSnapshot.companion,
             basis: baseSnapshot.basis,
             layer: baseSnapshot.layer,
-            maskSensitiveAmounts: maskSensitiveAmounts
+            maskSensitiveAmounts: maskSensitiveAmounts,
+            showWatermark: !removeWatermark
         )
     }
 
     private var renderTaskID: String {
-        "\(mode.rawValue)-\(maskSensitiveAmounts)-\(baseSnapshot.year)-\(baseSnapshot.month)-\(AppLanguage.resolvedLanguageCode)"
+        "\(mode.rawValue)-\(maskSensitiveAmounts)-\(removeWatermark)-\(baseSnapshot.year)-\(baseSnapshot.month)-\(AppLanguage.resolvedLanguageCode)"
     }
 
     var body: some View {
@@ -649,6 +722,33 @@ struct GoldCalendarPosterSheet: View {
                     .padding(.vertical, 10)
                     .background(GoldTheme.card, in: GoldTheme.subCardShape)
                     .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+
+                    // 去水印（会员）开关
+                    Toggle(isOn: removeWatermarkBinding) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(L10n.tr("去水印（会员）"))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(GoldTheme.text)
+                                if case .openPaywall = watermarkAccessDecision {
+                                    Image(systemName: "crown.fill")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(GoldTheme.gold)
+                                }
+                            }
+                            Text(removeWatermark
+                                 ? L10n.tr("已去除底部「记金 App」品牌角标水印")
+                                 : L10n.tr("免费版保留底部「记金 App」品牌角标，会员可一键去除"))
+                                .font(.caption2)
+                                .foregroundStyle(GoldTheme.textSecondary)
+                        }
+                    }
+                    .tint(GoldTheme.gold)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(GoldTheme.card, in: GoldTheme.subCardShape)
+                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+                    .accessibilityIdentifier("poster.removeWatermark")
 
                     // 海报实时预览
                     GoldCalendarPosterCardView(snapshot: effectiveSnapshot, mode: mode)
@@ -701,6 +801,12 @@ struct GoldCalendarPosterSheet: View {
                                     "masked": maskSensitiveAmounts ? "true" : "false"
                                 ]
                             )
+                            if AppReviewPrompter.recordPosterExportAndEvaluate() {
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .seconds(1.5))
+                                    requestReview()
+                                }
+                            }
                         })
                     } else {
                         ProgressView(L10n.tr("正在生成海报…"))
@@ -718,6 +824,26 @@ struct GoldCalendarPosterSheet: View {
         .presentationBackground(GoldTheme.background)
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.impact(weight: .light), trigger: sharePulse)
+        .onAppear {
+            if !didInitWatermark {
+                didInitWatermark = true
+                if case .allow = watermarkAccessDecision, membership != nil {
+                    removeWatermark = true
+                }
+            }
+        }
+        .sheet(isPresented: $showingWatermarkPaywall) {
+            if let membership {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: .posterWatermark,
+                    autoDismissOnUnlock: true,
+                    onUnlocked: {
+                        removeWatermark = true
+                    }
+                )
+            }
+        }
         .task(id: renderTaskID) {
             let rendered = GoldCalendarPosterRenderer.renderImage(snapshot: effectiveSnapshot, mode: mode)
             previewImage = rendered

@@ -428,6 +428,8 @@ export default function App() {
     const cleanedConfig: MembershipPaywallConfig = {
       macro_requires_membership: draftPaywall.macro_requires_membership,
       chanlun_requires_membership: draftPaywall.chanlun_requires_membership,
+      pro_features_gate_enabled: draftPaywall.pro_features_gate_enabled,
+      onboarding_paywall_enabled: draftPaywall.onboarding_paywall_enabled,
       membership_entry_visible: draftPaywall.membership_entry_visible,
       free_access_notice: draftPaywall.free_access_notice.trim(),
     };
@@ -458,9 +460,9 @@ export default function App() {
       pushToast(
         'success',
         '配置已保存并立即生效',
-        cleanedConfig.chanlun_requires_membership
-          ? '禅观当前处于「收费中 · 需订阅会员解锁」状态'
-          : '禅观当前处于「免费开放中 · 无需订阅直开」状态',
+        cleanedConfig.macro_requires_membership
+          ? `宏观深度看板收费中 · Pro 门禁${cleanedConfig.pro_features_gate_enabled ? '开启' : '关闭'} · 引导页${cleanedConfig.onboarding_paywall_enabled ? '开启' : '关闭'}`
+          : `宏观深度看板免费开放 · Pro 门禁${cleanedConfig.pro_features_gate_enabled ? '开启' : '关闭'} · 引导页${cleanedConfig.onboarding_paywall_enabled ? '开启' : '关闭'}`,
       );
 
       void refreshLogs(session.apiBase, session.token, true);
@@ -781,8 +783,8 @@ export default function App() {
                     id: 'paywall',
                     label: '功能开关工作台',
                     icon: SlidersHorizontal,
-                    badge: livePaywall.chanlun_requires_membership ? '收费中' : '免费中',
-                    badgeTone: livePaywall.chanlun_requires_membership
+                    badge: livePaywall.macro_requires_membership ? '收费中' : '免费中',
+                    badgeTone: livePaywall.macro_requires_membership
                       ? 'bg-[#FF5D5D]/15 text-[#FF8E8E]'
                       : 'bg-[#3DD68C]/15 text-[#5AE2A0]',
                   },

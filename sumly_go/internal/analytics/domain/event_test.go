@@ -17,6 +17,11 @@ func TestParseEventName(t *testing.T) {
 		EventCalculatorSavedToHolding,
 		EventAlertEnabled,
 		EventShareCardTapped,
+		EventPaywallImpression,
+		EventPaywallPlanSelect,
+		EventPaywallPurchaseStart,
+		EventPaywallPurchaseSuccess,
+		EventPaywallDismiss,
 	}
 	for _, want := range valid {
 		got, err := ParseEventName("  " + string(want) + "  ")

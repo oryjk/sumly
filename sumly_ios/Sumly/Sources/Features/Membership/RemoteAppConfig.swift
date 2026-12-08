@@ -8,13 +8,17 @@ private let remoteConfigLogger = Logger(subsystem: "com.oryjk.sumly", category: 
 struct MembershipPaywallConfig: Codable, Equatable, Sendable {
     var macroRequiresMembership: Bool
     var chanlunRequiresMembership: Bool
+    var proFeaturesGateEnabled: Bool
+    var onboardingPaywallEnabled: Bool
     var membershipEntryVisible: Bool
     var freeAccessNotice: String
 
-    /// 安全默认配置：默认开启宏观深度会员门禁、展示会员入口、无免费公告。
+    /// 安全默认配置：默认开启宏观深度与 Pro 进阶权益门禁、新用户引导 Paywall、展示会员入口、无免费公告。
     static let `default` = MembershipPaywallConfig(
         macroRequiresMembership: true,
         chanlunRequiresMembership: false,
+        proFeaturesGateEnabled: true,
+        onboardingPaywallEnabled: true,
         membershipEntryVisible: true,
         freeAccessNotice: ""
     )
@@ -22,11 +26,15 @@ struct MembershipPaywallConfig: Codable, Equatable, Sendable {
     init(
         macroRequiresMembership: Bool = true,
         chanlunRequiresMembership: Bool = false,
+        proFeaturesGateEnabled: Bool = true,
+        onboardingPaywallEnabled: Bool = true,
         membershipEntryVisible: Bool = true,
         freeAccessNotice: String = ""
     ) {
         self.macroRequiresMembership = macroRequiresMembership
         self.chanlunRequiresMembership = chanlunRequiresMembership
+        self.proFeaturesGateEnabled = proFeaturesGateEnabled
+        self.onboardingPaywallEnabled = onboardingPaywallEnabled
         self.membershipEntryVisible = membershipEntryVisible
         self.freeAccessNotice = freeAccessNotice.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -34,6 +42,8 @@ struct MembershipPaywallConfig: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case macroRequiresMembership = "macro_requires_membership"
         case chanlunRequiresMembership = "chanlun_requires_membership"
+        case proFeaturesGateEnabled = "pro_features_gate_enabled"
+        case onboardingPaywallEnabled = "onboarding_paywall_enabled"
         case membershipEntryVisible = "membership_entry_visible"
         case freeAccessNotice = "free_access_notice"
     }
@@ -42,6 +52,8 @@ struct MembershipPaywallConfig: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.macroRequiresMembership = try container.decodeIfPresent(Bool.self, forKey: .macroRequiresMembership) ?? true
         self.chanlunRequiresMembership = try container.decodeIfPresent(Bool.self, forKey: .chanlunRequiresMembership) ?? false
+        self.proFeaturesGateEnabled = try container.decodeIfPresent(Bool.self, forKey: .proFeaturesGateEnabled) ?? true
+        self.onboardingPaywallEnabled = try container.decodeIfPresent(Bool.self, forKey: .onboardingPaywallEnabled) ?? true
         self.membershipEntryVisible = try container.decodeIfPresent(Bool.self, forKey: .membershipEntryVisible) ?? true
         let rawNotice = try container.decodeIfPresent(String.self, forKey: .freeAccessNotice) ?? ""
         self.freeAccessNotice = rawNotice.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -183,6 +195,14 @@ final class RemoteAppConfigStore {
         config.membershipPaywall.chanlunRequiresMembership
     }
 
+    var proFeaturesGateEnabled: Bool {
+        config.membershipPaywall.proFeaturesGateEnabled
+    }
+
+    var onboardingPaywallEnabled: Bool {
+        config.membershipPaywall.onboardingPaywallEnabled
+    }
+
     var membershipEntryVisible: Bool {
         config.membershipPaywall.membershipEntryVisible
     }
@@ -204,7 +224,7 @@ final class RemoteAppConfigStore {
             lastSyncedAt = .now
             Self.saveSnapshot(latest, to: userDefaults, key: storageKey)
             remoteConfigLogger.info(
-                "RemoteAppConfig refreshed: macroRequiresMembership=\(latest.membershipPaywall.macroRequiresMembership, privacy: .public), chanlunRequiresMembership=\(latest.membershipPaywall.chanlunRequiresMembership, privacy: .public), membershipEntryVisible=\(latest.membershipPaywall.membershipEntryVisible, privacy: .public)"
+                "RemoteAppConfig refreshed: macroRequiresMembership=\(latest.membershipPaywall.macroRequiresMembership, privacy: .public), proFeaturesGateEnabled=\(latest.membershipPaywall.proFeaturesGateEnabled, privacy: .public), onboardingPaywallEnabled=\(latest.membershipPaywall.onboardingPaywallEnabled, privacy: .public), membershipEntryVisible=\(latest.membershipPaywall.membershipEntryVisible, privacy: .public)"
             )
             return true
         } catch {

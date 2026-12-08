@@ -119,7 +119,12 @@ func TestPublicAppConfigDefaultAndNoStore(t *testing.T) {
 	if envelope.Code != 0 {
 		t.Fatalf("code=%d, want 0", envelope.Code)
 	}
-	if !envelope.Data.MembershipPaywall.ChanlunRequiresMembership || !envelope.Data.MembershipPaywall.MembershipEntryVisible || envelope.Data.MembershipPaywall.FreeAccessNotice != "" {
+	if !envelope.Data.MembershipPaywall.MacroRequiresMembership ||
+		!envelope.Data.MembershipPaywall.ChanlunRequiresMembership ||
+		!envelope.Data.MembershipPaywall.ProFeaturesGateEnabled ||
+		!envelope.Data.MembershipPaywall.OnboardingPaywallEnabled ||
+		!envelope.Data.MembershipPaywall.MembershipEntryVisible ||
+		envelope.Data.MembershipPaywall.FreeAccessNotice != "" {
 		t.Fatalf("unexpected default paywall config: %+v", envelope.Data.MembershipPaywall)
 	}
 	if envelope.Data.UpdatedAt == "" {
@@ -186,10 +191,13 @@ func TestAdminUpdateConfigWritesAuditAndUpdatesPublicConfig(t *testing.T) {
 	repo := newStubRepo()
 	router := newTestRouter(repo, HandlerOptions{AdminToken: "secret-123"})
 
-	// Update membership_paywall to free access
+	// Update membership_paywall to free access including new flags
 	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/admin/configs/membership_paywall", strings.NewReader(`{
 		"value": {
+			"macro_requires_membership": false,
 			"chanlun_requires_membership": false,
+			"pro_features_gate_enabled": false,
+			"onboarding_paywall_enabled": false,
 			"membership_entry_visible": false,
 			"free_access_notice": "  端午限时免费  "
 		},
@@ -217,7 +225,12 @@ func TestAdminUpdateConfigWritesAuditAndUpdatesPublicConfig(t *testing.T) {
 	if err := json.Unmarshal(pubRec.Body.Bytes(), &pubEnv); err != nil {
 		t.Fatalf("unmarshal public config: %v", err)
 	}
-	if pubEnv.Data.MembershipPaywall.ChanlunRequiresMembership || pubEnv.Data.MembershipPaywall.MembershipEntryVisible || pubEnv.Data.MembershipPaywall.FreeAccessNotice != "端午限时免费" {
+	if pubEnv.Data.MembershipPaywall.MacroRequiresMembership ||
+		pubEnv.Data.MembershipPaywall.ChanlunRequiresMembership ||
+		pubEnv.Data.MembershipPaywall.ProFeaturesGateEnabled ||
+		pubEnv.Data.MembershipPaywall.OnboardingPaywallEnabled ||
+		pubEnv.Data.MembershipPaywall.MembershipEntryVisible ||
+		pubEnv.Data.MembershipPaywall.FreeAccessNotice != "端午限时免费" {
 		t.Fatalf("unexpected updated public config: %+v", pubEnv.Data)
 	}
 

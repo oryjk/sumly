@@ -17,6 +17,12 @@ func TestDefaultMembershipPaywallConfigIsFailClosed(t *testing.T) {
 	if !cfg.ChanlunRequiresMembership {
 		t.Fatal("expected chanlun_requires_membership default to be true")
 	}
+	if !cfg.ProFeaturesGateEnabled {
+		t.Fatal("expected pro_features_gate_enabled default to be true")
+	}
+	if !cfg.OnboardingPaywallEnabled {
+		t.Fatal("expected onboarding_paywall_enabled default to be true")
+	}
 	if !cfg.MembershipEntryVisible {
 		t.Fatal("expected membership_entry_visible default to be true")
 	}
@@ -53,31 +59,83 @@ func TestValidateKey(t *testing.T) {
 }
 
 func TestValidateMembershipPaywall(t *testing.T) {
-	t.Run("valid payload trims notice and defaults macro flag", func(t *testing.T) {
+	t.Run("valid payload trims notice and defaults omitted flags to true", func(t *testing.T) {
 		raw := json.RawMessage(`{"chanlun_requires_membership": false, "membership_entry_visible": true, "free_access_notice": "  限时免费开放中  "}`)
 		cfg, normalized, err := ValidateMembershipPaywall(raw)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if !cfg.MacroRequiresMembership || cfg.ChanlunRequiresMembership || !cfg.MembershipEntryVisible || cfg.FreeAccessNotice != "限时免费开放中" {
+		if !cfg.MacroRequiresMembership ||
+			cfg.ChanlunRequiresMembership ||
+			!cfg.ProFeaturesGateEnabled ||
+			!cfg.OnboardingPaywallEnabled ||
+			!cfg.MembershipEntryVisible ||
+			cfg.FreeAccessNotice != "限时免费开放中" {
 			t.Fatalf("unexpected cfg: %+v", cfg)
 		}
-		if !strings.Contains(string(normalized), `"macro_requires_membership":true`) || !strings.Contains(string(normalized), `"free_access_notice":"限时免费开放中"`) {
-			t.Fatalf("unexpected normalized json: %s", string(normalized))
+		normStr := string(normalized)
+		for _, wantSubstr := range []string{
+			`"macro_requires_membership":true`,
+			`"pro_features_gate_enabled":true`,
+			`"onboarding_paywall_enabled":true`,
+			`"free_access_notice":"限时免费开放中"`,
+		} {
+			if !strings.Contains(normStr, wantSubstr) {
+				t.Fatalf("expected normalized json to contain %s, got: %s", wantSubstr, normStr)
+			}
 		}
 	})
 
-	t.Run("explicit macro_requires_membership false preserved", func(t *testing.T) {
-		raw := json.RawMessage(`{"macro_requires_membership": false, "chanlun_requires_membership": false, "membership_entry_visible": false}`)
+	t.Run("explicit false flags preserved in normalized json", func(t *testing.T) {
+		raw := json.RawMessage(`{"macro_requires_membership": false, "chanlun_requires_membership": false, "pro_features_gate_enabled": false, "onboarding_paywall_enabled": false, "membership_entry_visible": false}`)
 		cfg, normalized, err := ValidateMembershipPaywall(raw)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cfg.MacroRequiresMembership || cfg.ChanlunRequiresMembership || cfg.MembershipEntryVisible {
+		if cfg.MacroRequiresMembership ||
+			cfg.ChanlunRequiresMembership ||
+			cfg.ProFeaturesGateEnabled ||
+			cfg.OnboardingPaywallEnabled ||
+			cfg.MembershipEntryVisible {
 			t.Fatalf("unexpected cfg: %+v", cfg)
 		}
-		if !strings.Contains(string(normalized), `"macro_requires_membership":false`) {
-			t.Fatalf("unexpected normalized json: %s", string(normalized))
+		normStr := string(normalized)
+		for _, wantSubstr := range []string{
+			`"macro_requires_membership":false`,
+			`"pro_features_gate_enabled":false`,
+			`"onboarding_paywall_enabled":false`,
+		} {
+			if !strings.Contains(normStr, wantSubstr) {
+				t.Fatalf("expected normalized json to contain %s, got: %s", wantSubstr, normStr)
+			}
+		}
+	})
+
+	t.Run("individual new flag false preserves sibling default true", func(t *testing.T) {
+		rawProOff := json.RawMessage(`{"chanlun_requires_membership": true, "pro_features_gate_enabled": false, "membership_entry_visible": true}`)
+		cfgProOff, normProOff, err := ValidateMembershipPaywall(rawProOff)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfgProOff.ProFeaturesGateEnabled || !cfgProOff.OnboardingPaywallEnabled {
+			t.Fatalf("unexpected cfg for pro_features_gate_enabled=false: %+v", cfgProOff)
+		}
+		if !strings.Contains(string(normProOff), `"pro_features_gate_enabled":false`) ||
+			!strings.Contains(string(normProOff), `"onboarding_paywall_enabled":true`) {
+			t.Fatalf("unexpected normalized json: %s", string(normProOff))
+		}
+
+		rawOnboardingOff := json.RawMessage(`{"chanlun_requires_membership": true, "onboarding_paywall_enabled": false, "membership_entry_visible": true}`)
+		cfgOnboardingOff, normOnboardingOff, err := ValidateMembershipPaywall(rawOnboardingOff)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !cfgOnboardingOff.ProFeaturesGateEnabled || cfgOnboardingOff.OnboardingPaywallEnabled {
+			t.Fatalf("unexpected cfg for onboarding_paywall_enabled=false: %+v", cfgOnboardingOff)
+		}
+		if !strings.Contains(string(normOnboardingOff), `"pro_features_gate_enabled":true`) ||
+			!strings.Contains(string(normOnboardingOff), `"onboarding_paywall_enabled":false`) {
+			t.Fatalf("unexpected normalized json: %s", string(normOnboardingOff))
 		}
 	})
 
@@ -111,6 +169,8 @@ func TestValidateMembershipPaywall(t *testing.T) {
 		{name: "missing chanlun_requires_membership", raw: `{"membership_entry_visible": true}`},
 		{name: "missing membership_entry_visible", raw: `{"chanlun_requires_membership": true}`},
 		{name: "wrong type string for bool", raw: `{"chanlun_requires_membership": "true", "membership_entry_visible": true}`},
+		{name: "wrong type string for pro_features_gate_enabled", raw: `{"chanlun_requires_membership": true, "pro_features_gate_enabled": "false", "membership_entry_visible": true}`},
+		{name: "wrong type number for onboarding_paywall_enabled", raw: `{"chanlun_requires_membership": true, "onboarding_paywall_enabled": 0, "membership_entry_visible": true}`},
 		{name: "wrong type number for notice", raw: `{"chanlun_requires_membership": true, "membership_entry_visible": true, "free_access_notice": 123}`},
 		{name: "unknown field", raw: `{"chanlun_requires_membership": true, "membership_entry_visible": true, "extra": 1}`},
 		{name: "trailing json", raw: `{"chanlun_requires_membership": true, "membership_entry_visible": true} {}`},
@@ -156,8 +216,30 @@ func TestValidateConfigValueExtensionKeys(t *testing.T) {
 func TestDecodeMembershipPaywallOrDefault(t *testing.T) {
 	// Missing fields remain safe true
 	partial := DecodeMembershipPaywallOrDefault(json.RawMessage(`{"free_access_notice":"  hi  "}`))
-	if !partial.MacroRequiresMembership || !partial.ChanlunRequiresMembership || !partial.MembershipEntryVisible || partial.FreeAccessNotice != "hi" {
+	if !partial.MacroRequiresMembership ||
+		!partial.ChanlunRequiresMembership ||
+		!partial.ProFeaturesGateEnabled ||
+		!partial.OnboardingPaywallEnabled ||
+		!partial.MembershipEntryVisible ||
+		partial.FreeAccessNotice != "hi" {
 		t.Fatalf("expected safe defaults for missing booleans, got %+v", partial)
+	}
+
+	// Legacy stored JSON missing pro_features_gate_enabled and onboarding_paywall_enabled falls back to true for both
+	legacy := DecodeMembershipPaywallOrDefault(json.RawMessage(`{"macro_requires_membership":false,"chanlun_requires_membership":false,"membership_entry_visible":false,"free_access_notice":"限时免费"}`))
+	if legacy.MacroRequiresMembership ||
+		legacy.ChanlunRequiresMembership ||
+		legacy.MembershipEntryVisible ||
+		!legacy.ProFeaturesGateEnabled ||
+		!legacy.OnboardingPaywallEnabled ||
+		legacy.FreeAccessNotice != "限时免费" {
+		t.Fatalf("expected legacy json to default new flags to true while preserving existing fields, got %+v", legacy)
+	}
+
+	// Explicit false for new fields is honored
+	explicitFalse := DecodeMembershipPaywallOrDefault(json.RawMessage(`{"pro_features_gate_enabled":false,"onboarding_paywall_enabled":false}`))
+	if explicitFalse.ProFeaturesGateEnabled || explicitFalse.OnboardingPaywallEnabled || !explicitFalse.MacroRequiresMembership {
+		t.Fatalf("expected explicit false for new flags and true default for omitted macro flag, got %+v", explicitFalse)
 	}
 
 	// Corrupted JSON falls back safely to paid default

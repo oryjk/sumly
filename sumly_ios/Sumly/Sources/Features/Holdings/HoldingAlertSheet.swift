@@ -5,13 +5,48 @@ import UserNotifications
 struct HoldingAlertSheet: View {
     let record: HoldingRecord
     let basis: GoldMarketBasis
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @State private var alerts: [HoldingAlert] = []
     @State private var values: [String] = []
+    @State private var otherEnabledAlertCount = 0
+    @State private var initialEnabledCountForRecord = 0
+    @State private var showingAlertPaywall = false
+    @State private var pendingAlertIndexAfterUnlock: Int?
     @State private var error: String?
     @State private var saving = false
     @State private var saveTask: Task<Void, Never>?
+
+    private var shouldEnforceAlertGate: Bool {
+        membership != nil && (remoteConfig?.proFeaturesGateEnabled ?? true)
+    }
+
+    private func toggleBinding(for index: Int) -> Binding<Bool> {
+        Binding(
+            get: { alerts.indices.contains(index) ? alerts[index].enabled : false },
+            set: { nextValue in
+                guard alerts.indices.contains(index) else { return }
+                if nextValue && !alerts[index].enabled {
+                    let nextEnabledForRecord = alerts.filter(\.enabled).count + 1
+                    let decision = MembershipGate.evaluateEnableAlert(
+                        otherEnabledAlertCount: otherEnabledAlertCount,
+                        desiredEnabledCountForRecord: nextEnabledForRecord,
+                        previousEnabledCountForRecord: initialEnabledCountForRecord,
+                        isMemberActive: membership?.isActive ?? false,
+                        proFeaturesGateEnabled: shouldEnforceAlertGate
+                    )
+                    if case .openPaywall = decision {
+                        pendingAlertIndexAfterUnlock = index
+                        showingAlertPaywall = true
+                        return
+                    }
+                }
+                alerts[index].enabled = nextValue
+            }
+        )
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -40,7 +75,7 @@ struct HoldingAlertSheet: View {
                         .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     ForEach(alerts.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 10) {
-                            Toggle(alerts[i].kind.title, isOn: $alerts[i].enabled).tint(GoldTheme.gold)
+                            Toggle(alerts[i].kind.title, isOn: toggleBinding(for: i)).tint(GoldTheme.gold)
                             if alerts[i].kind == .breakEven {
                                 Text(L10n.tr("这笔黄金达到预计真实保本线。")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
                             } else if alerts[i].enabled {
@@ -69,6 +104,23 @@ struct HoldingAlertSheet: View {
                 .navigationTitle(L10n.tr("持仓提醒")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("取消")) { dismiss() } } }
         }.onAppear { load() }.onDisappear { saveTask?.cancel() }.presentationBackground(GoldTheme.background)
+            .sheet(isPresented: $showingAlertPaywall, onDismiss: {
+                pendingAlertIndexAfterUnlock = nil
+            }) {
+                if let membership {
+                    MembershipPaywallSheet(
+                        membership: membership,
+                        trigger: .alertLimit,
+                        autoDismissOnUnlock: true,
+                        onUnlocked: {
+                            if let idx = pendingAlertIndexAfterUnlock, alerts.indices.contains(idx) {
+                                alerts[idx].enabled = true
+                            }
+                            pendingAlertIndexAfterUnlock = nil
+                        }
+                    )
+                }
+            }
     }
     private func load() {
         alerts = HoldingAlertKind.allCases.map { kind in
@@ -77,11 +129,36 @@ struct HoldingAlertSheet: View {
                 enabled: false, basis: basis)
         }
         values = alerts.map { $0.threshold.moneyText }
+        initialEnabledCountForRecord = record.alerts.filter(\.enabled).count
+        otherEnabledAlertCount = computeOtherEnabledAlertCount()
     }
+
+    private func computeOtherEnabledAlertCount() -> Int {
+        guard let allRecords = try? context.fetch(FetchDescriptor<HoldingRecord>()) else { return 0 }
+        return allRecords
+            .filter { $0.id != record.id && $0.disposition == "holding" }
+            .reduce(0) { partial, item in
+                partial + item.alerts.filter(\.enabled).count
+            }
+    }
+
     private func save() async {
         guard record.disposition == "holding" else { error = L10n.tr("这笔持仓已处置，不能开启提醒。"); return }
         guard let candidate = HoldingAlertForm.merge(edited: alerts, values: values, latest: record.alerts, basis: basis) else {
             error = L10n.tr("请填写有效目标，参考金价应大于0。"); return
+        }
+        otherEnabledAlertCount = computeOtherEnabledAlertCount()
+        let desiredEnabledCount = candidate.filter(\.enabled).count
+        let gateDecision = MembershipGate.evaluateEnableAlert(
+            otherEnabledAlertCount: otherEnabledAlertCount,
+            desiredEnabledCountForRecord: desiredEnabledCount,
+            previousEnabledCountForRecord: initialEnabledCountForRecord,
+            isMemberActive: membership?.isActive ?? false,
+            proFeaturesGateEnabled: shouldEnforceAlertGate
+        )
+        if case .openPaywall = gateDecision {
+            showingAlertPaywall = true
+            return
         }
         saving = true; defer { saving = false }
         if candidate.contains(where: \.enabled) {

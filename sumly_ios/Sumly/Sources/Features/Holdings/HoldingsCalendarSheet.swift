@@ -6,8 +6,11 @@ struct HoldingsCalendarSheet: View {
     let hideAmounts: Bool
     let marketBasis: GoldMarketBasis
     let quoteStore: LiveGoldQuoteStore?
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
     let isEmbeddedTab: Bool
     let isActive: Bool
+    let onRequireMembership: ((PaywallTrigger) -> Void)?
 
     @Query private var records: [HoldingRecord]
     @AppStorage("holdings.books") private var savedBooks = "默认账本"
@@ -21,6 +24,7 @@ struct HoldingsCalendarSheet: View {
     @State private var showingFilter = false
     @State private var showingAdd = false
     @State private var showingPoster = false
+    @State private var localPaywallTrigger: PaywallTrigger?
     @State private var showingYearMonthPicker = false
     @State private var statsPeriod: CalendarStatsScope = .month
     @State private var sectionExpansion: [CalendarStatisticsKind: Bool] = [:]
@@ -33,15 +37,21 @@ struct HoldingsCalendarSheet: View {
         hideAmounts: Bool,
         marketBasis: GoldMarketBasis = .domestic,
         quoteStore: LiveGoldQuoteStore? = nil,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil,
         isEmbeddedTab: Bool = false,
-        isActive: Bool = true
+        isActive: Bool = true,
+        onRequireMembership: ((PaywallTrigger) -> Void)? = nil
     ) {
         self.initialBook = initialBook
         self.hideAmounts = hideAmounts
         self.marketBasis = marketBasis
         self.quoteStore = quoteStore
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         self.isEmbeddedTab = isEmbeddedTab
         self.isActive = isActive
+        self.onRequireMembership = onRequireMembership
         self.skipAutomaticNetworkSync = false
         let vm = HoldingsDesignPreview.makeModel(basis: marketBasis)
         if let quoteStore {
@@ -57,16 +67,22 @@ struct HoldingsCalendarSheet: View {
         hideAmounts: Bool,
         marketBasis: GoldMarketBasis = .domestic,
         quoteStore: LiveGoldQuoteStore? = nil,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil,
         isEmbeddedTab: Bool = false,
         isActive: Bool = true,
+        onRequireMembership: ((PaywallTrigger) -> Void)? = nil,
         preloadedViewModel: HoldingsCalendarViewModel
     ) {
         self.initialBook = initialBook
         self.hideAmounts = hideAmounts
         self.marketBasis = marketBasis
         self.quoteStore = quoteStore
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         self.isEmbeddedTab = isEmbeddedTab
         self.isActive = isActive
+        self.onRequireMembership = onRequireMembership
         self.skipAutomaticNetworkSync = true
         let vm = HoldingsDesignPreview.makeModel(basis: marketBasis)
         if let quoteStore {
@@ -74,6 +90,25 @@ struct HoldingsCalendarSheet: View {
         }
         _model = State(initialValue: vm)
         _calendarVM = State(initialValue: preloadedViewModel)
+    }
+
+    private func requestAddHolding() {
+        let shouldGate = (membership != nil || onRequireMembership != nil) && (remoteConfig?.proFeaturesGateEnabled ?? true)
+        switch MembershipGate.evaluateCreateHolding(
+            existingTotalHoldingCount: records.count,
+            isEditingExisting: false,
+            isMemberActive: membership?.isActive ?? false,
+            proFeaturesGateEnabled: shouldGate
+        ) {
+        case .allow:
+            showingAdd = true
+        case .openPaywall(let trigger):
+            if let onRequireMembership {
+                onRequireMembership(trigger)
+            } else if membership != nil {
+                localPaywallTrigger = trigger
+            }
+        }
     }
 
     private var activeQuote: GoldQuote? {
@@ -183,7 +218,7 @@ struct HoldingsCalendarSheet: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !isEmbeddedTab {
-                    Button { showingAdd = true } label: {
+                    Button { requestAddHolding() } label: {
                         Label(L10n.tr("添加黄金"), systemImage: "plus").frame(minHeight: 24)
                     }
                     .buttonStyle(GoldPrimaryButtonStyle())
@@ -267,7 +302,9 @@ struct HoldingsCalendarSheet: View {
                 defaultUnitPrice: activeQuote?.cnyPerGram,
                 date: calendarVM.selectedDate,
                 book: filter.book ?? initialBook,
-                marketBasis: marketBasis
+                marketBasis: marketBasis,
+                membership: membership,
+                remoteConfig: remoteConfig
             )
         }
         .sheet(isPresented: $showingYearMonthPicker) {
@@ -284,7 +321,18 @@ struct HoldingsCalendarSheet: View {
             if let posterSnapshot = makePosterSnapshot() {
                 GoldCalendarPosterSheet(
                     snapshot: posterSnapshot,
-                    initialMode: calendarVM.activeTab == .year ? .yearly : .monthly
+                    initialMode: calendarVM.activeTab == .year ? .yearly : .monthly,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            }
+        }
+        .sheet(item: $localPaywallTrigger) { trigger in
+            if let membership {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: trigger,
+                    autoDismissOnUnlock: true
                 )
             }
         }
@@ -341,7 +389,7 @@ struct HoldingsCalendarSheet: View {
                 hideAmounts: hideAmounts,
                 recordLookup: { lookup[$0] },
                 holdingsModel: model,
-                onAddForDay: { showingAdd = true }
+                onAddForDay: { requestAddHolding() }
             )
         }
     }
@@ -634,6 +682,8 @@ struct HoldingsCalendarSheet: View {
                     record: record,
                     model: model,
                     marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig,
                     embeddedInNavigationStack: true
                 )
             } label: {

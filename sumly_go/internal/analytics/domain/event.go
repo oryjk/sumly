@@ -18,6 +18,11 @@ const (
 	EventCalculatorSavedToHolding EventName = "calculator_saved_to_holding"
 	EventAlertEnabled             EventName = "alert_enabled"
 	EventShareCardTapped          EventName = "share_card_tapped"
+	EventPaywallImpression        EventName = "paywall_impression"
+	EventPaywallPlanSelect        EventName = "paywall_plan_select"
+	EventPaywallPurchaseStart     EventName = "paywall_purchase_start"
+	EventPaywallPurchaseSuccess   EventName = "paywall_purchase_success"
+	EventPaywallDismiss           EventName = "paywall_dismiss"
 )
 
 type Platform string
@@ -76,7 +81,12 @@ func ParseEventName(raw string) (EventName, error) {
 		EventCalculatorOpened,
 		EventCalculatorSavedToHolding,
 		EventAlertEnabled,
-		EventShareCardTapped:
+		EventShareCardTapped,
+		EventPaywallImpression,
+		EventPaywallPlanSelect,
+		EventPaywallPurchaseStart,
+		EventPaywallPurchaseSuccess,
+		EventPaywallDismiss:
 		return name, nil
 	default:
 		return "", sharederror.New(sharederror.KindValidation, "invalid event name")

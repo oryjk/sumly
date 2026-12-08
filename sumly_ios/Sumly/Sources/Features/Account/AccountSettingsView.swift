@@ -197,7 +197,10 @@ struct AccountSettingsView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 if let cloud {
-                    AccountSettingsCSVExportRow()
+                    AccountSettingsCSVExportRow(
+                        membership: membership,
+                        remoteConfig: remoteConfig
+                    )
                         .modelContainer(cloud.container)
                 } else {
                     AccountSettingsCSVExportRowPlaceholder()
@@ -583,9 +586,20 @@ private struct AccountSettingsCloudSyncSection: View {
     }
 }
 
-/// 隔离持仓查询边界的一键 CSV 导出行：游客与登录账户均可随时导出全部记录备份。
+/// 隔离持仓查询边界的一键 CSV 导出行：会员（或远程关闭门禁时）可直接导出全部记录备份，非会员触发 Paywall。
 private struct AccountSettingsCSVExportRow: View {
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
     @Query(sort: \HoldingRecord.timestamp, order: .reverse) private var records: [HoldingRecord]
+    @State private var showingCSVPaywall = false
+
+    private var csvAccessDecision: ProFeatureAccessDecision {
+        guard let membership else { return .allow }
+        return MembershipGate.evaluateCSVExport(
+            isMemberActive: membership.isActive,
+            proFeaturesGateEnabled: remoteConfig?.proFeaturesGateEnabled ?? true
+        )
+    }
 
     private var csvFile: HoldingsCSVShareFile? {
         guard !records.isEmpty else { return nil }
@@ -600,9 +614,16 @@ private struct AccountSettingsCSVExportRow: View {
         HStack(spacing: 12) {
             AccountRowIconBadge(systemName: "square.and.arrow.up.fill")
             VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.tr("导出持仓数据 (CSV)"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GoldTheme.text)
+                HStack(spacing: 5) {
+                    Text(L10n.tr("导出持仓数据 (CSV)"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(GoldTheme.text)
+                    if case .openPaywall = csvAccessDecision {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(GoldTheme.gold)
+                    }
+                }
                 Text(records.isEmpty
                      ? L10n.tr("当前账本暂无可导出的持仓记录")
                      : L10n.fmt("共 %lld 条记录 · 兼容 Excel 与表格软件", Int64(records.count)))
@@ -612,7 +633,32 @@ private struct AccountSettingsCSVExportRow: View {
                     .minimumScaleFactor(0.85)
             }
             Spacer(minLength: 8)
-            if let csvFile {
+            if records.isEmpty {
+                Text(L10n.tr("暂无记录"))
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(GoldTheme.textFaint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
+                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
+            } else if case .openPaywall = csvAccessDecision {
+                Button {
+                    showingCSVPaywall = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 10, weight: .bold))
+                        Text(L10n.tr("导出"))
+                    }
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(GoldTheme.onGold)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.exportCSV")
+            } else if let csvFile {
                 ShareLink(
                     item: csvFile,
                     preview: SharePreview(csvFile.filename, icon: Image(systemName: "tablecells"))
@@ -625,14 +671,15 @@ private struct AccountSettingsCSVExportRow: View {
                         .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
                 }
                 .accessibilityIdentifier("settings.exportCSV")
-            } else {
-                Text(L10n.tr("暂无记录"))
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(GoldTheme.textFaint)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
+            }
+        }
+        .sheet(isPresented: $showingCSVPaywall) {
+            if let membership {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: .csvExport,
+                    autoDismissOnUnlock: true
+                )
             }
         }
     }

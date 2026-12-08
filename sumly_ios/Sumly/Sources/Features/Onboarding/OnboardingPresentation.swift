@@ -3,6 +3,7 @@ import Foundation
 /// 新手引导与「3 步开启记金」共用的 AppStorage 键名。
 enum OnboardingStorageKey {
     static let completedVersion = "onboarding.completedVersion"
+    static let paywallShownVersion = "onboarding.paywallShownVersion"
     static let quickStartDismissed = "onboarding.quickStartDismissed"
     static let visitedChartOverlay = "onboarding.visitedChartOverlay"
     static let visitedCalendar = "onboarding.visitedCalendar"
@@ -39,6 +40,27 @@ enum OnboardingGate: Sendable {
             return .markCompletedSilently
         }
         return .skip
+    }
+}
+
+/// 新手引导结束后首次 Paywall 弹窗决策机：
+/// - 仅在远程配置开启、非会员、本机未展示过当前引导付费墙，且绝不打扰已有持仓老用户时触发。
+enum OnboardingPaywallGate: Sendable {
+    static let currentVersion = 1
+
+    static func shouldPresentAfterOnboarding(
+        onboardingPaywallEnabled: Bool,
+        isMemberActive: Bool,
+        paywallShownVersion: Int,
+        hadExistingHoldingsBeforeOnboarding: Bool
+    ) -> Bool {
+        guard onboardingPaywallEnabled,
+              !isMemberActive,
+              paywallShownVersion < currentVersion,
+              !hadExistingHoldingsBeforeOnboarding else {
+            return false
+        }
+        return true
     }
 }
 

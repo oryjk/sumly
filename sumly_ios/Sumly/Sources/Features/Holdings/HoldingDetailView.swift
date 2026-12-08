@@ -4,6 +4,8 @@ struct HoldingDetailView: View {
     let record: HoldingRecord
     let model: HoldingsViewModel
     let marketBasis: GoldMarketBasis
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
     var embeddedInNavigationStack: Bool = false
     @AppStorage("holdings.hideAmounts") private var hidden = false
     @Environment(\.dismiss) private var dismiss
@@ -33,8 +35,21 @@ struct HoldingDetailView: View {
             switch page {
             case .calculation: GoldCalculationSheet(records: [record], quote: model.quote, basis: marketBasis, hideAmounts: hidden, quoteFailed: model.quoteFailed)
             case .scenario: GoldScenarioSheet(record: record, referencePrice: model.quote?.cnyPerGram)
-            case .edit: AddHoldingSheet(defaultUnitPrice: model.quote?.cnyPerGram, marketBasis: marketBasis, editing: record)
-            case .alerts: HoldingAlertSheet(record: record, basis: marketBasis)
+            case .edit:
+                AddHoldingSheet(
+                    defaultUnitPrice: model.quote?.cnyPerGram,
+                    marketBasis: marketBasis,
+                    editing: record,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            case .alerts:
+                HoldingAlertSheet(
+                    record: record,
+                    basis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
             case .sale: DisposeHoldingSheet(record: record)
             }
         }
@@ -116,6 +131,8 @@ struct HoldingPortfolioSheet: View {
     let records: [HoldingRecord]
     let model: HoldingsViewModel
     let basis: GoldMarketBasis
+    var membership: MembershipStore? = nil
+    var remoteConfig: RemoteAppConfigStore? = nil
     @AppStorage("holdings.hideAmounts") private var hidden = false
     @Environment(\.dismiss) private var dismiss
     @State private var selected: HoldingRecord?
@@ -143,7 +160,15 @@ struct HoldingPortfolioSheet: View {
                 }.padding(16)
             }.background(GoldTheme.background).navigationTitle(L10n.tr("全部持仓收益")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.tr("完成")) { dismiss() } } }
-        }.sheet(item: $selected) { HoldingDetailView(record: $0, model: model, marketBasis: basis) }
+        }.sheet(item: $selected) {
+            HoldingDetailView(
+                record: $0,
+                model: model,
+                marketBasis: basis,
+                membership: membership,
+                remoteConfig: remoteConfig
+            )
+        }
             .sheet(isPresented: $profitBreakdown) { GoldProfitBreakdownSheet(records: records, quote: model.quote, basis: basis, hidden: hidden, quoteFailed: model.quoteFailed) }
             .sheet(isPresented: $explanation) { GoldCalculationSheet(records: records, quote: model.quote, basis: basis, hideAmounts: hidden, quoteFailed: model.quoteFailed) }
     }

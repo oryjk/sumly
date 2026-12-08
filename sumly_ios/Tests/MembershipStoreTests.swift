@@ -94,15 +94,26 @@ private final class MockAccountRenderStore: CredentialStoring {
 
 @Test func membershipCatalogIdentifiersAndYearlySavingsCalculation() {
     #expect(MembershipPlan.yearly.rawValue == "com.oryjk.sumly.membership.yearly")
+    #expect(MembershipPlan.lifetime.rawValue == "com.oryjk.sumly.membership.lifetime")
     #expect(MembershipPlan.monthly.rawValue == "com.oryjk.sumly.membership.monthly")
     #expect(MembershipPlan.productIDs == [
         "com.oryjk.sumly.membership.yearly",
+        "com.oryjk.sumly.membership.lifetime",
         "com.oryjk.sumly.membership.monthly"
     ])
     #expect(MembershipPlan.defaultSelection == .yearly)
+    #expect(MembershipPlan.lifetime.tierRank == 3)
+    #expect(MembershipPlan.yearly.tierRank == 2)
+    #expect(MembershipPlan.monthly.tierRank == 1)
+    #expect(MembershipPlan.lifetime.isLifetime)
+    #expect(!MembershipPlan.yearly.isLifetime)
+    #expect(!MembershipPlan.monthly.isLifetime)
     #expect(MembershipPlan.yearly.fallbackDisplayPrice == "¥88")
     #expect(MembershipPlan.yearly.periodLabel == "1 年")
     #expect(MembershipPlan.yearly.fallbackMonthlyEquivalentText == "折合 ¥7.33/月")
+    #expect(MembershipPlan.lifetime.fallbackDisplayPrice == "¥128")
+    #expect(MembershipPlan.lifetime.periodLabel == "终身有效")
+    #expect(MembershipPlan.lifetime.fallbackMonthlyEquivalentText == nil)
     #expect(MembershipPlan.monthly.fallbackDisplayPrice == "¥18")
     #expect(MembershipPlan.monthly.periodLabel == "1 个月")
 
@@ -481,6 +492,152 @@ private final class MockAccountRenderStore: CredentialStoring {
     store.stopObservingUpdates()
 }
 
+// MARK: - 6.5 终身买断（Non-Consumable）权益优先级与免费试用动态 CTA
+
+@MainActor
+@Test func lifetimeEntitlementAndFreeTrialDynamicCTABehaveAccurately() async {
+    let now = Date(timeIntervalSince1970: 1_795_334_400)
+
+    let lifetimeRecord = MembershipTransactionRecord(
+        transactionID: 9001,
+        productID: MembershipPlan.lifetime.rawValue,
+        purchaseDate: now.addingTimeInterval(-30 * 86_400),
+        expirationDate: nil,
+        willAutoRenew: true, // 即使误传 true，构造器也强制归为 false
+        isSandbox: false
+    )
+    let activeYearly = MembershipTransactionRecord(
+        transactionID: 9002,
+        productID: MembershipPlan.yearly.rawValue,
+        purchaseDate: now,
+        expirationDate: now.addingTimeInterval(365 * 86_400),
+        willAutoRenew: true,
+        isSandbox: false
+    )
+
+    // 终身会员 tierRank=3 优先于年卡，且 expirationDate == nil 永久有效、隐藏自动续费
+    let resolved = MembershipEntitlement.resolve(from: [activeYearly, lifetimeRecord], now: now)
+    #expect(resolved.isActive)
+    #expect(resolved.isLifetime)
+    #expect(resolved.activePlan == .lifetime)
+    #expect(resolved.expirationDate == nil)
+    #expect(resolved.formattedExpirationDate() == nil)
+    #expect(!resolved.willAutoRenew)
+    #expect(resolved.statusSummary() == "终身有效 · 无需续费")
+    #expect(resolved.renewalStatusDescription == "终身有效 · 无需续费")
+
+    // 已撤销的终身买断不得生效
+    let revokedLifetime = MembershipTransactionRecord(
+        transactionID: 9003,
+        productID: MembershipPlan.lifetime.rawValue,
+        purchaseDate: now.addingTimeInterval(-86_400),
+        expirationDate: nil,
+        revocationDate: now
+    )
+    #expect(!MembershipEntitlement.resolve(from: [revokedLifetime], now: now).isActive)
+
+    // 免费试用动态 CTA 与优雅回退
+    let threeDayTrial = MembershipFreeTrialInfo(unitCount: 3, unit: .day)
+    #expect(threeDayTrial.localizedDurationText == "3 天")
+    #expect(threeDayTrial.badgeText == "3 天免费试用")
+    #expect(threeDayTrial.ctaTitle == "0 元开启 3 天免费试用")
+
+    let trialStore = MembershipStore(
+        client: MockMembershipStoreKitClient(),
+        initialProducts: [
+            .yearly: MembershipProductInfo(plan: .yearly, freeTrial: threeDayTrial),
+            .lifetime: MembershipProductInfo(plan: .lifetime, freeTrial: threeDayTrial), // 终身买断自动忽略试用
+            .monthly: MembershipProductInfo(plan: .monthly)
+        ]
+    )
+    #expect(trialStore.freeTrial(for: .yearly) == threeDayTrial)
+    #expect(trialStore.freeTrial(for: .lifetime) == nil)
+    #expect(trialStore.freeTrial(for: .monthly) == nil)
+    #expect(trialStore.ctaTitle(for: .yearly) == "0 元开启 3 天免费试用")
+    #expect(trialStore.ctaTitle(for: .lifetime) == "一次买断 · ¥128 终身有效")
+    #expect(trialStore.ctaTitle(for: .monthly) == "立即订阅 · ¥18/月")
+
+    // 未配置试用时优雅回退现行价格购买文案
+    let noTrialStore = MembershipStore(
+        client: MockMembershipStoreKitClient(),
+        initialProducts: [
+            .yearly: MembershipProductInfo(plan: .yearly, freeTrial: nil)
+        ]
+    )
+    #expect(noTrialStore.ctaTitle(for: .yearly) == "立即订阅 · ¥88/年")
+}
+
+// MARK: - 6.6 Pro 进阶权益门禁纯逻辑（老用户零伤害 + 远程可控 + 5.1.1(v)）
+
+@Test func proFeatureGatesProtectExistingUserDataAndRespectRemoteToggle() {
+    // 1) 多账本：免费版支持 1 个账本，仅在尝试新建第 2 个及以上账本时拦截
+    #expect(MembershipGate.evaluateCreateLedger(existingLedgerCount: 0, isMemberActive: false) == .allow)
+    #expect(MembershipGate.evaluateCreateLedger(existingLedgerCount: 1, isMemberActive: false) == .openPaywall(.multiLedger))
+    #expect(MembershipGate.evaluateCreateLedger(existingLedgerCount: 3, isMemberActive: false) == .openPaywall(.multiLedger))
+    #expect(MembershipGate.evaluateCreateLedger(existingLedgerCount: 3, isMemberActive: true) == .allow)
+    #expect(MembershipGate.evaluateCreateLedger(existingLedgerCount: 3, isMemberActive: false, proFeaturesGateEnabled: false) == .allow)
+
+    // 2) 持仓额度：免费版最多 5 笔；老用户编辑/处置已有超额数据永远放行
+    for count in 0..<5 {
+        #expect(MembershipGate.evaluateCreateHolding(existingTotalHoldingCount: count, isEditingExisting: false, isMemberActive: false) == .allow)
+    }
+    #expect(MembershipGate.evaluateCreateHolding(existingTotalHoldingCount: 5, isEditingExisting: false, isMemberActive: false) == .openPaywall(.holdingLimit))
+    #expect(MembershipGate.evaluateCreateHolding(existingTotalHoldingCount: 20, isEditingExisting: false, isMemberActive: false) == .openPaywall(.holdingLimit))
+    // 关键底线：老用户已有 20 笔记录，编辑永远放行
+    #expect(MembershipGate.evaluateCreateHolding(existingTotalHoldingCount: 20, isEditingExisting: true, isMemberActive: false) == .allow)
+    #expect(MembershipGate.evaluateCreateHolding(existingTotalHoldingCount: 20, isEditingExisting: false, isMemberActive: true) == .allow)
+    #expect(MembershipGate.evaluateCreateHolding(existingTotalHoldingCount: 20, isEditingExisting: false, isMemberActive: false, proFeaturesGateEnabled: false) == .allow)
+
+    // 3) CSV 导出
+    #expect(MembershipGate.evaluateCSVExport(isMemberActive: false) == .openPaywall(.csvExport))
+    #expect(MembershipGate.evaluateCSVExport(isMemberActive: true) == .allow)
+    #expect(MembershipGate.evaluateCSVExport(isMemberActive: false, proFeaturesGateEnabled: false) == .allow)
+
+    // 4) 战报海报去水印
+    #expect(MembershipGate.evaluateRemovePosterWatermark(isMemberActive: false) == .openPaywall(.posterWatermark))
+    #expect(MembershipGate.evaluateRemovePosterWatermark(isMemberActive: true) == .allow)
+    #expect(MembershipGate.evaluateRemovePosterWatermark(isMemberActive: false, proFeaturesGateEnabled: false) == .allow)
+
+    // 5) 目标提醒额度：免费版允许 1 条启用中的目标提醒；老用户关闭或维持原有超额提醒永不拦截
+    #expect(MembershipGate.evaluateAddAlert(currentActiveAlertCount: 0, isMemberActive: false) == .allow)
+    #expect(MembershipGate.evaluateAddAlert(currentActiveAlertCount: 1, isMemberActive: false) == .openPaywall(.alertLimit))
+    #expect(MembershipGate.evaluateAddAlert(currentActiveAlertCount: 1, isMemberActive: true) == .allow)
+    #expect(MembershipGate.evaluateAddAlert(currentActiveAlertCount: 1, isMemberActive: false, proFeaturesGateEnabled: false) == .allow)
+    // 老用户已有 3 条提醒，关闭其中 1 条（2 <= 3）或仅改阈值（3 <= 3）永远允许
+    #expect(
+        MembershipGate.evaluateEnableAlert(
+            otherEnabledAlertCount: 2,
+            desiredEnabledCountForRecord: 2,
+            previousEnabledCountForRecord: 3,
+            isMemberActive: false
+        ) == .allow
+    )
+    #expect(
+        MembershipGate.evaluateEnableAlert(
+            otherEnabledAlertCount: 2,
+            desiredEnabledCountForRecord: 3,
+            previousEnabledCountForRecord: 3,
+            isMemberActive: false
+        ) == .allow
+    )
+    // 但试图从 3 条再新增为 4 条时触发 Paywall
+    #expect(
+        MembershipGate.evaluateEnableAlert(
+            otherEnabledAlertCount: 2,
+            desiredEnabledCountForRecord: 4,
+            previousEnabledCountForRecord: 3,
+            isMemberActive: false
+        ) == .openPaywall(.alertLimit)
+    )
+
+    // 6) 所有 8 种 PaywallTrigger 均有唯一埋点值与非空副标题
+    #expect(PaywallTrigger.allCases.count == 8)
+    #expect(Set(PaywallTrigger.allCases.map(\.analyticsValue)).count == 8)
+    for trigger in PaywallTrigger.allCases {
+        #expect(!trigger.subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+}
+
 // MARK: - 7. Apple 3.1.2 合规链接、中性功能表述与零投资建议静态断言
 
 @Test func membershipCopyContainsZeroInvestmentAdviceAndNeutralFeatureWording() {
@@ -547,7 +704,11 @@ private final class MockAccountRenderStore: CredentialStoring {
         client: MockMembershipStoreKitClient(),
         initialEntitlement: .inactive,
         initialProducts: [
-            .yearly: MembershipProductInfo(plan: .yearly),
+            .yearly: MembershipProductInfo(
+                plan: .yearly,
+                freeTrial: MembershipFreeTrialInfo(unitCount: 3, unit: .day)
+            ),
+            .lifetime: MembershipProductInfo(plan: .lifetime),
             .monthly: MembershipProductInfo(plan: .monthly)
         ]
     )
@@ -565,6 +726,25 @@ private final class MockAccountRenderStore: CredentialStoring {
         initialEntitlement: activeEntitlement,
         initialProducts: [
             .yearly: MembershipProductInfo(plan: .yearly),
+            .lifetime: MembershipProductInfo(plan: .lifetime),
+            .monthly: MembershipProductInfo(plan: .monthly)
+        ]
+    )
+
+    let lifetimeEntitlement = MembershipEntitlement(
+        isActive: true,
+        activeProductID: MembershipPlan.lifetime.rawValue,
+        planTitle: MembershipPlan.lifetime.title,
+        expirationDate: nil,
+        willAutoRenew: false,
+        isSandbox: false
+    )
+    let lifetimeStore = MembershipStore(
+        client: MockMembershipStoreKitClient(),
+        initialEntitlement: lifetimeEntitlement,
+        initialProducts: [
+            .yearly: MembershipProductInfo(plan: .yearly),
+            .lifetime: MembershipProductInfo(plan: .lifetime),
             .monthly: MembershipProductInfo(plan: .monthly)
         ]
     )
@@ -573,23 +753,24 @@ private final class MockAccountRenderStore: CredentialStoring {
 
     let showcase = VStack(alignment: .leading, spacing: 18) {
         VStack(alignment: .leading, spacing: 4) {
-            Text("记金会员 StoreKit 2 · 多态视觉核验")
+            Text("记金会员 StoreKit 2 · 1.0.9 多态视觉核验")
                 .font(.title3.bold())
                 .foregroundStyle(GoldTheme.text)
-            Text("左：未订阅 Paywall（年卡默认选中 + 3.1.2 合规页脚） · 中：已订阅会员管理态 · 右：「我的」会员入口与禅观微标")
+            Text("1：未订阅 Paywall（3天试用时间轴+吸底CTA） · 2：年卡已开通 · 3：终身会员已开通（无自动续费） · 4：「我的」入口")
                 .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
         }
 
         HStack(alignment: .top, spacing: 18) {
-            // 1. 未订阅 Paywall 弹窗（年卡选中）
+            // 1. 未订阅 Paywall 弹窗（年卡选中 + 免费试用时间轴 + 吸底 CTA）
             VStack(alignment: .leading, spacing: 8) {
-                Text("1 · 未订阅 Paywall 弹窗（年卡默认选中）")
+                Text("1 · 未订阅 Paywall（年卡+3天试用+吸底CTA）")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
 
                 MembershipPaywallContent(
                     membership: inactiveStore,
+                    trigger: .macro,
                     selectedPlan: .constant(.yearly)
                 )
                 .frame(width: 393, height: 830)
@@ -599,7 +780,7 @@ private final class MockAccountRenderStore: CredentialStoring {
                 )
             }
 
-            // 2. 已订阅会员管理态
+            // 2. 已订阅年卡管理态
             VStack(alignment: .leading, spacing: 8) {
                 Text("2 · 已订阅会员管理态（年度会员生效）")
                     .font(.caption.weight(.semibold))
@@ -617,9 +798,27 @@ private final class MockAccountRenderStore: CredentialStoring {
                 )
             }
 
-            // 3. 「我的」页面会员入口与禅观会员标（上：未开通完整页，下：已开通入口对照）
+            // 3. 已开通终身会员态（终身有效·无需续费，无自动续费与管理订阅）
             VStack(alignment: .leading, spacing: 8) {
-                Text("3 · 「我的」会员入口与禅观会员标")
+                Text("3 · 已开通终身会员态（无自动续费/管理订阅）")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(GoldTheme.goldSoft)
+
+                MembershipPaywallContent(
+                    membership: lifetimeStore,
+                    selectedPlan: .constant(.lifetime),
+                    showsMacroAction: true
+                )
+                .frame(width: 393, height: 830)
+                .clipShape(GoldTheme.cardShape)
+                .overlay(
+                    GoldTheme.cardShape.strokeBorder(GoldTheme.gold.opacity(0.28), lineWidth: 1)
+                )
+            }
+
+            // 4. 「我的」页面会员入口
+            VStack(alignment: .leading, spacing: 8) {
+                Text("4 · 「我的」会员入口")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
 
@@ -738,7 +937,7 @@ private final class MockAccountRenderStore: CredentialStoring {
 
     let controller = UIHostingController(rootView: showcase)
     controller.overrideUserInterfaceStyle = .dark
-    let totalWidth: CGFloat = 393 * 3 + 18 * 2 + 20 * 2
+    let totalWidth: CGFloat = 393 * 4 + 18 * 3 + 20 * 2
     let fittedSize = controller.sizeThatFits(in: CGSize(width: totalWidth, height: CGFloat.greatestFiniteMagnitude))
     controller.view.bounds = CGRect(origin: .zero, size: fittedSize)
     controller.view.backgroundColor = UIColor(GoldTheme.background)
@@ -777,7 +976,11 @@ private final class MockAccountRenderStore: CredentialStoring {
         client: MockMembershipStoreKitClient(),
         initialEntitlement: .inactive,
         initialProducts: [
-            .yearly: MembershipProductInfo(plan: .yearly),
+            .yearly: MembershipProductInfo(
+                plan: .yearly,
+                freeTrial: MembershipFreeTrialInfo(unitCount: 3, unit: .day)
+            ),
+            .lifetime: MembershipProductInfo(plan: .lifetime),
             .monthly: MembershipProductInfo(plan: .monthly)
         ]
     )
@@ -847,4 +1050,100 @@ private final class MockAccountRenderStore: CredentialStoring {
         .appendingPathComponent("asc_sub_review_paywall.png")
     try (pngData as Data).write(to: tempURL, options: .atomic)
     print("ASC_SUB_REVIEW_ARTIFACT: \(tempURL.path)")
+
+    if let envPath = ProcessInfo.processInfo.environment["SUMLY_SUB_REVIEW_SHOT_OUT"], !envPath.isEmpty {
+        let envURL = URL(fileURLWithPath: envPath)
+        try FileManager.default.createDirectory(at: envURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (pngData as Data).write(to: envURL, options: .atomic)
+    }
+}
+
+// MARK: - 10. App Store Connect 终身买断审核单屏无 Alpha RGB 截图导出（1290×2796）
+
+@MainActor
+@Test func renderAppStoreLifetimeReviewScreenshot() throws {
+    let inactiveStore = MembershipStore(
+        client: MockMembershipStoreKitClient(),
+        initialEntitlement: .inactive,
+        initialProducts: [
+            .yearly: MembershipProductInfo(
+                plan: .yearly,
+                freeTrial: MembershipFreeTrialInfo(unitCount: 3, unit: .day)
+            ),
+            .lifetime: MembershipProductInfo(plan: .lifetime),
+            .monthly: MembershipProductInfo(plan: .monthly)
+        ]
+    )
+
+    let logicalSize = CGSize(width: 430, height: 932)
+    let reviewScreen = ZStack {
+        GoldTheme.background
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 54)
+            MembershipPaywallContent(
+                membership: inactiveStore,
+                trigger: .macro,
+                selectedPlan: .constant(.lifetime)
+            )
+            Color.clear.frame(height: 34)
+        }
+    }
+    .frame(width: logicalSize.width, height: logicalSize.height)
+    .background(GoldTheme.background)
+    .preferredColorScheme(.dark)
+    .tint(GoldTheme.gold)
+
+    let controller = UIHostingController(rootView: reviewScreen)
+    controller.overrideUserInterfaceStyle = .dark
+    controller.view.bounds = CGRect(origin: .zero, size: logicalSize)
+    controller.view.backgroundColor = UIColor(GoldTheme.background)
+    controller.view.setNeedsLayout()
+    controller.view.layoutIfNeeded()
+
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 3.0
+    format.opaque = true
+    let rendered = UIGraphicsImageRenderer(size: logicalSize, format: format).image { _ in
+        controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+    }
+
+    let cgImage = try #require(rendered.cgImage)
+    #expect(cgImage.width == 1290)
+    #expect(cgImage.height == 2796)
+
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)
+    let rgbContext = try #require(
+        CGContext(
+            data: nil,
+            width: cgImage.width,
+            height: cgImage.height,
+            bitsPerComponent: 8,
+            bytesPerRow: cgImage.width * 4,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo.rawValue
+        )
+    )
+    rgbContext.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+    let opaqueCGImage = try #require(rgbContext.makeImage())
+    #expect(opaqueCGImage.alphaInfo == .noneSkipLast || opaqueCGImage.alphaInfo == .none)
+
+    let pngData = NSMutableData()
+    let destination = try #require(
+        CGImageDestinationCreateWithData(pngData as CFMutableData, UTType.png.identifier as CFString, 1, nil)
+    )
+    CGImageDestinationAddImage(destination, opaqueCGImage, nil)
+    #expect(CGImageDestinationFinalize(destination))
+    #expect(pngData.length > 50_000)
+
+    let tempURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("asc_lifetime_review_paywall.png")
+    try (pngData as Data).write(to: tempURL, options: .atomic)
+    print("ASC_LIFETIME_REVIEW_ARTIFACT: \(tempURL.path)")
+
+    if let envPath = ProcessInfo.processInfo.environment["SUMLY_LIFETIME_REVIEW_SHOT_OUT"], !envPath.isEmpty {
+        let envURL = URL(fileURLWithPath: envPath)
+        try FileManager.default.createDirectory(at: envURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (pngData as Data).write(to: envURL, options: .atomic)
+    }
 }

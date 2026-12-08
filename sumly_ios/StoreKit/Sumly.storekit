@@ -14,7 +14,26 @@
 
   ],
   "products" : [
-
+    {
+      "displayPrice" : "128.00",
+      "familyShareable" : false,
+      "internalID" : "6837923901",
+      "localizations" : [
+        {
+          "description" : "一次买断记金会员，终身解锁宏观深度看板、无限账本与持仓、CSV 导出、无水印海报及多条提醒，无需续费。",
+          "displayName" : "记金终身会员",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "One-time purchase for lifetime access to macro dashboards, unlimited ledgers & holdings, CSV export, watermark-free posters, and multiple price alerts.",
+          "displayName" : "Lifetime Membership",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.oryjk.sumly.membership.lifetime",
+      "referenceName" : "Sumly Membership Lifetime",
+      "type" : "NonConsumable"
+    }
   ],
   "settings" : {
     "_applicationInternalID" : "6813884595",
@@ -76,12 +95,12 @@
       "id" : "22604950",
       "localizations" : [
         {
-          "description" : "解锁黄金温度历史、美国国债与 CFTC 宏观深度看板",
+          "description" : "解锁宏观深度看板、无限账本与持仓、CSV 导出、无水印海报及多条提醒",
           "displayName" : "记金会员",
           "locale" : "zh_CN"
         },
         {
-          "description" : "Unlock Gold Temperature history, US Treasury and CFTC macro dashboards",
+          "description" : "Unlock macro dashboards, unlimited ledgers & holdings, CSV export, watermark-free posters, and multiple price alerts",
           "displayName" : "Sumly Membership",
           "locale" : "en_US"
         }
@@ -99,15 +118,20 @@
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "6837923490",
-          "introductoryOffer" : null,
+          "introductoryOffer" : {
+            "internalID" : "6837923491",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P3D"
+          },
           "localizations" : [
             {
-              "description" : "按年订阅记金会员，解锁黄金温度历史、美国国债与 CFTC 宏观深度看板。",
+              "description" : "按年订阅记金会员，解锁宏观深度看板、无限账本与持仓、CSV 导出、无水印海报及多条提醒。",
               "displayName" : "记金年度会员",
               "locale" : "zh_CN"
             },
             {
-              "description" : "Annual subscription to unlock Gold Temperature history, US Treasury and CFTC macro dashboards.",
+              "description" : "Annual subscription unlocking macro dashboards, unlimited ledgers & holdings, CSV export, watermark-free posters, and multiple price alerts.",
               "displayName" : "Annual Membership",
               "locale" : "en_US"
             }
@@ -135,12 +159,12 @@
           "introductoryOffer" : null,
           "localizations" : [
             {
-              "description" : "按月订阅记金会员，解锁黄金温度历史、美国国债与 CFTC 宏观深度看板。",
+              "description" : "按月订阅记金会员，解锁宏观深度看板、无限账本与持仓、CSV 导出、无水印海报及多条提醒。",
               "displayName" : "记金月度会员",
               "locale" : "zh_CN"
             },
             {
-              "description" : "Monthly subscription to unlock Gold Temperature history, US Treasury and CFTC macro dashboards.",
+              "description" : "Monthly subscription unlocking macro dashboards, unlimited ledgers & holdings, CSV export, watermark-free posters, and multiple price alerts.",
               "displayName" : "Monthly Membership",
               "locale" : "en_US"
             }

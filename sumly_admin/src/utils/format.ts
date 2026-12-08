@@ -80,9 +80,19 @@ export function buildAuditChangeBadges(
 
   if (!prev) {
     badges.push({
-      label: '禅观门禁',
-      toText: next.chanlun_requires_membership ? '收费' : '免费',
-      tone: next.chanlun_requires_membership ? 'paid' : 'free',
+      label: '宏观门禁',
+      toText: next.macro_requires_membership ? '收费' : '免费',
+      tone: next.macro_requires_membership ? 'paid' : 'free',
+    });
+    badges.push({
+      label: 'Pro 权益门禁',
+      toText: next.pro_features_gate_enabled ? '开启' : '关闭',
+      tone: next.pro_features_gate_enabled ? 'paid' : 'free',
+    });
+    badges.push({
+      label: '引导 Paywall',
+      toText: next.onboarding_paywall_enabled ? '开启' : '关闭',
+      tone: next.onboarding_paywall_enabled ? 'gold' : 'neutral',
     });
     badges.push({
       label: '会员入口',
@@ -99,12 +109,30 @@ export function buildAuditChangeBadges(
     return badges;
   }
 
-  if (prev.chanlun_requires_membership !== next.chanlun_requires_membership) {
+  if (prev.macro_requires_membership !== next.macro_requires_membership) {
     badges.push({
-      label: '禅观门禁',
-      fromText: prev.chanlun_requires_membership ? '收费' : '免费',
-      toText: next.chanlun_requires_membership ? '收费' : '免费',
-      tone: next.chanlun_requires_membership ? 'paid' : 'free',
+      label: '宏观门禁',
+      fromText: prev.macro_requires_membership ? '收费' : '免费',
+      toText: next.macro_requires_membership ? '收费' : '免费',
+      tone: next.macro_requires_membership ? 'paid' : 'free',
+    });
+  }
+
+  if (prev.pro_features_gate_enabled !== next.pro_features_gate_enabled) {
+    badges.push({
+      label: 'Pro 权益门禁',
+      fromText: prev.pro_features_gate_enabled ? '开启' : '关闭',
+      toText: next.pro_features_gate_enabled ? '开启' : '关闭',
+      tone: next.pro_features_gate_enabled ? 'paid' : 'free',
+    });
+  }
+
+  if (prev.onboarding_paywall_enabled !== next.onboarding_paywall_enabled) {
+    badges.push({
+      label: '引导 Paywall',
+      fromText: prev.onboarding_paywall_enabled ? '开启' : '关闭',
+      toText: next.onboarding_paywall_enabled ? '开启' : '关闭',
+      tone: next.onboarding_paywall_enabled ? 'gold' : 'neutral',
     });
   }
 
@@ -129,8 +157,8 @@ export function buildAuditChangeBadges(
   if (badges.length === 0) {
     badges.push({
       label: '配置重申',
-      toText: next.chanlun_requires_membership ? '维持收费' : '维持免费',
-      tone: next.chanlun_requires_membership ? 'paid' : 'free',
+      toText: next.macro_requires_membership ? '维持收费' : '维持免费',
+      tone: next.macro_requires_membership ? 'paid' : 'free',
     });
   }
 

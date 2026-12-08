@@ -1,5 +1,3 @@
-/* Sumly Localizable.strings (es) */
-
 "$%@/oz · 汇率 %@" = "$%@/oz · Tipo %@";
 "%@ %@ 元/克 (%@%%)" = "%@ %@ CNY/g (%@%%)";
 "%@ %@ 元每克，%@" = "%@ %@ yuanes por gramo, %@";
@@ -46,6 +44,7 @@
 "%@价格刻度" = "Escala de precio %@";
 "%@克" = "%@ g";
 "%@克 · 实收 %@元" = "%@ g · Neto %@ CNY";
+"%@免费试用" = "Prueba gratis de %@";
 "%@参考 · %@" = "Ref. %@ · %@";
 "%@参考 · 非实时 · %@" = "Ref. %@ · No en vivo · %@";
 "%@参考价 ¥%@/g" = "Ref. %@ ¥%@/g";
@@ -62,9 +61,11 @@
 "%@年%lld月%lld日 · %@" = "%3$lld/%2$lld/%1$@ · %4$@";
 "%@年%lld月%lld日 · %@ · 农历%@" = "%3$lld/%2$lld/%1$@ · %4$@ · Lunar %5$@";
 "%@报价暂不可用，预估金额与收益率显示为 —" = "Cotización de %@ no disponible; el valor estimado y la rentabilidad se muestran como —";
+"%@持有" = "Con %@";
 "%@纵轴刻度" = "Escala vertical %@";
 "%@至%@" = "%@ a %@";
 "%@行情加载中" = "Cargando mercado de %@";
+"%@试用结束前可随时在系统设置取消" = "Cancela en Ajustes antes de terminar la prueba de %@";
 "%@都会摊到每克有效含金量上，因此真实保本金价需要比%@高出 %@。" = "%1$@ se prorratea en cada gramo de oro puro efectivo, por lo que el precio de equilibrio real es %3$@ superior a %2$@.";
 "%@黄金价格走势图，当前区间%lld个行情点" = "Gráfico del precio del oro %@, %lld puntos en este rango";
 "%@，%@" = "%@, %@";
@@ -92,6 +93,8 @@
 "(%lld 点)" = "(%lld pts)";
 "/ 100分" = "/ 100 pts";
 "0 低压" = "0 Baja";
+"0 元开启 %@免费试用" = "Probar %@ gratis (0 hoy)";
+"0 元立即解锁全部会员权益" = "Desbloquea hoy todas las funciones Pro por 0";
 "0% 历史最低 · 100% 历史最高" = "0% mínimo hist. · 100% máximo hist.";
 "01 · 极简记账" = "01 · Registro ágil";
 "02 · 行情对照" = "02 · Referencia de mercado";
@@ -134,11 +137,13 @@
 "20+年期美国国债 ETF（TLT）" = "ETF Bonos EE. UU. 20+ años (TLT)";
 "200日均线偏离" = "Desviación MM200";
 "2016 年起 · 每日收盘价" = "Desde 2016 · Cierre diario";
+"20:00 夜盘" = "20:00 Noche";
 "20日" = "20D";
 "2Y 名义利率" = "Tasa nominal 2A";
 "2年期美债名义收益率" = "Rendimiento nominal EE. UU. 2A";
 "3 步开启记金" = "Empieza con Sumly en 3 pasos";
 "3 秒极简入库 · 自动算清保本价" = "Registra en 3 s · Calcula el precio de equilibrio";
+"3 秒记下已有持仓，或买前先算工费与回收损耗" = "Registra tu oro en 3 segundos o calcula comisiones y merma de recompra antes de comprar";
 "3 秒记录克重与金价，算清真实保本价" = "Registra gramos y precio en 3 s para ver tu equilibrio real";
 "3 项财政因子 · 0~100" = "3 factores fiscales · 0~100";
 "3年" = "3A";
@@ -172,14 +177,17 @@
 "Apple 授权已撤销，请重新登录。" = "Se revocó la autorización de Apple. Inicia sesión de nuevo.";
 "Apple 登录" = "Iniciar sesión con Apple";
 "Apple 登录暂未开放，请稍后重新获取登录方式。" = "El inicio de sesión con Apple no está disponible ahora. Inténtalo más tarde.";
+"Apple 登录验证失败，请重试。" = "Error al verificar el inicio de sesión con Apple. Inténtalo de nuevo.";
 "Apple 私密账户" = "Cuenta privada de Apple";
 "Apple 账户绑定邮箱" = "Vincular correo a cuenta Apple";
 "Au99.99 走势" = "Tendencia Au99.99";
 "CFTC 管理基金净多头占总持仓 %@，拥挤度 %@（%@）" = "Posición larga neta de fondos CFTC en %@ del interés abierto; saturación %@ (%@).";
 "CFTC 黄金持仓（COT）" = "Posiciones de oro CFTC (COT)";
+"CFTC 黄金期货持仓与全景雷达" = "Futuros de oro CFTC y radar macro";
 "CFTC 黄金管理基金净多头" = "Largos netos de fondos CFTC (oro)";
 "COMEX 国际白银价格，兼具贵金属与工业金属双重属性。" = "Precio internacional de la plata COMEX, con demanda monetaria e industrial.";
 "COMEX 黄金期货管理基金净多头合约数，用于衡量期货投机持仓拥挤度。" = "Contratos largos netos de fondos en futuros de oro COMEX; mide la saturación especulativa.";
+"CSV 表格导出" = "Exportación CSV";
 "FRED 季频联邦总债务，与日频美债口径统一为万亿美元，用于长周期趋势观察。" = "Deuda federal total trimestral (FRED), unificada en billones USD para análisis de largo plazo.";
 "GLD 场内收盘价，并在 SPDR 实物持仓源异常时作为资金动量的兜底参考。" = "Precio de cierre de GLD; sirve de referencia alternativa de flujos si falla el dato físico de SPDR.";
 "IMF COFER 美元在全球已分配外汇储备中的份额，反映国际储备货币结构演变。" = "Cuota del USD en reservas globales asignadas (FMI COFER); refleja cambios en las monedas de reserva.";
@@ -197,12 +205,17 @@
 "· 保本 ¥%@" = "· Equilibrio ¥%@";
 "· 视口外有 %lld 笔买入" = "· %lld compras fuera de vista";
 "•• 笔记录" = "•• registros";
+"••••" = "••••";
 "•••• g · •••• 元" = "•••• g · •••• CNY";
 "•••• g · 总投入 ••••" = "•••• g · Invertido ••••";
 "、" = ", ";
 "一" = "L";
 "一口价" = "Precio fijo";
+"一次买断" = "Pago único";
+"一次买断 · %@ 终身有效" = "Pago único · %@ de por vida";
+"一次买断永久有效，无需续费" = "Un solo pago para acceso permanente, sin renovaciones";
 "一次订阅全年畅享，性价比之选" = "Acceso completo todo el año, mejor valor";
+"一键去除攒金日历战报与纪念卡水印，并可同时开启多条金价与保本目标提醒" = "Quita marcas de agua en pósteres y tarjetas, y activa varias alertas de precio y equilibrio";
 "万亿美元" = "Billones USD";
 "三" = "X";
 "上一年" = "Año anterior";
@@ -218,6 +231,7 @@
 "下一期间" = "Periodo siguiente";
 "下一步" = "Siguiente";
 "不影响行情查看，可点击重试或进入专题页" = "No impide ver cotizaciones; toca para reintentar o abrir el detalle.";
+"不限笔数持仓" = "Registros ilimitados";
 "与%@持平 (¥0.00/g)" = "Igual que %@ (¥0.00/g)";
 "与保本线距离" = "Distancia al equilibrio";
 "与大盘持平" = "Igual al mercado";
@@ -287,12 +301,14 @@
 "仅反映财政偿债与信用压力" = "Solo refleja presión fiscal y crediticia";
 "仅可选择当前区间内的日期，非实时走势截至昨天。休市日不补点，1900–2015 年保留年度数据。" = "Solo se permiten fechas del rango actual; la serie histórica llega hasta ayer sin relleno en festivos (1900–2015 anual).";
 "仅在你主动开启后提醒，使用%@参考金价。" = "Solo avisa si lo activas, usando el precio de referencia %@.";
+"仅在打开「记金」并位于前台、获取到有效新行情时检查触发；锁屏或退出期间暂不支持后台推送。" = "Solo se comprueba con Sumly abierto en primer plano y cotizaciones válidas; aún no se admiten avisos en segundo plano ni con pantalla bloqueada.";
 "仅录总价的持仓合并展示差额，无法判断其中的金价、工费等具体影响。" = "Las posiciones con solo total manual muestran la diferencia conjunta sin desglosar precio del oro ni hechura.";
 "仅晒红绿战绩、热力分布与陪伴天数" = "Comparte solo tu balance, mapa de calor y días acumulados";
 "仅清理本地行情历史" = "Solo borra el historial local de mercado";
 "仅用于排查问题，绝不上报您的克重、金额或任何持仓记录" = "Solo para diagnóstico; nunca enviamos pesos, importes ni tus posiciones.";
 "仅用已记录的实际卖出到手金额减去总投入。未记录成交明细，不能拆分金价与回收费用的贡献。" = "Calculado como importe neto vendido menos inversión total. Sin desglose de operación, no se separan oro y costes de recompra.";
 "今" = "Hoy";
+"今天" = "Hoy";
 "今年以来" = "Año actual";
 "今年暂无已收盘数据，首个交易日收盘后更新" = "Sin datos de cierre este año; se actualizará tras la primera sesión.";
 "今开" = "Apert.";
@@ -320,7 +336,9 @@
 "休市 · 参考估值" = "Cerrado · Valoración ref.";
 "休市/待收盘 · 参考最近收盘" = "Cerrado/Pendiente · Ref. último cierre";
 "会员专属" = "Exclusivo Pro";
+"会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。" = "Las herramientas de membresía solo organizan datos macro y de mercado públicos para seguimiento personal y no constituyen asesoramiento financiero ni de inversión.";
 "会员工具仅提供行情数据查看与个人复盘记录，不构成任何交易或投资建议。" = "Las herramientas Pro ofrecen datos de mercado y registro personal; no constituyen asesoramiento financiero ni de inversión.";
+"会员权益已生效，欢迎成为记金会员。" = "Tu membresía de Sumly está activa. Bienvenido.";
 "会员核心权益" = "Beneficios Pro";
 "伦敦金" = "Oro Spot";
 "伦敦金现货" = "Oro Spot internacional";
@@ -328,6 +346,7 @@
 "估值基准 · %@ · •••• 元/克" = "Base · %@ · •••• CNY/g";
 "估算" = "Est.";
 "低" = "Bajo";
+"低 %@" = "Mín %@";
 "低于 200 日均线 %@，处于年线下方" = "%@ por debajo de la MM200";
 "低工费 · 99.99%" = "Baja hechura · 99.99%";
 "你的%@已达到预计真实保本线。结果为估算。" = "Tu %@ alcanzó el precio de equilibrio real estimado.";
@@ -348,6 +367,8 @@
 "保本价构成" = "Desglose de equilibrio";
 "保本虚线" = "Línea de equilibrio";
 "保本距离 •••• 元/克" = "Distancia al equilibrio •••• CNY/g";
+"保留克重与攒金里程碑，隐藏具体花费" = "Muestra gramos e hitos y oculta el gasto exacto";
+"修改" = "Editar";
 "债券市场隐含的未来 10 年平均通胀预期水平。" = "Inflación media esperada para los próximos 10 años implícita en el mercado de bonos.";
 "债务 / GDP" = "Deuda / PIB";
 "债务扩张与付息占比逐步抬升，财政空间边际收窄，信用承压初显。" = "La deuda y los intereses aumentan gradualmente; el margen fiscal se estrecha y surge presión crediticia.";
@@ -378,6 +399,11 @@
 "克重" = "Peso";
 "克重 / 纯度" = "Peso / Pureza";
 "克重（g）" = "Peso (g)";
+"免费版保留底部「记金 App」品牌角标，会员可一键去除" = "La versión gratuita muestra una insignia discreta de Sumly; Pro la quita en un toque";
+"免费版支持 1 个账本，升级会员即可创建无限账本分类管理全家黄金" = "La versión gratuita incluye 1 libro. Mejora para crear libros ilimitados por categoría o familia";
+"免费版支持 1 条启用中的目标提醒，升级会员解锁多条价格与保本目标提醒" = "La versión gratuita permite 1 alerta activa. Mejora para activar varias alertas de precio y equilibrio";
+"免费版最多记录 5 笔持仓，升级会员解锁不限笔数记账；已有记录随时可查可改" = "La versión gratuita permite hasta 5 registros. Mejora para registros ilimitados; tus datos previos siguen editables";
+"免费试用流程 · 随时可取消" = "Cómo funciona tu prueba · Cancela cuando quieras";
 "入库成功" = "Registrado";
 "全年红绿交易日" = "Sesiones del año";
 "全球央行净购金" = "Compras netas bancos centrales";
@@ -393,6 +419,7 @@
 "全部账本" = "Todos los libros";
 "公开数据衍生计算" = "Cálculo con datos públicos";
 "六" = "S";
+"共 %lld 条记录 · 兼容 Excel 与表格软件" = "%lld registros · Compatible con Excel y hojas de cálculo";
 "共投入 %@%@，按当前 %@ 卖出预计到手 %@，两者差额即真实盈亏 %@。" = "Invertido %@%@; al vender con %@ el neto estimado es %@, con una G/P real de %@.";
 "共投入 %@%@，按当前 %@ 卖出预计到手 %@，当前估算刚好保本。" = "Invertido %@%@; al vender con %@ el neto estimado es %@, justo en equilibrio.";
 "共投入 %@%@，真实保本金价为 %@；获取参考金价后即可对比预计到手与盈亏。" = "Invertido %@%@, precio de equilibrio real %@; al obtener la cotización podrás comparar neto y G/P.";
@@ -419,6 +446,7 @@
 "分享 / 保存纪念卡" = "Compartir / Guardar tarjeta";
 "分享 / 保存高清海报" = "Compartir / Guardar póster HD";
 "分享日历海报" = "Compartir póster";
+"分享时隐藏投入金额" = "Ocultar importe al compartir";
 "分位待积累" = "Percentil en proceso";
 "切换其他黄金形态" = "Cambiar tipo de oro";
 "刚好保本" = "En equilibrio";
@@ -429,6 +457,7 @@
 "删除所选持仓？" = "¿Eliminar las posiciones seleccionadas?";
 "利息支出占财政总收入的比例，用于衡量财政偿债负担与政策空间。" = "Porcentaje de ingresos fiscales destinado a intereses; mide la carga de deuda y el margen de política.";
 "利率与机会成本" = "Tasas y coste de oportunidad";
+"到期前提醒" = "Antes de finalizar";
 "到期将自动续费，可在系统订阅设置中随时取消" = "Renovación automática al vencer; cancela en cualquier momento en los ajustes de suscripción.";
 "到期自动续费" = "Renovación automática";
 "刷新失败，显示上次行情 · 点击重试" = "Error al actualizar, mostrando últimos datos · Reintentar";
@@ -450,6 +479,9 @@
 "区间最高 %@" = "Máx. rango %@";
 "区间涨跌幅暂无" = "Sin variación en el rango";
 "十亿美元" = "Mil millones USD";
+"升级会员一键导出完整 CSV 表格，支持 Excel 对账与长期个人备份" = "Mejora para exportar tablas CSV completas compatibles con Excel para tu respaldo personal";
+"升级会员导出纯净无水印攒金日历战报与入库纪念卡" = "Mejora para exportar pósteres del Calendario y tarjetas de registro sin marca de agua";
+"午休" = "Pausa";
 "午间休盘" = "Pausa mediodía";
 "单价（元/克）" = "Precio unitario (CNY/g)";
 "单张截图不能超过 3MB，请重新选择。" = "Cada captura debe pesar menos de 3 MB. Elige otra imagen.";
@@ -469,6 +501,7 @@
 "去入库" = "Registrar";
 "去写一条反馈" = "Enviar comentarios";
 "去导入" = "Importar";
+"去水印（会员）" = "Quitar marca de agua (Pro)";
 "去设定" = "Configurar";
 "参考 · %@国内收盘价 %@ 元/克" = "Ref. · Cierre CN %@: %@ CNY/g";
 "参考 · %@国际收盘折算 %@ 元/克（汇率 %@）" = "Ref. · Cierre global %@ conv.: %@ CNY/g (tasa %@)";
@@ -584,6 +617,7 @@
 "在库 ••••" = "En cartera ••••";
 "在库 •••• · 陪伴第 %lld 天" = "En cartera •••• · Día %lld";
 "在持仓卡片上左滑，可记录赠送或卖出。" = "Desliza una tarjeta a la izquierda para registrar un regalo o una venta.";
+"在谁手上" = "¿Quién lo tiene?";
 "在走势图叠加持仓保本线与买入点" = "Superpón tu línea de equilibrio y compras en el gráfico";
 "在走势图点亮持仓红点" = "Muestra tus compras en el gráfico";
 "场景快捷微调" = "Ajuste rápido";
@@ -601,9 +635,11 @@
 "复制公众号名称" = "Copiar nombre de cuenta";
 "多数宏观指标折算分位处于近 3 年极低区间，长期宏观支撑偏弱" = "La mayoría de los indicadores macro están en percentiles muy bajos de 3 años; soporte macro débil.";
 "多数宏观板块分位同步处于近 3 年高位，长期宏观驱动集中凸显" = "La mayoría de los sectores macro están en percentiles altos de 3 años; impulsores macro concentrados.";
+"多条目标提醒" = "Múltiples alertas";
 "多空力量相对均衡，市场热度处于常态" = "Fuerzas alcistas y bajistas equilibradas; actividad en niveles normales.";
 "多窗口历史分位" = "Percentiles multiperiodo";
 "多端云同步" = "Sincronización en la nube";
+"多端云同步与 CSV 表格全量导出" = "Sincronización y exportación CSV";
 "多花 ¥%@" = "+¥%@ extra";
 "多项宏观指标折算分位走高，整体宏观热度偏强" = "Varios indicadores macro suben de percentil; el tono macro es fuerte.";
 "大盘" = "Mercado";
@@ -613,6 +649,7 @@
 "天" = "días";
 "天猫旗舰店" = "Tienda oficial Tmall";
 "头寸" = "Posición";
+"奶奶" = "Abuela";
 "如 专柜门店 / 水贝 / 官方旗舰店" = "Ej. Tienda oficial / Shuibei / Flagship";
 "如 工商银行 / 招商银行 / 支付宝" = "Ej. ICBC / CMB / Alipay";
 "如 手机银行 / 银行网点 / 官方旗舰店" = "Ej. Banca móvil / Sucursal / Flagship";
@@ -622,6 +659,7 @@
 "存储与缓存" = "Almacenamiento y caché";
 "存入第一颗金豆或金条，点亮专属攒金盒" = "Registra tu primer grano o lingote para estrenar tu cofre de oro";
 "季频" = "Trimestral";
+"孩子" = "Hijo";
 "完成" = "Listo";
 "完成批量管理" = "Finalizar edición";
 "完整使用高阶走势页面查看行情结构与历史复盘记录" = "Acceso completo a gráficos avanzados para ver estructura e historial";
@@ -642,10 +680,12 @@
 "宏观数据暂时不可用，请稍后重试" = "Datos macro no disponibles ahora. Inténtalo más tarde.";
 "宏观数据笔记同步" = "Notas de datos macro";
 "宏观数据获取失败，请稍后重试" = "No se pudieron obtener los datos macro. Reintenta más tarde.";
+"宏观深度看板" = "Panel macro avanzado";
 "宏观温度五档区间" = "5 niveles de temperatura macro";
 "宏观综合温度处于%@，各宏观板块指标分位同步完成后将展示分项热度。" = "La temperatura macro compuesta está en %@; el desglose por sector aparecerá al finalizar la sincronización.";
 "宏观脉冲" = "Pulso macro";
 "定个克重目标（如 50g / 100g），追踪攒金进度" = "Fija una meta en gramos (ej. 50 g / 100 g) y sigue tu progreso";
+"定目标" = "Fijar meta";
 "实 %@" = "Real %@";
 "实付总价" = "Total pagado";
 "实收" = "Neto";
@@ -655,6 +695,7 @@
 "实时切换国内与国际金价走势，同图叠加黄色保本虚线与红色买入点连线，并附黄金温度与美债压力客观读数。" = "Alterna entre oro de China y global en tiempo real, superpón tu línea de equilibrio y compras, y consulta el termómetro del oro y la presión fiscal de EE. UU.";
 "实时报价" = "Precio en vivo";
 "实时走势如何比较" = "Cómo comparar el gráfico en vivo";
+"实时页展示当日完整分时走势（国内连贯展示当日日盘 09:00–15:30 与夜盘 20:00–次日 02:30，国际展示完整 23 小时交易日），并以昨收虚线区分红涨绿跌。休市或非交易时段保留收盘前真实走势与时间，不补造价格。" = "La vista en vivo muestra la jornada completa intradía (nacional une 09:00–15:30 y 20:00–02:30 sin huecos; internacional cubre las 23 horas), coloreada respecto al cierre anterior. En cierres conserva precios reales sin rellenos.";
 "实时页展示最近一个完整交易时段分时（国内对应上金所日盘/夜盘，国际对应伦敦金近 6 小时）。休市或非交易时段保留收盘前真实走势与时间，不补造价格。比较短时走势前，请先核对日期和时间区间是否一致。" = "Muestra la última sesión intradía completa (SGE día/noche en China; últimas 6 h de Oro Spot global). En horario cerrado conserva la serie real sin interpolar. Verifica fecha y rango antes de comparar.";
 "实际" = "Real";
 "实际利率与美债等长期因素均衡" = "Factores a largo plazo (tasa real y deuda) equilibrados";
@@ -670,15 +711,21 @@
 "实际收到的总金额（元）" = "Importe total recibido (CNY)";
 "实际收益率、名义美债收益率、期限利差与股债机会成本变化" = "Tasas reales, bonos nominales de EE. UU., diferenciales y coste de oportunidad";
 "实际盈亏" = "G/P real";
+"实验室" = "Laboratorio";
 "密码" = "Contraseña";
 "密码已重设，请使用新密码登录。原有登录会话已失效。" = "Contraseña restablecida. Inicia sesión con la nueva contraseña; las sesiones anteriores han caducado.";
+"密码长度需为 8–128 个字符" = "La contraseña debe tener entre 8 y 128 caracteres.";
 "密码需 12–128 个 Unicode 字符，最多 512 字节。" = "La contraseña debe tener entre 12 y 128 caracteres Unicode (máx. 512 bytes).";
 "密码需 12–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "La contraseña debe tener entre 12 y 128 caracteres Unicode (máx. 512 bytes); los espacios se conservan.";
+"密码需 8–128 个 Unicode 字符，最多 512 字节。" = "La contraseña debe tener entre 8 y 128 caracteres Unicode (máx. 512 bytes).";
+"密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "La contraseña debe tener entre 8 y 128 caracteres Unicode (máx. 512 bytes); los espacios se conservan.";
 "对数" = "Log.";
 "对数刻度 · 等比观察趋势" = "Escala logarítmica · Tendencia proporcional";
 "导入到 %@。记录使用原有 ID，重复导入跳过相同记录。游客原记录会保留。" = "Se importará a %@. Se conserva el ID original y se omiten duplicados; los registros de invitado permanecen.";
 "导入并同步" = "Importar y sincronizar";
 "导入此设备的游客记录（%d 条）" = "Importar registros de invitado (%d)";
+"导出" = "Exportar";
+"导出持仓数据 (CSV)" = "Exportar posiciones (CSV)";
 "将游客记录导入当前账户？" = "¿Importar registros de invitado a esta cuenta?";
 "尚未同步" = "Sin sincronizar";
 "尚未开通自动续期订阅" = "Sin suscripción auto-renovable activa";
@@ -705,6 +752,7 @@
 "已关闭" = "Desactivado";
 "已关闭自动续费" = "Renovación automática desactivada";
 "已关闭自动续费，到期后自动失效" = "Renovación desactivada; vencerá al final del periodo";
+"已去除底部「记金 App」品牌角标水印" = "Marca de agua inferior de Sumly eliminada";
 "已同步 · %@" = "Sincronizado · %@";
 "已复制" = "Copiado";
 "已完成" = "Completado";
@@ -777,6 +825,7 @@
 "当前 %lld 大宏观板块均处于偏热及以上区间，整体宏观热度处于高位。" = "Los %lld sectores macro están en zona cálida o superior; temperatura macro elevada.";
 "当前 App Store 地区暂不支持该订阅商品。" = "Este plan no está disponible en tu región de App Store.";
 "当前为估算，成交以实际渠道报价为准。" = "Solo estimación; el precio final depende del canal.";
+"当前为前台实时检查提醒" = "Alertas activas solo en primer plano";
 "当前买入溢价 / g" = "Prima de compra actual / g";
 "当前价值(元)" = "Valor actual (CNY)";
 "当前休市" = "Mercado cerrado";
@@ -809,6 +858,7 @@
 "当前美国财政压力处于温和区间，偿债支出与债务比率处于常规范围，长期信用压力相对缓和。" = "La presión fiscal de EE. UU. es moderada; servicio de deuda y ratio fiscal en rangos habituales.";
 "当前美国财政压力处于高压区间，联邦偿债负担与美元信用承压较明显，反映黄金长期信用属性偏强。" = "La presión fiscal de EE. UU. es alta; la carga de deuda federal presiona el crédito del USD a largo plazo.";
 "当前视口外有 %lld 笔历史买入记录" = "%lld compras históricas fuera del rango visible";
+"当前账本暂无可导出的持仓记录" = "No hay registros en este libro para exportar";
 "当前金价对比" = "Comparativa de precio actual";
 "当天暂无记金记录，可随时补记历史黄金" = "Sin registros en este día; puedes añadir compras pasadas cuando quieras";
 "当天没有日线报价，请填写实际购入单价" = "Sin cierre diario para esta fecha; introduce el precio real de compra";
@@ -864,6 +914,8 @@
 "恢复参考价" = "Restaurar referencia";
 "恢复购买" = "Restaurar compras";
 "您的会员权益已生效，可随时打开高阶多周期走势与复盘视图" = "Tus beneficios Pro están activos; abre gráficos multiperiodo y análisis cuando quieras.";
+"您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板" = "Tu membresía está activa. Consulta en cualquier momento el panel completo de Temperatura del Oro y datos macro.";
+"您的会员权益已生效，畅享完整宏观看板与全部进阶记录工具" = "Tu membresía está activa con acceso completo al panel macro y herramientas avanzadas";
 "情景测算" = "Simulador de escenarios";
 "情景计算使用这笔持仓的纯度和回收规则，不改变实际持仓，也不预测未来金价。" = "Usa la pureza y recompra de esta posición sin modificar tus datos ni predecir precios futuros.";
 "情绪与交易热度处于近 3 年低位，市场关注度低迷" = "El sentimiento y la actividad están en mínimos de 3 años; interés bajo.";
@@ -896,6 +948,7 @@
 "手机登录" = "Acceso por teléfono";
 "手机银行" = "Banca móvil";
 "手（期货合约）" = "lotes (futuros)";
+"打开宏观深度看板" = "Abrir panel macro";
 "打开工信部备案查询系统" = "Abrir registro oficial MIIT";
 "打开攒金陪伴日历" = "Abrir calendario de oro";
 "打开通知设置" = "Abrir ajustes de notificaciones";
@@ -965,6 +1018,7 @@
 "支持与合规" = "Soporte y legal";
 "支持在 Android 等其他设备登录" = "Permite iniciar sesión en Android y otros dispositivos";
 "支持多周期图表查看" = "Compatible con gráficos multiperiodo";
+"支持完整导出含工费、纯度与处置流水的 Excel 兼容 CSV，数据长期自主备份" = "Exporta CSV completo para Excel con gastos, pureza e historial de ventas o regalos";
 "支持金豆、金条、金饰与积存金，自动计入工费、纯度与回收扣减，一眼看清真实盈亏与保本金价。" = "Compatible con granos, lingotes, joyería y ahorro en oro; calcula hechura, pureza y recompra para ver tu G/P y precio de equilibrio real.";
 "支撑偏弱" = "Soporte débil";
 "支撑偏强" = "Soporte fuerte";
@@ -977,6 +1031,7 @@
 "放大" = "Ampliar";
 "数值" = "Valor";
 "数据与温度模型基于公开宏观及市场统计测算，仅反映历史分位与市场热度状态，不构成任何投资建议。" = "Los datos y modelos se basan en estadísticas públicas; solo muestran percentiles y estado del mercado, sin constituir asesoramiento de inversión.";
+"数据与缓存" = "Datos y caché";
 "数据来源" = "Fuente de datos";
 "数据核对" = "Verificación de datos";
 "数据正常" = "Datos correctos";
@@ -985,8 +1040,10 @@
 "新建账本" = "Nuevo libro";
 "新手引导" = "Guía de inicio";
 "新攒 +%@g · %lld笔" = "+%@ g · %lld ops.";
+"新用户专享体验" = "Oferta de bienvenida";
 "新解锁里程碑 · %@" = "Nuevo hito desbloqueado · %@";
 "无效的截图地址" = "URL de captura no válida";
+"无水印高清战报与多条目标提醒" = "Pósteres limpios y varias alertas";
 "无法打开持仓缓存" = "No se pudo abrir la caché de cartera";
 "无法访问安全凭据，请解锁设备后重试。" = "No se puede acceder a las credenciales. Desbloquea el dispositivo e inténtalo de nuevo.";
 "无法识别的购买状态，请稍后重试。" = "Estado de compra no reconocido. Inténtalo más tarde.";
@@ -994,6 +1051,8 @@
 "无法验证本次购买凭证，请稍后重试或点击恢复购买。" = "No se pudo verificar el recibo. Inténtalo de nuevo o toca Restaurar compras.";
 "无盈亏影响" = "Sin impacto en G/P";
 "无论是新功能想法还是使用中的小问题，都很欢迎随时告诉我们。" = "Comparte cualquier idea, mejora o problema que encuentres.";
+"无限账本" = "Libros ilimitados";
+"无限账本与不限笔数持仓记账" = "Libros y registros ilimitados";
 "日" = "D";
 "日历" = "Calendario";
 "日历战报海报" = "Póster del calendario";
@@ -1003,11 +1062,13 @@
 "日线收盘" = "Cierre diario";
 "日语" = "Japonés";
 "日频" = "Diario";
+"早鸟终身买断" = "Vitalicio anticipado";
 "时间" = "Fecha";
 "时间从新到旧" = "Más recientes primero";
 "时间从旧到新" = "Más antiguos primero";
 "时间区间" = "Periodo";
 "昨收" = "Cierre ant.";
+"昨收 %@" = "Cierre %@";
 "显示金额" = "Mostrar importes";
 "暂不可用" = "No disponible";
 "暂无 10Y 美债收益率历史数据（需配置 FRED 数据源）" = "Sin historial del rendimiento EE. UU. 10A (requiere fuente FRED)";
@@ -1077,6 +1138,7 @@
 "未做长期套保的纯金矿股指数，对金价趋势和市场风险偏好高度敏感。" = "Índice de mineras de oro sin cobertura a largo plazo; muy sensible al precio del oro y al apetito de riesgo.";
 "未同步更改保留在此账户的设备缓存，重新登录可继续同步。退出后显示此设备的游客记录。" = "Los cambios sin sincronizar quedan en la caché local y se reanudarán al volver a iniciar sesión. Al salir verás los registros de invitado.";
 "未填品牌" = "Sin marca";
+"未找到可恢复的有效订阅或买断记录，请确认当前设备已登录购买时使用的 Apple ID。" = "No se encontró ninguna suscripción ni compra vitalicia activa para este Apple ID.";
 "未找到可恢复的有效订阅，请确认当前设备已登录购买时使用的 Apple ID。" = "No se encontró ninguna suscripción activa. Verifica que usas el mismo Apple ID de la compra.";
 "未知" = "Desconocido";
 "未绑定" = "No vinculado";
@@ -1098,6 +1160,7 @@
 "本机缓存保留，退出后切换回游客视图" = "Se conserva la caché local; al salir volverás al modo invitado";
 "本次克数" = "Peso de esta operación";
 "本次入库投入" = "Inversión de este registro";
+"权益状态" = "Estado de membresía";
 "权重 %@" = "Peso %@";
 "来源为 USGS Data Series 140 的名义美元金价统计，按每吨换算为每金衡盎司。1900–1967 年依据世界市场均价，1968 年起依据 Engelhard 年均报价；不是同一市场的逐日收盘序列。年度点仅用当年 7 月定位。" = "Fuente: USGS Data Series 140 (oro nominal en USD convertido de tonelada a onza troy). Media mundial 1900–1967 y media Engelhard desde 1968; no es una serie diaria continua. Los puntos anuales se ubican en julio.";
 "来源为新浪伦敦金日线，仅展示截至昨天已有的交易日收盘数据。当天报价仅在实时走势中显示。周末、休市及缺失数据不补点。" = "Fuente: cierres diarios de Sina Oro Spot hasta ayer. La cotización del día solo figura en el gráfico en vivo, sin relleno en festivos.";
@@ -1113,9 +1176,11 @@
 "极热区间" = "Zona muy cálida";
 "极高位" = "Muy alto";
 "极高压力" = "Presión extrema";
+"查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解" = "Compara la evolución de 0 a 100° con el histórico del oro y el desglose de factores de corto y largo plazo.";
 "查看 USGS 原始资料" = "Ver fuente original USGS";
 "查看全部" = "Ver todo";
 "查看反馈截图" = "Ver captura";
+"查看多年黄金温度历史分位、美国国债实际利率与 CFTC 黄金期货持仓结构对照" = "Consulta percentiles históricos del Termómetro del oro, rendimientos del Tesoro y posiciones CFTC";
 "查看完整参数与计算公式" = "Ver parámetros y fórmula completos";
 "查看宏观全景温度计说明" = "Acerca del termómetro macro";
 "查看盈亏来源拆解" = "Ver desglose de G/P";
@@ -1166,11 +1231,13 @@
 "正在计算黄金温度与市场状态…" = "Calculando temperatura y estado del mercado…";
 "正在连接 App Store…" = "Conectando con App Store…";
 "此登录方式暂未开放，请稍后再试。" = "Este método de acceso aún no está disponible. Inténtalo más tarde.";
+"母亲" = "Madre";
 "每个板块基于旗下有效指标的近 3 年历史分位，按与黄金的同/反向统计关系折算均值（同向取原分位，反向取 100 − 分位；若板块全为中性指标则取原始均值）。点击任意板块条即可筛选下方对应指标卡片，再次点击取消筛选。" = "Cada sector promedia los percentiles de 3 años de sus indicadores según su relación con el oro (directa: percentil original; inversa: 100 − percentil; neutral: media original). Toca un sector para filtrar las tarjetas inferiores.";
 "每克保本价构成尺" = "Escala de equilibrio por gramo";
 "每克回收扣减" = "Descuento de recompra por gramo";
 "每克回收扣减（元/有效克）" = "Descuento de recompra (CNY/g puro)";
 "每克回购扣减" = "Descuento de recompra por gramo";
+"每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照" = "Sincronización diaria de indicadores macro y posiciones de futuros de oro CFTC para análisis y comparación histórica.";
 "每日宏观数据复盘与模型方法论笔记同步更新于微信公众号" = "Resumen macro diario y notas metodológicas en nuestra cuenta oficial de WeChat";
 "每日结算休盘" = "Pausa de liquidación diaria";
 "每项金额代表它对收益的影响，点选可查看逐笔明细" = "Cada importe muestra su impacto en la G/P; toca para ver el detalle por operación";
@@ -1219,6 +1286,7 @@
 "游客离线模式" = "Modo invitado sin conexión";
 "游客记录不会自动归入账户；导入后原记录仍保留，重复导入会跳过相同记录。" = "Los registros de invitado no se fusionan solos; al importarlos se conservan los originales y se omiten duplicados.";
 "游客记录仅保存在此设备，登录后可导入账户。" = "Los registros de invitado solo se guardan en este dispositivo; puedes importarlos al iniciar sesión.";
+"满意再续费" = "Renueva solo si te convence";
 "点亮里程碑 · %@" = "Hito desbloqueado · %@";
 "点击可再次前往" = "Toca para abrir de nuevo";
 "点击可进入宏观国债全景看板" = "Toca para abrir el panel macro y deuda de EE. UU.";
@@ -1227,6 +1295,8 @@
 "热" = "Calor";
 "热度均衡" = "Actividad equilibrada";
 "热度适中" = "Actividad moderada";
+"父亲" = "Padre";
+"爷爷" = "Abuelo";
 "现在卖预计到手" = "Neto est. si vendes hoy";
 "现在卖预计到手 · 估算" = "Neto est. hoy · Estimación";
 "现在卖预计到手 · 情景估算" = "Neto est. hoy · Simulación";
@@ -1315,6 +1385,7 @@
 "积存金 ••••" = "Ahorro en oro ••••";
 "移动时间区间" = "Mover rango temporal";
 "移除截图" = "Quitar captura";
+"突破 1 个账本与 5 笔免费额度，按家庭成员或黄金品类自由分账管理每一克" = "Supera el límite de 1 libro y 5 registros para organizar cada gramo por categoría o familia";
 "立刻记下第一笔黄金" = "Registra tu primera compra de oro";
 "立即同步" = "Sincronizar ahora";
 "立即订阅 · %@/%@" = "Suscribirse · %@/%@";
@@ -1325,6 +1396,8 @@
 "筛选" = "Filtrar";
 "筛选记录" = "Filtrar registros";
 "简体中文" = "Chino simplificado";
+"算一算" = "Calcular";
+"算清每一克黄金的真实保本价" = "Calcula el precio real de equilibrio por gramo";
 "管理基金净多" = "Largos netos fondos";
 "管理基金净多占比：%@" = "Cuota largos netos de fondos: %@";
 "管理订阅" = "Gestionar suscripción";
@@ -1338,6 +1411,7 @@
 "红%lld 绿%lld" = "+%lld / -%lld";
 "红点代表历史买入成本" = "Los puntos rojos indican tu coste histórico de compra";
 "红点位置为计入工费与溢价后的实际买入综合单价，图中垂直虚线长度即与当日大盘参考价的差额。" = "Cada punto rojo marca tu coste unitario total (con hechura y prima); la línea vertical discontinua muestra la diferencia frente al precio de referencia del día.";
+"纯净无水印战报" = "Pósteres sin marca";
 "纯度/回收摊薄" = "Impacto de pureza y recompra";
 "纯度、品牌、渠道、工费、回收规则、日期、账本、备注" = "Pureza, marca, canal, hechura, recompra, fecha, libro, notas";
 "纯度与加工费" = "Pureza y hechura";
@@ -1354,6 +1428,11 @@
 "组合内各笔按各自回收规则分别计算；未配置回收费用的持仓不计扣费。" = "Cada posición se calcula con sus propias reglas de recompra; las que no tienen reglas configuradas no aplican descuento.";
 "组合真实保本价 / g" = "Equilibrio real de cartera / g";
 "组合金额逐笔求和；组合保本价按各笔独立规则反推，并非单笔保本价的简单平均。固定费用按每笔独立卖出估算。" = "Los totales suman cada posición; el equilibrio de cartera se deduce de las reglas individuales (no es un promedio simple). Las comisiones fijas se estiman por venta.";
+"终身" = "Vitalicio";
+"终身会员" = "Membresía vitalicia";
+"终身会员为一次性非消耗型买断商品，费用从您的 Apple ID 账户扣除，无需续费且永久有效；同 Apple ID 设备可随时通过「恢复购买」恢复权益。" = "La membresía vitalicia es una compra única no consumible cargada a tu Apple ID, permanente y sin renovaciones. Puedes restaurarla en dispositivos con el mismo Apple ID.";
+"终身有效" = "Vitalicio";
+"终身有效 · 无需续费" = "Acceso vitalicio · Sin renovación";
 "绑定后，邮箱和 Apple 登录都会打开当前记金账户。" = "Al vincularlo, tanto el correo como Apple abrirán esta misma cuenta de Sumly.";
 "绑定邮箱登录" = "Vincular inicio con correo";
 "结束日期" = "Fecha de fin";
@@ -1386,6 +1465,7 @@
 "美债与财政信用" = "Deuda y crédito fiscal EE. UU.";
 "美债与长债 ETF 核心指标" = "Indicadores clave de bonos y ETF largos";
 "美债压力" = "Presión fiscal";
+"美债实际利率" = "Tasa real EE. UU.";
 "美债总规模" = "Deuda total de EE. UU.";
 "美债总规模走势（万亿美元）" = "Evolución de deuda EE. UU. (billones USD)";
 "美债总规模达 %@（同比 %@），债务持续扩张构成长期信用背景关注点" = "La deuda de EE. UU. alcanza %@ (%@ interanual); su expansión continua es un foco crediticio a largo plazo.";
@@ -1410,6 +1490,7 @@
 "美国制造业工业产出指数" = "Producción industrial EE. UU.";
 "美国商品期货交易委员会（CFTC）" = "Comisión CFTC de EE. UU.";
 "美国国债" = "Deuda de EE. UU.";
+"美国国债与利率深度面板" = "Panel de bonos de EE. UU. y tipos reales";
 "美国国债总规模（季频）" = "Deuda total EE. UU. (trimestral)";
 "美国国债总规模（日频）" = "Deuda total EE. UU. (diaria)";
 "美国国债数据加载失败" = "Error al cargar datos de deuda de EE. UU.";
@@ -1430,7 +1511,9 @@
 "美联储总资产规模（十亿美元），用于追踪货币扩张与缩表周期。" = "Activos totales de la Fed (mil millones USD) para seguir ciclos de expansión y contracción monetaria.";
 "美联储经济数据（FRED）" = "Datos económicos de la Fed (FRED)";
 "美联储资产负债表总规模" = "Balance total de la Fed";
+"老公" = "Esposo";
 "老凤祥" = "Lao Feng Xiang";
+"老婆" = "Esposa";
 "联系支持" = "Contactar soporte";
 "联系方式" = "Contacto";
 "联系方式过长，请控制在 %d 字以内" = "Contacto demasiado largo; máximo %d caracteres";
@@ -1442,6 +1525,9 @@
 "自动估算" = "Cálculo auto.";
 "自动算出" = "Automático";
 "自定义" = "Personalizado";
+"自定义目标" = "Meta personalizada";
+"自己" = "Yo";
+"自己持有" = "Conmigo";
 "自由切换不同时间周期图表，便于日常记录与历史对照" = "Alterna libremente entre distintos plazos para registro y análisis histórico";
 "至少输入 %d 个字" = "Introduce al menos %d caracteres";
 "芝加哥联储金融条件指数" = "Índice de condiciones financieras (NFCI)";
@@ -1471,8 +1557,13 @@
 "裸金成本合计" = "Coste base total";
 "西班牙语" = "Español";
 "规模" = "Volumen";
+"解锁宏观深度看板、无限账本持仓、CSV 导出与无水印战报" = "Desbloquea el panel macro, libros y registros ilimitados, CSV y pósteres sin marca";
+"解锁宏观深度看板、无限账本持仓、CSV 导出与无水印战报等全部进阶工具" = "Desbloquea el panel macro, libros ilimitados, exportación CSV, pósteres limpios y más";
+"解锁宏观看板、无限账本持仓、CSV 导出与无水印战报" = "Desbloquea panel macro, libros ilimitados, CSV y pósteres limpios";
 "解锁高阶多周期走势与复盘工具" = "Desbloquea gráficos multiperiodo y herramientas de análisis";
 "解锁高阶多周期走势与复盘视图" = "Desbloquea gráficos multiperiodo y vista de análisis";
+"解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Desbloquea el historial de Temperatura del Oro, bonos de EE. UU. y CFTC";
+"解锁黄金温度历史、美债与 CFTC 宏观深度看板及全部会员工具" = "Desbloquea historial del Termómetro del oro, Tesoro de EE. UU., CFTC y herramientas Pro";
 "计算公式" = "Fórmula";
 "计算方法论" = "Metodología";
 "计算结果" = "Resultado";
@@ -1497,8 +1588,10 @@
 "记录黄金、管理账本与持仓" = "Registra oro y gestiona tus libros y cartera";
 "记第一笔黄金" = "Registrar primer oro";
 "记金" = "Sumly";
+"记金 App" = "Sumly App";
 "记金 · %@年%lld月攒金日历" = "Sumly · Calendario %2$lld/%1$@";
 "记金 · %@年攒金日历" = "Sumly · Calendario %@";
+"记金 · Sumly" = "Sumly";
 "记金 · 入库纪念卡" = "Sumly · Tarjeta de registro";
 "记金 · 实时金价" = "Sumly · Oro en vivo";
 "记金 · 持仓提醒" = "Sumly · Alerta de cartera";
@@ -1515,9 +1608,11 @@
 "设置" = "Ajustes";
 "设置提醒" = "Configurar alerta";
 "设置邮箱登录密码" = "Definir contraseña del correo";
+"试用结束后按 %@/%@ 自动续费，不满意不扣费" = "Luego %@/%@ al terminar la prueba. Cancela antes sin cargo";
 "试试其他关键词或筛选条件" = "Prueba con otras palabras o filtros";
 "该维度历史样本不足或暂未同步，已自动降级并按其余维度重分配权重" = "Muestra insuficiente o pendiente en esta dimensión; se ha degradado y redistribuido el peso entre las demás.";
 "该订阅已失效或被撤销，请确认购买状态后重试。" = "Esta suscripción ha caducado o fue revocada. Verifica su estado e inténtalo de nuevo.";
+"该邮箱可能已注册，请直接登录或使用其他邮箱。" = "Es posible que este correo ya esté registrado. Inicia sesión o usa otro correo.";
 "该邮箱已用于记金账户。请检查绑定状态，或使用另一个可收信邮箱。" = "Este correo ya está en uso en Sumly. Revisa la vinculación o usa otro correo.";
 "详细描述" = "Descripción";
 "语言" = "Idioma";
@@ -1592,6 +1687,7 @@
 "跌" = "Baja";
 "距「%@」还差 %@ g" = "Faltan %2$@ g para «%1$@»";
 "距「%@」还差 %@g" = "Faltan %2$@ g para «%1$@»";
+"距年线偏离" = "vs media 200d";
 "距离回本还差" = "Falta para equilibrio";
 "距离真实保本还差 ¥%@ / g" = "Faltan ¥%@ / g para el equilibrio real";
 "跟随系统" = "Seguir al sistema";
@@ -1608,6 +1704,7 @@
 "较%@省 ¥%@/g（省 %@%%）" = "-¥%2$@/g bajo %1$@ (-%3$@%%)";
 "较前1日" = "vs. 1D";
 "较前5日" = "vs. 5D";
+"较昨收 %@ 元/克（%@%%）" = "vs Cierre %@ CNY/g (%@%%)";
 "达到真实保本" = "Equilibrio real alcanzado";
 "迁移" = "Mover";
 "迁移到其他账本" = "Mover a otro libro";
@@ -1662,6 +1759,7 @@
 "追踪 7-10 年期中长期美国国债价格的 ETF，反映债市利率变动节奏。" = "ETF de bonos del Tesoro de EE. UU. a 7-10 años; refleja la evolución de tasas medias.";
 "追踪标普 500 指数的美股代表 ETF，用于观察跨资产风险偏好变化。" = "ETF representativo del S&P 500 para observar el apetito de riesgo entre activos.";
 "追踪纳斯达克 100 指数的美股科技代表 ETF，反映高久期权益资产情绪。" = "ETF del Nasdaq-100; refleja el sentimiento hacia renta variable tecnológica de alta duración.";
+"追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Sigue la deuda de EE. UU., el tipo real a 10 años y percentiles históricos de los principales indicadores macro.";
 "退出当前账户？" = "¿Cerrar sesión en esta cuenta?";
 "退出批量管理并取消勾选" = "Salir de gestión en lote y deseleccionar";
 "退出登录" = "Cerrar sesión";
@@ -1671,6 +1769,7 @@
 "选填" = "Opcional";
 "选填，最多 3 张" = "Opcional, máx. 3 imágenes";
 "选好克重并核对单价或总价，即时显示预计真实保本金价。" = "Elige el peso y verifica el precio unitario o total para ver al instante el equilibrio real estimado.";
+"选择会员方案" = "Elige tu plan";
 "选择多条持仓进行迁移或删除" = "Selecciona varias posiciones para moverlas o eliminarlas";
 "选择年月" = "Elegir mes y año";
 "选择形态" = "Elegir tipo";
@@ -1684,6 +1783,7 @@
 "邮箱" = "Correo";
 "邮箱地址" = "Correo electrónico";
 "邮箱已绑定" = "Correo vinculado";
+"邮箱或密码错误，请核对后重试。" = "Correo electrónico o contraseña incorrectos. Revísalos e inténtalo de nuevo.";
 "邮箱登录" = "Iniciar con correo";
 "部分因子降级" = "Algunos factores degradados";
 "部分持仓尚未设置回收费用，这些记录未计入扣费；其余按已设规则估算。实际到手可能更低。" = "Algunas posiciones no tienen costes de recompra configurados y se calculan sin descuento; el neto real podría ser menor.";
@@ -1777,10 +1877,13 @@
 "验证码已发送，5 分钟内有效。" = "Código enviado; válido durante 5 minutos.";
 "验证码已发送，请查看邮箱。" = "Código enviado. Revisa tu correo.";
 "验证码错误或已失效，请重新获取。" = "Código incorrecto o caducado. Solicita uno nuevo.";
+"验证码错误或已过期，请重新获取。" = "El código de verificación es incorrecto o ha caducado. Solicita uno nuevo.";
 "高" = "Alto";
+"高 %@" = "Máx %@";
 "高于 200 日均线 %@，处于年线上方" = "%@ por encima de la MM200";
 "高压区间" = "Zona de alta presión";
 "高波动状态提示" = "Aviso de alta volatilidad";
+"高阶多周期走势与个人复盘视图" = "Gráfico avanzado multi-marco temporal y revisión personal";
 "黄色保本虚线与红色买入点清晰对照" = "Línea amarilla de equilibrio y puntos rojos de compra";
 "黄金 ETF 资金流与金银比扩散综合读数 %@（%@）" = "Flujos ETF de oro y amplitud Oro/Plata: %@ (%@)";
 "黄金/比特币比价" = "Ratio Oro/Bitcoin";
@@ -1792,9 +1895,11 @@
 "黄金期权市场隐含波动率指数，用于衡量黄金短期波动幅度所处历史分位。" = "Índice de volatilidad implícita en opciones de oro; mide el percentil histórico de la volatilidad corta.";
 "黄金温度" = "Termómetro del oro";
 "黄金温度 %@ 度，%@" = "Termómetro del oro %@ grados, %@";
+"黄金温度、美债与 CFTC 宏观看板" = "Termómetro del oro, Tesoro y CFTC";
 "黄金温度与宏观" = "Termómetro del oro y macro";
 "黄金温度与美债压力基于历史分位客观展示" = "Termómetro del oro y presión fiscal mostrados según percentiles históricos";
 "黄金温度加载失败" = "Error al cargar el termómetro del oro";
+"黄金温度历史与多因子拆解" = "Historial de Temperatura del Oro y factores";
 "黄金温度正在初始化同步" = "Inicializando el termómetro del oro";
 "黄金温度计" = "Termómetro del oro";
 "黄金温度计综合趋势偏离、机构持仓拥挤度、国内溢价、资金流与跨品种强弱、实际利率与美元短期共振共 5 个维度，基于近 3 年滚动历史分位加权合成（0°~100°），仅客观刻画市场冷热与拥挤程度，不构成投资建议。" = "El termómetro del oro integra 5 dimensiones —desviación de tendencia, saturación institucional, prima de China, flujos y fortaleza relativa, y tasa real/USD— ponderadas sobre percentiles móviles de 3 años (0°~100°). Solo describe objetivamente el estado del mercado y no es asesoramiento de inversión.";
@@ -1812,63 +1917,3 @@
 "（含工费与其他 %@）" = "(Incl. hechura y otros %@)";
 "（手动总价）" = "(Total manual)";
 "；" = "; ";
-"母亲" = "Madre";
-"父亲" = "Padre";
-"老公" = "Esposo";
-"老婆" = "Esposa";
-"孩子" = "Hijo";
-"爷爷" = "Abuelo";
-"奶奶" = "Abuela";
-"%@持有" = "Con %@";
-"在谁手上" = "¿Quién lo tiene?";
-"自己持有" = "Conmigo";
-"自己" = "Yo";
-"午休" = "Pausa";
-"20:00 夜盘" = "20:00 Noche";
-"昨收 %@" = "Cierre %@";
-"高 %@" = "Máx %@";
-"低 %@" = "Mín %@";
-"较昨收 %@ 元/克（%@%%）" = "vs Cierre %@ CNY/g (%@%%)";
-"实时页展示当日完整分时走势（国内连贯展示当日日盘 09:00–15:30 与夜盘 20:00–次日 02:30，国际展示完整 23 小时交易日），并以昨收虚线区分红涨绿跌。休市或非交易时段保留收盘前真实走势与时间，不补造价格。" = "La vista en vivo muestra la jornada completa intradía (nacional une 09:00–15:30 y 20:00–02:30 sin huecos; internacional cubre las 23 horas), coloreada respecto al cierre anterior. En cierres conserva precios reales sin rellenos.";
-"3 秒记下已有持仓，或买前先算工费与回收损耗" = "Registra tu oro en 3 segundos o calcula comisiones y merma de recompra antes de comprar";
-"••••" = "••••";
-"仅在打开「记金」并位于前台、获取到有效新行情时检查触发；锁屏或退出期间暂不支持后台推送。" = "Solo se comprueba con Sumly abierto en primer plano y cotizaciones válidas; aún no se admiten avisos en segundo plano ni con pantalla bloqueada.";
-"保留克重与攒金里程碑，隐藏具体花费" = "Muestra gramos e hitos y oculta el gasto exacto";
-"修改" = "Editar";
-"共 %lld 条记录 · 兼容 Excel 与表格软件" = "%lld registros · Compatible con Excel y hojas de cálculo";
-"分享时隐藏投入金额" = "Ocultar importe al compartir";
-"定目标" = "Fijar meta";
-"实验室" = "Laboratorio";
-"导出" = "Exportar";
-"导出持仓数据 (CSV)" = "Exportar posiciones (CSV)";
-"当前为前台实时检查提醒" = "Alertas activas solo en primer plano";
-"当前账本暂无可导出的持仓记录" = "No hay registros en este libro para exportar";
-"数据与缓存" = "Datos y caché";
-"算一算" = "Calcular";
-"算清每一克黄金的真实保本价" = "Calcula el precio real de equilibrio por gramo";
-"美债实际利率" = "Tasa real EE. UU.";
-"自定义目标" = "Meta personalizada";
-"记金 · Sumly" = "Sumly";
-"距年线偏离" = "vs media 200d";
-"高阶多周期走势与个人复盘视图" = "Gráfico avanzado multi-marco temporal y revisión personal";
-
-/* Macro Membership Paywall */
-"CFTC 黄金期货持仓与全景雷达" = "Futuros de oro CFTC y radar macro";
-"会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。" = "Las herramientas de membresía solo organizan datos macro y de mercado públicos para seguimiento personal y no constituyen asesoramiento financiero ni de inversión.";
-"您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板" = "Tu membresía está activa. Consulta en cualquier momento el panel completo de Temperatura del Oro y datos macro.";
-"打开宏观深度看板" = "Abrir panel macro";
-"查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解" = "Compara la evolución de 0 a 100° con el histórico del oro y el desglose de factores de corto y largo plazo.";
-"每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照" = "Sincronización diaria de indicadores macro y posiciones de futuros de oro CFTC para análisis y comparación histórica.";
-"美国国债与利率深度面板" = "Panel de bonos de EE. UU. y tipos reales";
-"解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Desbloquea el historial de Temperatura del Oro, bonos de EE. UU. y CFTC";
-"追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Sigue la deuda de EE. UU., el tipo real a 10 años y percentiles históricos de los principales indicadores macro.";
-"黄金温度历史与多因子拆解" = "Historial de Temperatura del Oro y factores";
-
-/* Password 8-char minimum */
-"密码需 8–128 个 Unicode 字符，最多 512 字节。" = "La contraseña debe tener entre 8 y 128 caracteres Unicode (máx. 512 bytes).";
-"密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "La contraseña debe tener entre 8 y 128 caracteres Unicode (máx. 512 bytes); los espacios se conservan.";
-"密码长度需为 8–128 个字符" = "La contraseña debe tener entre 8 y 128 caracteres.";
-"验证码错误或已过期，请重新获取。" = "El código de verificación es incorrecto o ha caducado. Solicita uno nuevo.";
-"邮箱或密码错误，请核对后重试。" = "Correo electrónico o contraseña incorrectos. Revísalos e inténtalo de nuevo.";
-"Apple 登录验证失败，请重试。" = "Error al verificar el inicio de sesión con Apple. Inténtalo de nuevo.";
-"该邮箱可能已注册，请直接登录或使用其他邮箱。" = "Es posible que este correo ya esté registrado. Inicia sesión o usa otro correo.";

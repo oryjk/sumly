@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import StoreKit
 
 struct AddHoldingSheet: View {
     private static let detailsParamsAnchorID = "holding.details.params"
@@ -7,8 +8,11 @@ struct AddHoldingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
     @Query(sort: \HoldingRecord.timestamp, order: .reverse) private var existingRecords: [HoldingRecord]
     let marketBasis: GoldMarketBasis
+    private let membership: MembershipStore?
+    private let remoteConfig: RemoteAppConfigStore?
     @State private var draft: HoldingDraft
     @State private var purchasePrice: HoldingPurchasePriceModel
     @State private var timestamp: Date
@@ -20,6 +24,8 @@ struct AddHoldingSheet: View {
     @State private var pendingExpandScroll = false
     @State private var highlightDetailsDrawer = false
     @State private var receipt: HoldingReceiptSnapshot?
+    @State private var paywallTrigger: PaywallTrigger?
+    @State private var shouldPromptReviewAfterReceipt = false
     private let targetBook: String?
     private let editing: HoldingRecord?
     private let legacyPresence: HoldingAssetFormLegacyPresence
@@ -42,10 +48,13 @@ struct AddHoldingSheet: View {
     }
 
     init(defaultUnitPrice: Double?, date: Date = .now, book: String? = nil, marketBasis: GoldMarketBasis = .domestic,
-         editing: HoldingRecord? = nil, seed: HoldingDraft? = nil, initiallyExpanded: Bool? = nil, onSaved: (() -> Void)? = nil) {
+         editing: HoldingRecord? = nil, seed: HoldingDraft? = nil, initiallyExpanded: Bool? = nil,
+         membership: MembershipStore? = nil, remoteConfig: RemoteAppConfigStore? = nil, onSaved: (() -> Void)? = nil) {
         targetBook = book
         self.editing = editing
         self.legacyPresence = editing.map(HoldingAssetFormLegacyPresence.init(record:)) ?? .none
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         self.onSaved = onSaved
         self.marketBasis = marketBasis
 
@@ -176,9 +185,30 @@ struct AddHoldingSheet: View {
         .onChange(of: draft.otherText) {
             if draft.costMode == .unit { draft.syncCalculatedTotal() }
         }
-        .sheet(item: $receipt, onDismiss: { dismiss() }) { snapshot in
-            HoldingReceiptSheet(snapshot: snapshot) {
+        .sheet(item: $receipt, onDismiss: {
+            if shouldPromptReviewAfterReceipt {
+                shouldPromptReviewAfterReceipt = false
+                if AppReviewPrompter.evaluateAndRecordIfEligible(trigger: .secondHoldingAdded(totalHoldingCount: 2)) {
+                    requestReview()
+                }
+            }
+            dismiss()
+        }) { snapshot in
+            HoldingReceiptSheet(
+                snapshot: snapshot,
+                membership: membership,
+                remoteConfig: remoteConfig
+            ) {
                 receipt = nil
+            }
+        }
+        .sheet(item: $paywallTrigger) { trigger in
+            if let membership {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: trigger,
+                    autoDismissOnUnlock: true
+                )
             }
         }
     }
@@ -646,11 +676,26 @@ struct AddHoldingSheet: View {
             return
         }
 
+        // 防御性兜底门禁：仅拦截免费用户新建第 6 笔及以上记录；编辑已有记录永远放行。
+        if editing == nil, let membership {
+            let decision = MembershipGate.evaluateCreateHolding(
+                existingTotalHoldingCount: existingRecords.count,
+                isEditingExisting: false,
+                isMemberActive: membership.isActive,
+                proFeaturesGateEnabled: remoteConfig?.proFeaturesGateEnabled ?? true
+            )
+            if case .openPaywall(let trigger) = decision {
+                paywallTrigger = trigger
+                return
+            }
+        }
+
         let destinationBook = selectedBook.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? (targetBook ?? book)
             : selectedBook
 
-        let isFirstHolding = existingRecords.isEmpty
+        let priorTotalCount = existingRecords.count
+        let isFirstHolding = priorTotalCount == 0
         let priorBookRecords = existingRecords.filter {
             $0.bookName == destinationBook && $0.disposition == "holding"
         }
@@ -677,6 +722,9 @@ struct AddHoldingSheet: View {
         onSaved?()
 
         if editing == nil {
+            if priorTotalCount + 1 == 2 {
+                shouldPromptReviewAfterReceipt = true
+            }
             ProductEventTracker.track(
                 .holdingCreated,
                 props: [

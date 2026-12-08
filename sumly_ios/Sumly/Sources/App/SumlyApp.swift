@@ -136,6 +136,7 @@ private struct GoldWorkspaceView: View {
     @AppStorage("holdings.currentBook") private var currentBook = "默认账本"
     @AppStorage("holdings.hideAmounts") private var hideAmounts = false
     @AppStorage(OnboardingStorageKey.completedVersion, store: .standard) private var onboardingCompletedVersion = 0
+    @AppStorage(OnboardingStorageKey.paywallShownVersion, store: .standard) private var onboardingPaywallShownVersion = 0
     @AppStorage(OnboardingStorageKey.quickStartDismissed, store: .standard) private var quickStartDismissed = false
     @AppStorage(OnboardingStorageKey.visitedChartOverlay, store: .standard) private var visitedChartOverlay = false
     @AppStorage(OnboardingStorageKey.visitedCalendar, store: .standard) private var visitedCalendar = false
@@ -143,11 +144,14 @@ private struct GoldWorkspaceView: View {
     @State private var showingAdd = false
     @State private var showingCalculator = false
     @State private var showingOnboarding = false
+    @State private var onboardingWasAutoLaunchedForNewUser = false
     @State private var pendingAddAfterOnboarding = false
+    @State private var pendingOnboardingPaywallAfterFirstHolding = false
     @State private var hasEvaluatedOnboardingLaunch = false
     @State private var showingChartOverlayHint = false
     @State private var chartOverlayHintTask: Task<Void, Never>?
     @State private var showingMembershipPaywall = false
+    @State private var paywallTrigger: PaywallTrigger = .account
     @State private var pendingMacroAfterPaywall = false
     @State private var macroOpenToken = 0
     @State private var showingLoginForChanlun = false
@@ -197,17 +201,37 @@ private struct GoldWorkspaceView: View {
         )
     }
 
+    private func openPaywall(trigger: PaywallTrigger) {
+        paywallTrigger = trigger
+        pendingMacroAfterPaywall = (trigger == .macro)
+        showingMembershipPaywall = true
+    }
+
     private func requestOpenMacroDashboard() {
         switch MembershipGate.evaluateMacroAccess(
             isMemberActive: membership.isActive,
             requiresMembership: remoteConfig.macroRequiresMembership
         ) {
         case .openPaywall:
-            pendingMacroAfterPaywall = true
-            showingMembershipPaywall = true
+            openPaywall(trigger: .macro)
         case .openDashboard:
             selectedTab = 0
             macroOpenToken += 1
+        }
+    }
+
+    private func requestAddHolding() {
+        let totalCount = (try? cloud.container.mainContext.fetchCount(FetchDescriptor<HoldingRecord>())) ?? 0
+        switch MembershipGate.evaluateCreateHolding(
+            existingTotalHoldingCount: totalCount,
+            isEditingExisting: false,
+            isMemberActive: membership.isActive,
+            proFeaturesGateEnabled: remoteConfig.proFeaturesGateEnabled
+        ) {
+        case .allow:
+            showingAdd = true
+        case .openPaywall(let trigger):
+            openPaywall(trigger: trigger)
         }
     }
 
@@ -221,7 +245,7 @@ private struct GoldWorkspaceView: View {
         case .unavailable:
             break
         case .openPaywall:
-            showingMembershipPaywall = true
+            openPaywall(trigger: .account)
         case .openLogin:
             pendingChanlunAfterLogin = true
             showingLoginForChanlun = true
@@ -231,12 +255,25 @@ private struct GoldWorkspaceView: View {
     }
 
     private func openMembership() {
-        pendingMacroAfterPaywall = false
-        showingMembershipPaywall = true
+        openPaywall(trigger: .account)
     }
 
     private func openOnboarding() {
+        onboardingWasAutoLaunchedForNewUser = false
         showingOnboarding = true
+    }
+
+    private func presentOnboardingPaywallIfEligible() {
+        guard OnboardingPaywallGate.shouldPresentAfterOnboarding(
+            onboardingPaywallEnabled: remoteConfig.onboardingPaywallEnabled,
+            isMemberActive: membership.isActive,
+            paywallShownVersion: onboardingPaywallShownVersion,
+            hadExistingHoldingsBeforeOnboarding: false
+        ) else {
+            return
+        }
+        onboardingPaywallShownVersion = OnboardingPaywallGate.currentVersion
+        openPaywall(trigger: .onboarding)
     }
 
     private func evaluateOnboardingLaunch() {
@@ -253,11 +290,15 @@ private struct GoldWorkspaceView: View {
             existingHoldingCount: existingCount
         ) {
         case .present:
+            onboardingWasAutoLaunchedForNewUser = true
             showingOnboarding = true
         case .markCompletedSilently:
             onboardingCompletedVersion = OnboardingGate.currentVersion
+            onboardingPaywallShownVersion = OnboardingPaywallGate.currentVersion
         case .skip:
-            break
+            if existingCount > 0 && onboardingPaywallShownVersion < OnboardingPaywallGate.currentVersion {
+                onboardingPaywallShownVersion = OnboardingPaywallGate.currentVersion
+            }
         }
     }
 
@@ -308,7 +349,7 @@ private struct GoldWorkspaceView: View {
                         onRequestOpenMacroDashboard: requestOpenMacroDashboard,
                         onOpenHoldings: { selectedTab = 1 },
                         onOpenCalculator: { showingCalculator = true },
-                        onOpenAddHolding: { showingAdd = true }
+                        onOpenAddHolding: requestAddHolding
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 0 ? 1 : 0)
@@ -319,12 +360,17 @@ private struct GoldWorkspaceView: View {
                         marketBasis: marketBasis,
                         cloud: cloud,
                         quoteStore: quoteStore,
+                        membership: membership,
+                        remoteConfig: remoteConfig,
                         isActive: selectedTab == 1,
                         onOpenCalendar: {
                             visitedCalendar = true
                             selectedTab = 2
                         },
-                        onOpenChartOverlay: openChartOverlayGuide
+                        onOpenChartOverlay: openChartOverlayGuide,
+                        onRequireMembership: { trigger in
+                            openPaywall(trigger: trigger)
+                        }
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 1 ? 1 : 0)
@@ -336,8 +382,13 @@ private struct GoldWorkspaceView: View {
                         hideAmounts: hideAmounts,
                         marketBasis: marketBasis,
                         quoteStore: quoteStore,
+                        membership: membership,
+                        remoteConfig: remoteConfig,
                         isEmbeddedTab: true,
-                        isActive: selectedTab == 2
+                        isActive: selectedTab == 2,
+                        onRequireMembership: { trigger in
+                            openPaywall(trigger: trigger)
+                        }
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 2 ? 1 : 0)
@@ -363,7 +414,7 @@ private struct GoldWorkspaceView: View {
                 GoldFloatingTabBar(
                     selectedTab: $selectedTab,
                     layout: tabBarLayout,
-                    onAdd: { showingAdd = true }
+                    onAdd: requestAddHolding
                 )
 
                 if selectedTab == 0 && showingChartOverlayHint {
@@ -419,17 +470,27 @@ private struct GoldWorkspaceView: View {
         .onChange(of: showHoldingOverlay) { _, _ in
             visitedChartOverlay = true
         }
-        .sheet(isPresented: $showingAdd) {
+        .sheet(isPresented: $showingAdd, onDismiss: {
+            if pendingOnboardingPaywallAfterFirstHolding {
+                pendingOnboardingPaywallAfterFirstHolding = false
+                onboardingWasAutoLaunchedForNewUser = false
+                presentOnboardingPaywallIfEligible()
+            }
+        }) {
             AddHoldingSheet(
                 defaultUnitPrice: quoteStore.quote(for: marketBasis)?.cnyPerGram,
-                marketBasis: marketBasis
+                marketBasis: marketBasis,
+                membership: membership,
+                remoteConfig: remoteConfig
             )
         }
         .sheet(isPresented: $showingCalculator) {
             GoldCalculatorSheet(
                 quote: quoteStore.quote(for: marketBasis),
                 quoteFailed: quoteStore.isFailed(for: marketBasis),
-                marketBasis: marketBasis
+                marketBasis: marketBasis,
+                membership: membership,
+                remoteConfig: remoteConfig
             )
         }
         .sheet(isPresented: $showingOnboarding, onDismiss: {
@@ -439,12 +500,18 @@ private struct GoldWorkspaceView: View {
             if pendingAddAfterOnboarding {
                 pendingAddAfterOnboarding = false
                 showingAdd = true
+            } else if onboardingWasAutoLaunchedForNewUser {
+                onboardingWasAutoLaunchedForNewUser = false
+                presentOnboardingPaywallIfEligible()
             }
         }) {
             OnboardingSheetView(
                 onCompleteAndRecord: {
                     onboardingCompletedVersion = OnboardingGate.currentVersion
                     pendingAddAfterOnboarding = true
+                    if onboardingWasAutoLaunchedForNewUser {
+                        pendingOnboardingPaywallAfterFirstHolding = true
+                    }
                     showingOnboarding = false
                 },
                 onDismiss: {
@@ -465,7 +532,8 @@ private struct GoldWorkspaceView: View {
         }) {
             MembershipPaywallSheet(
                 membership: membership,
-                autoDismissOnUnlock: pendingMacroAfterPaywall,
+                trigger: paywallTrigger,
+                autoDismissOnUnlock: paywallTrigger != .account,
                 onOpenMacroDashboard: {
                     pendingMacroAfterPaywall = true
                     showingMembershipPaywall = false

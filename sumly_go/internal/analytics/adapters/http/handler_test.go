@@ -73,6 +73,22 @@ func TestHandlerTrackEvent(t *testing.T) {
 		t.Fatalf("minimal status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
+	// 2b. Valid paywall funnel events
+	for _, evName := range []string{
+		"paywall_impression",
+		"paywall_plan_select",
+		"paywall_purchase_start",
+		"paywall_purchase_success",
+		"paywall_dismiss",
+	} {
+		pwPayload := `{"install_id":"550e8400-e29b-41d4-a716-446655440002","event":"` + evName + `","platform":"ios","app_version":"1.0.9","props":{"source":"onboarding","plan":"annual"}}`
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/app/events", strings.NewReader(pwPayload)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("paywall event %s status=%d body=%s", evName, rec.Code, rec.Body.String())
+		}
+	}
+
 	// 3. Body exceeding 4 KiB -> 413
 	oversized := `{"install_id":"550e8400-e29b-41d4-a716-446655440001","event":"app_open","platform":"ios","props":{"a":"` + strings.Repeat("x", maxEventRequestBodyBytes) + `"}}`
 	rec = httptest.NewRecorder()

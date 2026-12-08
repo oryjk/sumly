@@ -186,15 +186,20 @@ struct ProductReviewUpgradesTests {
         )
 
         let unmasked = try #require(
-            HoldingReceiptRenderer.renderShareImage(snapshot: snapshot, maskSensitiveAmounts: false, width: 340, scale: 2.0)
+            HoldingReceiptRenderer.renderShareImage(snapshot: snapshot, maskSensitiveAmounts: false, showWatermark: true, width: 340, scale: 2.0)
         )
         let masked = try #require(
-            HoldingReceiptRenderer.renderShareImage(snapshot: snapshot, maskSensitiveAmounts: true, width: 340, scale: 2.0)
+            HoldingReceiptRenderer.renderShareImage(snapshot: snapshot, maskSensitiveAmounts: true, showWatermark: true, width: 340, scale: 2.0)
+        )
+        let noWatermark = try #require(
+            HoldingReceiptRenderer.renderShareImage(snapshot: snapshot, maskSensitiveAmounts: false, showWatermark: false, width: 340, scale: 2.0)
         )
 
         #expect(!unmasked.pngData.isEmpty)
         #expect(!masked.pngData.isEmpty)
+        #expect(!noWatermark.pngData.isEmpty)
         #expect(unmasked.pngData != masked.pngData)
+        #expect(unmasked.pngData != noWatermark.pngData)
 
         let unmaskedUIImage = try #require(UIImage(data: unmasked.pngData))
         let maskedUIImage = try #require(UIImage(data: masked.pngData))
@@ -214,9 +219,49 @@ struct ProductReviewUpgradesTests {
             "calculator_opened",
             "calculator_saved_to_holding",
             "alert_enabled",
-            "share_card_tapped"
+            "share_card_tapped",
+            "paywall_impression",
+            "paywall_plan_select",
+            "paywall_purchase_start",
+            "paywall_purchase_success",
+            "paywall_dismiss"
         ])
-        #expect(ProductEventName.allCases.count == 6)
+        #expect(ProductEventName.allCases.count == 11)
+    }
+
+    // MARK: - AppReviewPrompter
+
+    @Test func appReviewPrompterEnforcesMilestones90DayCooldownAndOncePerVersion() throws {
+        let suiteName = "com.oryjk.sumly.tests.review.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let day0 = Date(timeIntervalSince1970: 1_795_000_000)
+
+        // 第 1 笔和第 3 笔持仓不触发，仅第 2 笔持仓触发
+        #expect(!AppReviewPrompter.shouldPrompt(trigger: .secondHoldingAdded(totalHoldingCount: 1), lastPromptedDate: nil, lastPromptedVersion: nil, currentVersion: "1.0.9", now: day0))
+        #expect(AppReviewPrompter.shouldPrompt(trigger: .secondHoldingAdded(totalHoldingCount: 2), lastPromptedDate: nil, lastPromptedVersion: nil, currentVersion: "1.0.9", now: day0))
+        #expect(!AppReviewPrompter.shouldPrompt(trigger: .secondHoldingAdded(totalHoldingCount: 3), lastPromptedDate: nil, lastPromptedVersion: nil, currentVersion: "1.0.9", now: day0))
+
+        // 首次导出战报海报触发，第 2 次不触发
+        #expect(AppReviewPrompter.shouldPrompt(trigger: .firstPosterExported(exportedCount: 1), lastPromptedDate: nil, lastPromptedVersion: nil, currentVersion: "1.0.9", now: day0))
+        #expect(!AppReviewPrompter.shouldPrompt(trigger: .firstPosterExported(exportedCount: 2), lastPromptedDate: nil, lastPromptedVersion: nil, currentVersion: "1.0.9", now: day0))
+
+        // 持久化触发一次（1.0.9 第 2 笔持仓）
+        #expect(AppReviewPrompter.evaluateAndRecordIfEligible(trigger: .secondHoldingAdded(totalHoldingCount: 2), defaults: defaults, currentVersion: "1.0.9", now: day0))
+
+        // 同一主版本号即使满 120 天也不再重复触发
+        let day120 = day0.addingTimeInterval(120 * 86_400)
+        #expect(!AppReviewPrompter.evaluateAndRecordIfEligible(trigger: .firstPosterExported(exportedCount: 1), defaults: defaults, currentVersion: "1.0.9", now: day120))
+
+        // 升级到新主版本 1.1.0，但仅过 89 天 -> 受 90 天冷却拦截
+        let day89 = day0.addingTimeInterval(89 * 86_400)
+        #expect(!AppReviewPrompter.evaluateAndRecordIfEligible(trigger: .firstPosterExported(exportedCount: 1), defaults: defaults, currentVersion: "1.1.0", now: day89))
+
+        // 升级到 1.1.0 且满 90 天 -> 首次海报导出允许触发，第 2 次导出不再触发
+        let day90 = day0.addingTimeInterval(90 * 86_400)
+        #expect(AppReviewPrompter.recordPosterExportAndEvaluate(defaults: defaults, currentVersion: "1.1.0", now: day90))
+        #expect(!AppReviewPrompter.recordPosterExportAndEvaluate(defaults: defaults, currentVersion: "1.2.0", now: day90.addingTimeInterval(100 * 86_400)))
     }
 
     @Test func productEventTrackerPersistsStableInstallIDAndBuildsValidJSONRequest() async throws {

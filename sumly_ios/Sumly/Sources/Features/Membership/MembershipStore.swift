@@ -79,9 +79,13 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
                     "StoreKit loadProducts succeeded: count=\(storeProducts.count, privacy: .public), returnedIDs=\(returnedList, privacy: .public), storefront=\(storefrontCountry, privacy: .public), canMakePayments=\(canMakePayments, privacy: .public)"
                 )
             }
-            return storeProducts
-                .compactMap(Self.makeProductInfo(from:))
-                .sorted { $0.plan.tierRank > $1.plan.tierRank }
+            var infos: [MembershipProductInfo] = []
+            for product in storeProducts {
+                if let info = await Self.makeProductInfo(from: product) {
+                    infos.append(info)
+                }
+            }
+            return infos.sorted { $0.plan.tierRank > $1.plan.tierRank }
         } catch {
             let nsError = error as NSError
             membershipLogger.error(
@@ -238,9 +242,12 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
         }
     }
 
-    private static func makeProductInfo(from product: Product) -> MembershipProductInfo? {
+    private static func makeProductInfo(from product: Product) async -> MembershipProductInfo? {
         guard let plan = MembershipPlan(rawValue: product.id) else { return nil }
         let periodText: String = {
+            if plan.isLifetime {
+                return plan.periodLabel
+            }
             guard let period = product.subscription?.subscriptionPeriod else {
                 return plan.periodLabel
             }
@@ -258,6 +265,17 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
             }
         }()
 
+        var freeTrial: MembershipFreeTrialInfo?
+        if !plan.isLifetime,
+           let subscription = product.subscription,
+           let introOffer = subscription.introductoryOffer,
+           introOffer.paymentMode == .freeTrial {
+            let eligible = await subscription.isEligibleForIntroOffer
+            if eligible {
+                freeTrial = Self.makeFreeTrialInfo(from: introOffer.period)
+            }
+        }
+
         return MembershipProductInfo(
             plan: plan,
             displayName: product.displayName.isEmpty ? plan.title : product.displayName,
@@ -265,16 +283,32 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
             price: product.price,
             displayPrice: product.displayPrice,
             currencyCode: product.priceFormatStyle.currencyCode,
-            subscriptionPeriodDescription: periodText
+            subscriptionPeriodDescription: periodText,
+            freeTrial: freeTrial
         )
+    }
+
+    private static func makeFreeTrialInfo(from period: Product.SubscriptionPeriod) -> MembershipFreeTrialInfo? {
+        let unit: MembershipFreeTrialInfo.PeriodUnit
+        switch period.unit {
+        case .day: unit = .day
+        case .week: unit = .week
+        case .month: unit = .month
+        case .year: unit = .year
+        @unknown default: return nil
+        }
+        return MembershipFreeTrialInfo(unitCount: period.value, unit: unit)
     }
 
     private static func makeTransactionRecord(
         from transaction: StoreKit.Transaction,
         fetchRenewalStatus: Bool = true
     ) async -> MembershipTransactionRecord {
-        var willAutoRenew = true
-        if fetchRenewalStatus,
+        let isLifetime = MembershipPlan(rawValue: transaction.productID)?.isLifetime == true
+            || transaction.productType == .nonConsumable
+        var willAutoRenew = !isLifetime
+        if !isLifetime,
+           fetchRenewalStatus,
            let status = await Self.fetchSubscriptionStatusWithTimeout(for: transaction),
            case .verified(let renewalInfo) = status.renewalInfo {
             willAutoRenew = renewalInfo.willAutoRenew
@@ -284,7 +318,7 @@ final class LiveStoreKitMembershipClient: MembershipStoreKitClient, Sendable {
             originalTransactionID: transaction.originalID,
             productID: transaction.productID,
             purchaseDate: transaction.purchaseDate,
-            expirationDate: transaction.expirationDate,
+            expirationDate: isLifetime ? nil : transaction.expirationDate,
             revocationDate: transaction.revocationDate,
             isUpgraded: transaction.isUpgraded,
             willAutoRenew: willAutoRenew,
@@ -378,9 +412,24 @@ final class MembershipStore {
         return plan.fallbackMonthlyEquivalentText
     }
 
-    /// 主 CTA 按钮标题，如 `"立即订阅 · ¥99/年"`。
+    /// 获取方案免费试用期信息（仅在 StoreKit 返回有效 IntroductoryOffer .freeTrial 且用户符合资格时非空）。
+    func freeTrial(for plan: MembershipPlan) -> MembershipFreeTrialInfo? {
+        guard !plan.isLifetime else { return nil }
+        return products[plan]?.freeTrial
+    }
+
+    /// 主 CTA 按钮标题：
+    /// - 含免费试用时动态展示「0 元开启 X 免费试用」；
+    /// - 终身买断展示「一次买断 · ¥128 终身有效」；
+    /// - 普通订阅优雅回退「立即订阅 · ¥88/年」。
     func ctaTitle(for plan: MembershipPlan) -> String {
-        L10n.fmt("立即订阅 · %@/%@", displayPrice(for: plan), plan.billingUnit)
+        if let trial = freeTrial(for: plan) {
+            return trial.ctaTitle
+        }
+        if plan.isLifetime {
+            return L10n.fmt("一次买断 · %@ 终身有效", displayPrice(for: plan))
+        }
+        return L10n.fmt("立即订阅 · %@/%@", displayPrice(for: plan), plan.billingUnit)
     }
 
     /// 「我的」入口未开通态胶囊文案，如 `"¥99/年起"`。

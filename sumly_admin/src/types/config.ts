@@ -7,6 +7,8 @@ export const PASSWORD_MAX_BYTES = 72;
 export interface MembershipPaywallConfig {
   macro_requires_membership: boolean;
   chanlun_requires_membership: boolean;
+  pro_features_gate_enabled: boolean;
+  onboarding_paywall_enabled: boolean;
   membership_entry_visible: boolean;
   free_access_notice: string;
 }
@@ -14,6 +16,8 @@ export interface MembershipPaywallConfig {
 export const DEFAULT_MEMBERSHIP_PAYWALL_CONFIG: MembershipPaywallConfig = {
   macro_requires_membership: true,
   chanlun_requires_membership: false,
+  pro_features_gate_enabled: true,
+  onboarding_paywall_enabled: true,
   membership_entry_visible: true,
   free_access_notice: '',
 };
@@ -100,6 +104,14 @@ export function parseMembershipPaywallConfig(value: unknown): MembershipPaywallC
       typeof value.chanlun_requires_membership === 'boolean'
         ? value.chanlun_requires_membership
         : DEFAULT_MEMBERSHIP_PAYWALL_CONFIG.chanlun_requires_membership,
+    pro_features_gate_enabled:
+      typeof value.pro_features_gate_enabled === 'boolean'
+        ? value.pro_features_gate_enabled
+        : DEFAULT_MEMBERSHIP_PAYWALL_CONFIG.pro_features_gate_enabled,
+    onboarding_paywall_enabled:
+      typeof value.onboarding_paywall_enabled === 'boolean'
+        ? value.onboarding_paywall_enabled
+        : DEFAULT_MEMBERSHIP_PAYWALL_CONFIG.onboarding_paywall_enabled,
     membership_entry_visible:
       typeof value.membership_entry_visible === 'boolean'
         ? value.membership_entry_visible
@@ -118,6 +130,8 @@ export function arePaywallConfigsEqual(
   return (
     a.macro_requires_membership === b.macro_requires_membership &&
     a.chanlun_requires_membership === b.chanlun_requires_membership &&
+    a.pro_features_gate_enabled === b.pro_features_gate_enabled &&
+    a.onboarding_paywall_enabled === b.onboarding_paywall_enabled &&
     a.membership_entry_visible === b.membership_entry_visible &&
     a.free_access_notice.trim() === b.free_access_notice.trim()
   );

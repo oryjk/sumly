@@ -1,5 +1,3 @@
-/* Sumly Localizable.strings (en) */
-
 "$%@/oz · 汇率 %@" = "$%@/oz · FX %@";
 "%@ %@ 元/克 (%@%%)" = "%@ %@ CNY/g (%@%%)";
 "%@ %@ 元每克，%@" = "%@ %@ CNY per gram, %@";
@@ -46,6 +44,7 @@
 "%@价格刻度" = "%@ Price Scale";
 "%@克" = "%@g";
 "%@克 · 实收 %@元" = "%@g · Received ¥%@";
+"%@免费试用" = "%@ Free Trial";
 "%@参考 · %@" = "%@ Ref · %@";
 "%@参考 · 非实时 · %@" = "%@ Ref · Delayed · %@";
 "%@参考价 ¥%@/g" = "%@ Ref ¥%@/g";
@@ -62,9 +61,11 @@
 "%@年%lld月%lld日 · %@" = "%@-%lld-%lld · %@";
 "%@年%lld月%lld日 · %@ · 农历%@" = "%@-%lld-%lld · %@ · Lunar %@";
 "%@报价暂不可用，预估金额与收益率显示为 —" = "%@ quote unavailable. Estimated value and return shown as —";
+"%@持有" = "Held by %@";
 "%@纵轴刻度" = "%@ Y-Axis Scale";
 "%@至%@" = "%@ to %@";
 "%@行情加载中" = "Loading %@ market data";
+"%@试用结束前可随时在系统设置取消" = "Cancel anytime in Settings before the %@ trial ends";
 "%@都会摊到每克有效含金量上，因此真实保本金价需要比%@高出 %@。" = "Impact from %1$@ is spread across each effective gram of gold, raising the true break-even price %3$@ above %2$@.";
 "%@黄金价格走势图，当前区间%lld个行情点" = "%@ gold price chart with %lld data points in range";
 "%@，%@" = "%@, %@";
@@ -92,6 +93,8 @@
 "(%lld 点)" = "(%lld pts)";
 "/ 100分" = "/ 100";
 "0 低压" = "0 Low";
+"0 元开启 %@免费试用" = "Start %@ Free Trial ($0 Today)";
+"0 元立即解锁全部会员权益" = "Unlock all Pro tools today for $0";
 "0% 历史最低 · 100% 历史最高" = "0% Hist. Low · 100% Hist. High";
 "01 · 极简记账" = "01 · Quick Logging";
 "02 · 行情对照" = "02 · Market Context";
@@ -134,11 +137,13 @@
 "20+年期美国国债 ETF（TLT）" = "20+ Year Treasury ETF (TLT)";
 "200日均线偏离" = "200D MA Deviation";
 "2016 年起 · 每日收盘价" = "Since 2016 · Daily Close";
+"20:00 夜盘" = "20:00 Night";
 "20日" = "20D";
 "2Y 名义利率" = "2Y Nominal";
 "2年期美债名义收益率" = "2Y US Treasury Nominal Yield";
 "3 步开启记金" = "Start in 3 Steps";
 "3 秒极简入库 · 自动算清保本价" = "Log in 3 seconds · Auto break-even";
+"3 秒记下已有持仓，或买前先算工费与回收损耗" = "Log your gold in 3 seconds, or estimate fees & buyback costs before buying";
 "3 秒记录克重与金价，算清真实保本价" = "Log weight & price in 3s to calculate your true break-even price";
 "3 项财政因子 · 0~100" = "3 Fiscal Factors · 0–100";
 "3年" = "3Y";
@@ -172,14 +177,17 @@
 "Apple 授权已撤销，请重新登录。" = "Apple authorization was revoked. Please sign in again.";
 "Apple 登录" = "Sign in with Apple";
 "Apple 登录暂未开放，请稍后重新获取登录方式。" = "Sign in with Apple is currently unavailable. Refresh sign-in methods later.";
+"Apple 登录验证失败，请重试。" = "Apple sign-in verification failed. Please try again.";
 "Apple 私密账户" = "Apple Private Account";
 "Apple 账户绑定邮箱" = "Linked Email for Apple ID";
 "Au99.99 走势" = "Au99.99 Trend";
 "CFTC 管理基金净多头占总持仓 %@，拥挤度 %@（%@）" = "CFTC Managed Money net longs at %@ of open interest; crowding %@ (%@)";
 "CFTC 黄金持仓（COT）" = "CFTC Gold Positions (COT)";
+"CFTC 黄金期货持仓与全景雷达" = "CFTC Gold Futures & Macro Radar";
 "CFTC 黄金管理基金净多头" = "CFTC Gold Managed Money Net Long";
 "COMEX 国际白银价格，兼具贵金属与工业金属双重属性。" = "COMEX global silver price, reflecting both precious and industrial metal dynamics.";
 "COMEX 黄金期货管理基金净多头合约数，用于衡量期货投机持仓拥挤度。" = "Net long COMEX gold futures contracts held by managed money, gauging speculative positioning.";
+"CSV 表格导出" = "CSV Export";
 "FRED 季频联邦总债务，与日频美债口径统一为万亿美元，用于长周期趋势观察。" = "Quarterly US federal total debt from FRED in trillions of USD, aligned with daily debt data for long-term tracking.";
 "GLD 场内收盘价，并在 SPDR 实物持仓源异常时作为资金动量的兜底参考。" = "GLD closing price; also serves as a fallback momentum reference if SPDR physical tonnage data is unavailable.";
 "IMF COFER 美元在全球已分配外汇储备中的份额，反映国际储备货币结构演变。" = "USD share of global allocated FX reserves (IMF COFER), tracking shifts in reserve currency structure.";
@@ -197,12 +205,17 @@
 "· 保本 ¥%@" = "· Break-even ¥%@";
 "· 视口外有 %lld 笔买入" = "· %lld buys outside view";
 "•• 笔记录" = "•• entries";
+"••••" = "••••";
 "•••• g · •••• 元" = "•••• g · ¥••••";
 "•••• g · 总投入 ••••" = "•••• g · Invested ••••";
 "、" = ", ";
 "一" = "Mon";
 "一口价" = "Flat Fee";
+"一次买断" = "One-Time";
+"一次买断 · %@ 终身有效" = "One-Time · %@ Lifetime Access";
+"一次买断永久有效，无需续费" = "Pay once for permanent access, no renewals";
 "一次订阅全年畅享，性价比之选" = "Full year access at the best value";
+"一键去除攒金日历战报与纪念卡水印，并可同时开启多条金价与保本目标提醒" = "Remove watermarks on recap posters & vault cards, and enable multiple price & break-even alerts";
 "万亿美元" = "Trillion USD";
 "三" = "Wed";
 "上一年" = "Previous Year";
@@ -218,6 +231,7 @@
 "下一期间" = "Next Period";
 "下一步" = "Next";
 "不影响行情查看，可点击重试或进入专题页" = "Market quotes unaffected. Tap to retry or open details.";
+"不限笔数持仓" = "Unlimited Holdings";
 "与%@持平 (¥0.00/g)" = "Even with %@ (¥0.00/g)";
 "与保本线距离" = "Distance to Break-even";
 "与大盘持平" = "Even with Market";
@@ -287,12 +301,14 @@
 "仅反映财政偿债与信用压力" = "Debt service & credit stress only";
 "仅可选择当前区间内的日期，非实时走势截至昨天。休市日不补点，1900–2015 年保留年度数据。" = "Dates are limited to the active range; historical series runs through yesterday. No interpolation on closed days; 1900–2015 uses annual averages.";
 "仅在你主动开启后提醒，使用%@参考金价。" = "Alerts only when enabled by you, using %@ reference price.";
+"仅在打开「记金」并位于前台、获取到有效新行情时检查触发；锁屏或退出期间暂不支持后台推送。" = "Checked only while Sumly is open in the foreground with fresh quotes; background push while locked or closed is not supported yet.";
 "仅录总价的持仓合并展示差额，无法判断其中的金价、工费等具体影响。" = "Total-price-only entries show combined variance and cannot isolate spot price vs. craft fee impact.";
 "仅晒红绿战绩、热力分布与陪伴天数" = "Shares only color recaps, heatmap, and streak days";
 "仅清理本地行情历史" = "Clears local market history only";
 "仅用于排查问题，绝不上报您的克重、金额或任何持仓记录" = "For troubleshooting only. Your weight, amounts, and holdings are never uploaded.";
 "仅用已记录的实际卖出到手金额减去总投入。未记录成交明细，不能拆分金价与回收费用的贡献。" = "Calculated as recorded net proceeds minus total invested. Without itemized sale details, price and fee effects cannot be separated.";
 "今" = "Today";
+"今天" = "Today";
 "今年以来" = "YTD";
 "今年暂无已收盘数据，首个交易日收盘后更新" = "No closed data yet this year; updates after the first trading day close";
 "今开" = "Open";
@@ -320,7 +336,9 @@
 "休市 · 参考估值" = "Closed · Ref Valuation";
 "休市/待收盘 · 参考最近收盘" = "Closed / Pending · Last Close Ref";
 "会员专属" = "Pro Only";
+"会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。" = "Membership tools only organize public macro and market data for personal tracking and review, and do not constitute trading or investment advice.";
 "会员工具仅提供行情数据查看与个人复盘记录，不构成任何交易或投资建议。" = "Pro tools provide market data and personal review utilities only, not trading or investment advice.";
+"会员权益已生效，欢迎成为记金会员。" = "Your Sumly Membership is active. Welcome aboard.";
 "会员核心权益" = "Pro Benefits";
 "伦敦金" = "Spot Gold";
 "伦敦金现货" = "Spot Gold (XAU)";
@@ -328,6 +346,7 @@
 "估值基准 · %@ · •••• 元/克" = "Valuation · %@ · •••• CNY/g";
 "估算" = "Est.";
 "低" = "Low";
+"低 %@" = "L %@";
 "低于 200 日均线 %@，处于年线下方" = "%@ below the 200D MA";
 "低工费 · 99.99%" = "Low Craft Fee · 99.99%";
 "你的%@已达到预计真实保本线。结果为估算。" = "Your %@ has reached its estimated true break-even price. Estimate only.";
@@ -348,6 +367,8 @@
 "保本价构成" = "Break-even Breakdown";
 "保本虚线" = "Break-even Line";
 "保本距离 •••• 元/克" = "To Break-even •••• CNY/g";
+"保留克重与攒金里程碑，隐藏具体花费" = "Keep weight and milestones visible while hiding exact spend";
+"修改" = "Edit";
 "债券市场隐含的未来 10 年平均通胀预期水平。" = "Average 10-year inflation expectation implied by the bond market.";
 "债务 / GDP" = "Debt / GDP";
 "债务扩张与付息占比逐步抬升，财政空间边际收窄，信用承压初显。" = "Rising debt and interest share are narrowing fiscal headroom, with early signs of credit stress.";
@@ -378,6 +399,11 @@
 "克重" = "Weight";
 "克重 / 纯度" = "Weight / Purity";
 "克重（g）" = "Weight (g)";
+"免费版保留底部「记金 App」品牌角标，会员可一键去除" = "Free version shows a subtle Sumly badge; Pro removes it in one tap";
+"免费版支持 1 个账本，升级会员即可创建无限账本分类管理全家黄金" = "Free includes 1 ledger. Upgrade to create unlimited ledgers for family & categories";
+"免费版支持 1 条启用中的目标提醒，升级会员解锁多条价格与保本目标提醒" = "Free includes 1 active target alert. Upgrade to unlock multiple price & break-even alerts";
+"免费版最多记录 5 笔持仓，升级会员解锁不限笔数记账；已有记录随时可查可改" = "Free supports up to 5 holdings. Upgrade for unlimited entries; existing records remain editable anytime";
+"免费试用流程 · 随时可取消" = "How Your Free Trial Works · Cancel Anytime";
 "入库成功" = "Saved to Vault";
 "全年红绿交易日" = "Annual Up/Down Days";
 "全球央行净购金" = "Central Bank Net Gold Purchases";
@@ -393,6 +419,7 @@
 "全部账本" = "All Ledgers";
 "公开数据衍生计算" = "Derived from Public Data";
 "六" = "Sat";
+"共 %lld 条记录 · 兼容 Excel 与表格软件" = "%lld records · Compatible with Excel & spreadsheet apps";
 "共投入 %@%@，按当前 %@ 卖出预计到手 %@，两者差额即真实盈亏 %@。" = "Total invested %@%@. Selling at current %@ yields est. %@, for a true P&L of %@.";
 "共投入 %@%@，按当前 %@ 卖出预计到手 %@，当前估算刚好保本。" = "Total invested %@%@. Selling at current %@ yields est. %@ — right at break-even.";
 "共投入 %@%@，真实保本金价为 %@；获取参考金价后即可对比预计到手与盈亏。" = "Total invested %@%@ with true break-even at %@. Fetch reference price to compare proceeds and P&L.";
@@ -419,6 +446,7 @@
 "分享 / 保存纪念卡" = "Share / Save Card";
 "分享 / 保存高清海报" = "Share / Save HD Poster";
 "分享日历海报" = "Share Calendar Poster";
+"分享时隐藏投入金额" = "Hide Amount When Sharing";
 "分位待积累" = "Building Percentile";
 "切换其他黄金形态" = "Switch Gold Type";
 "刚好保本" = "At Break-even";
@@ -429,6 +457,7 @@
 "删除所选持仓？" = "Delete Selected Holdings?";
 "利息支出占财政总收入的比例，用于衡量财政偿债负担与政策空间。" = "Interest outlays as a share of total fiscal revenue, gauging debt-service burden and policy headroom.";
 "利率与机会成本" = "Rates & Opportunity Cost";
+"到期前提醒" = "Before Trial Ends";
 "到期将自动续费，可在系统订阅设置中随时取消" = "Auto-renews at period end. Cancel anytime in system Settings.";
 "到期自动续费" = "Auto-Renewing";
 "刷新失败，显示上次行情 · 点击重试" = "Refresh failed, showing last quote · Tap to retry";
@@ -450,6 +479,9 @@
 "区间最高 %@" = "Range High %@";
 "区间涨跌幅暂无" = "Range change unavailable";
 "十亿美元" = "Billion USD";
+"升级会员一键导出完整 CSV 表格，支持 Excel 对账与长期个人备份" = "Upgrade to export full Excel-ready CSV spreadsheets for personal records & backups";
+"升级会员导出纯净无水印攒金日历战报与入库纪念卡" = "Upgrade to export clean, watermark-free Gold Calendar posters & vault cards";
+"午休" = "Break";
 "午间休盘" = "Midday Break";
 "单价（元/克）" = "Unit Price (CNY/g)";
 "单张截图不能超过 3MB，请重新选择。" = "Each screenshot must be under 3 MB. Please choose another.";
@@ -469,6 +501,7 @@
 "去入库" = "Add Gold";
 "去写一条反馈" = "Write Feedback";
 "去导入" = "Import";
+"去水印（会员）" = "Remove Watermark (Pro)";
 "去设定" = "Set Goal";
 "参考 · %@国内收盘价 %@ 元/克" = "Ref · %@ Domestic Close %@ CNY/g";
 "参考 · %@国际收盘折算 %@ 元/克（汇率 %@）" = "Ref · %@ Global Implied Close %@ CNY/g (FX %@)";
@@ -584,6 +617,7 @@
 "在库 ••••" = "Held ••••";
 "在库 •••• · 陪伴第 %lld 天" = "Held •••• · Day %lld";
 "在持仓卡片上左滑，可记录赠送或卖出。" = "Swipe left on a holding card to log a gift or sale.";
+"在谁手上" = "Held By";
 "在走势图叠加持仓保本线与买入点" = "Overlay break-even line & buy points on chart";
 "在走势图点亮持仓红点" = "Plot your buy points on the chart";
 "场景快捷微调" = "Quick Scenario Presets";
@@ -601,9 +635,11 @@
 "复制公众号名称" = "Copy Account Name";
 "多数宏观指标折算分位处于近 3 年极低区间，长期宏观支撑偏弱" = "Most macro percentiles sit near 3-year lows, indicating weak long-term macro support";
 "多数宏观板块分位同步处于近 3 年高位，长期宏观驱动集中凸显" = "Most macro pillars sit in upper 3-year percentiles, showing strong broad macro drivers";
+"多条目标提醒" = "Multiple Target Alerts";
 "多空力量相对均衡，市场热度处于常态" = "Long/short forces are balanced with normal market heat";
 "多窗口历史分位" = "Multi-Window Percentiles";
 "多端云同步" = "Multi-Device Sync";
+"多端云同步与 CSV 表格全量导出" = "Cloud Sync & Full CSV Export";
 "多花 ¥%@" = "+¥%@ paid";
 "多项宏观指标折算分位走高，整体宏观热度偏强" = "Multiple macro percentiles are trending higher, signaling stronger overall macro heat";
 "大盘" = "Market";
@@ -613,6 +649,7 @@
 "天" = "d";
 "天猫旗舰店" = "Tmall Flagship";
 "头寸" = "Position";
+"奶奶" = "Grandma";
 "如 专柜门店 / 水贝 / 官方旗舰店" = "e.g., Boutique / Shuibei / Flagship Store";
 "如 工商银行 / 招商银行 / 支付宝" = "e.g., ICBC / CMB / Alipay";
 "如 手机银行 / 银行网点 / 官方旗舰店" = "e.g., Mobile Banking / Branch / Flagship Store";
@@ -622,6 +659,7 @@
 "存储与缓存" = "Storage & Cache";
 "存入第一颗金豆或金条，点亮专属攒金盒" = "Log your first gold bean or bar to light up your Gold Box";
 "季频" = "Quarterly";
+"孩子" = "Child";
 "完成" = "Done";
 "完成批量管理" = "Done Managing";
 "完整使用高阶走势页面查看行情结构与历史复盘记录" = "Full access to advanced charts, market structure, and historical reviews";
@@ -642,10 +680,12 @@
 "宏观数据暂时不可用，请稍后重试" = "Macro data temporarily unavailable. Try again later.";
 "宏观数据笔记同步" = "Macro Data Notes";
 "宏观数据获取失败，请稍后重试" = "Could not fetch macro data. Try again later.";
+"宏观深度看板" = "Macro Dashboard";
 "宏观温度五档区间" = "5 Macro Temp Zones";
 "宏观综合温度处于%@，各宏观板块指标分位同步完成后将展示分项热度。" = "Composite macro temperature is %@. Pillar breakdowns will appear once sync completes.";
 "宏观脉冲" = "Macro Pulse";
 "定个克重目标（如 50g / 100g），追踪攒金进度" = "Set a weight goal (e.g., 50g / 100g) to track your progress";
+"定目标" = "Set Goal";
 "实 %@" = "Real %@";
 "实付总价" = "Total Paid";
 "实收" = "Net Received";
@@ -655,6 +695,7 @@
 "实时切换国内与国际金价走势，同图叠加黄色保本虚线与红色买入点连线，并附黄金温度与美债压力客观读数。" = "Switch live between Domestic and Global gold trends, overlay your yellow break-even line and red buy points, and view objective Gold Temperature and US Fiscal Stress readings.";
 "实时报价" = "Live Quote";
 "实时走势如何比较" = "Comparing Live Intraday Charts";
+"实时页展示当日完整分时走势（国内连贯展示当日日盘 09:00–15:30 与夜盘 20:00–次日 02:30，国际展示完整 23 小时交易日），并以昨收虚线区分红涨绿跌。休市或非交易时段保留收盘前真实走势与时间，不补造价格。" = "Live view shows the full trading day intraday trend (domestic seamlessly links 09:00–15:30 day and 20:00–02:30 night sessions; international covers the full 23-hour day), colored against the previous close baseline. Closed periods keep actual pre-close prices without synthetic fills.";
 "实时页展示最近一个完整交易时段分时（国内对应上金所日盘/夜盘，国际对应伦敦金近 6 小时）。休市或非交易时段保留收盘前真实走势与时间，不补造价格。比较短时走势前，请先核对日期和时间区间是否一致。" = "Live charts show the latest full trading session (SGE day/night session for Domestic; last 6 hours for Spot Gold). Off-hours retain actual pre-close data without synthetic points. Verify dates and time windows before comparing.";
 "实际" = "Real";
 "实际利率与美债等长期因素均衡" = "Real yields, US debt, and long-term factors are balanced";
@@ -670,15 +711,21 @@
 "实际收到的总金额（元）" = "Actual Total Received (CNY)";
 "实际收益率、名义美债收益率、期限利差与股债机会成本变化" = "Real yields, nominal Treasuries, yield spreads, and equity/bond opportunity costs";
 "实际盈亏" = "Realized P&L";
+"实验室" = "Labs";
 "密码" = "Password";
 "密码已重设，请使用新密码登录。原有登录会话已失效。" = "Password reset. Sign in with your new password; previous sessions have been revoked.";
+"密码长度需为 8–128 个字符" = "Password must be 8–128 characters.";
 "密码需 12–128 个 Unicode 字符，最多 512 字节。" = "Password must be 12–128 Unicode characters (max 512 bytes).";
 "密码需 12–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "Password must be 12–128 Unicode characters (max 512 bytes); spaces are preserved.";
+"密码需 8–128 个 Unicode 字符，最多 512 字节。" = "Password must be 8–128 Unicode characters (max 512 bytes).";
+"密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "Password must be 8–128 Unicode characters (max 512 bytes); spaces are preserved.";
 "对数" = "Log";
 "对数刻度 · 等比观察趋势" = "Log Scale · Proportional Trends";
 "导入到 %@。记录使用原有 ID，重复导入跳过相同记录。游客原记录会保留。" = "Import to %@. Original IDs are kept and duplicates are skipped. Guest records stay intact.";
 "导入并同步" = "Import & Sync";
 "导入此设备的游客记录（%d 条）" = "Import Guest Records on Device (%d)";
+"导出" = "Export";
+"导出持仓数据 (CSV)" = "Export Holdings (CSV)";
 "将游客记录导入当前账户？" = "Import Guest Records to Account?";
 "尚未同步" = "Not Synced";
 "尚未开通自动续期订阅" = "No active auto-renewing subscription";
@@ -705,6 +752,7 @@
 "已关闭" = "Off";
 "已关闭自动续费" = "Auto-Renew Off";
 "已关闭自动续费，到期后自动失效" = "Auto-renew off; expires at period end";
+"已去除底部「记金 App」品牌角标水印" = "Bottom Sumly brand watermark removed";
 "已同步 · %@" = "Synced · %@";
 "已复制" = "Copied";
 "已完成" = "Completed";
@@ -777,6 +825,7 @@
 "当前 %lld 大宏观板块均处于偏热及以上区间，整体宏观热度处于高位。" = "All %lld macro pillars are warm or above, putting overall macro heat at a high level.";
 "当前 App Store 地区暂不支持该订阅商品。" = "This subscription is not available in your current App Store region.";
 "当前为估算，成交以实际渠道报价为准。" = "Estimate only; actual price depends on dealer quotes.";
+"当前为前台实时检查提醒" = "Foreground Live Check Alerts";
 "当前买入溢价 / g" = "Current Buy Premium / g";
 "当前价值(元)" = "Current Value (CNY)";
 "当前休市" = "Market Closed";
@@ -809,6 +858,7 @@
 "当前美国财政压力处于温和区间，偿债支出与债务比率处于常规范围，长期信用压力相对缓和。" = "US fiscal stress is moderate, with debt service and ratios in normal ranges and contained long-term credit pressure.";
 "当前美国财政压力处于高压区间，联邦偿债负担与美元信用承压较明显，反映黄金长期信用属性偏强。" = "US fiscal stress is high, with notable federal debt-service pressure and a stronger long-term credit backdrop for gold.";
 "当前视口外有 %lld 笔历史买入记录" = "%lld historical buys outside current view";
+"当前账本暂无可导出的持仓记录" = "No holdings in this book to export";
 "当前金价对比" = "Price Comparison";
 "当天暂无记金记录，可随时补记历史黄金" = "No entries on this day. Backfill historical gold anytime.";
 "当天没有日线报价，请填写实际购入单价" = "No daily quote for this date. Enter your actual buy price.";
@@ -864,6 +914,8 @@
 "恢复参考价" = "Reset to Ref";
 "恢复购买" = "Restore Purchases";
 "您的会员权益已生效，可随时打开高阶多周期走势与复盘视图" = "Your Pro membership is active. Open advanced multi-timeframe charts anytime.";
+"您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板" = "Your membership is active. Access the full Gold Temperature and macro dashboards anytime.";
+"您的会员权益已生效，畅享完整宏观看板与全部进阶记录工具" = "Your membership is active with full access to macro dashboards and Pro tracking tools";
 "情景测算" = "What-If Simulator";
 "情景计算使用这笔持仓的纯度和回收规则，不改变实际持仓，也不预测未来金价。" = "Uses this holding's purity and buyback rules without modifying your record or predicting prices.";
 "情绪与交易热度处于近 3 年低位，市场关注度低迷" = "Sentiment and activity sit near 3-year lows with subdued market interest";
@@ -896,6 +948,7 @@
 "手机登录" = "Phone Sign-In";
 "手机银行" = "Mobile Banking";
 "手（期货合约）" = "Contracts";
+"打开宏观深度看板" = "Open Macro Dashboard";
 "打开工信部备案查询系统" = "Open MIIT Filing Lookup";
 "打开攒金陪伴日历" = "Open Gold Calendar";
 "打开通知设置" = "Open Notification Settings";
@@ -965,6 +1018,7 @@
 "支持与合规" = "Support & Compliance";
 "支持在 Android 等其他设备登录" = "Sign in on Android and other devices";
 "支持多周期图表查看" = "Multi-timeframe chart views";
+"支持完整导出含工费、纯度与处置流水的 Excel 兼容 CSV，数据长期自主备份" = "Export complete Excel-compatible CSV files with fees, purity, and disposal history";
 "支持金豆、金条、金饰与积存金，自动计入工费、纯度与回收扣减，一眼看清真实盈亏与保本金价。" = "Supports Gold Beans, Bars, Jewelry, and Gold Savings. Automatically factors in craft fees, purity, and buyback deductions for clear true P&L and break-even price.";
 "支撑偏弱" = "Weak Support";
 "支撑偏强" = "Strong Support";
@@ -977,6 +1031,7 @@
 "放大" = "Zoom In";
 "数值" = "Value";
 "数据与温度模型基于公开宏观及市场统计测算，仅反映历史分位与市场热度状态，不构成任何投资建议。" = "Data and temperature models use public macro and market statistics to show historical percentiles and heat only — not investment advice.";
+"数据与缓存" = "Data & Cache";
 "数据来源" = "Data Source";
 "数据核对" = "Data Check";
 "数据正常" = "Data OK";
@@ -985,8 +1040,10 @@
 "新建账本" = "New Ledger";
 "新手引导" = "Getting Started";
 "新攒 +%@g · %lld笔" = "Added +%@g · %lld buys";
+"新用户专享体验" = "Welcome Offer";
 "新解锁里程碑 · %@" = "Milestone Unlocked · %@";
 "无效的截图地址" = "Invalid screenshot URL";
+"无水印高清战报与多条目标提醒" = "Watermark-Free Posters & Multi Alerts";
 "无法打开持仓缓存" = "Unable to open holdings cache";
 "无法访问安全凭据，请解锁设备后重试。" = "Unable to access secure credentials. Unlock your device and try again.";
 "无法识别的购买状态，请稍后重试。" = "Unrecognized purchase status. Please try again later.";
@@ -994,6 +1051,8 @@
 "无法验证本次购买凭证，请稍后重试或点击恢复购买。" = "Unable to verify purchase receipt. Try again or tap Restore Purchases.";
 "无盈亏影响" = "No P&L impact";
 "无论是新功能想法还是使用中的小问题，都很欢迎随时告诉我们。" = "Share feature ideas or report issues — we'd love to hear from you.";
+"无限账本" = "Unlimited Ledgers";
+"无限账本与不限笔数持仓记账" = "Unlimited Ledgers & Holdings";
 "日" = "Sun";
 "日历" = "Calendar";
 "日历战报海报" = "Calendar Recap Poster";
@@ -1003,11 +1062,13 @@
 "日线收盘" = "Daily Close";
 "日语" = "Japanese";
 "日频" = "Daily";
+"早鸟终身买断" = "Early-Bird Lifetime";
 "时间" = "Time";
 "时间从新到旧" = "Newest First";
 "时间从旧到新" = "Oldest First";
 "时间区间" = "Time Range";
 "昨收" = "Prev Close";
+"昨收 %@" = "Prev %@";
 "显示金额" = "Show Amounts";
 "暂不可用" = "Unavailable";
 "暂无 10Y 美债收益率历史数据（需配置 FRED 数据源）" = "No 10Y Treasury yield history (FRED source required)";
@@ -1077,6 +1138,7 @@
 "未做长期套保的纯金矿股指数，对金价趋势和市场风险偏好高度敏感。" = "Unhedged gold miners index, highly sensitive to gold price trends and risk appetite.";
 "未同步更改保留在此账户的设备缓存，重新登录可继续同步。退出后显示此设备的游客记录。" = "Unsynced changes remain cached for this account and will sync when you sign back in. Guest records on this device will be shown after signing out.";
 "未填品牌" = "No Brand";
+"未找到可恢复的有效订阅或买断记录，请确认当前设备已登录购买时使用的 Apple ID。" = "No active subscription or lifetime purchase found. Please check the Apple ID signed in on this device.";
 "未找到可恢复的有效订阅，请确认当前设备已登录购买时使用的 Apple ID。" = "No active subscription found to restore. Check that you are signed into the Apple ID used for purchase.";
 "未知" = "Unknown";
 "未绑定" = "Not Linked";
@@ -1098,6 +1160,7 @@
 "本机缓存保留，退出后切换回游客视图" = "Local cache kept; switches back to guest view on sign-out";
 "本次克数" = "Weight";
 "本次入库投入" = "Purchase Cost";
+"权益状态" = "Membership Status";
 "权重 %@" = "Weight %@";
 "来源为 USGS Data Series 140 的名义美元金价统计，按每吨换算为每金衡盎司。1900–1967 年依据世界市场均价，1968 年起依据 Engelhard 年均报价；不是同一市场的逐日收盘序列。年度点仅用当年 7 月定位。" = "Source: USGS Data Series 140 nominal USD gold prices, converted from metric tons to troy ounces (1900–1967 world average; 1968+ Engelhard annual average). Not a continuous daily series; annual points are plotted at July.";
 "来源为新浪伦敦金日线，仅展示截至昨天已有的交易日收盘数据。当天报价仅在实时走势中显示。周末、休市及缺失数据不补点。" = "Source: Sina Spot Gold daily series through yesterday's close. Today's price appears on the live chart only. Closed days and gaps are not interpolated.";
@@ -1113,9 +1176,11 @@
 "极热区间" = "Overheated Zone";
 "极高位" = "Very High";
 "极高压力" = "Extreme Stress";
+"查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解" = "Compare 0–100° Gold Temperature trends against historical prices with short-term heat and long-term macro factor breakdowns.";
 "查看 USGS 原始资料" = "View USGS Source";
 "查看全部" = "View All";
 "查看反馈截图" = "View Screenshot";
+"查看多年黄金温度历史分位、美国国债实际利率与 CFTC 黄金期货持仓结构对照" = "Inspect multi-year Gold Temperature percentiles, US Treasury real yields, and CFTC gold futures positioning";
 "查看完整参数与计算公式" = "View Full Inputs & Formula";
 "查看宏观全景温度计说明" = "About Macro Overview Thermometer";
 "查看盈亏来源拆解" = "View P&L Breakdown";
@@ -1166,11 +1231,13 @@
 "正在计算黄金温度与市场状态…" = "Computing Gold Temp & regime…";
 "正在连接 App Store…" = "Connecting to App Store…";
 "此登录方式暂未开放，请稍后再试。" = "This sign-in method is currently unavailable. Try again later.";
+"母亲" = "Mother";
 "每个板块基于旗下有效指标的近 3 年历史分位，按与黄金的同/反向统计关系折算均值（同向取原分位，反向取 100 − 分位；若板块全为中性指标则取原始均值）。点击任意板块条即可筛选下方对应指标卡片，再次点击取消筛选。" = "Each pillar averages 3-year percentiles of its active indicators mapped by gold correlation (aligned: raw percentile; inverse: 100 − percentile; all neutral: raw average). Tap any pillar bar to filter indicator cards below; tap again to clear.";
 "每克保本价构成尺" = "Per-Gram Break-even Scale";
 "每克回收扣减" = "Per-Gram Buyback Deduction";
 "每克回收扣减（元/有效克）" = "Per-Gram Deduction (CNY/eff. g)";
 "每克回购扣减" = "Per-Gram Buyback Deduction";
+"每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照" = "Daily-updated macro indicators and CFTC gold futures positioning changes for personal review and historical comparison.";
 "每日宏观数据复盘与模型方法论笔记同步更新于微信公众号" = "Daily macro reviews and methodology notes are posted on our WeChat Official Account";
 "每日结算休盘" = "Daily Settlement Break";
 "每项金额代表它对收益的影响，点选可查看逐笔明细" = "Each item shows its P&L impact; tap for lot-by-lot details";
@@ -1219,6 +1286,7 @@
 "游客离线模式" = "Guest Offline Mode";
 "游客记录不会自动归入账户；导入后原记录仍保留，重复导入会跳过相同记录。" = "Guest records are not merged automatically. Originals remain after import, and duplicates are skipped.";
 "游客记录仅保存在此设备，登录后可导入账户。" = "Guest records stay on this device only. Sign in to import them to your account.";
+"满意再续费" = "Auto-Renews Only If Kept";
 "点亮里程碑 · %@" = "Unlock Milestone · %@";
 "点击可再次前往" = "Tap to open again";
 "点击可进入宏观国债全景看板" = "Tap to open Macro & US Debt dashboard";
@@ -1227,6 +1295,8 @@
 "热" = "Hot";
 "热度均衡" = "Balanced Heat";
 "热度适中" = "Moderate Heat";
+"父亲" = "Father";
+"爷爷" = "Grandpa";
 "现在卖预计到手" = "Est. Proceeds Now";
 "现在卖预计到手 · 估算" = "Est. Proceeds Now · Est.";
 "现在卖预计到手 · 情景估算" = "Est. Proceeds · Scenario";
@@ -1315,6 +1385,7 @@
 "积存金 ••••" = "Gold Savings ••••";
 "移动时间区间" = "Pan Time Range";
 "移除截图" = "Remove Screenshot";
+"突破 1 个账本与 5 笔免费额度，按家庭成员或黄金品类自由分账管理每一克" = "Go beyond 1 ledger and 5 holdings to organize every gram by family member or gold type";
 "立刻记下第一笔黄金" = "Log Your First Gold Entry";
 "立即同步" = "Sync Now";
 "立即订阅 · %@/%@" = "Subscribe · %@/%@";
@@ -1325,6 +1396,8 @@
 "筛选" = "Filter";
 "筛选记录" = "Filter Records";
 "简体中文" = "Simplified Chinese";
+"算一算" = "Calc";
+"算清每一克黄金的真实保本价" = "Know your true break-even price per gram";
 "管理基金净多" = "Managed Money Net Long";
 "管理基金净多占比：%@" = "Managed Money Net Long: %@";
 "管理订阅" = "Manage Subscription";
@@ -1338,6 +1411,7 @@
 "红%lld 绿%lld" = "%lldR %lldG";
 "红点代表历史买入成本" = "Red dots mark historical buy cost";
 "红点位置为计入工费与溢价后的实际买入综合单价，图中垂直虚线长度即与当日大盘参考价的差额。" = "Red dots show your all-in buy price (including craft fees and premiums); vertical dashed lines show the gap to that day's reference price.";
+"纯净无水印战报" = "Clean Posters";
 "纯度/回收摊薄" = "Purity / Buyback";
 "纯度、品牌、渠道、工费、回收规则、日期、账本、备注" = "Purity, brand, channel, craft fee, buyback rules, date, ledger, note";
 "纯度与加工费" = "Purity & Craft Fee";
@@ -1354,6 +1428,11 @@
 "组合内各笔按各自回收规则分别计算；未配置回收费用的持仓不计扣费。" = "Each lot uses its own buyback rules; lots without buyback rules incur no deduction.";
 "组合真实保本价 / g" = "Portfolio Break-even / g";
 "组合金额逐笔求和；组合保本价按各笔独立规则反推，并非单笔保本价的简单平均。固定费用按每笔独立卖出估算。" = "Portfolio totals sum each lot; portfolio break-even is solved from each lot's rules rather than a simple average. Fixed fees assume separate sales per lot.";
+"终身" = "Lifetime";
+"终身会员" = "Lifetime Membership";
+"终身会员为一次性非消耗型买断商品，费用从您的 Apple ID 账户扣除，无需续费且永久有效；同 Apple ID 设备可随时通过「恢复购买」恢复权益。" = "Lifetime Membership is a one-time non-consumable purchase charged to your Apple ID with permanent access and no renewals. Restore anytime on devices using the same Apple ID.";
+"终身有效" = "Lifetime";
+"终身有效 · 无需续费" = "Lifetime Access · No Renewal Needed";
 "绑定后，邮箱和 Apple 登录都会打开当前记金账户。" = "Once linked, both Email and Sign in with Apple open this same Sumly account.";
 "绑定邮箱登录" = "Link Email Sign-In";
 "结束日期" = "End Date";
@@ -1386,6 +1465,7 @@
 "美债与财政信用" = "US Debt & Fiscal Credit";
 "美债与长债 ETF 核心指标" = "Core US Debt & Bond ETF Metrics";
 "美债压力" = "Fiscal Stress";
+"美债实际利率" = "US Real Yield";
 "美债总规模" = "Total US Debt";
 "美债总规模走势（万亿美元）" = "US Total Debt Trend ($T)";
 "美债总规模达 %@（同比 %@），债务持续扩张构成长期信用背景关注点" = "US total debt reached %@ (%@ YoY), keeping long-term fiscal credit in focus";
@@ -1410,6 +1490,7 @@
 "美国制造业工业产出指数" = "US Manufacturing Industrial Production";
 "美国商品期货交易委员会（CFTC）" = "US Commodity Futures Trading Commission (CFTC)";
 "美国国债" = "US Treasuries";
+"美国国债与利率深度面板" = "US Treasury & Real Yields Dashboard";
 "美国国债总规模（季频）" = "US Total Public Debt (Quarterly)";
 "美国国债总规模（日频）" = "US Total Public Debt (Daily)";
 "美国国债数据加载失败" = "Failed to load US Debt data";
@@ -1430,7 +1511,9 @@
 "美联储总资产规模（十亿美元），用于追踪货币扩张与缩表周期。" = "Total Federal Reserve assets (USD billions), tracking balance sheet expansion and QT cycles.";
 "美联储经济数据（FRED）" = "Federal Reserve Economic Data (FRED)";
 "美联储资产负债表总规模" = "Fed Balance Sheet Total Assets";
+"老公" = "Husband";
 "老凤祥" = "Lao Feng Xiang";
+"老婆" = "Wife";
 "联系支持" = "Contact Support";
 "联系方式" = "Contact Info";
 "联系方式过长，请控制在 %d 字以内" = "Contact info too long (max %d characters)";
@@ -1442,6 +1525,9 @@
 "自动估算" = "Auto Est.";
 "自动算出" = "Auto";
 "自定义" = "Custom";
+"自定义目标" = "Custom Goal";
+"自己" = "Me";
+"自己持有" = "Held by Me";
 "自由切换不同时间周期图表，便于日常记录与历史对照" = "Switch freely across chart timeframes for daily logging and historical comparison";
 "至少输入 %d 个字" = "Enter at least %d characters";
 "芝加哥联储金融条件指数" = "Chicago Fed NFCI";
@@ -1471,8 +1557,13 @@
 "裸金成本合计" = "Total Spot Cost";
 "西班牙语" = "Spanish";
 "规模" = "Size";
+"解锁宏观深度看板、无限账本持仓、CSV 导出与无水印战报" = "Unlock Macro Dashboard, unlimited ledgers & holdings, CSV export, and clean posters";
+"解锁宏观深度看板、无限账本持仓、CSV 导出与无水印战报等全部进阶工具" = "Unlock Macro Dashboard, unlimited ledgers & holdings, CSV export, clean posters, and more";
+"解锁宏观看板、无限账本持仓、CSV 导出与无水印战报" = "Unlock Macro Dashboard, unlimited ledgers & holdings, CSV export & clean posters";
 "解锁高阶多周期走势与复盘工具" = "Unlock advanced multi-timeframe charts & review tools";
 "解锁高阶多周期走势与复盘视图" = "Unlock advanced multi-timeframe charts & review views";
+"解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Unlock Gold Temperature history, US Treasury & CFTC macro dashboards";
+"解锁黄金温度历史、美债与 CFTC 宏观深度看板及全部会员工具" = "Unlock Gold Temperature history, US Treasury & CFTC macro dashboards, and all Pro tools";
 "计算公式" = "Formulas";
 "计算方法论" = "Methodology";
 "计算结果" = "Results";
@@ -1497,8 +1588,10 @@
 "记录黄金、管理账本与持仓" = "Log gold, manage ledgers & holdings";
 "记第一笔黄金" = "Log First Gold";
 "记金" = "Sumly";
+"记金 App" = "Sumly App";
 "记金 · %@年%lld月攒金日历" = "Sumly · %@-%lld Gold Calendar";
 "记金 · %@年攒金日历" = "Sumly · %@ Gold Calendar";
+"记金 · Sumly" = "Sumly";
 "记金 · 入库纪念卡" = "Sumly · Gold Vault Card";
 "记金 · 实时金价" = "Sumly · Live Gold";
 "记金 · 持仓提醒" = "Sumly · Holding Alerts";
@@ -1515,9 +1608,11 @@
 "设置" = "Settings";
 "设置提醒" = "Set Alert";
 "设置邮箱登录密码" = "Set Email Password";
+"试用结束后按 %@/%@ 自动续费，不满意不扣费" = "Then %@/%@ after trial ends. Cancel beforehand for $0 charge";
 "试试其他关键词或筛选条件" = "Try different keywords or filters";
 "该维度历史样本不足或暂未同步，已自动降级并按其余维度重分配权重" = "Insufficient history or unsynced data for this factor; degraded and weight redistributed across active factors";
 "该订阅已失效或被撤销，请确认购买状态后重试。" = "Subscription expired or revoked. Check your purchase status and retry.";
+"该邮箱可能已注册，请直接登录或使用其他邮箱。" = "This email may already be registered. Try signing in or use another email.";
 "该邮箱已用于记金账户。请检查绑定状态，或使用另一个可收信邮箱。" = "This email is already linked to a Sumly account. Check status or use another email.";
 "详细描述" = "Details";
 "语言" = "Language";
@@ -1592,6 +1687,7 @@
 "跌" = "Down";
 "距「%@」还差 %@ g" = "%2$@ g to \"%1$@\"";
 "距「%@」还差 %@g" = "%2$@g to \"%1$@\"";
+"距年线偏离" = "vs 200-Day Avg";
 "距离回本还差" = "Gap to Break-even";
 "距离真实保本还差 ¥%@ / g" = "¥%@/g below true break-even";
 "跟随系统" = "Follow System";
@@ -1608,6 +1704,7 @@
 "较%@省 ¥%@/g（省 %@%%）" = "¥%2$@/g below %1$@ (-%3$@%%)";
 "较前1日" = "vs. 1D Ago";
 "较前5日" = "vs. 5D Ago";
+"较昨收 %@ 元/克（%@%%）" = "vs Prev %@ CNY/g (%@%%)";
 "达到真实保本" = "Reach True Break-even";
 "迁移" = "Move";
 "迁移到其他账本" = "Move to Another Ledger";
@@ -1662,6 +1759,7 @@
 "追踪 7-10 年期中长期美国国债价格的 ETF，反映债市利率变动节奏。" = "ETF tracking 7–10 year US Treasuries, reflecting intermediate bond rate moves.";
 "追踪标普 500 指数的美股代表 ETF，用于观察跨资产风险偏好变化。" = "US equity ETF tracking the S&P 500, used to monitor cross-asset risk appetite.";
 "追踪纳斯达克 100 指数的美股科技代表 ETF，反映高久期权益资产情绪。" = "US tech ETF tracking the Nasdaq-100, reflecting sentiment in long-duration equities.";
+"追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Track US national debt, 10Y real yields, and multi-year percentiles across key macro indicators.";
 "退出当前账户？" = "Sign Out of Account?";
 "退出批量管理并取消勾选" = "Exit bulk manage and clear selection";
 "退出登录" = "Sign Out";
@@ -1671,6 +1769,7 @@
 "选填" = "Optional";
 "选填，最多 3 张" = "Optional, up to 3";
 "选好克重并核对单价或总价，即时显示预计真实保本金价。" = "Set weight and verify unit or total price to see your estimated true break-even price instantly.";
+"选择会员方案" = "Choose Your Plan";
 "选择多条持仓进行迁移或删除" = "Select multiple holdings to move or delete";
 "选择年月" = "Select Month & Year";
 "选择形态" = "Select Gold Type";
@@ -1684,6 +1783,7 @@
 "邮箱" = "Email";
 "邮箱地址" = "Email Address";
 "邮箱已绑定" = "Email Linked";
+"邮箱或密码错误，请核对后重试。" = "Incorrect email or password. Please check and try again.";
 "邮箱登录" = "Email Sign-In";
 "部分因子降级" = "Partial Degradation";
 "部分持仓尚未设置回收费用，这些记录未计入扣费；其余按已设规则估算。实际到手可能更低。" = "Some holdings have no buyback fees set and assume zero deduction; others use their configured rules. Actual proceeds may be lower.";
@@ -1777,10 +1877,13 @@
 "验证码已发送，5 分钟内有效。" = "Code sent. Valid for 5 minutes.";
 "验证码已发送，请查看邮箱。" = "Verification code sent. Check your inbox.";
 "验证码错误或已失效，请重新获取。" = "Invalid or expired code. Please request a new one.";
+"验证码错误或已过期，请重新获取。" = "Invalid or expired verification code. Please request a new one.";
 "高" = "High";
+"高 %@" = "H %@";
 "高于 200 日均线 %@，处于年线上方" = "%@ above the 200D MA";
 "高压区间" = "High Stress Zone";
 "高波动状态提示" = "High Volatility Notice";
+"高阶多周期走势与个人复盘视图" = "Advanced multi-timeframe chart & personal review view";
 "黄色保本虚线与红色买入点清晰对照" = "Clear yellow break-even line & red buy points";
 "黄金 ETF 资金流与金银比扩散综合读数 %@（%@）" = "Gold ETF flows & Gold/Silver breadth composite %@ (%@)";
 "黄金/比特币比价" = "Gold/BTC Ratio";
@@ -1792,9 +1895,11 @@
 "黄金期权市场隐含波动率指数，用于衡量黄金短期波动幅度所处历史分位。" = "Gold options implied volatility index, gauging historical percentiles of short-term gold price swings.";
 "黄金温度" = "Gold Temp";
 "黄金温度 %@ 度，%@" = "Gold Temperature %@°, %@";
+"黄金温度、美债与 CFTC 宏观看板" = "Gold Temp, US Treasury & CFTC Macro";
 "黄金温度与宏观" = "Gold Temp & Macro";
 "黄金温度与美债压力基于历史分位客观展示" = "Gold Temp & US Fiscal Stress shown objectively via historical percentiles";
 "黄金温度加载失败" = "Failed to load Gold Temp";
+"黄金温度历史与多因子拆解" = "Gold Temperature History & Factor Breakdown";
 "黄金温度正在初始化同步" = "Initializing Gold Temp sync";
 "黄金温度计" = "Gold Thermometer";
 "黄金温度计综合趋势偏离、机构持仓拥挤度、国内溢价、资金流与跨品种强弱、实际利率与美元短期共振共 5 个维度，基于近 3 年滚动历史分位加权合成（0°~100°），仅客观刻画市场冷热与拥挤程度，不构成投资建议。" = "The Gold Thermometer combines 5 factors — trend deviation, institutional crowding, domestic premium, ETF flows & cross-asset breadth, and short-term real yield/USD resonance — weighted via 3-year rolling percentiles (0°–100°). Objective market heat only, not investment advice.";
@@ -1812,63 +1917,3 @@
 "（含工费与其他 %@）" = "(Incl. Craft & Other %@)";
 "（手动总价）" = "(Manual Total)";
 "；" = "; ";
-"母亲" = "Mother";
-"父亲" = "Father";
-"老公" = "Husband";
-"老婆" = "Wife";
-"孩子" = "Child";
-"爷爷" = "Grandpa";
-"奶奶" = "Grandma";
-"%@持有" = "Held by %@";
-"在谁手上" = "Held By";
-"自己持有" = "Held by Me";
-"自己" = "Me";
-"午休" = "Break";
-"20:00 夜盘" = "20:00 Night";
-"昨收 %@" = "Prev %@";
-"高 %@" = "H %@";
-"低 %@" = "L %@";
-"较昨收 %@ 元/克（%@%%）" = "vs Prev %@ CNY/g (%@%%)";
-"实时页展示当日完整分时走势（国内连贯展示当日日盘 09:00–15:30 与夜盘 20:00–次日 02:30，国际展示完整 23 小时交易日），并以昨收虚线区分红涨绿跌。休市或非交易时段保留收盘前真实走势与时间，不补造价格。" = "Live view shows the full trading day intraday trend (domestic seamlessly links 09:00–15:30 day and 20:00–02:30 night sessions; international covers the full 23-hour day), colored against the previous close baseline. Closed periods keep actual pre-close prices without synthetic fills.";
-"3 秒记下已有持仓，或买前先算工费与回收损耗" = "Log your gold in 3 seconds, or estimate fees & buyback costs before buying";
-"••••" = "••••";
-"仅在打开「记金」并位于前台、获取到有效新行情时检查触发；锁屏或退出期间暂不支持后台推送。" = "Checked only while Sumly is open in the foreground with fresh quotes; background push while locked or closed is not supported yet.";
-"保留克重与攒金里程碑，隐藏具体花费" = "Keep weight and milestones visible while hiding exact spend";
-"修改" = "Edit";
-"共 %lld 条记录 · 兼容 Excel 与表格软件" = "%lld records · Compatible with Excel & spreadsheet apps";
-"分享时隐藏投入金额" = "Hide Amount When Sharing";
-"定目标" = "Set Goal";
-"实验室" = "Labs";
-"导出" = "Export";
-"导出持仓数据 (CSV)" = "Export Holdings (CSV)";
-"当前为前台实时检查提醒" = "Foreground Live Check Alerts";
-"当前账本暂无可导出的持仓记录" = "No holdings in this book to export";
-"数据与缓存" = "Data & Cache";
-"算一算" = "Calc";
-"算清每一克黄金的真实保本价" = "Know your true break-even price per gram";
-"美债实际利率" = "US Real Yield";
-"自定义目标" = "Custom Goal";
-"记金 · Sumly" = "Sumly";
-"距年线偏离" = "vs 200-Day Avg";
-"高阶多周期走势与个人复盘视图" = "Advanced multi-timeframe chart & personal review view";
-
-/* Macro Membership Paywall */
-"CFTC 黄金期货持仓与全景雷达" = "CFTC Gold Futures & Macro Radar";
-"会员工具仅提供公开宏观与行情数据整理及个人复盘记录，不构成任何交易或投资建议。" = "Membership tools only organize public macro and market data for personal tracking and review, and do not constitute trading or investment advice.";
-"您的会员权益已生效，可随时查看完整宏观与黄金温度深度看板" = "Your membership is active. Access the full Gold Temperature and macro dashboards anytime.";
-"打开宏观深度看板" = "Open Macro Dashboard";
-"查看 0~100° 温度走势对照金价历史，以及短期热度与长期宏观因子的逐项权重拆解" = "Compare 0–100° Gold Temperature trends against historical prices with short-term heat and long-term macro factor breakdowns.";
-"每日同步宏观全景指标与 CFTC 黄金期货持仓结构变化，便于日常复盘与历史对照" = "Daily-updated macro indicators and CFTC gold futures positioning changes for personal review and historical comparison.";
-"美国国债与利率深度面板" = "US Treasury & Real Yields Dashboard";
-"解锁黄金温度历史、美债与 CFTC 宏观深度看板" = "Unlock Gold Temperature history, US Treasury & CFTC macro dashboards";
-"追踪美债总规模、10 年期实际利率与关键宏观指标的多年历史分位与明细走势" = "Track US national debt, 10Y real yields, and multi-year percentiles across key macro indicators.";
-"黄金温度历史与多因子拆解" = "Gold Temperature History & Factor Breakdown";
-
-/* Password 8-char minimum */
-"密码需 8–128 个 Unicode 字符，最多 512 字节。" = "Password must be 8–128 Unicode characters (max 512 bytes).";
-"密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。" = "Password must be 8–128 Unicode characters (max 512 bytes); spaces are preserved.";
-"密码长度需为 8–128 个字符" = "Password must be 8–128 characters.";
-"验证码错误或已过期，请重新获取。" = "Invalid or expired verification code. Please request a new one.";
-"邮箱或密码错误，请核对后重试。" = "Incorrect email or password. Please check and try again.";
-"Apple 登录验证失败，请重试。" = "Apple sign-in verification failed. Please try again.";
-"该邮箱可能已注册，请直接登录或使用其他邮箱。" = "This email may already be registered. Try signing in or use another email.";

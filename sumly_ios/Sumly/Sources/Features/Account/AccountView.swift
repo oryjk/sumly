@@ -82,7 +82,8 @@ struct AccountView: View {
         .sheet(isPresented: $showLocalPaywall) {
             if let membership {
                 MembershipPaywallSheet(
-                    membership: membership
+                    membership: membership,
+                    trigger: .account
                 )
             }
         }
@@ -268,10 +269,12 @@ struct AccountView: View {
         let isMemberActive = membership?.isActive ?? false
         let membershipEntryVisible = remoteConfig?.membershipEntryVisible ?? true
         let macroRequiresMembership = remoteConfig?.macroRequiresMembership ?? true
+        let proFeaturesGateEnabled = remoteConfig?.proFeaturesGateEnabled ?? false
         let hasMembershipFeature = membership != nil || onOpenMembership != nil
         let showMembership = hasMembershipFeature && MembershipGate.shouldShowMembershipEntry(
             entryVisible: membershipEntryVisible,
             macroRequiresMembership: macroRequiresMembership,
+            proFeaturesGateEnabled: proFeaturesGateEnabled,
             isMemberActive: isMemberActive
         )
         let showOnboarding = onOpenOnboarding != nil
