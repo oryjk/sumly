@@ -35,27 +35,15 @@ extension GoldWidgetMacroRegime {
     }
 }
 
-// MARK: - 桌面小组件暗黑金背景
+// MARK: - 桌面小组件纯黑底表面（原生金融工具质感，零渐变光斑）
 
 struct GoldWidgetBackground: View {
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [GoldTheme.card, GoldTheme.background],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            RadialGradient(
-                colors: [GoldTheme.gold.opacity(0.13), Color.clear],
-                center: .topTrailing,
-                startRadius: 8,
-                endRadius: 150
-            )
-        }
+        GoldTheme.background
     }
 }
 
-// MARK: - 轻量 SwiftUI Path 近一月金色折线图
+// MARK: - 轻量 SwiftUI Path 近 30 日金色折线图
 
 struct GoldWidgetSparklineView: View {
     let values: [Double]
@@ -64,7 +52,7 @@ struct GoldWidgetSparklineView: View {
         GeometryReader { proxy in
             let points = GoldWidgetSparkline.sampleAndNormalize(values, maxPoints: 30)
             let size = proxy.size
-            let insetX: CGFloat = 3
+            let insetX: CGFloat = 2
             let insetY: CGFloat = 5
             let usableW = max(size.width - insetX * 2, 1)
             let usableH = max(size.height - insetY * 2, 1)
@@ -78,15 +66,7 @@ struct GoldWidgetSparklineView: View {
                 }
 
                 ZStack {
-                    // 极淡中位参考线
-                    Path { path in
-                        let midY = size.height * 0.5
-                        path.move(to: CGPoint(x: insetX, y: midY))
-                        path.addLine(to: CGPoint(x: size.width - insetX, y: midY))
-                    }
-                    .stroke(GoldTheme.gridline, style: StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
-
-                    // 金色渐变面积填充
+                    // 极淡底部金色渐隐填充
                     Path { path in
                         guard let first = coords.first, let last = coords.last else { return }
                         path.move(to: CGPoint(x: first.x, y: size.height))
@@ -99,13 +79,13 @@ struct GoldWidgetSparklineView: View {
                     }
                     .fill(
                         LinearGradient(
-                            colors: [GoldTheme.gold.opacity(0.28), GoldTheme.gold.opacity(0.02)],
+                            colors: [GoldTheme.gold.opacity(0.18), GoldTheme.gold.opacity(0.0)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
 
-                    // 主折线
+                    // 主折线（干净利落收尾，无虚线中轴与发光圆晕）
                     Path { path in
                         guard let first = coords.first else { return }
                         path.move(to: first)
@@ -119,27 +99,15 @@ struct GoldWidgetSparklineView: View {
                             startPoint: .leading,
                             endPoint: .trailing
                         ),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
                     )
-
-                    // 末端实时亮点
-                    if let last = coords.last {
-                        Circle()
-                            .fill(GoldTheme.gold.opacity(0.28))
-                            .frame(width: 9, height: 9)
-                            .position(last)
-                        Circle()
-                            .fill(GoldTheme.gold)
-                            .frame(width: 4.5, height: 4.5)
-                            .position(last)
-                    }
                 }
             } else {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(GoldTheme.card.opacity(0.45))
                     .overlay(
                         Text(L10n.tr("走势待同步"))
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .font(.system(size: 10.5, weight: .medium, design: .default))
                             .foregroundStyle(GoldTheme.textFaint)
                     )
             }
@@ -162,98 +130,88 @@ struct GoldSmallWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 顶部口径 + 单位
-            HStack(alignment: .center, spacing: 5) {
-                Circle()
-                    .fill(GoldTheme.gold)
-                    .frame(width: 6, height: 6)
+            // 顶部口径 + 单位（纯排版，去装饰圆点）
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(basis.displayName)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12.5, weight: .semibold, design: .default))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 2)
+                    .minimumScaleFactor(0.82)
+                Spacer(minLength: 4)
                 Text(L10n.tr("¥/克"))
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                    .font(.system(size: 10.5, weight: .medium, design: .default))
                     .foregroundStyle(GoldTheme.textSecondary)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             if let snapshot, snapshot.hasValidPrice {
-                Spacer(minLength: 6)
+                Spacer(minLength: 4)
 
-                // 核心大号实时克价
+                // 核心超大醒目克价（原生 SF Pro + 负字距）
                 Text(GoldWidgetFormatting.formatPriceCNY(snapshot.cnyPerGram))
-                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                    .font(.system(size: 36, weight: .bold, design: .default))
                     .monospacedDigit()
+                    .tracking(-0.8)
                     .foregroundStyle(GoldTheme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
 
                 // 今日涨跌额与涨跌幅（国内红涨绿跌）
-                HStack(spacing: 4) {
+                HStack(spacing: 3.5) {
                     Text(snapshot.trendDirection.arrowSymbol)
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: 9, weight: .bold, design: .default))
                     Text(GoldWidgetFormatting.formatSignedChangeCNY(snapshot.changeCNY))
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .semibold, design: .default))
                         .monospacedDigit()
                     Text(GoldWidgetFormatting.formatSignedPercent(snapshot.changePercent))
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .semibold, design: .default))
                         .monospacedDigit()
                 }
                 .foregroundStyle(snapshot.trendDirection.color)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.top, 3)
+                .minimumScaleFactor(0.76)
+                .padding(.top, 2)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 6)
 
-                // 底部黄金温度徽章 + 更新时间
-                HStack(alignment: .center, spacing: 4) {
+                // 底部大字纯排版温度（无胶囊、无圆点）+ 更新时间
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if let temp = snapshot.temperature {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(temp.level.color)
-                                .frame(width: 5.5, height: 5.5)
-                            Text(temp.shortBadgeText)
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(temp.degreeText)
+                                .font(.system(size: 16, weight: .bold, design: .default))
                                 .monospacedDigit()
-                                .foregroundStyle(temp.level.color)
-                                .lineLimit(1)
+                            Text(temp.level.shortLabel)
+                                .font(.system(size: 14.5, weight: .semibold, design: .default))
                         }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3.5)
-                        .background(temp.level.color.opacity(0.15), in: GoldTheme.capsuleShape)
-                        .overlay(
-                            GoldTheme.capsuleShape
-                                .strokeBorder(temp.level.color.opacity(0.28), lineWidth: 0.75)
-                        )
+                        .foregroundStyle(temp.level.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                         .layoutPriority(1)
                     } else {
                         Text(basis.symbolBadge)
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold, design: .default))
                             .foregroundStyle(GoldTheme.textSecondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(GoldTheme.calendarCell, in: GoldTheme.capsuleShape)
+                            .lineLimit(1)
                     }
 
-                    Spacer(minLength: 2)
+                    Spacer(minLength: 4)
 
                     Text(updatedLabel(for: snapshot))
-                        .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 10.5, weight: .medium, design: .default))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textFaint)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.78)
                 }
             } else {
                 Spacer(minLength: 8)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.tr("暂无实时金价"))
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: 14.5, weight: .semibold, design: .default))
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.tr("轻点打开记金同步最新行情"))
-                        .font(.system(size: 10.5, weight: .regular, design: .rounded))
+                        .font(.system(size: 11, weight: .regular, design: .default))
                         .foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(2)
                 }
@@ -285,94 +243,82 @@ struct GoldMediumWidgetView: View {
 
     var body: some View {
         if let snapshot, snapshot.hasValidPrice {
-            HStack(spacing: 12) {
-                // 左侧：口径 + 大号克价 + 涨跌 + 双周期温度/宏观标签
+            HStack(spacing: 16) {
+                // 左侧：口径 + 超大克价 + 涨跌 + 大字纯排版温度（无分割线、无圆点、无胶囊）
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(GoldTheme.gold)
-                            .frame(width: 6, height: 6)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(basis.displayName)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.system(size: 13, weight: .semibold, design: .default))
                             .foregroundStyle(GoldTheme.goldSoft)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Text(L10n.tr("¥/克"))
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .font(.system(size: 11, weight: .medium, design: .default))
                             .foregroundStyle(GoldTheme.textSecondary)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
 
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 2)
 
                     Text(GoldWidgetFormatting.formatPriceCNY(snapshot.cnyPerGram))
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .font(.system(size: 39, weight: .bold, design: .default))
                         .monospacedDigit()
+                        .tracking(-0.8)
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
 
                     HStack(spacing: 4) {
                         Text(snapshot.trendDirection.arrowSymbol)
-                            .font(.system(size: 8.5, weight: .bold))
+                            .font(.system(size: 9.5, weight: .bold, design: .default))
                         Text(GoldWidgetFormatting.formatSignedChangeCNY(snapshot.changeCNY))
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.system(size: 13.5, weight: .semibold, design: .default))
                             .monospacedDigit()
                         Text("(\(GoldWidgetFormatting.formatSignedPercent(snapshot.changePercent)))")
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .font(.system(size: 13.5, weight: .semibold, design: .default))
                             .monospacedDigit()
                     }
                     .foregroundStyle(snapshot.trendDirection.color)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.top, 2)
+                    .minimumScaleFactor(0.76)
+                    .padding(.top, 1)
 
                     if let usdText = GoldWidgetFormatting.formatUSDPerOz(snapshot.usdPerOz) {
-                        Text(L10n.fmt("国际现货 %@", usdText))
-                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                        Text(usdText)
+                            .font(.system(size: 10.5, weight: .medium, design: .default))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.textFaint)
+                            .lineLimit(1)
                             .padding(.top, 2)
                     }
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 4)
 
                     if let temp = snapshot.temperature {
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(temp.level.color)
-                                .frame(width: 6, height: 6)
-                            Text(temp.dualHorizonText)
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(temp.degreeText)
+                                .font(.system(size: 18, weight: .bold, design: .default))
                                 .monospacedDigit()
-                                .foregroundStyle(GoldTheme.text)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.76)
+                            Text(temp.level.shortLabel)
+                                .font(.system(size: 15, weight: .semibold, design: .default))
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(GoldTheme.calendarCell.opacity(0.9), in: GoldTheme.capsuleShape)
-                        .overlay(
-                            GoldTheme.capsuleShape
-                                .strokeBorder(temp.level.color.opacity(0.32), lineWidth: 0.75)
-                        )
+                        .foregroundStyle(temp.level.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
-                // 中间极细分割线
-                Rectangle()
-                    .fill(GoldTheme.cardStroke)
-                    .frame(width: 1)
-                    .padding(.vertical, 4)
-
-                // 右侧：近一月折线图 + 最高/最低价 + 更新时间
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .center, spacing: 4) {
-                        Text(L10n.tr("近一月走势"))
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                // 右侧：近30日金色折线图 + 更新时间 + 最高/最低价
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(L10n.tr("近30日"))
+                            .font(.system(size: 11.5, weight: .semibold, design: .default))
                             .foregroundStyle(GoldTheme.textSecondary)
-                        Spacer(minLength: 2)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
                         Text(updatedLabel(for: snapshot))
-                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .font(.system(size: 11, weight: .medium, design: .default))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.textFaint)
                             .lineLimit(1)
@@ -383,54 +329,53 @@ struct GoldMediumWidgetView: View {
 
                     HStack(spacing: 6) {
                         if let high = snapshot.rangeHighCNY {
-                            HStack(spacing: 2) {
+                            HStack(spacing: 3) {
                                 Text(L10n.tr("高"))
                                     .foregroundStyle(GoldTheme.textFaint)
                                 Text(GoldWidgetFormatting.formatCompactPriceCNY(high))
                                     .foregroundStyle(GoldTheme.goldSoft)
                             }
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11.5, weight: .semibold, design: .default))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         }
                         Spacer(minLength: 4)
                         if let low = snapshot.rangeLowCNY {
-                            HStack(spacing: 2) {
+                            HStack(spacing: 3) {
                                 Text(L10n.tr("低"))
                                     .foregroundStyle(GoldTheme.textFaint)
                                 Text(GoldWidgetFormatting.formatCompactPriceCNY(low))
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11.5, weight: .semibold, design: .default))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         }
                     }
                 }
-                .frame(width: 138)
+                .frame(width: 144)
                 .frame(maxHeight: .infinity)
             }
-            .padding(14)
+            .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(GoldTheme.gold)
-                            .frame(width: 6, height: 6)
-                        Text(basis.displayName)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(GoldTheme.goldSoft)
-                    }
+                    Text(basis.displayName)
+                        .font(.system(size: 13, weight: .semibold, design: .default))
+                        .foregroundStyle(GoldTheme.goldSoft)
                     Text(L10n.tr("暂未获取到实时金价"))
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .font(.system(size: 17, weight: .semibold, design: .default))
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.tr("网络恢复后自动同步，轻点可进入记金查看行情"))
-                        .font(.system(size: 11, weight: .regular, design: .rounded))
+                        .font(.system(size: 11.5, weight: .regular, design: .default))
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(14)
+            .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }

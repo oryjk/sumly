@@ -522,4 +522,208 @@ struct GoldWidgetSnapshotTests {
         try pngData.write(to: outputURL, options: .atomic)
         print("WIDGET_RENDER_ARTIFACT: \(outputURL.path)")
     }
+
+    // MARK: - 9. 桌面中号与小号小组件重做多态高清预览（真机尺寸 360×169 与 169×169）
+
+    @MainActor @Test func renderRedesignedHomeScreenWidgetsPreview() throws {
+        let nowEvening = GoldWidgetAPIClient.parseRFC3339("2026-12-09T21:28:00+08:00")!
+        let nowAfternoon = GoldWidgetAPIClient.parseRFC3339("2026-12-09T14:35:00+08:00")!
+
+        let upCoolSeriesValues: [Double] = [
+            865.2, 874.8, 884.1, 878.5, 868.0, 852.4, 845.1, 839.6,
+            828.3, 816.9, 804.2, 795.8, 782.4, 771.0, 757.4, 764.2,
+            776.8, 784.5, 779.1, 791.4, 801.2, 798.6, 804.5, 807.58, 809.18
+        ]
+        let upCoolSeries = upCoolSeriesValues.enumerated().map { idx, price in
+            GoldWidgetPricePoint(date: String(format: "2026-11-%02d", min(idx + 1, 28)), priceCNY: price)
+        }
+
+        let downHotSeriesValues: [Double] = [
+            742.0, 748.5, 755.2, 762.8, 770.4, 779.0, 788.6, 795.2,
+            804.5, 812.0, 821.4, 828.9, 834.6, 831.2, 824.5, 818.0,
+            815.4, 811.2, 809.2, 805.0, 801.8, 799.2, 796.40
+        ]
+        let downHotSeries = downHotSeriesValues.enumerated().map { idx, price in
+            GoldWidgetPricePoint(date: String(format: "2026-11-%02d", min(idx + 1, 28)), priceCNY: price)
+        }
+
+        let intlSeriesValues: [Double] = [
+            768.4, 774.2, 771.8, 780.5, 786.2, 782.0, 789.4, 794.1,
+            790.6, 796.8, 802.3, 808.5, 804.1, 798.7, 792.4, 795.0,
+            799.2, 796.4, 798.9, 801.55
+        ]
+        let intlSeries = intlSeriesValues.enumerated().map { idx, price in
+            GoldWidgetPricePoint(date: String(format: "2026-11-%02d", min(idx + 1, 28)), priceCNY: price)
+        }
+
+        let domesticUpCool = GoldWidgetSnapshot(
+            basis: .domestic,
+            cnyPerGram: 809.18,
+            changeCNY: 1.60,
+            changePercent: 0.20,
+            usdPerOz: nil,
+            asOf: nowEvening,
+            fetchedAt: nowEvening,
+            recentSeries: upCoolSeries,
+            temperature: GoldWidgetTemperatureSnapshot(
+                score: 24.0,
+                level: .cool,
+                regime: .tailwind,
+                asOf: "2026-12-09"
+            ),
+            isCachedFallback: false
+        )
+
+        let domesticDownHot = GoldWidgetSnapshot(
+            basis: .domestic,
+            cnyPerGram: 796.40,
+            changeCNY: -12.80,
+            changePercent: -1.58,
+            usdPerOz: nil,
+            asOf: nowAfternoon,
+            fetchedAt: nowAfternoon,
+            recentSeries: downHotSeries,
+            temperature: GoldWidgetTemperatureSnapshot(
+                score: 76.0,
+                level: .warm,
+                regime: .headwind,
+                asOf: "2026-12-09"
+            ),
+            isCachedFallback: false
+        )
+
+        let intlNeutral = GoldWidgetSnapshot(
+            basis: .international,
+            cnyPerGram: 801.55,
+            changeCNY: 6.25,
+            changePercent: 0.79,
+            usdPerOz: 3534.64,
+            asOf: nowEvening,
+            fetchedAt: nowEvening,
+            recentSeries: intlSeries,
+            temperature: GoldWidgetTemperatureSnapshot(
+                score: 52.0,
+                level: .neutral,
+                regime: .neutral,
+                asOf: "2026-12-09"
+            ),
+            isCachedFallback: false
+        )
+
+        func homeScreenWidgetFrame<Content: View>(
+            width: CGFloat,
+            height: CGFloat,
+            @ViewBuilder content: () -> Content
+        ) -> some View {
+            content()
+                .frame(width: width, height: height)
+                .background(GoldWidgetBackground())
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8)
+                )
+                .shadow(color: GoldTheme.tabBarShadow, radius: 14, x: 0, y: 6)
+        }
+
+        let preview = VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("记金桌面小组件 · 原生金融风重做预览")
+                    .font(.system(size: 18, weight: .bold, design: .default))
+                    .foregroundStyle(GoldTheme.text)
+                Text("纯黑底 · 原生 SF Pro · 大号克价与语义温度 · 去渐变/分割线/胶囊")
+                    .font(.system(size: 11.5, weight: .medium, design: .default))
+                    .foregroundStyle(GoldTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("中号 360×169 · 国内上涨 + 偏冷")
+                        .font(.system(size: 11.5, weight: .semibold, design: .default))
+                        .foregroundStyle(GoldTheme.textSecondary)
+                    homeScreenWidgetFrame(width: 360, height: 169) {
+                        GoldMediumWidgetView(basis: .domestic, snapshot: domesticUpCool, now: nowEvening)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("中号 360×169 · 国内下跌 + 偏热")
+                        .font(.system(size: 11.5, weight: .semibold, design: .default))
+                        .foregroundStyle(GoldTheme.textSecondary)
+                    homeScreenWidgetFrame(width: 360, height: 169) {
+                        GoldMediumWidgetView(basis: .domestic, snapshot: domesticDownHot, now: nowAfternoon)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("中号 360×169 · 国际伦敦金（含美元/盎司）")
+                        .font(.system(size: 11.5, weight: .semibold, design: .default))
+                        .foregroundStyle(GoldTheme.textSecondary)
+                    homeScreenWidgetFrame(width: 360, height: 169) {
+                        GoldMediumWidgetView(basis: .international, snapshot: intlNeutral, now: nowEvening)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("小号 169×169 · 国内上涨偏冷 vs 下跌偏热")
+                        .font(.system(size: 11.5, weight: .semibold, design: .default))
+                        .foregroundStyle(GoldTheme.textSecondary)
+                    HStack(spacing: 22) {
+                        homeScreenWidgetFrame(width: 169, height: 169) {
+                            GoldSmallWidgetView(basis: .domestic, snapshot: domesticUpCool, now: nowEvening)
+                        }
+                        homeScreenWidgetFrame(width: 169, height: 169) {
+                            GoldSmallWidgetView(basis: .domestic, snapshot: domesticDownHot, now: nowAfternoon)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(24)
+        .padding(.bottom, 10)
+        .frame(width: 408, alignment: .topLeading)
+        .background(
+            LinearGradient(
+                colors: [GoldTheme.onGold, GoldTheme.background.opacity(0.65), GoldTheme.onGold],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .preferredColorScheme(.dark)
+
+        let controller = UIHostingController(rootView: preview)
+        controller.overrideUserInterfaceStyle = .dark
+        let targetWidth: CGFloat = 408
+        let rawFitted = controller.sizeThatFits(in: CGSize(width: targetWidth, height: CGFloat.greatestFiniteMagnitude))
+        let fittedSize = CGSize(width: targetWidth, height: ceil(rawFitted.height) + 12)
+        controller.view.bounds = CGRect(origin: .zero, size: fittedSize)
+        controller.view.backgroundColor = UIColor(GoldTheme.onGold)
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3.0
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: fittedSize, format: format).image { _ in
+            controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+        }
+
+        let pngData = try #require(image.pngData())
+        #expect(pngData.count > 20_000)
+
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("widget_redesign_preview.png")
+        try pngData.write(to: tempURL, options: .atomic)
+        print("WIDGET_REDESIGN_PREVIEW_ARTIFACT: \(tempURL.path)")
+
+        let tmpMirror = URL(fileURLWithPath: "/tmp/sumly_widget_redesign_preview.png")
+        try? pngData.write(to: tmpMirror, options: .atomic)
+
+        if let envPath = ProcessInfo.processInfo.environment["SUMLY_WIDGET_PREVIEW_OUT"], !envPath.isEmpty {
+            let envURL = URL(fileURLWithPath: envPath)
+            try FileManager.default.createDirectory(at: envURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try pngData.write(to: envURL, options: .atomic)
+        }
+    }
 }
