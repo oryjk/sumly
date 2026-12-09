@@ -127,10 +127,6 @@ struct HoldingsCalendarSheet: View {
             || filter.book != initialBook
     }
 
-    private var recordByID: [UUID: HoldingRecord] {
-        Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
-    }
-
     private var recordsChangeToken: Int {
         var hasher = Hasher()
         hasher.combine(records.count)
@@ -151,25 +147,331 @@ struct HoldingsCalendarSheet: View {
         return hasher.finalize()
     }
 
-    private var statsEvents: [HoldingCalendarEvent] {
-        let all = HoldingCalendarLogic.events(records, filter: filter)
-        switch statsPeriod {
-        case .month:
-            return HoldingCalendarLogic.select(all, period: .month, date: calendarVM.focusedMonthDate)
-        case .year:
-            return HoldingCalendarLogic.select(all, period: .year, date: calendarVM.focusedMonthDate)
-        case .all:
-            return all
-        }
+    private var syncInputsKey: CalendarSyncInputsKey {
+        CalendarSyncInputsKey(
+            recordsToken: recordsChangeToken,
+            filter: filter,
+            marketBasis: marketBasis,
+            quote: model.quote
+        )
     }
 
-    private var statsTitle: String {
-        switch statsPeriod {
-        case .month: L10n.fmt("%@年%lld月", String(calendarVM.focusedYear), Int64(calendarVM.focusedMonth))
-        case .year: L10n.fmt("%@年", String(calendarVM.focusedYear))
-        case .all: L10n.tr("全部记录")
-        }
+    private var expansionResetKey: CalendarExpansionResetKey {
+        CalendarExpansionResetKey(
+            filter: filter,
+            selectedDate: calendarVM.selectedDate,
+            statsPeriod: statsPeriod
+        )
     }
+
+    var body: some View {
+        HoldingsCalendarNavigationBody(
+            calendarVM: calendarVM,
+            model: model,
+            records: records,
+            filter: filter,
+            marketBasis: marketBasis,
+            hideAmounts: hideAmounts,
+            isEmbeddedTab: isEmbeddedTab,
+            hasActiveFilter: hasActiveFilter,
+            membership: membership,
+            remoteConfig: remoteConfig,
+            statsPeriod: $statsPeriod,
+            sectionExpansion: $sectionExpansion,
+            onDismiss: { dismiss() },
+            onShareTap: { showingPoster = true },
+            onFilterTap: { showingFilter = true },
+            onOpenYearMonthPicker: { showingYearMonthPicker = true },
+            onAddHolding: { requestAddHolding() }
+        )
+        .tint(GoldTheme.gold)
+        .foregroundStyle(GoldTheme.text)
+        .presentationBackground(GoldTheme.background)
+        .modifier(
+            HoldingsCalendarLifecycleModifier(
+                initialBook: initialBook,
+                isEmbeddedTab: isEmbeddedTab,
+                isActive: isActive,
+                marketBasis: marketBasis,
+                scenePhase: scenePhase,
+                skipAutomaticNetworkSync: skipAutomaticNetworkSync,
+                quoteStore: quoteStore,
+                model: model,
+                calendarVM: calendarVM,
+                syncInputsKey: syncInputsKey,
+                expansionResetKey: expansionResetKey,
+                onAppear: {
+                    if !didInitialize {
+                        filter.book = initialBook
+                        didInitialize = true
+                    }
+                    syncCalendarInputs()
+                },
+                onBookChange: { updatedBook in
+                    if isEmbeddedTab {
+                        filter.book = updatedBook
+                    }
+                },
+                onSyncInputs: {
+                    syncCalendarInputs()
+                },
+                onResetExpansion: {
+                    sectionExpansion = [:]
+                },
+                onActiveChange: { active in
+                    if active && needsCalendarSync {
+                        syncCalendarInputs()
+                    }
+                }
+            )
+        )
+        .modifier(
+            HoldingsCalendarSheetsModifier(
+                filter: $filter,
+                showingFilter: $showingFilter,
+                showingAdd: $showingAdd,
+                showingYearMonthPicker: $showingYearMonthPicker,
+                showingPoster: $showingPoster,
+                localPaywallTrigger: $localPaywallTrigger,
+                books: books,
+                initialBook: initialBook,
+                marketBasis: marketBasis,
+                activeQuote: activeQuote,
+                calendarVM: calendarVM,
+                membership: membership,
+                remoteConfig: remoteConfig,
+                reduceMotion: reduceMotion,
+                makePosterSnapshot: { makePosterSnapshot() }
+            )
+        )
+    }
+
+    private func syncCalendarInputs() {
+        guard !skipAutomaticNetworkSync else { return }
+        guard isActive else {
+            needsCalendarSync = true
+            return
+        }
+        needsCalendarSync = false
+        calendarVM.syncInputs(
+            items: records.map(\.calendarItem),
+            filter: filter,
+            basis: marketBasis,
+            liveQuote: activeQuote
+        )
+    }
+
+    private func makePosterSnapshot() -> GoldCalendarPosterSnapshot? {
+        guard let yearSnap = calendarVM.yearSnapshot,
+              let monthSummary = yearSnap.monthSummary(calendarVM.focusedMonth) else {
+            return nil
+        }
+        return GoldCalendarPosterSnapshot(
+            year: calendarVM.focusedYear,
+            month: calendarVM.focusedMonth,
+            monthSummary: monthSummary,
+            yearSnapshot: yearSnap,
+            companion: calendarVM.companionStats,
+            basis: marketBasis,
+            layer: calendarVM.effectiveLayer,
+            maskSensitiveAmounts: true
+        )
+    }
+}
+
+// MARK: - 拆分独立子视图与修饰器（截断 SwiftUI 泛型元数据深度，避免 iOS 18 栈溢出）
+
+private struct CalendarSyncInputsKey: Equatable {
+    let recordsToken: Int
+    let filter: HoldingCalendarFilter
+    let marketBasis: GoldMarketBasis
+    let quote: GoldQuote?
+}
+
+private struct CalendarExpansionResetKey: Equatable {
+    let filter: HoldingCalendarFilter
+    let selectedDate: Date
+    let statsPeriod: CalendarStatsScope
+}
+
+private struct CalendarHapticKey: Equatable {
+    let activeTab: GoldCalendarViewTab
+    let selectedDayKey: CalendarDayKey
+}
+
+private struct HoldingsCalendarLifecycleModifier: ViewModifier {
+    let initialBook: String
+    let isEmbeddedTab: Bool
+    let isActive: Bool
+    let marketBasis: GoldMarketBasis
+    let scenePhase: ScenePhase
+    let skipAutomaticNetworkSync: Bool
+    let quoteStore: LiveGoldQuoteStore?
+    let model: HoldingsViewModel
+    let calendarVM: HoldingsCalendarViewModel
+    let syncInputsKey: CalendarSyncInputsKey
+    let expansionResetKey: CalendarExpansionResetKey
+    let onAppear: () -> Void
+    let onBookChange: (String) -> Void
+    let onSyncInputs: () -> Void
+    let onResetExpansion: () -> Void
+    let onActiveChange: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear(perform: onAppear)
+            .onChange(of: initialBook) { _, updatedBook in
+                onBookChange(updatedBook)
+            }
+            .onChange(of: syncInputsKey) { _, _ in
+                onSyncInputs()
+            }
+            .onChange(of: expansionResetKey) { _, _ in
+                onResetExpansion()
+            }
+            .onChange(of: isActive) { _, active in
+                onActiveChange(active)
+            }
+            .background {
+                if isActive, let quoteStore {
+                    LiveQuoteSyncBridge(quoteStore: quoteStore, basis: marketBasis) { latest, failed in
+                        model.applyExternalQuote(latest, failed: failed)
+                    }
+                }
+            }
+            .modifier(
+                HoldingsCalendarTasksModifier(
+                    isActive: isActive,
+                    marketBasis: marketBasis,
+                    scenePhase: scenePhase,
+                    skipAutomaticNetworkSync: skipAutomaticNetworkSync,
+                    quoteStore: quoteStore,
+                    model: model,
+                    calendarVM: calendarVM
+                )
+            )
+    }
+}
+
+private struct HoldingsCalendarTasksModifier: ViewModifier {
+    let isActive: Bool
+    let marketBasis: GoldMarketBasis
+    let scenePhase: ScenePhase
+    let skipAutomaticNetworkSync: Bool
+    let quoteStore: LiveGoldQuoteStore?
+    let model: HoldingsViewModel
+    let calendarVM: HoldingsCalendarViewModel
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: CalendarPollingKey(isActive: isActive, scenePhase: scenePhase)) {
+                guard !skipAutomaticNetworkSync else { return }
+                if quoteStore == nil, isActive, scenePhase == .active {
+                    await model.start()
+                }
+            }
+            .task(id: CalendarMarketLoadKey(isActive: isActive, basis: marketBasis)) {
+                guard !skipAutomaticNetworkSync, isActive else { return }
+                await calendarVM.loadMarketData(for: marketBasis)
+            }
+            .task(id: CalendarYearLoadKey(isActive: isActive, year: calendarVM.focusedYear)) {
+                guard !skipAutomaticNetworkSync, isActive else { return }
+                await calendarVM.ensureTemperatureCoverageIfNeeded(for: calendarVM.focusedYear)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .marketCacheCleared)) { _ in
+                Task { await calendarVM.clearCachedData() }
+            }
+    }
+}
+
+private struct HoldingsCalendarSheetsModifier: ViewModifier {
+    @Binding var filter: HoldingCalendarFilter
+    @Binding var showingFilter: Bool
+    @Binding var showingAdd: Bool
+    @Binding var showingYearMonthPicker: Bool
+    @Binding var showingPoster: Bool
+    @Binding var localPaywallTrigger: PaywallTrigger?
+    let books: [String]
+    let initialBook: String
+    let marketBasis: GoldMarketBasis
+    let activeQuote: GoldQuote?
+    let calendarVM: HoldingsCalendarViewModel
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    let reduceMotion: Bool
+    let makePosterSnapshot: () -> GoldCalendarPosterSnapshot?
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(
+                .selection,
+                trigger: CalendarHapticKey(activeTab: calendarVM.activeTab, selectedDayKey: calendarVM.selectedDayKey)
+            )
+            .sheet(isPresented: $showingFilter) {
+                HoldingCalendarFilterSheet(filter: $filter, books: books)
+            }
+            .sheet(isPresented: $showingAdd) {
+                AddHoldingSheet(
+                    defaultUnitPrice: activeQuote?.cnyPerGram,
+                    date: calendarVM.selectedDate,
+                    book: filter.book ?? initialBook,
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            }
+            .sheet(isPresented: $showingYearMonthPicker) {
+                GoldCalendarYearMonthPickerSheet(
+                    currentYear: calendarVM.focusedYear,
+                    currentMonth: calendarVM.focusedMonth
+                ) { year, month in
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                        calendarVM.selectYearMonth(year: year, month: month)
+                    }
+                }
+            }
+            .sheet(isPresented: $showingPoster) {
+                if let posterSnapshot = makePosterSnapshot() {
+                    GoldCalendarPosterSheet(
+                        snapshot: posterSnapshot,
+                        initialMode: calendarVM.activeTab == .year ? .yearly : .monthly,
+                        membership: membership,
+                        remoteConfig: remoteConfig
+                    )
+                }
+            }
+            .sheet(item: $localPaywallTrigger) { trigger in
+                if let membership {
+                    MembershipPaywallSheet(
+                        membership: membership,
+                        trigger: trigger,
+                        autoDismissOnUnlock: true
+                    )
+                }
+            }
+    }
+}
+
+private struct HoldingsCalendarNavigationBody: View {
+    @Bindable var calendarVM: HoldingsCalendarViewModel
+    let model: HoldingsViewModel
+    let records: [HoldingRecord]
+    let filter: HoldingCalendarFilter
+    let marketBasis: GoldMarketBasis
+    let hideAmounts: Bool
+    let isEmbeddedTab: Bool
+    let hasActiveFilter: Bool
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    @Binding var statsPeriod: CalendarStatsScope
+    @Binding var sectionExpansion: [CalendarStatisticsKind: Bool]
+    let onDismiss: () -> Void
+    let onShareTap: () -> Void
+    let onFilterTap: () -> Void
+    let onOpenYearMonthPicker: () -> Void
+    let onAddHolding: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -185,20 +487,26 @@ struct HoldingsCalendarSheet: View {
                                 calendarVM.jumpToToday()
                             }
                         },
-                        onShareTap: { showingPoster = true },
-                        onFilterTap: { showingFilter = true }
+                        onShareTap: onShareTap,
+                        onFilterTap: onFilterTap
                     )
 
                     GoldCalendarSegmentedBar(activeTab: $calendarVM.activeTab)
 
-                    switch calendarVM.activeTab {
-                    case .month:
-                        monthTabContent
-                    case .year:
-                        yearTabContent
-                    case .stats:
-                        statsTabContent
-                    }
+                    HoldingsCalendarActiveTabView(
+                        calendarVM: calendarVM,
+                        model: model,
+                        records: records,
+                        filter: filter,
+                        marketBasis: marketBasis,
+                        hideAmounts: hideAmounts,
+                        membership: membership,
+                        remoteConfig: remoteConfig,
+                        statsPeriod: $statsPeriod,
+                        sectionExpansion: $sectionExpansion,
+                        onOpenYearMonthPicker: onOpenYearMonthPicker,
+                        onAddHolding: onAddHolding
+                    )
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -211,14 +519,14 @@ struct HoldingsCalendarSheet: View {
             .toolbar {
                 if !isEmbeddedTab {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.tr("关闭"), systemImage: "xmark") { dismiss() }
+                        Button(L10n.tr("关闭"), systemImage: "xmark", action: onDismiss)
                             .labelStyle(.iconOnly)
                     }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !isEmbeddedTab {
-                    Button { requestAddHolding() } label: {
+                    Button(action: onAddHolding) {
                         Label(L10n.tr("添加黄金"), systemImage: "plus").frame(minHeight: 24)
                     }
                     .buttonStyle(GoldPrimaryButtonStyle())
@@ -229,119 +537,70 @@ struct HoldingsCalendarSheet: View {
             }
             .modifier(EmbeddedCalendarTabBarSafeArea(isEmbeddedTab: isEmbeddedTab))
         }
-        .tint(GoldTheme.gold)
-        .foregroundStyle(GoldTheme.text)
-        .presentationBackground(GoldTheme.background)
-        .onAppear {
-            if !didInitialize {
-                filter.book = initialBook
-                didInitialize = true
-            }
-            syncCalendarInputs()
-        }
-        .onChange(of: initialBook) { _, updatedBook in
-            if isEmbeddedTab {
-                filter.book = updatedBook
-            }
-        }
-        .onChange(of: recordsChangeToken) { _, _ in
-            syncCalendarInputs()
-        }
-        .onChange(of: filter) { _, _ in
-            sectionExpansion = [:]
-            syncCalendarInputs()
-        }
-        .onChange(of: marketBasis) { _, _ in
-            syncCalendarInputs()
-        }
-        .onChange(of: model.quote) { _, _ in
-            syncCalendarInputs()
-        }
-        .onChange(of: isActive) { _, active in
-            if active && needsCalendarSync {
-                syncCalendarInputs()
-            }
-        }
-        .background {
-            if isActive, let quoteStore {
-                LiveQuoteSyncBridge(quoteStore: quoteStore, basis: marketBasis) { latest, failed in
-                    model.applyExternalQuote(latest, failed: failed)
-                }
-            }
-        }
-        .onChange(of: calendarVM.selectedDate) { _, _ in
-            sectionExpansion = [:]
-        }
-        .onChange(of: statsPeriod) { _, _ in
-            sectionExpansion = [:]
-        }
-        .task(id: CalendarPollingKey(isActive: isActive, scenePhase: scenePhase)) {
-            guard !skipAutomaticNetworkSync else { return }
-            if quoteStore == nil, isActive, scenePhase == .active {
-                await model.start()
-            }
-        }
-        .task(id: CalendarMarketLoadKey(isActive: isActive, basis: marketBasis)) {
-            guard !skipAutomaticNetworkSync, isActive else { return }
-            await calendarVM.loadMarketData(for: marketBasis)
-        }
-        .task(id: CalendarYearLoadKey(isActive: isActive, year: calendarVM.focusedYear)) {
-            guard !skipAutomaticNetworkSync, isActive else { return }
-            await calendarVM.ensureTemperatureCoverageIfNeeded(for: calendarVM.focusedYear)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .marketCacheCleared)) { _ in
-            Task { await calendarVM.clearCachedData() }
-        }
-        .sensoryFeedback(.selection, trigger: calendarVM.activeTab)
-        .sensoryFeedback(.selection, trigger: calendarVM.selectedDayKey)
-        .sheet(isPresented: $showingFilter) {
-            HoldingCalendarFilterSheet(filter: $filter, books: books)
-        }
-        .sheet(isPresented: $showingAdd) {
-            AddHoldingSheet(
-                defaultUnitPrice: activeQuote?.cnyPerGram,
-                date: calendarVM.selectedDate,
-                book: filter.book ?? initialBook,
+    }
+}
+
+private struct HoldingsCalendarActiveTabView: View {
+    @Bindable var calendarVM: HoldingsCalendarViewModel
+    let model: HoldingsViewModel
+    let records: [HoldingRecord]
+    let filter: HoldingCalendarFilter
+    let marketBasis: GoldMarketBasis
+    let hideAmounts: Bool
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    @Binding var statsPeriod: CalendarStatsScope
+    @Binding var sectionExpansion: [CalendarStatisticsKind: Bool]
+    let onOpenYearMonthPicker: () -> Void
+    let onAddHolding: () -> Void
+
+    var body: some View {
+        switch calendarVM.activeTab {
+        case .month:
+            HoldingsCalendarMonthTabView(
+                calendarVM: calendarVM,
+                model: model,
+                records: records,
                 marketBasis: marketBasis,
+                hideAmounts: hideAmounts,
+                onOpenYearMonthPicker: onOpenYearMonthPicker,
+                onAddHolding: onAddHolding
+            )
+        case .year:
+            HoldingsCalendarYearTabView(
+                calendarVM: calendarVM,
+                marketBasis: marketBasis,
+                hideAmounts: hideAmounts
+            )
+        case .stats:
+            HoldingsCalendarStatsTabView(
+                calendarVM: calendarVM,
+                model: model,
+                records: records,
+                filter: filter,
+                marketBasis: marketBasis,
+                hideAmounts: hideAmounts,
                 membership: membership,
-                remoteConfig: remoteConfig
+                remoteConfig: remoteConfig,
+                statsPeriod: $statsPeriod,
+                sectionExpansion: $sectionExpansion
             )
         }
-        .sheet(isPresented: $showingYearMonthPicker) {
-            GoldCalendarYearMonthPickerSheet(
-                currentYear: calendarVM.focusedYear,
-                currentMonth: calendarVM.focusedMonth
-            ) { year, month in
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                    calendarVM.selectYearMonth(year: year, month: month)
-                }
-            }
-        }
-        .sheet(isPresented: $showingPoster) {
-            if let posterSnapshot = makePosterSnapshot() {
-                GoldCalendarPosterSheet(
-                    snapshot: posterSnapshot,
-                    initialMode: calendarVM.activeTab == .year ? .yearly : .monthly,
-                    membership: membership,
-                    remoteConfig: remoteConfig
-                )
-            }
-        }
-        .sheet(item: $localPaywallTrigger) { trigger in
-            if let membership {
-                MembershipPaywallSheet(
-                    membership: membership,
-                    trigger: trigger,
-                    autoDismissOnUnlock: true
-                )
-            }
-        }
     }
+}
 
-    // MARK: - 1. 「月历」首屏内容
+private struct HoldingsCalendarMonthTabView: View {
+    let calendarVM: HoldingsCalendarViewModel
+    let model: HoldingsViewModel
+    let records: [HoldingRecord]
+    let marketBasis: GoldMarketBasis
+    let hideAmounts: Bool
+    let onOpenYearMonthPicker: () -> Void
+    let onAddHolding: () -> Void
 
-    @ViewBuilder
-    private var monthTabContent: some View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         if let monthSummary = calendarVM.focusedMonthSummary {
             GoldCalendarMonthReportCard(
                 summary: monthSummary,
@@ -372,7 +631,7 @@ struct HoldingsCalendarSheet: View {
                     calendarVM.shiftMonth(by: delta)
                 }
             },
-            onOpenYearMonthPicker: { showingYearMonthPicker = true },
+            onOpenYearMonthPicker: onOpenYearMonthPicker,
             onSelectDay: { day in
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
                     calendarVM.selectDate(day)
@@ -381,7 +640,7 @@ struct HoldingsCalendarSheet: View {
         )
 
         if let daySnap = calendarVM.selectedDaySnapshot {
-            let lookup = recordByID
+            let lookup = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
             GoldCalendarDayJournalCard(
                 snapshot: daySnap,
                 hasHoldingsInScope: calendarVM.hasAnyRecordsInScope,
@@ -389,15 +648,20 @@ struct HoldingsCalendarSheet: View {
                 hideAmounts: hideAmounts,
                 recordLookup: { lookup[$0] },
                 holdingsModel: model,
-                onAddForDay: { requestAddHolding() }
+                onAddForDay: onAddHolding
             )
         }
     }
+}
 
-    // MARK: - 2. 「年览」内容
+private struct HoldingsCalendarYearTabView: View {
+    @Bindable var calendarVM: HoldingsCalendarViewModel
+    let marketBasis: GoldMarketBasis
+    let hideAmounts: Bool
 
-    @ViewBuilder
-    private var yearTabContent: some View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         if let yearSnap = calendarVM.yearSnapshot {
             GoldCalendarYearOverviewView(
                 yearSnapshot: yearSnap,
@@ -423,15 +687,60 @@ struct HoldingsCalendarSheet: View {
             )
         }
     }
+}
 
-    // MARK: - 3. 「统计」深度对账内容（完整保留原版统计与全量流水）
+private struct HoldingsCalendarStatsTabView: View {
+    let calendarVM: HoldingsCalendarViewModel
+    let model: HoldingsViewModel
+    let records: [HoldingRecord]
+    let filter: HoldingCalendarFilter
+    let marketBasis: GoldMarketBasis
+    let hideAmounts: Bool
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    @Binding var statsPeriod: CalendarStatsScope
+    @Binding var sectionExpansion: [CalendarStatisticsKind: Bool]
 
-    private var statsTabContent: some View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var activeQuote: GoldQuote? {
+        model.quote
+    }
+
+    private var statsEvents: [HoldingCalendarEvent] {
+        let all = HoldingCalendarLogic.events(records, filter: filter)
+        switch statsPeriod {
+        case .month:
+            return HoldingCalendarLogic.select(all, period: .month, date: calendarVM.focusedMonthDate)
+        case .year:
+            return HoldingCalendarLogic.select(all, period: .year, date: calendarVM.focusedMonthDate)
+        case .all:
+            return all
+        }
+    }
+
+    private var statsTitle: String {
+        switch statsPeriod {
+        case .month: L10n.fmt("%@年%lld月", String(calendarVM.focusedYear), Int64(calendarVM.focusedMonth))
+        case .year: L10n.fmt("%@年", String(calendarVM.focusedYear))
+        case .all: L10n.tr("全部记录")
+        }
+    }
+
+    private var noRecordsText: String {
+        switch statsPeriod {
+        case .month: L10n.tr("当月无记录")
+        case .year: L10n.tr("当年无记录")
+        case .all: L10n.tr("暂无记录")
+        }
+    }
+
+    var body: some View {
         let currentEvents = statsEvents
         let stats = HoldingCalendarLogic.stats(currentEvents, quote: activeQuote?.cnyPerGram)
-        let lookup = recordByID
+        let lookup = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
 
-        return VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 ForEach(CalendarStatsScope.allCases) { scope in
                     let selected = (statsPeriod == scope)
@@ -516,16 +825,6 @@ struct HoldingsCalendarSheet: View {
                     statsEventRow(event, record: recordForEvent(event, in: lookup))
                 }
             }
-        }
-    }
-
-    // MARK: - 统计辅助视图与数据桥接
-
-    private var noRecordsText: String {
-        switch statsPeriod {
-        case .month: L10n.tr("当月无记录")
-        case .year: L10n.tr("当年无记录")
-        case .all: L10n.tr("暂无记录")
         }
     }
 
@@ -708,38 +1007,6 @@ struct HoldingsCalendarSheet: View {
             return exact
         }
         return lookup[event.purchaseID]
-    }
-
-    private func syncCalendarInputs() {
-        guard !skipAutomaticNetworkSync else { return }
-        guard isActive else {
-            needsCalendarSync = true
-            return
-        }
-        needsCalendarSync = false
-        calendarVM.syncInputs(
-            items: records.map(\.calendarItem),
-            filter: filter,
-            basis: marketBasis,
-            liveQuote: activeQuote
-        )
-    }
-
-    private func makePosterSnapshot() -> GoldCalendarPosterSnapshot? {
-        guard let yearSnap = calendarVM.yearSnapshot,
-              let monthSummary = yearSnap.monthSummary(calendarVM.focusedMonth) else {
-            return nil
-        }
-        return GoldCalendarPosterSnapshot(
-            year: calendarVM.focusedYear,
-            month: calendarVM.focusedMonth,
-            monthSummary: monthSummary,
-            yearSnapshot: yearSnap,
-            companion: calendarVM.companionStats,
-            basis: marketBasis,
-            layer: calendarVM.effectiveLayer,
-            maskSensitiveAmounts: true
-        )
     }
 }
 

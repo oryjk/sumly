@@ -252,90 +252,58 @@ struct HoldingsView: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: book)
-        .sensoryFeedback(.selection, trigger: hideAmounts)
-        .sensoryFeedback(.selection, trigger: filter)
-        .sensoryFeedback(.selection, trigger: sort)
-        .sensoryFeedback(.selection, trigger: batch)
-        .sheet(item: $sheet) { page in
-            switch page {
-            case .add:
-                AddHoldingSheet(
-                    defaultUnitPrice: model.quote?.cnyPerGram,
-                    marketBasis: marketBasis,
-                    membership: membership,
-                    remoteConfig: remoteConfig
-                )
-            case .calendar:
-                HoldingsCalendarSheet(
-                    initialBook: book,
-                    hideAmounts: hideAmounts,
-                    marketBasis: marketBasis,
-                    membership: membership,
-                    remoteConfig: remoteConfig,
-                    onRequireMembership: onRequireMembership
-                )
-            case .calculator:
-                GoldCalculatorSheet(
-                    model: model,
-                    marketBasis: marketBasis,
-                    membership: membership,
-                    remoteConfig: remoteConfig
-                )
-            case .overview:
-                HoldingPortfolioSheet(
-                    records: activeRecords,
-                    model: model,
-                    basis: marketBasis,
-                    membership: membership,
-                    remoteConfig: remoteConfig
-                )
-            case .history:
-                HoldingsHistorySheet(records: bookRecords.filter { $0.disposition != "holding" }, hideAmounts: hideAmounts)
-            }
-        }
-        .sheet(item: $detail) {
-            HoldingDetailView(
-                record: $0,
-                model: model,
+        .sensoryFeedback(
+            .selection,
+            trigger: HoldingsHapticKey(book: book, hideAmounts: hideAmounts, filter: filter, sort: sort, batch: batch)
+        )
+        .modifier(
+            HoldingsSheetsModifier(
+                sheet: $sheet,
+                detail: $detail,
+                localPaywallTrigger: $localPaywallTrigger,
+                profitBreakdown: $profitBreakdown,
+                explaining: $explaining,
+                disposing: $disposing,
+                book: book,
+                hideAmounts: hideAmounts,
                 marketBasis: marketBasis,
+                model: model,
+                activeRecords: activeRecords,
+                disposedBookRecords: bookRecords.filter { $0.disposition != "holding" },
                 membership: membership,
-                remoteConfig: remoteConfig
+                remoteConfig: remoteConfig,
+                onRequireMembership: onRequireMembership
             )
-        }
-        .sheet(item: $localPaywallTrigger) { trigger in
-            if let membership {
-                MembershipPaywallSheet(
-                    membership: membership,
-                    trigger: trigger,
-                    autoDismissOnUnlock: true
-                )
-            }
-        }
-        .sheet(isPresented: $profitBreakdown) { GoldProfitBreakdownSheet(records: activeRecords, quote: model.quote, basis: marketBasis, hidden: hideAmounts, quoteFailed: model.quoteFailed) }
-        .sheet(isPresented: $explaining) { GoldCalculationSheet(records: activeRecords, quote: model.quote, basis: marketBasis, hideAmounts: hideAmounts, quoteFailed: model.quoteFailed) }
-        .sheet(item: $disposing) { record in DisposeHoldingSheet(record: record) }
-        .alert(L10n.tr("新建账本"), isPresented: $showingNewBook) {
-            TextField(L10n.tr("账本名称"), text: $newBook)
-            Button(L10n.tr("取消"), role: .cancel) {}
-            Button(L10n.tr("创建")) {
-                let name = newBook.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-                guard !name.isEmpty else { return }
-                savedBooks = (books + [name]).joined(separator: "\n"); book = name; search = ""; selection = []
-                cloud?.refreshLocalStatus()
-            }
-        }
-        .confirmationDialog(L10n.tr("删除所选持仓？"), isPresented: $showingDelete, titleVisibility: .visible) {
-            Button(L10n.fmt("删除 %lld 条持仓", Int64(deleteTargets.count)), role: .destructive) { mutate { deleteTargets.forEach(context.delete) }; selection = [] }
-        } message: { Text(L10n.tr("删除后无法恢复，购入记录也会移除。")) }
-        .confirmationDialog(L10n.tr("迁移到其他账本"), isPresented: $showingTransfer, titleVisibility: .visible) {
-            ForEach(books.filter { $0 != book }, id: \.self) { target in
-                Button(HoldingRecord.localizedBookName(target)) { mutate { transferTargets.forEach { $0.bookName = target } }; selection = [] }
-            }
-            if books.count == 1 { Button(L10n.tr("先新建账本")) { requestCreateNewBook() } }
-        }
-        .alert(L10n.tr("保存失败"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button(L10n.tr("知道了")) {} } message: { Text(error ?? L10n.tr("请重试")) }
-        .onChange(of: book) { selection = []; filter = .all }
+        )
+        .modifier(
+            HoldingsDialogsModifier(
+                book: $book,
+                savedBooks: $savedBooks,
+                search: $search,
+                filter: $filter,
+                selection: $selection,
+                newBook: $newBook,
+                showingNewBook: $showingNewBook,
+                showingDelete: $showingDelete,
+                showingTransfer: $showingTransfer,
+                error: $error,
+                books: books,
+                deleteTargets: deleteTargets,
+                transferTargets: transferTargets,
+                cloud: cloud,
+                onDelete: {
+                    mutate { deleteTargets.forEach(context.delete) }
+                    selection = []
+                },
+                onTransfer: { target in
+                    mutate { transferTargets.forEach { $0.bookName = target } }
+                    selection = []
+                },
+                onRequestCreateNewBook: {
+                    requestCreateNewBook()
+                }
+            )
+        )
     }
 
     private var header: some View {
@@ -578,5 +546,179 @@ struct HoldingRowView: View {
             }.font(.caption).foregroundStyle((result?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
         }.foregroundStyle(GoldTheme.text).padding(16)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
+    }
+}
+
+private struct HoldingsHapticKey: Equatable {
+    let book: String
+    let hideAmounts: Bool
+    let filter: HoldingFilter
+    let sort: HoldingSort
+    let batch: Bool
+}
+
+private struct HoldingsSheetsModifier: ViewModifier {
+    @Binding var sheet: HoldingPageSheet?
+    @Binding var detail: HoldingRecord?
+    @Binding var localPaywallTrigger: PaywallTrigger?
+    @Binding var profitBreakdown: Bool
+    @Binding var explaining: Bool
+    @Binding var disposing: HoldingRecord?
+    let book: String
+    let hideAmounts: Bool
+    let marketBasis: GoldMarketBasis
+    let model: HoldingsViewModel
+    let activeRecords: [HoldingRecord]
+    let disposedBookRecords: [HoldingRecord]
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    let onRequireMembership: ((PaywallTrigger) -> Void)?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $sheet) { page in
+                switch page {
+                case .add:
+                    AddHoldingSheet(
+                        defaultUnitPrice: model.quote?.cnyPerGram,
+                        marketBasis: marketBasis,
+                        membership: membership,
+                        remoteConfig: remoteConfig
+                    )
+                case .calendar:
+                    HoldingsCalendarSheet(
+                        initialBook: book,
+                        hideAmounts: hideAmounts,
+                        marketBasis: marketBasis,
+                        membership: membership,
+                        remoteConfig: remoteConfig,
+                        onRequireMembership: onRequireMembership
+                    )
+                case .calculator:
+                    GoldCalculatorSheet(
+                        model: model,
+                        marketBasis: marketBasis,
+                        membership: membership,
+                        remoteConfig: remoteConfig
+                    )
+                case .overview:
+                    HoldingPortfolioSheet(
+                        records: activeRecords,
+                        model: model,
+                        basis: marketBasis,
+                        membership: membership,
+                        remoteConfig: remoteConfig
+                    )
+                case .history:
+                    HoldingsHistorySheet(records: disposedBookRecords, hideAmounts: hideAmounts)
+                }
+            }
+            .sheet(item: $detail) {
+                HoldingDetailView(
+                    record: $0,
+                    model: model,
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
+            }
+            .sheet(item: $localPaywallTrigger) { trigger in
+                if let membership {
+                    MembershipPaywallSheet(
+                        membership: membership,
+                        trigger: trigger,
+                        autoDismissOnUnlock: true
+                    )
+                }
+            }
+            .sheet(isPresented: $profitBreakdown) {
+                GoldProfitBreakdownSheet(
+                    records: activeRecords,
+                    quote: model.quote,
+                    basis: marketBasis,
+                    hidden: hideAmounts,
+                    quoteFailed: model.quoteFailed
+                )
+            }
+            .sheet(isPresented: $explaining) {
+                GoldCalculationSheet(
+                    records: activeRecords,
+                    quote: model.quote,
+                    basis: marketBasis,
+                    hideAmounts: hideAmounts,
+                    quoteFailed: model.quoteFailed
+                )
+            }
+            .sheet(item: $disposing) { record in
+                DisposeHoldingSheet(record: record)
+            }
+    }
+}
+
+private struct HoldingsDialogsModifier: ViewModifier {
+    @Binding var book: String
+    @Binding var savedBooks: String
+    @Binding var search: String
+    @Binding var filter: HoldingFilter
+    @Binding var selection: Set<UUID>
+    @Binding var newBook: String
+    @Binding var showingNewBook: Bool
+    @Binding var showingDelete: Bool
+    @Binding var showingTransfer: Bool
+    @Binding var error: String?
+    let books: [String]
+    let deleteTargets: [HoldingRecord]
+    let transferTargets: [HoldingRecord]
+    let cloud: HoldingsCloud?
+    let onDelete: () -> Void
+    let onTransfer: (String) -> Void
+    let onRequestCreateNewBook: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .alert(L10n.tr("新建账本"), isPresented: $showingNewBook) {
+                TextField(L10n.tr("账本名称"), text: $newBook)
+                Button(L10n.tr("取消"), role: .cancel) {}
+                Button(L10n.tr("创建")) {
+                    let name = newBook.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
+                    guard !name.isEmpty else { return }
+                    savedBooks = (books + [name]).joined(separator: "\n")
+                    book = name
+                    search = ""
+                    selection = []
+                    cloud?.refreshLocalStatus()
+                }
+            }
+            .confirmationDialog(L10n.tr("删除所选持仓？"), isPresented: $showingDelete, titleVisibility: .visible) {
+                Button(L10n.fmt("删除 %lld 条持仓", Int64(deleteTargets.count)), role: .destructive) {
+                    onDelete()
+                }
+            } message: {
+                Text(L10n.tr("删除后无法恢复，购入记录也会移除。"))
+            }
+            .confirmationDialog(L10n.tr("迁移到其他账本"), isPresented: $showingTransfer, titleVisibility: .visible) {
+                ForEach(books.filter { $0 != book }, id: \.self) { target in
+                    Button(HoldingRecord.localizedBookName(target)) {
+                        onTransfer(target)
+                    }
+                }
+                if books.count == 1 {
+                    Button(L10n.tr("先新建账本")) {
+                        onRequestCreateNewBook()
+                    }
+                }
+            }
+            .alert(
+                L10n.tr("保存失败"),
+                isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
+            ) {
+                Button(L10n.tr("知道了")) {}
+            } message: {
+                Text(error ?? L10n.tr("请重试"))
+            }
+            .onChange(of: book) {
+                selection = []
+                filter = .all
+            }
     }
 }

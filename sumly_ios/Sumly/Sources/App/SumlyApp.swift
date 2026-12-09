@@ -328,7 +328,117 @@ private struct GoldWorkspaceView: View {
     }
 
     var body: some View {
-        let languageRevision = languageStore.revision
+        GoldWorkspaceTabsStage(
+            session: session,
+            membership: membership,
+            remoteConfig: remoteConfig,
+            cloud: cloud,
+            quoteStore: quoteStore,
+            languageRevision: languageStore.revision,
+            selectedTab: $selectedTab,
+            marketBasis: marketBasis,
+            marketBasisBinding: marketBasisBinding,
+            currentBook: currentBook,
+            hideAmounts: hideAmounts,
+            showsMacroMembershipLock: showsMacroMembershipLock,
+            macroOpenToken: macroOpenToken,
+            showingChartOverlayHint: showingChartOverlayHint,
+            onRequestOpenMacroDashboard: requestOpenMacroDashboard,
+            onOpenHoldings: { selectedTab = 1 },
+            onOpenCalculator: { showingCalculator = true },
+            onOpenAddHolding: requestAddHolding,
+            onOpenCalendar: {
+                visitedCalendar = true
+                selectedTab = 2
+            },
+            onOpenChartOverlay: openChartOverlayGuide,
+            onRequireMembership: { trigger in
+                openPaywall(trigger: trigger)
+            },
+            onOpenMembership: openMembership,
+            onOpenChanlun: openChanlun,
+            onOpenOnboarding: openOnboarding,
+            onDismissChartOverlayHint: dismissChartOverlayHint
+        )
+        .modifier(
+            GoldWorkspaceSheetsModifier(
+                session: session,
+                membership: membership,
+                remoteConfig: remoteConfig,
+                quoteStore: quoteStore,
+                marketBasis: marketBasis,
+                canAccessMacroDashboard: canAccessMacroDashboard,
+                selectedTab: $selectedTab,
+                macroOpenToken: $macroOpenToken,
+                onboardingCompletedVersion: $onboardingCompletedVersion,
+                showingAdd: $showingAdd,
+                showingCalculator: $showingCalculator,
+                showingOnboarding: $showingOnboarding,
+                pendingAddAfterOnboarding: $pendingAddAfterOnboarding,
+                onboardingWasAutoLaunchedForNewUser: $onboardingWasAutoLaunchedForNewUser,
+                pendingOnboardingPaywallAfterFirstHolding: $pendingOnboardingPaywallAfterFirstHolding,
+                showingMembershipPaywall: $showingMembershipPaywall,
+                paywallTrigger: paywallTrigger,
+                pendingMacroAfterPaywall: $pendingMacroAfterPaywall,
+                showingLoginForChanlun: $showingLoginForChanlun,
+                pendingChanlunAfterLogin: $pendingChanlunAfterLogin,
+                showingChanlun: $showingChanlun,
+                onPresentOnboardingPaywallIfEligible: presentOnboardingPaywallIfEligible
+            )
+        )
+        .modifier(
+            GoldWorkspaceLifecycleModifier(
+                session: session,
+                cloud: cloud,
+                quoteStore: quoteStore,
+                scenePhase: scenePhase,
+                selectedTab: $selectedTab,
+                marketBasisRaw: $marketBasisRaw,
+                showHoldingOverlay: showHoldingOverlay,
+                showingChartOverlayHint: showingChartOverlayHint,
+                visitedCalendar: $visitedCalendar,
+                visitedChartOverlay: $visitedChartOverlay,
+                pendingChanlunAfterLogin: $pendingChanlunAfterLogin,
+                showingChanlun: $showingChanlun,
+                onDismissChartOverlayHint: dismissChartOverlayHint,
+                onEvaluateOnboardingLaunch: evaluateOnboardingLaunch,
+                onCancelChartOverlayHintTask: {
+                    chartOverlayHintTask?.cancel()
+                    chartOverlayHintTask = nil
+                }
+            )
+        )
+    }
+}
+
+private struct GoldWorkspaceTabsStage: View {
+    let session: AuthSession
+    let membership: MembershipStore
+    let remoteConfig: RemoteAppConfigStore
+    let cloud: HoldingsCloud
+    let quoteStore: LiveGoldQuoteStore
+    let languageRevision: Int
+    @Binding var selectedTab: Int
+    let marketBasis: GoldMarketBasis
+    let marketBasisBinding: Binding<GoldMarketBasis>
+    let currentBook: String
+    let hideAmounts: Bool
+    let showsMacroMembershipLock: Bool
+    let macroOpenToken: Int
+    let showingChartOverlayHint: Bool
+    let onRequestOpenMacroDashboard: () -> Void
+    let onOpenHoldings: () -> Void
+    let onOpenCalculator: () -> Void
+    let onOpenAddHolding: () -> Void
+    let onOpenCalendar: () -> Void
+    let onOpenChartOverlay: () -> Void
+    let onRequireMembership: (PaywallTrigger) -> Void
+    let onOpenMembership: () -> Void
+    let onOpenChanlun: () -> Void
+    let onOpenOnboarding: () -> Void
+    let onDismissChartOverlayHint: () -> Void
+
+    var body: some View {
         GeometryReader { geometry in
             let tabBarLayout = GoldTabBarLayout.resolve(
                 containerWidth: geometry.size.width,
@@ -346,10 +456,10 @@ private struct GoldWorkspaceView: View {
                         isActive: selectedTab == 0,
                         showsMacroMembershipLock: showsMacroMembershipLock,
                         macroOpenToken: macroOpenToken,
-                        onRequestOpenMacroDashboard: requestOpenMacroDashboard,
-                        onOpenHoldings: { selectedTab = 1 },
-                        onOpenCalculator: { showingCalculator = true },
-                        onOpenAddHolding: requestAddHolding
+                        onRequestOpenMacroDashboard: onRequestOpenMacroDashboard,
+                        onOpenHoldings: onOpenHoldings,
+                        onOpenCalculator: onOpenCalculator,
+                        onOpenAddHolding: onOpenAddHolding
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 0 ? 1 : 0)
@@ -363,14 +473,9 @@ private struct GoldWorkspaceView: View {
                         membership: membership,
                         remoteConfig: remoteConfig,
                         isActive: selectedTab == 1,
-                        onOpenCalendar: {
-                            visitedCalendar = true
-                            selectedTab = 2
-                        },
-                        onOpenChartOverlay: openChartOverlayGuide,
-                        onRequireMembership: { trigger in
-                            openPaywall(trigger: trigger)
-                        }
+                        onOpenCalendar: onOpenCalendar,
+                        onOpenChartOverlay: onOpenChartOverlay,
+                        onRequireMembership: onRequireMembership
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 1 ? 1 : 0)
@@ -386,9 +491,7 @@ private struct GoldWorkspaceView: View {
                         remoteConfig: remoteConfig,
                         isEmbeddedTab: true,
                         isActive: selectedTab == 2,
-                        onRequireMembership: { trigger in
-                            openPaywall(trigger: trigger)
-                        }
+                        onRequireMembership: onRequireMembership
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 2 ? 1 : 0)
@@ -401,9 +504,9 @@ private struct GoldWorkspaceView: View {
                         membership: membership,
                         remoteConfig: remoteConfig,
                         isActive: selectedTab == 3,
-                        onOpenMembership: openMembership,
-                        onOpenChanlun: openChanlun,
-                        onOpenOnboarding: openOnboarding
+                        onOpenMembership: onOpenMembership,
+                        onOpenChanlun: onOpenChanlun,
+                        onOpenOnboarding: onOpenOnboarding
                     )
                     .opacity(selectedTab == 3 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 3)
@@ -414,7 +517,7 @@ private struct GoldWorkspaceView: View {
                 GoldFloatingTabBar(
                     selectedTab: $selectedTab,
                     layout: tabBarLayout,
-                    onAdd: requestAddHolding
+                    onAdd: onOpenAddHolding
                 )
 
                 if selectedTab == 0 && showingChartOverlayHint {
@@ -429,9 +532,7 @@ private struct GoldWorkspaceView: View {
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 4)
-                            Button {
-                                dismissChartOverlayHint()
-                            } label: {
+                            Button(action: onDismissChartOverlayHint) {
                                 Image(systemName: "xmark")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(GoldTheme.textSecondary)
@@ -458,133 +559,185 @@ private struct GoldWorkspaceView: View {
             }
             .ignoresSafeArea(edges: .bottom)
         }
-        .sensoryFeedback(.selection, trigger: selectedTab)
-        .onChange(of: selectedTab) { _, tab in
-            if tab == 2 {
-                visitedCalendar = true
+    }
+}
+
+private struct GoldWorkspaceSheetsModifier: ViewModifier {
+    let session: AuthSession
+    let membership: MembershipStore
+    let remoteConfig: RemoteAppConfigStore
+    let quoteStore: LiveGoldQuoteStore
+    let marketBasis: GoldMarketBasis
+    let canAccessMacroDashboard: Bool
+    @Binding var selectedTab: Int
+    @Binding var macroOpenToken: Int
+    @Binding var onboardingCompletedVersion: Int
+    @Binding var showingAdd: Bool
+    @Binding var showingCalculator: Bool
+    @Binding var showingOnboarding: Bool
+    @Binding var pendingAddAfterOnboarding: Bool
+    @Binding var onboardingWasAutoLaunchedForNewUser: Bool
+    @Binding var pendingOnboardingPaywallAfterFirstHolding: Bool
+    @Binding var showingMembershipPaywall: Bool
+    let paywallTrigger: PaywallTrigger
+    @Binding var pendingMacroAfterPaywall: Bool
+    @Binding var showingLoginForChanlun: Bool
+    @Binding var pendingChanlunAfterLogin: Bool
+    @Binding var showingChanlun: Bool
+    let onPresentOnboardingPaywallIfEligible: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $showingAdd, onDismiss: {
+                if pendingOnboardingPaywallAfterFirstHolding {
+                    pendingOnboardingPaywallAfterFirstHolding = false
+                    onboardingWasAutoLaunchedForNewUser = false
+                    onPresentOnboardingPaywallIfEligible()
+                }
+            }) {
+                AddHoldingSheet(
+                    defaultUnitPrice: quoteStore.quote(for: marketBasis)?.cnyPerGram,
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
             }
-            if tab != 0 && showingChartOverlayHint {
-                dismissChartOverlayHint()
+            .sheet(isPresented: $showingCalculator) {
+                GoldCalculatorSheet(
+                    quote: quoteStore.quote(for: marketBasis),
+                    quoteFailed: quoteStore.isFailed(for: marketBasis),
+                    marketBasis: marketBasis,
+                    membership: membership,
+                    remoteConfig: remoteConfig
+                )
             }
-        }
-        .onChange(of: showHoldingOverlay) { _, _ in
-            visitedChartOverlay = true
-        }
-        .sheet(isPresented: $showingAdd, onDismiss: {
-            if pendingOnboardingPaywallAfterFirstHolding {
-                pendingOnboardingPaywallAfterFirstHolding = false
-                onboardingWasAutoLaunchedForNewUser = false
-                presentOnboardingPaywallIfEligible()
-            }
-        }) {
-            AddHoldingSheet(
-                defaultUnitPrice: quoteStore.quote(for: marketBasis)?.cnyPerGram,
-                marketBasis: marketBasis,
-                membership: membership,
-                remoteConfig: remoteConfig
-            )
-        }
-        .sheet(isPresented: $showingCalculator) {
-            GoldCalculatorSheet(
-                quote: quoteStore.quote(for: marketBasis),
-                quoteFailed: quoteStore.isFailed(for: marketBasis),
-                marketBasis: marketBasis,
-                membership: membership,
-                remoteConfig: remoteConfig
-            )
-        }
-        .sheet(isPresented: $showingOnboarding, onDismiss: {
-            if onboardingCompletedVersion < OnboardingGate.currentVersion {
-                onboardingCompletedVersion = OnboardingGate.currentVersion
-            }
-            if pendingAddAfterOnboarding {
-                pendingAddAfterOnboarding = false
-                showingAdd = true
-            } else if onboardingWasAutoLaunchedForNewUser {
-                onboardingWasAutoLaunchedForNewUser = false
-                presentOnboardingPaywallIfEligible()
-            }
-        }) {
-            OnboardingSheetView(
-                onCompleteAndRecord: {
+            .sheet(isPresented: $showingOnboarding, onDismiss: {
+                if onboardingCompletedVersion < OnboardingGate.currentVersion {
                     onboardingCompletedVersion = OnboardingGate.currentVersion
-                    pendingAddAfterOnboarding = true
-                    if onboardingWasAutoLaunchedForNewUser {
-                        pendingOnboardingPaywallAfterFirstHolding = true
+                }
+                if pendingAddAfterOnboarding {
+                    pendingAddAfterOnboarding = false
+                    showingAdd = true
+                } else if onboardingWasAutoLaunchedForNewUser {
+                    onboardingWasAutoLaunchedForNewUser = false
+                    onPresentOnboardingPaywallIfEligible()
+                }
+            }) {
+                OnboardingSheetView(
+                    onCompleteAndRecord: {
+                        onboardingCompletedVersion = OnboardingGate.currentVersion
+                        pendingAddAfterOnboarding = true
+                        if onboardingWasAutoLaunchedForNewUser {
+                            pendingOnboardingPaywallAfterFirstHolding = true
+                        }
+                        showingOnboarding = false
+                    },
+                    onDismiss: {
+                        onboardingCompletedVersion = OnboardingGate.currentVersion
+                        showingOnboarding = false
                     }
-                    showingOnboarding = false
-                },
-                onDismiss: {
-                    onboardingCompletedVersion = OnboardingGate.currentVersion
-                    showingOnboarding = false
+                )
+                .presentationBackground(GoldTheme.background)
+            }
+            .sheet(isPresented: $showingMembershipPaywall, onDismiss: {
+                if pendingMacroAfterPaywall {
+                    pendingMacroAfterPaywall = false
+                    if canAccessMacroDashboard {
+                        selectedTab = 0
+                        macroOpenToken += 1
+                    }
                 }
-            )
-            .presentationBackground(GoldTheme.background)
-        }
-        .sheet(isPresented: $showingMembershipPaywall, onDismiss: {
-            if pendingMacroAfterPaywall {
-                pendingMacroAfterPaywall = false
-                if canAccessMacroDashboard {
-                    selectedTab = 0
-                    macroOpenToken += 1
+            }) {
+                MembershipPaywallSheet(
+                    membership: membership,
+                    trigger: paywallTrigger,
+                    autoDismissOnUnlock: paywallTrigger != .account,
+                    onOpenMacroDashboard: {
+                        pendingMacroAfterPaywall = true
+                        showingMembershipPaywall = false
+                    }
+                )
+            }
+            .sheet(isPresented: $showingLoginForChanlun, onDismiss: {
+                if session.user == nil {
+                    pendingChanlunAfterLogin = false
+                } else if pendingChanlunAfterLogin {
+                    pendingChanlunAfterLogin = false
+                    showingChanlun = true
+                }
+            }) {
+                AuthenticationSheet(session: session)
+            }
+            .fullScreenCover(isPresented: $showingChanlun) {
+                if let configuration = ChanlunWebConfiguration.current {
+                    ChanlunWebPage(configuration: configuration, session: session)
                 }
             }
-        }) {
-            MembershipPaywallSheet(
-                membership: membership,
-                trigger: paywallTrigger,
-                autoDismissOnUnlock: paywallTrigger != .account,
-                onOpenMacroDashboard: {
-                    pendingMacroAfterPaywall = true
-                    showingMembershipPaywall = false
+    }
+}
+
+private struct GoldWorkspaceLifecycleModifier: ViewModifier {
+    let session: AuthSession
+    let cloud: HoldingsCloud
+    let quoteStore: LiveGoldQuoteStore
+    let scenePhase: ScenePhase
+    @Binding var selectedTab: Int
+    @Binding var marketBasisRaw: String
+    let showHoldingOverlay: Bool
+    let showingChartOverlayHint: Bool
+    @Binding var visitedCalendar: Bool
+    @Binding var visitedChartOverlay: Bool
+    @Binding var pendingChanlunAfterLogin: Bool
+    @Binding var showingChanlun: Bool
+    let onDismissChartOverlayHint: () -> Void
+    let onEvaluateOnboardingLaunch: () -> Void
+    let onCancelChartOverlayHintTask: () -> Void
+
+    private var currentMarketBasis: GoldMarketBasis {
+        GoldMarketBasis(rawValue: marketBasisRaw) ?? GoldMarketBasis.initialDefault()
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.selection, trigger: selectedTab)
+            .onChange(of: selectedTab) { _, tab in
+                if tab == 2 {
+                    visitedCalendar = true
                 }
-            )
-        }
-        .sheet(isPresented: $showingLoginForChanlun, onDismiss: {
-            if session.user == nil {
-                pendingChanlunAfterLogin = false
-            } else if pendingChanlunAfterLogin {
-                pendingChanlunAfterLogin = false
-                showingChanlun = true
-            }
-        }) {
-            AuthenticationSheet(session: session)
-        }
-        .fullScreenCover(isPresented: $showingChanlun) {
-            if let configuration = ChanlunWebConfiguration.current {
-                ChanlunWebPage(configuration: configuration, session: session)
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .marketCacheCleared)) { _ in
-            quoteStore.clearCache()
-            Task { await quoteStore.refresh(basis: marketBasis) }
-        }
-        .task(id: cloud.id) {
-            evaluateOnboardingLaunch()
-            if pendingChanlunAfterLogin,
-               session.user != nil,
-               ChanlunWebConfiguration.current != nil {
-                pendingChanlunAfterLogin = false
-                showingChanlun = true
-            }
-        }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            async let cloudSync: Void = cloud.run()
-            async let quotePolling: Void = quoteStore.start(
-                primaryBasis: { self.marketBasis },
-                shouldRefreshSecondary: {
-                    let secondary: GoldMarketBasis = self.marketBasis == .domestic ? .international : .domestic
-                    return self.selectedTab == 0 || self.quoteStore.quote(for: secondary) == nil
+                if tab != 0 && showingChartOverlayHint {
+                    onDismissChartOverlayHint()
                 }
-            )
-            _ = await (cloudSync, quotePolling)
-        }
-        .onDisappear {
-            chartOverlayHintTask?.cancel()
-            chartOverlayHintTask = nil
-        }
-        .modifier(HoldingAlertsLifecycle())
+            }
+            .onChange(of: showHoldingOverlay) { _, _ in
+                visitedChartOverlay = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .marketCacheCleared)) { _ in
+                quoteStore.clearCache()
+                Task { await quoteStore.refresh(basis: currentMarketBasis) }
+            }
+            .task(id: cloud.id) {
+                onEvaluateOnboardingLaunch()
+                if pendingChanlunAfterLogin,
+                   session.user != nil,
+                   ChanlunWebConfiguration.current != nil {
+                    pendingChanlunAfterLogin = false
+                    showingChanlun = true
+                }
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                async let cloudSync: Void = cloud.run()
+                async let quotePolling: Void = quoteStore.start(
+                    primaryBasis: { self.currentMarketBasis },
+                    shouldRefreshSecondary: {
+                        let secondary: GoldMarketBasis = self.currentMarketBasis == .domestic ? .international : .domestic
+                        return self.selectedTab == 0 || self.quoteStore.quote(for: secondary) == nil
+                    }
+                )
+                _ = await (cloudSync, quotePolling)
+            }
+            .onDisappear(perform: onCancelChartOverlayHintTask)
+            .modifier(HoldingAlertsLifecycle())
     }
 }
 

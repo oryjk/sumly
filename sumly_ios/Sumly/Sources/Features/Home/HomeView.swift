@@ -149,56 +149,21 @@ struct HomeView: View {
             }
         }
         .tint(GoldTheme.gold)
-        .onReceive(NotificationCenter.default.publisher(for: .marketCacheCleared)) { _ in
-            stopBasisTransition()
-            model.clearMarketCache()
-        }
-        .onDisappear { stopBasisTransition(); model.selectedDate = nil }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { stopBasisTransition(); model.selectedDate = nil }
-        }
-        .onChange(of: isActive) { _, active in
-            if !active { stopBasisTransition(); model.selectedDate = nil }
-        }
-        .alert(L10n.tr("口径切换失败"), isPresented: $showingBasisError) {
-            Button(L10n.tr("知道了"), role: .cancel) {}
-        } message: {
-            Text(L10n.tr("已保留原口径数据，请检查网络后重试。"))
-        }
-        .task(id: HomePollingKey(isActive: isActive, scenePhase: scenePhase)) {
-            guard isActive, scenePhase == .active else { return }
-            await model.start(includeQuotePolling: quoteStore == nil)
-        }
-        .task(id: MacroSummaryLoadKey(isActive: isActive, scenePhase: scenePhase, trigger: macroLoadTrigger)) {
-            guard isActive, scenePhase == .active else { return }
-            await macroModel.loadSummary()
-        }
-        .onChange(of: showingMacroDashboard) { _, isPresented in
-            if !isPresented { ensureMacroSummaryLoaded() }
-        }
-        .onChange(of: macroOpenToken) { _, token in
-            if token > 0 {
-                showingMacroDashboard = true
-            }
-        }
-        .onChange(of: model.showsInitialLoading) { _, isLoading in
-            if !isLoading { ensureMacroSummaryLoaded() }
-        }
-        .task(id: HomeRangeTaskKey(isActive: isActive, range: model.range)) {
-            guard isActive else { return }
-            if model.range != .realtime {
-                await model.loadHistory()
-            } else {
-                await model.refreshRealtimeIfNeeded()
-            }
-        }
-        .background {
-            if isActive, let quoteStore {
-                LiveQuoteSyncBridge(quoteStore: quoteStore, basis: model.basis) { latest, failed in
-                    model.applyExternalQuote(latest, failed: failed)
-                }
-            }
-        }
+        .modifier(
+            HomeViewLifecycleModifier(
+                model: model,
+                macroModel: macroModel,
+                quoteStore: quoteStore,
+                isActive: isActive,
+                scenePhase: scenePhase,
+                macroLoadTrigger: macroLoadTrigger,
+                macroOpenToken: macroOpenToken,
+                showingMacroDashboard: $showingMacroDashboard,
+                showingBasisError: $showingBasisError,
+                onStopBasisTransition: stopBasisTransition,
+                onEnsureMacroSummaryLoaded: ensureMacroSummaryLoaded
+            )
+        )
     }
 
     private var historySourcesSheet: some View {
@@ -708,5 +673,73 @@ private struct BasisPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    }
+}
+
+private struct HomeViewLifecycleModifier: ViewModifier {
+    let model: MarketHomeViewModel
+    let macroModel: MacroDashboardViewModel
+    let quoteStore: LiveGoldQuoteStore?
+    let isActive: Bool
+    let scenePhase: ScenePhase
+    let macroLoadTrigger: Int
+    let macroOpenToken: Int
+    @Binding var showingMacroDashboard: Bool
+    @Binding var showingBasisError: Bool
+    let onStopBasisTransition: () -> Void
+    let onEnsureMacroSummaryLoaded: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .marketCacheCleared)) { _ in
+                onStopBasisTransition()
+                model.clearMarketCache()
+            }
+            .onDisappear { onStopBasisTransition(); model.selectedDate = nil }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { onStopBasisTransition(); model.selectedDate = nil }
+            }
+            .onChange(of: isActive) { _, active in
+                if !active { onStopBasisTransition(); model.selectedDate = nil }
+            }
+            .alert(L10n.tr("口径切换失败"), isPresented: $showingBasisError) {
+                Button(L10n.tr("知道了"), role: .cancel) {}
+            } message: {
+                Text(L10n.tr("已保留原口径数据，请检查网络后重试。"))
+            }
+            .task(id: HomePollingKey(isActive: isActive, scenePhase: scenePhase)) {
+                guard isActive, scenePhase == .active else { return }
+                await model.start(includeQuotePolling: quoteStore == nil)
+            }
+            .task(id: MacroSummaryLoadKey(isActive: isActive, scenePhase: scenePhase, trigger: macroLoadTrigger)) {
+                guard isActive, scenePhase == .active else { return }
+                await macroModel.loadSummary()
+            }
+            .onChange(of: showingMacroDashboard) { _, isPresented in
+                if !isPresented { onEnsureMacroSummaryLoaded() }
+            }
+            .onChange(of: macroOpenToken) { _, token in
+                if token > 0 {
+                    showingMacroDashboard = true
+                }
+            }
+            .onChange(of: model.showsInitialLoading) { _, isLoading in
+                if !isLoading { onEnsureMacroSummaryLoaded() }
+            }
+            .task(id: HomeRangeTaskKey(isActive: isActive, range: model.range)) {
+                guard isActive else { return }
+                if model.range != .realtime {
+                    await model.loadHistory()
+                } else {
+                    await model.refreshRealtimeIfNeeded()
+                }
+            }
+            .background {
+                if isActive, let quoteStore {
+                    LiveQuoteSyncBridge(quoteStore: quoteStore, basis: model.basis) { latest, failed in
+                        model.applyExternalQuote(latest, failed: failed)
+                    }
+                }
+            }
     }
 }

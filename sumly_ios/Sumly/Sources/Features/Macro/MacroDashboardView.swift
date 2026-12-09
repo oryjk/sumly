@@ -65,46 +65,17 @@ struct MacroDashboardView: View {
                 .accessibilityLabel(L10n.tr("刷新宏观数据"))
             }
         }
-        .navigationDestination(item: $selectedIndicator) { summary in
-            MacroIndicatorDetailView(
-                seriesID: summary.seriesID,
-                initialSummary: summary,
-                service: service
+        .modifier(
+            MacroDashboardChromeModifier(
+                model: model,
+                service: service,
+                selectedIndicator: $selectedIndicator,
+                showingGuideHelp: $showingGuideHelp,
+                showingTreasuryPressureGuide: $showingTreasuryPressureGuide,
+                showingPanoramaGuide: $showingPanoramaGuide,
+                hasHandledInitialAppear: $hasHandledInitialAppear
             )
-        }
-        .sheet(isPresented: $showingGuideHelp) {
-            MacroTemperatureGuideSheet(
-                help: model.temperature?.resolvedGuideHelp ?? .defaultGuide,
-                disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer,
-                currentLevel: model.temperature?.hasAvailableData == true ? model.temperature?.level : nil
-            )
-        }
-        .sheet(isPresented: $showingTreasuryPressureGuide) {
-            MacroTreasuryPressureGuideSheet(
-                currentLevel: model.treasuryPressureModel?.level,
-                disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
-            )
-        }
-        .sheet(isPresented: $showingPanoramaGuide) {
-            MacroPanoramaThermometerGuideSheet(
-                currentLevel: model.panoramaThermometerModel.level,
-                disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
-            )
-        }
-        .refreshable {
-            await model.refreshAll()
-        }
-        .task(id: model.selectedTab) {
-            let shouldDefer = !hasHandledInitialAppear
-            hasHandledInitialAppear = true
-            await model.loadActiveTab(deferAfterTransition: shouldDefer)
-        }
-        .sensoryFeedback(.selection, trigger: model.selectedTab)
-        .sensoryFeedback(.selection, trigger: model.selectedSectionID)
-        .sensoryFeedback(.selection, trigger: model.temperatureGoldPriceScale)
-        .sensoryFeedback(.selection, trigger: model.treasuryDebtScale)
-        .sensoryFeedback(.selection, trigger: model.treasuryYieldScale)
-        .sensoryFeedback(.selection, trigger: model.cotScale)
+        )
     }
 
     // MARK: - 顶部分段切换
@@ -1621,5 +1592,74 @@ struct MacroIndicatorRowCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("macro.indicator.\(summary.seriesID)")
+    }
+}
+
+private struct MacroDashboardHapticKey: Equatable {
+    let selectedTab: MacroDashboardTab
+    let selectedSectionID: String?
+    let temperatureGoldPriceScale: MacroChartScale
+    let treasuryDebtScale: MacroChartScale
+    let treasuryYieldScale: MacroChartScale
+    let cotScale: MacroChartScale
+}
+
+private struct MacroDashboardChromeModifier: ViewModifier {
+    let model: MacroDashboardViewModel
+    let service: any MacroServicing
+    @Binding var selectedIndicator: MacroIndicatorSummary?
+    @Binding var showingGuideHelp: Bool
+    @Binding var showingTreasuryPressureGuide: Bool
+    @Binding var showingPanoramaGuide: Bool
+    @Binding var hasHandledInitialAppear: Bool
+
+    private var hapticKey: MacroDashboardHapticKey {
+        MacroDashboardHapticKey(
+            selectedTab: model.selectedTab,
+            selectedSectionID: model.selectedSectionID,
+            temperatureGoldPriceScale: model.temperatureGoldPriceScale,
+            treasuryDebtScale: model.treasuryDebtScale,
+            treasuryYieldScale: model.treasuryYieldScale,
+            cotScale: model.cotScale
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(item: $selectedIndicator) { summary in
+                MacroIndicatorDetailView(
+                    seriesID: summary.seriesID,
+                    initialSummary: summary,
+                    service: service
+                )
+            }
+            .sheet(isPresented: $showingGuideHelp) {
+                MacroTemperatureGuideSheet(
+                    help: model.temperature?.resolvedGuideHelp ?? .defaultGuide,
+                    disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer,
+                    currentLevel: model.temperature?.hasAvailableData == true ? model.temperature?.level : nil
+                )
+            }
+            .sheet(isPresented: $showingTreasuryPressureGuide) {
+                MacroTreasuryPressureGuideSheet(
+                    currentLevel: model.treasuryPressureModel?.level,
+                    disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
+                )
+            }
+            .sheet(isPresented: $showingPanoramaGuide) {
+                MacroPanoramaThermometerGuideSheet(
+                    currentLevel: model.panoramaThermometerModel.level,
+                    disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
+                )
+            }
+            .refreshable {
+                await model.refreshAll()
+            }
+            .task(id: model.selectedTab) {
+                let shouldDefer = !hasHandledInitialAppear
+                hasHandledInitialAppear = true
+                await model.loadActiveTab(deferAfterTransition: shouldDefer)
+            }
+            .sensoryFeedback(.selection, trigger: hapticKey)
     }
 }
