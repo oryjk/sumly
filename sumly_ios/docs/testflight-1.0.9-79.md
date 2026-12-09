@@ -35,3 +35,15 @@
 - `python3 sumly_ios/scripts/verify_i18n.py`：6 语种 `1920/1920` 全通过（`missing=0`、`fmt_err=0`、`cjk_leak=0`）。
 - `cd sumly_ios && make generate && make build`：BUILD SUCCEEDED（0 错误）。
 - 串行单测验证（iPhone 17 模拟器，`-parallel-testing-enabled NO`）：全量 17 套件 **445 项单测全部通过（0 failures）**，补改 `MacroDashboardView.swift` 后复测 `GoldCalendarEngineTests` + `MacroDualHorizonTests`（18/18 PASS）。
+
+## App Store 1.0.9 换绑构建 `79` 与提审状态（2026-12-09 23:57）
+
+- 用户真机实测确认零闪退后，复用已上传并验证通过的构建 `1.0.9 (79)`（Build ID：`a6a88d66-ece0-4c14-860a-caa93474458b`，原始源码提交 SHA：`bb15424b868de3d9bcace3d85bff546c1447bdd2`，未重新打包或重复上传 IPA）：
+  1. 已通过 ASC JWT API 撤回原绑定构建 `76` 的 `1.0.9` 审核单 `90e9c249-b33a-40af-8a66-8971d6958255`（另一条独立 `IN_REVIEW` 提交单 `bc7d580d-c251-4251-8f55-052cd99ed4a5` 及用户网页端元数据/ICP 项均未改动）；
+  2. 已将 App Store `1.0.9` 版本（`17726968-ace4-41a9-b3dd-787d69b03583`）构建由 `76` 换绑为 **`79`**（`PATCH .../relationships/build` HTTP 204），并经 `GET` 核实确认绑定 **`a6a88d66-ece0-4c14-860a-caa93474458b`（build `79`）**；
+  3. 当前就绪状态：
+     - `iOS App 1.0.9 (79)`（`17726968-ace4-41a9-b3dd-787d69b03583`）：**`PREPARE_FOR_SUBMISSION`**
+     - 记金年度会员 `com.oryjk.sumly.membership.yearly`（`6837923490`）：**`READY_TO_SUBMIT`**
+     - 记金月度会员 `com.oryjk.sumly.membership.monthly`（`6837923614`）：**`READY_TO_SUBMIT`**
+     - 记金终身会员 `com.oryjk.sumly.membership.lifetime`（`6844615791`）：**`READY_TO_SUBMIT`**
+  4. API 提审校验：`POST /v1/inAppPurchaseSubmissions`（`6844615791`）返回 `HTTP 409 ENTITY_ERROR.RELATIONSHIP.INVALID`（`InAppPurchase 6844615791 has no pending version for submission`，Apple 公开 REST API 仍要求首个非消耗型内购与首次订阅在网页端与 App 版本合并提审，且不开放 ICP 备案确认接口）。未创建多余空草稿；用户在 App Store Connect 网页端 `1.0.9` 页面直接核对构建为 **`79`** 并勾选关联内购/订阅后一键点击「提交以供审核」即可。
