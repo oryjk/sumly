@@ -56,7 +56,7 @@ targets:
           - pt
           - ja
         CFBundleShortVersionString: "1.0.9"
-        CFBundleVersion: "77"
+        CFBundleVersion: "78"
         UILaunchScreen:
           UIColorName: NeoBackground
         UISupportedInterfaceOrientations:
@@ -116,7 +116,7 @@ targets:
           - pt
           - ja
         CFBundleShortVersionString: "1.0.9"
-        CFBundleVersion: "77"
+        CFBundleVersion: "78"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   SumlyTests:

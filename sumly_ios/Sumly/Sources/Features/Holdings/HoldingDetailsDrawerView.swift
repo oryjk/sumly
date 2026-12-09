@@ -58,18 +58,7 @@ struct HoldingDetailsDrawerView: View {
         }
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
         .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(
-                isExpanded
-                    ? AnyShapeStyle(
-                        LinearGradient(
-                            colors: [GoldTheme.gold.opacity(0.24), GoldTheme.cardStroke],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    : AnyShapeStyle(GoldTheme.cardStroke),
-                lineWidth: 1
-            )
+            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
     }
 

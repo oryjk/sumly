@@ -618,13 +618,6 @@ struct AccountView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 13)
-        .background(
-            LinearGradient(
-                colors: [GoldTheme.gold.opacity(0.08), .clear],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        )
         .contentShape(Rectangle())
     }
 
@@ -763,31 +756,9 @@ struct AccountHeroCardSurface<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            ZStack {
-                LinearGradient(
-                    colors: [GoldTheme.card, GoldTheme.card, GoldTheme.background.opacity(0.94)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                RadialGradient(
-                    colors: [GoldTheme.gold.opacity(0.11), .clear],
-                    center: .topLeading,
-                    startRadius: 8,
-                    endRadius: 200
-                )
-            }
-            .clipShape(GoldTheme.cardShape)
-        )
+        .background(GoldTheme.card, in: GoldTheme.cardShape)
         .overlay(
-            GoldTheme.cardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.gold.opacity(0.38), GoldTheme.goldSoft.opacity(0.14), GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+            GoldTheme.cardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
     }
 }

@@ -46,22 +46,7 @@ struct OnboardingSheetView: View {
     // MARK: - 背景光晕
 
     private var backgroundGlow: some View {
-        ZStack {
-            GoldTheme.background.ignoresSafeArea()
-
-            RadialGradient(
-                gradient: Gradient(colors: [
-                    GoldTheme.gold.opacity(0.15),
-                    GoldTheme.goldSoft.opacity(0.05),
-                    Color.clear
-                ]),
-                center: UnitPoint(x: 0.5, y: 0.14),
-                startRadius: 12,
-                endRadius: 340
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-        }
+        GoldTheme.background.ignoresSafeArea()
     }
 
     // MARK: - 顶部栏
@@ -151,27 +136,7 @@ struct OnboardingSheetView: View {
     private func artworkContainer(for kind: OnboardingStep.Kind) -> some View {
         ZStack {
             GoldTheme.cardShape
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            GoldTheme.card,
-                            GoldTheme.calendarCell.opacity(0.82),
-                            GoldTheme.card
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            GoldTheme.cardShape
-                .fill(
-                    RadialGradient(
-                        colors: [GoldTheme.gold.opacity(0.11), Color.clear],
-                        center: .topTrailing,
-                        startRadius: 8,
-                        endRadius: 210
-                    )
-                )
+                .fill(GoldTheme.card)
 
             Group {
                 switch kind {
@@ -188,14 +153,7 @@ struct OnboardingSheetView: View {
         .frame(maxWidth: .infinity)
         .frame(height: 238)
         .overlay(
-            GoldTheme.cardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.goldSoft.opacity(0.32), GoldTheme.cardStroke, GoldTheme.gold.opacity(0.14)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+            GoldTheme.cardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
         .accessibilityHidden(true)
     }

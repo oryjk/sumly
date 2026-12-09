@@ -927,16 +927,9 @@ struct FeedbackRecordCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [GoldTheme.gold.opacity(0.14), GoldTheme.gold.opacity(0.06)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: GoldTheme.subCardShape
-        )
+        .background(GoldTheme.background, in: GoldTheme.subCardShape)
         .overlay(
-            GoldTheme.subCardShape.strokeBorder(GoldTheme.gold.opacity(0.36), lineWidth: 1)
+            GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
     }
 }

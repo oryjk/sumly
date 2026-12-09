@@ -192,17 +192,8 @@ struct MembershipPaywallContent: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // 顶部暗金氛围微光
-            LinearGradient(
-                colors: [
-                    GoldTheme.gold.opacity(0.14),
-                    GoldTheme.background,
-                    GoldTheme.background
-                ],
-                startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.36)
-            )
-            .ignoresSafeArea()
+            GoldTheme.background
+                .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBar
@@ -358,49 +349,18 @@ struct MembershipPaywallContent: View {
     private func crownEmblem(isActive: Bool) -> some View {
         ZStack {
             GoldTheme.circleShape
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            GoldTheme.gold.opacity(isActive ? 0.30 : 0.24),
-                            GoldTheme.gold.opacity(0.05),
-                            .clear
-                        ],
-                        center: .center,
-                        startRadius: 6,
-                        endRadius: 28
-                    )
-                )
-                .frame(width: 56, height: 56)
-
-            GoldTheme.circleShape
-                .fill(
-                    LinearGradient(
-                        colors: [GoldTheme.card, GoldTheme.background],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 42, height: 42)
+                .fill(GoldTheme.card)
+                .frame(width: 44, height: 44)
                 .overlay(
                     GoldTheme.circleShape.strokeBorder(
-                        LinearGradient(
-                            colors: [GoldTheme.goldSoft.opacity(0.85), GoldTheme.gold.opacity(0.38)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1.3
+                        GoldTheme.gold.opacity(isActive ? 0.55 : 0.42),
+                        lineWidth: 1.2
                     )
                 )
 
             Image(systemName: "crown.fill")
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [GoldTheme.goldSoft, GoldTheme.gold, GoldTheme.tempWarm],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(GoldTheme.gold)
         }
         .accessibilityHidden(true)
     }
@@ -476,31 +436,9 @@ struct MembershipPaywallContent: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            ZStack {
-                LinearGradient(
-                    colors: [GoldTheme.card, GoldTheme.background.opacity(0.95)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                RadialGradient(
-                    colors: [GoldTheme.gold.opacity(0.13), .clear],
-                    center: .topTrailing,
-                    startRadius: 6,
-                    endRadius: 180
-                )
-            }
-            .clipShape(GoldTheme.cardShape)
-        )
+        .background(GoldTheme.card, in: GoldTheme.cardShape)
         .overlay(
-            GoldTheme.cardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.gold.opacity(0.45), GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1.1
-            )
+            GoldTheme.cardShape.strokeBorder(GoldTheme.gold.opacity(0.32), lineWidth: 1)
         )
     }
 
@@ -708,14 +646,7 @@ struct MembershipPaywallContent: View {
                                     .foregroundStyle(GoldTheme.onGold)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
-                                    .background(
-                                        LinearGradient(
-                                            colors: [GoldTheme.goldSoft, GoldTheme.gold],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        ),
-                                        in: GoldTheme.capsuleShape
-                                    )
+                                    .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
                                     .fixedSize(horizontal: true, vertical: false)
                             } else if isLifetime {
                                 Text(MembershipCopy.lifetimeBadgeTitle)
@@ -792,26 +723,14 @@ struct MembershipPaywallContent: View {
                 ZStack {
                     GoldTheme.card
                     if isSelected {
-                        LinearGradient(
-                            colors: [GoldTheme.gold.opacity(0.14), GoldTheme.gold.opacity(0.03)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
+                        GoldTheme.gold.opacity(0.08)
                     }
                 }
                 .clipShape(GoldTheme.holdingsCardShape)
             )
             .overlay(
                 GoldTheme.holdingsCardShape.strokeBorder(
-                    isSelected
-                        ? AnyShapeStyle(
-                            LinearGradient(
-                                colors: [GoldTheme.goldSoft.opacity(0.9), GoldTheme.gold.opacity(0.65)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        : AnyShapeStyle(GoldTheme.cardStroke),
+                    isSelected ? GoldTheme.gold : GoldTheme.cardStroke,
                     lineWidth: isSelected ? 1.5 : 1
                 )
             )

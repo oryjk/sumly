@@ -316,23 +316,9 @@ struct GoldVaultCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [GoldTheme.card, GoldTheme.card, GoldTheme.background.opacity(0.92)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: GoldTheme.holdingsCardShape
-        )
+        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
         .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.gold.opacity(0.32), GoldTheme.cardStroke, GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
         .alert(L10n.tr("设定攒金目标"), isPresented: $showingGoalEditor) {
             TextField(L10n.tr("目标克数（例如 100）"), text: $goalInputText)
@@ -400,23 +386,7 @@ struct GoldVaultCard: View {
             GoldTheme.subCardShape
                 .fill(GoldTheme.background)
                 .overlay(
-                    RadialGradient(
-                        colors: [GoldTheme.gold.opacity(0.11), .clear],
-                        center: .top,
-                        startRadius: 4,
-                        endRadius: 140
-                    )
-                    .clipShape(GoldTheme.subCardShape)
-                )
-                .overlay(
-                    GoldTheme.subCardShape.strokeBorder(
-                        LinearGradient(
-                            colors: [GoldTheme.gold.opacity(0.24), GoldTheme.cardStroke],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 1
-                    )
+                    GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
                 )
 
             if summary.isEmpty {

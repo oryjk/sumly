@@ -265,23 +265,9 @@ struct GoldCalendarMonthReportCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [GoldTheme.card, GoldTheme.card, GoldTheme.background.opacity(0.92)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: GoldTheme.holdingsCardShape
-        )
+        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
         .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.gold.opacity(0.32), GoldTheme.cardStroke, GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
     }
 }
@@ -1230,23 +1216,9 @@ struct GoldCalendarYearOverviewView: View {
             }
         }
         .padding(14)
-        .background(
-            LinearGradient(
-                colors: [GoldTheme.card, GoldTheme.card, GoldTheme.background.opacity(0.92)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: GoldTheme.holdingsCardShape
-        )
+        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
         .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.gold.opacity(0.3), GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
     }
 

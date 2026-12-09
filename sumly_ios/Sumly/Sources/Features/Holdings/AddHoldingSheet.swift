@@ -277,14 +277,7 @@ struct AddHoldingSheet: View {
                             ZStack {
                                 GoldTheme.holdingsCardShape.fill(GoldTheme.card)
                                 if isSelected {
-                                    GoldTheme.holdingsCardShape.fill(
-                                        RadialGradient(
-                                            colors: [GoldTheme.gold.opacity(0.18), GoldTheme.gold.opacity(0.03)],
-                                            center: .top,
-                                            startRadius: 2,
-                                            endRadius: 88
-                                        )
-                                    )
+                                    GoldTheme.holdingsCardShape.fill(GoldTheme.gold.opacity(0.08))
                                 }
                             }
                         )
@@ -294,7 +287,6 @@ struct AddHoldingSheet: View {
                                 lineWidth: isSelected ? 1.5 : 1
                             )
                         )
-                        .shadow(color: isSelected ? GoldTheme.addButtonShadow.opacity(0.55) : .clear, radius: 10, y: 4)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -460,14 +452,7 @@ struct AddHoldingSheet: View {
         .padding(16)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
         .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.gold.opacity(0.28), GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1
-            )
+            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
     }
 

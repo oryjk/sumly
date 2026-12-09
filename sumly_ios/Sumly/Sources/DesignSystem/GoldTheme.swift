@@ -17,10 +17,10 @@ extension Color {
 /// 颜色/形状只允许引用本令牌，禁止在页面里散落硬编码。
 enum GoldTheme {
     // 底色与卡片
-    static let background = Color(hex: 0x1B1B1D)
-    static let card = Color(hex: 0x282523)
-    static let calendarCell = Color(hex: 0x34312F)
-    static let cardStroke = Color.white.opacity(0.07)
+    static let background = Color(hex: 0x0E0E10)
+    static let card = Color(hex: 0x1A1A1D)
+    static let calendarCell = Color(hex: 0x242428)
+    static let cardStroke = Color.white.opacity(0.08)
 
     // 强调
     static let gold = Color(hex: 0xF2C512)

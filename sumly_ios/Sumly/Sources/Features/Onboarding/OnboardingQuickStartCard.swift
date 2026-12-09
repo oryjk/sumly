@@ -19,7 +19,7 @@ struct OnboardingQuickStartCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
         .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.gold.opacity(0.24), lineWidth: 1)
+            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
         )
         // 避免 List 行默认整行点击吞掉单个按钮事件。
         .buttonStyle(.plain)
@@ -74,13 +74,7 @@ struct OnboardingQuickStartCard: View {
                     .fill(GoldTheme.calendarCell)
 
                 GoldTheme.capsuleShape
-                    .fill(
-                        LinearGradient(
-                            colors: [GoldTheme.gold, GoldTheme.goldSoft],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
+                    .fill(GoldTheme.gold)
                     .frame(width: max(state.completedCount > 0 ? 10 : 0, geo.size.width * state.progressFraction))
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state.progressFraction)
             }
