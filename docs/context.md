@@ -11,16 +11,18 @@
 - **跨端契约与数据隔离**：
   - 所有客户端统一对接 `sumly_go` 提供的 `/api/v1/app/*`（响应信封 `{ code, message, data }`），接口以 [`sumly_go/docs/openapi.yaml`](../sumly_go/docs/openapi.yaml) 与 [`sumly_go/docs/holdings-cloud.md`](../sumly_go/docs/holdings-cloud.md) 为准。
   - 管理台 `sumly_admin` 对接 `sumly_go` 的 `/api/v1/admin/*`（公开远程配置下发至客户端 `/api/v1/app/config`）。
-  - `sumly_go` 在共享 PostgreSQL 实例中使用**独立 schema `sumly`**，与同库其他业务隔离。
+  - `sumly_go` 在共享 PostgreSQL 实例中使用**独立 schema `sumly`**，与同库其他业务隔离；生产环境运行于京东云 `sumly-backend`（公网基址 `https://oryjk.cn/sumly`，API 前缀 `/sumly/api/v1`，管理台 `/sumly/admin/`，隐私页 `/sumly/privacy`）。
+  - **外部联动（禅观免登）**：`sumly_go` 校验实时原生会话后，向生产禅观后端（京东云 Nginx → `peiqian :8001`，正式页 `https://match.oryjk.cn/chanlun/`）申请 60 秒一次性票据；客户端在独立 WebView 兑换 `HttpOnly` Cookie，数据按 `sumly:<user_id>` 隔离。
   - 产品交互与视觉基准以 `sumly_ios`（`GoldTheme.swift` 深炭黑+金金融风、红涨绿跌、三方合并云同步）为准，其余客户端向其对齐。
 
 | 子目录（相对根路径） | 技术栈 | 核心职责 | 端规范入口 | 端间联动 |
 |---|---|---|---|---|
-| `sumly_go/` | Go 1.26.5 + Gin + pgx + sqlc + goose（六边形架构） | 黄金行情采集/读模型、宏观/温度计数据、原生/微信认证、持仓云快照 CAS 同步、远程 Paywall 配置、埋点分析、微信订阅消息通知 | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md) | 唯一后端真相源；独占 PostgreSQL `sumly` schema；提供 OpenAPI 契约 |
+| `sumly_go/` | Go 1.26.5 + Gin + pgx + sqlc + goose（六边形架构） | 黄金行情采集/读模型、宏观/温度计数据、原生/微信认证、持仓云快照 CAS 同步、远程 Paywall 配置、埋点分析、微信订阅消息通知 | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md) | 唯一后端真相源；独占 PostgreSQL `sumly` schema；提供 OpenAPI 契约并经 `ADMIN_STATIC_DIR` 托管 `sumly_admin` |
 | `sumly_ios/` | SwiftUI + Swift 6 + SwiftData + Swift Charts + WidgetKit + StoreKit 2 + XcodeGen（iOS 17+） | 旗舰原生端（主 App `com.oryjk.sumly` + 小组件 `com.oryjk.sumly.widget`），涵盖全部核心功能、会员变现与 6 语本地化 | [`sumly_ios/AGENTS.md`](../sumly_ios/AGENTS.md) | 对接 `sumly_go` 行情/认证/持仓/远程配置/埋点/反馈；为其他端产品与视觉基准 |
-| `sumly_admin/` | React 19 + TypeScript 5.8 + Vite 6 + Tailwind CSS 4 | 运营管理台：远程配置热切（宏观/Pro 门禁/新用户引导 Paywall 开关）、App 预览与审计日志 | 无独立 `AGENTS.md`（遵循根目录 [`AGENTS.md`](../AGENTS.md)） | 对接 `sumly_go` 管理接口，实时控制客户端远程开关与行为 |
+| `sumly_admin/` | React 19 + TypeScript 5.8 + Vite 6 + Tailwind CSS 4 | 运营管理台：远程配置热切（禅观门禁/宏观/Pro 门禁/新用户引导 Paywall 开关）、App 预览与审计日志 | 无独立 `AGENTS.md`（遵循根目录 [`AGENTS.md`](../AGENTS.md)） | 对接 `sumly_go` 管理接口，实时控制客户端远程开关与行为 |
 | `sumly_mini/` | uni-app + Vue 3 + TypeScript + Vite + `@wot-ui/ui` + Bun | 微信小程序 / H5 跨端，对齐核心行情、记账、真实保本/回收拆解、持仓云同步与微信订阅消息 | [`sumly_mini/AGENTS.md`](../sumly_mini/AGENTS.md) | 对接 `sumly_go` 微信登录/H5 开发登录/行情/持仓/订阅消息接口 |
 | `sumly_android/` | Kotlin + Jetpack Compose + Material 3 + Retrofit/Gson/OkHttp（API 26+） | Android 原生端（`com.oryjk.sumly`），对齐 iOS 行为与 Go 后端契约 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) | 对接 `sumly_go` OpenAPI 契约，复用相同行情/估值口径与云同步规则 |
+| `articles/` | Markdown + 离线 Base64 HTML | 公众号「何止编程」《记金》系列宣发稿与 X 发文素材（第 01 篇定稿，02–06 篇待写） | [`articles/专辑说明.md`](../articles/专辑说明.md) | 不参与应用构建；在 local233 已只读挂载至本机 Nginx `http://172.16.60.233/sumly/articles/`（`.md` 自动离线渲染预览，`?raw=1` 查看源码） |
 
 ---
 
@@ -43,7 +45,7 @@
 | `sumly_ios` | 线上在售 **`1.0.7`**；待审 & TestFlight 最新 **`1.0.9 (79)`**（构建源码 `bb15424`，最近发布文档提交 `5ccfe4f`） | **`1.0.9 (79)`**（含 1.0.9 商业化、小组件重做、深炭黑主题、iOS 18.0 SwiftUI 闪退根治修复）已进入 TestFlight 内部「测试」组（`VALID` / `IN_BETA_TESTING`，Build ID `a6a88d66-ece0-4c14-860a-caa93474458b`）。App Store `1.0.9` 版本（`17726968-ace4-41a9-b3dd-787d69b03583`）已通过 JWT API 换绑构建 **`79`**（`PREPARE_FOR_SUBMISSION`）；年卡 175 地区 3 天免费试用及海外 `$19.99`/国区 `¥88` 调价、新建终身买断（国区 `¥128`/美区 `$39.99`）及 6 国新版 ASO 均已就绪，待 ASC 网页端合并内购/订阅一键提审 | [`sumly_ios/docs/app-store-release-1.0.9-76.md`](../sumly_ios/docs/app-store-release-1.0.9-76.md)<br>[`sumly_ios/docs/testflight-1.0.9-79.md`](../sumly_ios/docs/testflight-1.0.9-79.md) |
 | `sumly_go` & `sumly_admin` | `main` 已落地提交 `85813d0`（`sumly_admin` 包版本 `1.0.0`） | 已完成 `pro_features_gate_enabled` / `onboarding_paywall_enabled` 远程开关与 5 项 Paywall 漏斗事件白名单，`go test ./...` / `go vet ./...` / `npm run typecheck && npm run build` 全部通过，**待部署上线** | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md) |
 | `sumly_mini` | `0.1.0` | 核心功能与协议已对齐（行情/记账/拆解/云同步/订阅消息框架），待替换真实小程序 AppID 并做真机验收 | [`docs/mini-app-parity-verification.md`](./mini-app-parity-verification.md) |
-| `sumly_android` | `0.1.0` | Compose 原生端开发中，核心架构与接口对齐 iOS 与 Go 契约，待补齐三方合并云同步与正式签名 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
+| `sumly_android` | `0.1.0`（`versionCode 1`） | 已对齐 iOS `1.0.4 (54)` 核心功能（行情/宏观/独立 SQLite 持仓/小组件/Google 与邮箱登录/CAS 三方合并同步/禅观免登，81 项单测与 Lint 通过），待追平 iOS `1.0.5`–`1.0.9` 新能力、确定正式签名并做 Android 8.0 真机实测 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md)<br>[`sumly_android/README.md`](../sumly_android/README.md) |
 
 ---
 
@@ -104,4 +106,5 @@ cd sumly_android
 - [ ] **生产部署 `sumly_go` 与 `sumly_admin`**：将 `main` 最新代码（含 `pro_features_gate_enabled` / `onboarding_paywall_enabled` 远程开关与 5 项 Paywall 漏斗事件白名单）发布至生产环境，使 1.0.9 远程开关与漏斗数据在线生效。
 - [ ] **监控 1.0.9 商业化核心指标**：上线后跟踪 3 天免费试用开启率、试用转年卡留存、早鸟终身买断占比及 5 个 Paywall 触发点漏斗表现，结合远程开关迭代转化策略。
 - [ ] **`sumly_mini` 上线准备**：将 `manifest.json` 的占位 `touristappid` 替换为真实微信小程序 AppID（与后端 `WECHAT_APP_ID` 一致），完成真机/UI 验收及微信订阅消息真实模板端到端联调。
-- [ ] **`sumly_android` 核心能力补齐**：补全账户隔离缓存、CAS 版本与持久化三方合并云同步、冲突选择交互及正式发布签名方案。
+- [ ] **`sumly_android` 跟进与发版准备**：补齐 iOS `1.0.5`–`1.0.9` 新增功能（会员体系、多语言等）、确定正式发布签名方案、完成 Android 8.0 真机实测，并为既有仅 Apple 登录的 iOS 老账号补齐跨端绑定入口。
+- [ ] **内容宣发推进**：发布 `articles/01-cycle-companion-and-ai-craft/`（本机预览 `http://172.16.60.233/sumly/articles/`），并按规划推进第 02–06 篇。
