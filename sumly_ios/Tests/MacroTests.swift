@@ -16,7 +16,7 @@ import UIKit
     #expect(try BackendMacroService.treasuryURL(baseURL: base, range: .tenYears).absoluteString ==
         "https://oryjk.cn/sumly/api/v1/app/macro/treasury?range=10y")
     #expect(try BackendMacroService.indicatorsURL(baseURL: base, section: nil).absoluteString ==
-        "https://oryjk.cn/sumly/api/v1/app/macro/indicators")
+        "https://oryjk.cn/sumly/api/v1/app/macro/indicators?view=panorama")
     #expect(try BackendMacroService.indicatorsURL(baseURL: base, section: "treasury_fiscal").absoluteString ==
         "https://oryjk.cn/sumly/api/v1/app/macro/indicators?section=treasury_fiscal")
     #expect(try BackendMacroService.indicatorDetailURL(baseURL: base, seriesID: "DFII10", range: .fiveYears).absoluteString ==
@@ -1571,156 +1571,28 @@ struct MacroSupplementaryGaugesTests {
         #expect(sendableCheck is MacroTreasuryPressureModel)
     }
 
-    @Test func panoramaThermometerPrefersMacroRegimeAndFallsBackToCatalogByGoldRelation() {
-        let sixSectionsCatalog = MacroIndicatorsCatalog(sections: [
-            // 1. positive 90 + negative 10 (-> 90) + neutral 30 (跳过) => 90° (极热)
-            MacroIndicatorSection(
-                id: "treasury_fiscal",
-                nameZh: "美债与财政信用",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "US_DEBT_DAILY", section: "treasury_fiscal", relation: "positive", percentile3y: 90.0),
-                    Self.makeIndicator(id: "USD_RESERVE_SHARE", section: "treasury_fiscal", relation: "negative", percentile3y: 10.0),
-                    Self.makeIndicator(id: "FYFR", section: "treasury_fiscal", relation: "neutral", percentile3y: 30.0)
-                ]
-            ),
-            // 2. negative 30 (-> 70) + positive 60 => 65° (偏热)
-            MacroIndicatorSection(
-                id: "opportunity_cost",
-                nameZh: "利率与机会成本",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "DFII10", section: "opportunity_cost", relation: "negative", percentile3y: 30.0),
-                    Self.makeIndicator(id: "T10YIE", section: "opportunity_cost", relation: "positive", percentile3y: 60.0),
-                    Self.makeIndicator(id: "DGS2", section: "opportunity_cost", relation: "negative", percentile3y: nil)
-                ]
-            ),
-            // 3. 全为 neutral => 取原始均值 (45 + 55) / 2 = 50° (中性)
-            MacroIndicatorSection(
-                id: "dollar_liquidity",
-                nameZh: "美元与流动性",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "DEXCHUS", section: "dollar_liquidity", relation: "neutral", percentile3y: 45.0),
-                    Self.makeIndicator(id: "NFCI", section: "dollar_liquidity", relation: "mixed", percentile3y: 55.0)
-                ]
-            ),
-            // 4. positive 30 => 30° (偏冷)
-            MacroIndicatorSection(
-                id: "inflation_growth",
-                nameZh: "通胀与增长",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "PCEPILFE", section: "inflation_growth", relation: "positive", percentile3y: 30.0)
-                ]
-            ),
-            // 5. negative 88 (-> 12) => 12° (极冷)
-            MacroIndicatorSection(
-                id: "official_market",
-                nameZh: "贵金属与跨资产",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "GOLD_SILVER_RATIO", section: "official_market", relation: "negative", percentile3y: 88.0)
-                ]
-            ),
-            // 6. 全部无 percentile3y => nil (待同步)
-            MacroIndicatorSection(
-                id: "risk_temperature",
-                nameZh: "资金情绪与波动",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "GVZCLS", section: "risk_temperature", relation: "positive", percentile3y: nil)
-                ]
-            )
-        ])
-
-        // 场景 A：temperature 可用时，综合读数严格同源 macroRegime.score (68.0)
-        let withTemp = MacroPanoramaThermometerModel.make(
-            temperature: MacroFixtureData.sampleTemperature,
-            catalog: sixSectionsCatalog
-        )
-        #expect(withTemp.scoreSource == .macroRegime)
-        #expect(withTemp.score == 68.0)
-        #expect(withTemp.level == .warm)
-        #expect(withTemp.levelLabel == "偏热区间")
-        #expect(withTemp.pillars.count == 6)
-
-        #expect(withTemp.pillars[0].score == 90.0)
-        #expect(withTemp.pillars[0].shortStatusLabel == "极热")
-        #expect(withTemp.pillars[0].validIndicatorCount == 2)
-        #expect(withTemp.pillars[0].totalIndicatorCount == 3)
-
-        #expect(withTemp.pillars[1].score == 65.0)
-        #expect(withTemp.pillars[1].shortStatusLabel == "偏热")
-        #expect(withTemp.pillars[1].validIndicatorCount == 2)
-
-        #expect(withTemp.pillars[2].score == 50.0)
-        #expect(withTemp.pillars[2].shortStatusLabel == "中性")
-        #expect(withTemp.pillars[2].validIndicatorCount == 2)
-
-        #expect(withTemp.pillars[3].score == 30.0)
-        #expect(withTemp.pillars[3].shortStatusLabel == "偏冷")
-
-        #expect(withTemp.pillars[4].score == 12.0)
-        #expect(withTemp.pillars[4].shortStatusLabel == "极冷")
-
-        #expect(withTemp.pillars[5].score == nil)
-        #expect(withTemp.pillars[5].shortStatusLabel == "待同步")
-        #expect(withTemp.pillars[5].validIndicatorCount == 0)
-
-        #expect(withTemp.hotPillarCount == 2)
-        #expect(withTemp.neutralPillarCount == 1)
-        #expect(withTemp.coldPillarCount == 2)
-
-        // 场景 B：temperature == nil 时，按全部方向性指标折算均值无缝兜底：
-        // directional = [90, 90, 70, 60, 30, 12] => sum = 352 / 6 = 58.666...
-        let fallback = MacroPanoramaThermometerModel.make(temperature: nil, catalog: sixSectionsCatalog)
-        #expect(fallback.scoreSource == .catalogFallback)
-        let fallbackScore = fallback.score ?? -1
-        #expect(abs(fallbackScore - (352.0 / 6.0)) < 1e-9)
-        #expect(fallback.level == .neutral)
-
-        // 场景 C：冷启动 temperature（asOf == ""）同样触发 catalog 兜底
-        let coldStart = MacroTemperatureReport(
-            asOf: "",
-            modelVersion: "v1",
-            degraded: true,
-            missingFactors: ["trend_momentum"],
-            score: 50,
-            level: .neutral,
-            levelLabel: "中性区间",
-            change1d: nil,
-            change5d: nil,
-            volatilityAlert: false,
-            volatilityNote: "",
-            macroRegime: MacroRegime(score: 50, regime: .neutral, label: "", summary: ""),
-            actionGuide: MacroFixtureData.sampleTemperature.actionGuide,
-            dimensions: []
-        )
-        let coldFallback = MacroPanoramaThermometerModel.make(temperature: coldStart, catalog: sixSectionsCatalog)
-        #expect(coldFallback.scoreSource == .catalogFallback)
-
-        // 场景 D：全部仅含 neutral 指标时，总分取 neutral 原始均值
-        let neutralOnly = MacroIndicatorsCatalog(sections: [
-            MacroIndicatorSection(
-                id: "only_neutral",
-                nameZh: "纯中性测试",
-                description: "",
-                indicators: [
-                    Self.makeIndicator(id: "N1", relation: "neutral", percentile3y: 40.0),
-                    Self.makeIndicator(id: "N2", relation: "neutral", percentile3y: 80.0)
-                ]
-            )
-        ])
-        let neutralModel = MacroPanoramaThermometerModel.make(temperature: nil, catalog: neutralOnly)
-        #expect(neutralModel.scoreSource == .catalogFallback)
-        #expect(neutralModel.score == 60.0)
-
-        // 场景 E：两者皆空时优雅降级
-        let emptyModel = MacroPanoramaThermometerModel.make(temperature: nil, catalog: nil)
-        #expect(!emptyModel.hasScore)
-        #expect(!emptyModel.hasAnyData)
-        #expect(emptyModel.scoreSource == .unavailable)
+    @Test func panoramaUsesOnlyServerScores() throws {
+        let json = """
+        {"sections":[
+          {"id":"official_market","name_zh":"贵金属热度","kind":"momentum","score":25.1,"level":"cool","scored_count":4,"indicators":[]},
+          {"id":"inflation_growth","name_zh":"通胀与增长","kind":"percentile","score":0,"level":"freezing","scored_count":1},
+          {"id":"cross_asset","name_zh":"跨资产比较","kind":"comparison"},
+          {"id":"risk_temperature","name_zh":"资金","kind":"percentile"}
+        ]}
+        """
+        let catalog = try JSONDecoder().decode(MacroIndicatorsCatalog.self, from: Data(json.utf8))
+        let model = MacroPanoramaThermometerModel.make(temperature: MacroFixtureData.sampleTemperature, catalog: catalog)
+        #expect(model.score == 68)
+        #expect(model.pillars.count == 3)
+        #expect(model.pillars.first?.scoreText == "25.1°")
+        #expect(model.pillars.first?.validIndicatorCount == 4)
+        #expect(model.pillars[1].scoreText == "0.0%")
+        #expect(model.pillars.last?.score == nil)
+        let legacy = MacroIndicatorSection(id: "official_market", nameZh: "旧版", description: "",
+            indicators: [Self.makeIndicator(id: "OIL", relation: "positive", percentile3y: 99)])
+        let old = MacroPanoramaThermometerModel.make(temperature: nil, catalog: MacroIndicatorsCatalog(sections: [legacy]))
+        #expect(old.pillars.isEmpty)
+        #expect(old.score == nil)
     }
 
     @Test func pressureGaugeGeometryMatchesInsetCircleAndIndicatorAnglesStrictly() {
@@ -1796,11 +1668,6 @@ struct MacroSupplementaryGaugesTests {
             allTexts.append(MacroTreasuryPressureModel.objectivePlainNote(for: level))
         }
 
-        for level in MacroTemperatureLevel.allCases {
-            allTexts.append(MacroPanoramaThermometerGuideContent.levelDescription(for: level))
-        }
-
-        // 覆盖全景温度计全部总结分支（混合分化、全偏热、偏热+中性、全偏冷、偏冷+中性、全中性、仅有总分、完全空态）
         let summaryCases: [(MacroTemperatureReport?, MacroIndicatorsCatalog?)] = [
             (nil, nil),
             (MacroFixtureData.sampleTemperature, nil),
@@ -1880,14 +1747,17 @@ struct MacroSupplementaryGaugesTests {
             summary: Self.makeSummary(debtToGDP: nil, interestToRevenue: nil, totalDebt: 36.21, fiscalStress: nil)
         )
 
-        let sixCatalog = MacroIndicatorsCatalog(sections: [
-            MacroIndicatorSection(id: "treasury_fiscal", nameZh: "美债与财政信用", description: "", indicators: [Self.makeIndicator(id: "US_DEBT_DAILY", relation: "positive", percentile3y: 92)]),
-            MacroIndicatorSection(id: "opportunity_cost", nameZh: "利率与机会成本", description: "", indicators: [Self.makeIndicator(id: "DFII10", relation: "negative", percentile3y: 35)]),
-            MacroIndicatorSection(id: "dollar_liquidity", nameZh: "美元与流动性", description: "", indicators: [Self.makeIndicator(id: "DTWEXBGS", relation: "negative", percentile3y: 48)]),
-            MacroIndicatorSection(id: "inflation_growth", nameZh: "通胀与增长", description: "", indicators: [Self.makeIndicator(id: "PCEPILFE", relation: "positive", percentile3y: 64)]),
-            MacroIndicatorSection(id: "official_market", nameZh: "贵金属与跨资产", description: "", indicators: [Self.makeIndicator(id: "GOLD_SILVER_RATIO", relation: "negative", percentile3y: 26)]),
-            MacroIndicatorSection(id: "risk_temperature", nameZh: "资金情绪与波动", description: "", indicators: [Self.makeIndicator(id: "GVZCLS", relation: "positive", percentile3y: 22)])
-        ])
+        let response = """
+        {"sections":[
+            {"id":"treasury_fiscal","name_zh":"美债与财政信用","kind":"percentile","score":92,"level":"hot","scored_count":10},
+            {"id":"opportunity_cost","name_zh":"利率与机会成本","kind":"percentile","score":35,"level":"cool","scored_count":8},
+            {"id":"dollar_liquidity","name_zh":"美元与流动性","kind":"percentile","score":48,"level":"neutral","scored_count":3},
+            {"id":"inflation_growth","name_zh":"通胀与增长","kind":"percentile","score":64,"level":"warm","scored_count":5},
+            {"id":"official_market","name_zh":"贵金属热度","kind":"momentum","score":16.2,"level":"freezing","scored_count":4},
+            {"id":"risk_temperature","name_zh":"资金情绪与波动","kind":"percentile","score":22,"level":"cool","scored_count":3}
+        ]}
+        """
+        let sixCatalog = try JSONDecoder().decode(MacroIndicatorsCatalog.self, from: Data(response.utf8))
         let panoramaModel = MacroPanoramaThermometerModel.make(
             temperature: MacroFixtureData.sampleTemperature,
             catalog: sixCatalog
@@ -1921,7 +1791,7 @@ struct MacroSupplementaryGaugesTests {
             ("treasury-pressure-cards", CGSize(width: 393, height: 1120), AnyView(pressureShowcase)),
             ("panorama-thermometer-card", CGSize(width: 393, height: 520), AnyView(panoramaShowcase)),
             ("treasury-pressure-guide-sheet", nil, AnyView(MacroTreasuryPressureGuideSheet(currentLevel: .high))),
-            ("panorama-thermometer-guide-sheet", nil, AnyView(MacroPanoramaThermometerGuideSheet(currentLevel: .warm)))
+            ("panorama-thermometer-guide-sheet", nil, AnyView(MacroPanoramaThermometerGuideSheet()))
         ]
 
         for (name, customSize, rootView) in fixtures {

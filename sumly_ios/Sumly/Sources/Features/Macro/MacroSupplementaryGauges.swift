@@ -316,257 +316,53 @@ struct MacroTreasuryPressureGaugeGeometry: Sendable, Equatable {
 // MARK: - 3. 宏观全景温度计纯逻辑模型
 
 struct MacroPanoramaPillar: Sendable, Equatable, Identifiable {
-    let id: String
-    let nameZh: String
-    let score: Double?
-    let level: MacroTemperatureLevel?
-    let validIndicatorCount: Int
-    let totalIndicatorCount: Int
-
-    var localizedName: String {
-        MacroLocalization.sectionName(id: id, fallback: nameZh)
-    }
-
+    let section: MacroIndicatorSection
+    var id: String { section.id }
+    var localizedName: String { section.localizedName }
+    var level: MacroTemperatureLevel? { section.level }
+    var score: Double? { section.score }
+    var validIndicatorCount: Int { section.scoredCount ?? 0 }
     var shortStatusLabel: String {
-        guard let level else { return L10n.tr("待同步") }
-        switch level {
-        case .freezing: return L10n.tr("极冷")
-        case .cool: return L10n.tr("偏冷")
-        case .neutral: return L10n.tr("中性")
-        case .warm: return L10n.tr("偏热")
-        case .hot: return L10n.tr("极热")
-        }
+        guard score != nil else { return L10n.tr("待同步") }
+        return section.kind == "momentum" ? L10n.tr("短期热度") : L10n.tr("3年分位")
     }
-
     var scoreText: String {
         guard let score else { return "—" }
-        return "\(Int(score.rounded()))°"
+        return String(format: "%.1f", score) + (section.kind == "momentum" ? "°" : "%")
     }
 }
 
 struct MacroPanoramaThermometerModel: Sendable, Equatable {
-    enum ScoreSource: Sendable, Equatable {
-        case macroRegime
-        case catalogFallback
-        case unavailable
-    }
-
-    let score: Double?
-    let scoreSource: ScoreSource
-    let level: MacroTemperatureLevel?
+    enum ScoreSource: Sendable, Equatable { case macroRegime, unavailable }
+    let regime: MacroRegime?
     let pillars: [MacroPanoramaPillar]
-    let summaryText: String
-    let hotPillarCount: Int
-    let neutralPillarCount: Int
-    let coldPillarCount: Int
-
+    var score: Double? { regime?.score }
+    var scoreSource: ScoreSource { regime == nil ? .unavailable : .macroRegime }
     var hasScore: Bool { score != nil }
     var hasAnyData: Bool { hasScore || !pillars.isEmpty }
-
-    var levelLabel: String {
-        level?.defaultLabel ?? L10n.tr("待同步")
+    var levelLabel: String { regime?.regime.defaultLabel ?? L10n.tr("待同步") }
+    var sourceBadgeText: String { hasScore ? L10n.tr("长期宏观同源") : L10n.tr("待数据同步") }
+    var summaryText: String {
+        guard let regime else { return L10n.tr("待数据同步") }
+        return MacroLocalization.macroRegimeSummary(regime: regime.regime, fallback: regime.summary)
     }
 
-    var sourceBadgeText: String {
-        switch scoreSource {
-        case .macroRegime: L10n.tr("长期宏观同源")
-        case .catalogFallback: L10n.tr("板块分位合成")
-        case .unavailable: L10n.tr("待数据同步")
+    static func make(temperature: MacroTemperatureReport?, catalog: MacroIndicatorsCatalog?) -> Self {
+        let pillars = (catalog?.sections ?? []).compactMap { section -> MacroPanoramaPillar? in
+            guard section.kind == "percentile" || section.kind == "momentum" else { return nil }
+            return MacroPanoramaPillar(section: section)
         }
-    }
-
-    static func make(
-        temperature: MacroTemperatureReport?,
-        catalog: MacroIndicatorsCatalog?
-    ) -> MacroPanoramaThermometerModel {
-        let sections = catalog?.sections ?? []
-        let pillars = sections.map(makePillar(from:))
-
-        let resolvedScore: Double?
-        let source: ScoreSource
-
-        if let report = temperature,
-           report.hasAvailableData,
-           report.macroRegime.score.isFinite {
-            resolvedScore = MacroPresentation.clampedTemperatureScore(report.macroRegime.score)
-            source = .macroRegime
-        } else if let fallback = catalogFallbackScore(from: sections) {
-            resolvedScore = fallback
-            source = .catalogFallback
-        } else {
-            resolvedScore = nil
-            source = .unavailable
-        }
-
-        let level = resolvedScore.map(MacroTemperatureLevel.from(score:))
-
-        var hotCount = 0
-        var neutralCount = 0
-        var coldCount = 0
-        for pillar in pillars {
-            guard let pillarLevel = pillar.level else { continue }
-            switch pillarLevel {
-            case .warm, .hot: hotCount += 1
-            case .neutral: neutralCount += 1
-            case .freezing, .cool: coldCount += 1
-            }
-        }
-
-        let summary = buildSummary(
-            level: level,
-            scoredPillarCount: hotCount + neutralCount + coldCount,
-            hotCount: hotCount,
-            neutralCount: neutralCount,
-            coldCount: coldCount
-        )
-
-        return MacroPanoramaThermometerModel(
-            score: resolvedScore,
-            scoreSource: source,
-            level: level,
-            pillars: pillars,
-            summaryText: summary,
-            hotPillarCount: hotCount,
-            neutralPillarCount: neutralCount,
-            coldPillarCount: coldCount
-        )
-    }
-
-    private enum NormalizedRelation {
-        case positive
-        case negative
-        case neutral
-    }
-
-    private enum ClassifiedPercentile {
-        case directional(Double)
-        case neutral(Double)
-    }
-
-    private static func normalizedRelation(_ raw: String) -> NormalizedRelation {
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "positive", "bullish", "same":
-            return .positive
-        case "negative", "inverse", "bearish":
-            return .negative
-        default:
-            return .neutral
-        }
-    }
-
-    private static func classifyPercentile(for indicator: MacroIndicatorSummary) -> ClassifiedPercentile? {
-        guard let raw = indicator.percentile3y, raw.isFinite else { return nil }
-        let clamped = MacroPresentation.clampedTemperatureScore(raw)
-        switch normalizedRelation(indicator.goldRelation) {
-        case .positive:
-            return .directional(clamped)
-        case .negative:
-            return .directional(100.0 - clamped)
-        case .neutral:
-            return .neutral(clamped)
-        }
-    }
-
-    private static func aggregateIndicators(_ indicators: [MacroIndicatorSummary]) -> (score: Double, count: Int)? {
-        var directionalValues: [Double] = []
-        var neutralValues: [Double] = []
-
-        for indicator in indicators {
-            guard let classified = classifyPercentile(for: indicator) else { continue }
-            switch classified {
-            case .directional(let value):
-                directionalValues.append(value)
-            case .neutral(let value):
-                neutralValues.append(value)
-            }
-        }
-
-        if !directionalValues.isEmpty {
-            let mean = directionalValues.reduce(0, +) / Double(directionalValues.count)
-            return (MacroPresentation.clampedTemperatureScore(mean), directionalValues.count)
-        }
-
-        if !neutralValues.isEmpty {
-            let mean = neutralValues.reduce(0, +) / Double(neutralValues.count)
-            return (MacroPresentation.clampedTemperatureScore(mean), neutralValues.count)
-        }
-
-        return nil
-    }
-
-    private static func makePillar(from section: MacroIndicatorSection) -> MacroPanoramaPillar {
-        let aggregated = aggregateIndicators(section.indicators)
-        let score = aggregated?.score
-        return MacroPanoramaPillar(
-            id: section.id,
-            nameZh: section.nameZh,
-            score: score,
-            level: score.map(MacroTemperatureLevel.from(score:)),
-            validIndicatorCount: aggregated?.count ?? 0,
-            totalIndicatorCount: section.indicators.count
-        )
-    }
-
-    private static func catalogFallbackScore(from sections: [MacroIndicatorSection]) -> Double? {
-        let allIndicators = sections.flatMap(\.indicators)
-        return aggregateIndicators(allIndicators)?.score
-    }
-
-    private static func buildSummary(
-        level: MacroTemperatureLevel?,
-        scoredPillarCount: Int,
-        hotCount: Int,
-        neutralCount: Int,
-        coldCount: Int
-    ) -> String {
-        if scoredPillarCount > 0 {
-            if hotCount > 0 && coldCount > 0 {
-                return L10n.fmt("当前 %lld 大宏观板块中，%lld 个处于偏热及以上区间、%lld 个偏冷，板块冷热呈现结构分化。", Int64(scoredPillarCount), Int64(hotCount), Int64(coldCount))
-            }
-            if hotCount > 0 {
-                if neutralCount > 0 {
-                    return L10n.fmt("当前 %lld 大宏观板块中，%lld 个处于偏热及以上区间、%lld 个中性，整体宏观热度偏高。", Int64(scoredPillarCount), Int64(hotCount), Int64(neutralCount))
-                }
-                return L10n.fmt("当前 %lld 大宏观板块均处于偏热及以上区间，整体宏观热度处于高位。", Int64(scoredPillarCount))
-            }
-            if coldCount > 0 {
-                if neutralCount > 0 {
-                    return L10n.fmt("当前 %lld 大宏观板块中，%lld 个处于偏冷及以下区间、%lld 个中性，整体宏观热度偏低。", Int64(scoredPillarCount), Int64(coldCount), Int64(neutralCount))
-                }
-                return L10n.fmt("当前 %lld 大宏观板块均处于偏冷及以下区间，整体宏观热度处于低位。", Int64(scoredPillarCount))
-            }
-            return L10n.fmt("当前 %lld 大宏观板块均处于中性区间，各项宏观指标分位整体平稳。", Int64(scoredPillarCount))
-        }
-
-        if let level {
-            return L10n.fmt("宏观综合温度处于%@，各宏观板块指标分位同步完成后将展示分项热度。", level.defaultLabel)
-        }
-
-        return L10n.tr("宏观全景指标正在同步中，待数据就绪后自动计算综合温度与各板块分位。")
+        let regime = temperature?.hasAvailableData == true ? temperature?.macroRegime : nil
+        return Self(regime: regime, pillars: pillars)
     }
 }
 
 enum MacroPanoramaThermometerGuideContent {
-    static var title: String { L10n.tr("宏观全景温度计说明") }
-    static var badgeText: String { L10n.tr("6 大板块 · 3 年分位 · 0°~100°") }
-    static var methodology: String { L10n.tr("宏观全景温度计（0°~100°）优先与首页「长期 · 宏观背景」读数保持同源，综合刻画美债财政、利率水平、美元流动性、通胀增长、跨资产比价及资金情绪等长期宏观环境；若主温度接口尚未返回，则自动以各板块有效指标的折算分位均值作为无缝兜底。") }
-    static var pillarRuleTitle: String { L10n.tr("6 大板块折算与联动说明") }
-    static var pillarRuleNote: String { L10n.tr("每个板块基于旗下有效指标的近 3 年历史分位，按与黄金的同/反向统计关系折算均值（同向取原分位，反向取 100 − 分位；若板块全为中性指标则取原始均值）。点击任意板块条即可筛选下方对应指标卡片，再次点击取消筛选。") }
-
-    static func levelDescription(for level: MacroTemperatureLevel) -> String {
-        switch level {
-        case .freezing:
-            L10n.tr("多数宏观指标折算分位处于近 3 年极低区间，长期宏观支撑偏弱")
-        case .cool:
-            L10n.tr("宏观指标折算分位处于近 3 年偏低区间，整体宏观热度偏冷")
-        case .neutral:
-            L10n.tr("各宏观板块分位力量相对均衡，宏观环境处于中性常态")
-        case .warm:
-            L10n.tr("多项宏观指标折算分位走高，整体宏观热度偏强")
-        case .hot:
-            L10n.tr("多数宏观板块分位同步处于近 3 年高位，长期宏观驱动集中凸显")
-        }
-    }
+    static var title: String { L10n.tr("黄金长期宏观支撑") }
+    static var badgeText: String { L10n.tr("长期宏观") }
+    static var methodology: String { L10n.tr("长期支撑综合美债、财政压力、央行购金、美元储备占比与实际利率，独立于下方板块。") }
+    static var pillarRuleTitle: String { L10n.tr("板块读数") }
+    static var pillarRuleNote: String { L10n.tr("短期热度衡量黄金、白银和金矿股的动量。其余板块展示有效指标近三年分位的平均值，只表示历史相对位置。金银比与金油比仅供比较。") }
 }
 
 // MARK: - 4. 美债财政压力表半圆弧视图与卡片
@@ -848,7 +644,7 @@ struct MacroPanoramaThermometerCard: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
-                        Text(L10n.tr("6 大宏观板块 · 近 3 年分位"))
+                        Text(L10n.tr("板块读数"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(GoldTheme.textSecondary)
                         Spacer(minLength: 4)
@@ -885,7 +681,7 @@ struct MacroPanoramaThermometerCard: View {
 
     private var headerRow: some View {
         HStack(spacing: 6) {
-            Label(L10n.tr("宏观全景温度计"), systemImage: "globe.americas.fill")
+            Label(L10n.tr("黄金长期宏观支撑"), systemImage: "globe.americas.fill")
                 .font(.subheadline.bold())
                 .foregroundStyle(GoldTheme.gold)
 
@@ -908,100 +704,28 @@ struct MacroPanoramaThermometerCard: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.tr("查看宏观全景温度计说明"))
+            .accessibilityLabel(MacroPanoramaThermometerGuideContent.title)
             .accessibilityIdentifier("macro.panorama.guideButton")
         }
     }
 
     private var summaryRow: some View {
-        let level = model.level
-        let accent = level.map(MacroPresentation.temperatureColor(for:)) ?? GoldTheme.textSecondary
-
-        return HStack(alignment: .center, spacing: 14) {
-            if let score = model.score, let level {
-                GoldTemperatureGauge(
-                    score: score,
-                    level: level,
-                    levelLabel: level.defaultLabel,
-                    compact: true
-                )
-            } else {
-                placeholderCompactGauge
+        HStack(alignment: .center, spacing: 14) {
+            VStack(spacing: 4) {
+                Text(model.score.map { String(format: "%.1f", $0) } ?? "—")
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(GoldTheme.gold)
+                Text(model.levelLabel)
+                    .font(.caption.bold())
+                    .foregroundStyle(GoldTheme.goldSoft)
             }
-
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 6) {
-                    Text(L10n.tr("综合读数"))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(GoldTheme.textSecondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(GoldTheme.calendarCell, in: GoldTheme.badgeShape)
-
-                    Text(model.levelLabel)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(accent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2.5)
-                        .background(accent.opacity(0.14), in: GoldTheme.capsuleShape)
-                }
-
-                Text(model.summaryText)
-                    .font(.caption)
-                    .foregroundStyle(GoldTheme.textSecondary)
-                    .lineSpacing(2.5)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if model.hotPillarCount + model.neutralPillarCount + model.coldPillarCount > 0 {
-                    HStack(spacing: 8) {
-                        pillarCountChip(L10n.fmt("偏热 %lld", Int64(model.hotPillarCount)), tint: GoldTheme.tempWarm)
-                        pillarCountChip(L10n.fmt("中性 %lld", Int64(model.neutralPillarCount)), tint: GoldTheme.tempNeutral)
-                        pillarCountChip(L10n.fmt("偏冷 %lld", Int64(model.coldPillarCount)), tint: GoldTheme.tempCool)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var placeholderCompactGauge: some View {
-        let g = GoldTemperatureGaugeGeometry(score: 0, compact: true)
-        return ZStack {
-            Circle()
-                .inset(by: g.strokeInset)
-                .trim(from: 0, to: g.trackTrimEnd)
-                .stroke(
-                    GoldTheme.calendarCell,
-                    style: StrokeStyle(lineWidth: g.lineWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(g.startAngleDegrees))
-
-            VStack(spacing: 2) {
-                Text("—")
-                    .font(.system(size: 23, weight: .bold, design: .rounded))
-                    .foregroundStyle(GoldTheme.textSecondary)
-                Text(L10n.tr("待同步"))
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(GoldTheme.textFaint)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(GoldTheme.calendarCell, in: GoldTheme.capsuleShape)
-            }
-            .offset(y: 4)
-        }
-        .frame(width: g.size, height: g.size)
-        .accessibilityLabel(L10n.tr("宏观全景温度待同步"))
-    }
-
-    private func pillarCountChip(_ text: String, tint: Color) -> some View {
-        HStack(spacing: 3) {
-            Circle()
-                .fill(tint)
-                .frame(width: 5, height: 5)
-            Text(text)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .monospacedDigit()
+            .frame(minWidth: 84)
+            Text(model.summaryText)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineSpacing(2.5)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1235,7 +959,6 @@ struct MacroTreasuryPressureGuideSheet: View {
 // MARK: - 7. 宏观全景温度计说明 Sheet
 
 struct MacroPanoramaThermometerGuideSheet: View {
-    var currentLevel: MacroTemperatureLevel? = nil
     var disclaimer: String = MacroPresentation.defaultDisclaimer
 
     @Environment(\.dismiss) private var dismiss
@@ -1280,25 +1003,6 @@ struct MacroPanoramaThermometerGuideSheet: View {
                     }
                     .goldCard(padding: 14)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Label(L10n.tr("宏观温度五档区间"), systemImage: "thermometer.medium")
-                                .font(.subheadline.bold())
-                                .foregroundStyle(GoldTheme.gold)
-                            Spacer()
-                            Text(L10n.tr("仅反映宏观指标历史分位"))
-                                .font(.caption2)
-                                .foregroundStyle(GoldTheme.textFaint)
-                        }
-
-                        VStack(spacing: 7) {
-                            ForEach(MacroTemperatureGuideHelp.defaultGuide.levels) { item in
-                                panoramaLevelRow(item)
-                            }
-                        }
-                    }
-                    .goldCard(padding: 14)
-
                     disclaimerFooter(disclaimer)
                 }
                 .padding(.horizontal, 16)
@@ -1326,57 +1030,6 @@ struct MacroPanoramaThermometerGuideSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func panoramaLevelRow(_ item: MacroTemperatureGuideLevel) -> some View {
-        let tint = MacroPresentation.temperatureColor(for: item.level)
-        let isCurrent = currentLevel == item.level
-
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 8, height: 8)
-
-                Text(item.level.defaultLabel)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(GoldTheme.text)
-
-                Text(item.range)
-                    .font(.caption2.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(tint.opacity(0.14), in: GoldTheme.capsuleShape)
-
-                Spacer(minLength: 4)
-
-                if isCurrent {
-                    Text(L10n.tr("当前区间"))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(GoldTheme.onGold)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(tint, in: GoldTheme.capsuleShape)
-                }
-            }
-
-            Text(MacroPanoramaThermometerGuideContent.levelDescription(for: item.level))
-                .font(.caption)
-                .foregroundStyle(GoldTheme.textSecondary)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(
-            GoldTheme.subCardShape.strokeBorder(
-                isCurrent ? tint.opacity(0.45) : GoldTheme.cardStroke,
-                lineWidth: 1
-            )
-        )
-    }
 }
 
 private func disclaimerFooter(_ text: String) -> some View {

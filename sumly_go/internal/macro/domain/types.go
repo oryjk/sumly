@@ -112,6 +112,10 @@ type IndicatorDetail struct {
 }
 
 type SectionWithIndicators struct {
+	Kind       string
+	Score      *float64
+	Level      string
+	Count      int
 	Section    SectionMeta
 	Indicators []IndicatorSummary
 }

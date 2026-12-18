@@ -222,7 +222,7 @@ struct GoldTemperatureCard: View {
     private var headerRow: some View {
         HStack(spacing: 6) {
             Button(action: onOpenDashboard) {
-                Label(L10n.tr("黄金温度计"), systemImage: "thermometer.medium")
+                Label(L10n.tr("黄金短期热度"), systemImage: "thermometer.medium")
                     .font(.subheadline.bold())
                     .foregroundStyle(GoldTheme.gold)
             }

@@ -22,6 +22,7 @@ enum MacroLocalization {
         if isChinese && !trimmed.isEmpty {
             return trimmed
         }
+        if id == "cross_asset" { return L10n.tr("跨资产比较") }
         switch id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "treasury_fiscal":
             return L10n.tr("美债与财政信用")
@@ -45,6 +46,7 @@ enum MacroLocalization {
         if isChinese && !trimmed.isEmpty {
             return trimmed
         }
+        if id == "cross_asset" { return L10n.tr("跨资产比较") }
         switch id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "treasury_fiscal":
             return L10n.tr("美国国债规模、财政赤字、付息负担、联储资产负债表与央行购金等长期信用逻辑")

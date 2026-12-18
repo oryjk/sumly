@@ -1918,3 +1918,12 @@
 "（含工费与其他 %@）" = "(Incl. hechura y otros %@)";
 "（手动总价）" = "(Total manual)";
 "；" = "; ";
+"黄金短期热度" = "Calor del oro a corto plazo";
+"黄金长期宏观支撑" = "Soporte del oro a largo plazo";
+"跨资产比较" = "Comparación de activos";
+"贵金属热度" = "Pulso de metales";
+"黄金、白银与金矿股动量" = "Impulso del oro, la plata y las mineras";
+"3年分位" = "Percentil 3 años";
+"板块读数" = "Datos por sector";
+"长期支撑综合美债、财政压力、央行购金、美元储备占比与实际利率，独立于下方板块。" = "El soporte combina deuda de EE. UU., presión fiscal, compras de oro de bancos centrales, reservas en dólares y tipos reales. Se calcula aparte de los sectores.";
+"短期热度衡量黄金、白银和金矿股的动量。其余板块展示有效指标近三年分位的平均值，只表示历史相对位置。金银比与金油比仅供比较。" = "Se mide el impulso del oro, la plata y las mineras. Los demás sectores promedian los percentiles disponibles de tres años. Un valor alto no implica apoyo al oro. Las ratios oro/plata y oro/petróleo solo sirven para comparar.";

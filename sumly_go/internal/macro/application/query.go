@@ -226,8 +226,11 @@ func (q *MacroQuery) GetTreasuryDashboard(ctx context.Context, rawRange string) 
 	}, nil
 }
 
-func (q *MacroQuery) ListIndicators(ctx context.Context, section string) ([]domain.SectionWithIndicators, error) {
+func (q *MacroQuery) ListIndicators(ctx context.Context, section, view string) ([]domain.SectionWithIndicators, error) {
 	section = strings.TrimSpace(section)
+	if view != "" && (view != "panorama" || section != "") {
+		return nil, sharederror.New(sharederror.KindValidation, "panorama requires the full catalog")
+	}
 	if section != "" && !domain.IsValidSection(section) {
 		return nil, sharederror.New(sharederror.KindValidation, "invalid section id")
 	}
@@ -273,6 +276,9 @@ func (q *MacroQuery) ListIndicators(ctx context.Context, section string) ([]doma
 			Section:    sec,
 			Indicators: indicators,
 		})
+	}
+	if view == "panorama" {
+		return domain.BuildPanorama(out, obsMap), nil
 	}
 	return out, nil
 }

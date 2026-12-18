@@ -816,17 +816,24 @@ struct MacroIndicatorSection: Codable, Sendable, Equatable, Identifiable {
     let nameZh: String
     let description: String
     let indicators: [MacroIndicatorSummary]
+    let kind: String?
+    let score: Double?
+    let level: MacroTemperatureLevel?
+    let scoredCount: Int?
 
     var localizedName: String {
-        MacroLocalization.sectionName(id: id, fallback: nameZh)
+        if kind == "momentum" { return L10n.tr("贵金属热度") }
+        return MacroLocalization.sectionName(id: id, fallback: nameZh)
     }
 
     var localizedDescription: String {
-        MacroLocalization.sectionDescription(id: id, fallback: description)
+        if kind == "momentum" && !MacroLocalization.isChinese { return L10n.tr("黄金、白银与金矿股动量") }
+        return MacroLocalization.sectionDescription(id: id, fallback: description)
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, description, indicators
+        case id, description, indicators, kind, score, level
+        case scoredCount = "scored_count"
         case nameZh = "name_zh"
     }
 
@@ -835,6 +842,10 @@ struct MacroIndicatorSection: Codable, Sendable, Equatable, Identifiable {
         self.nameZh = nameZh
         self.description = description
         self.indicators = indicators
+        kind = nil
+        score = nil
+        level = nil
+        scoredCount = nil
     }
 
     init(from decoder: Decoder) throws {
@@ -842,6 +853,10 @@ struct MacroIndicatorSection: Codable, Sendable, Equatable, Identifiable {
         id = try c.decode(String.self, forKey: .id)
         nameZh = try c.decode(String.self, forKey: .nameZh)
         description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        score = try c.decodeIfPresent(Double.self, forKey: .score)
+        level = try c.decodeIfPresent(MacroTemperatureLevel.self, forKey: .level)
+        scoredCount = try c.decodeIfPresent(Int.self, forKey: .scoredCount)
         indicators = try c.decodeIfPresent([MacroIndicatorSummary].self, forKey: .indicators) ?? []
     }
 }

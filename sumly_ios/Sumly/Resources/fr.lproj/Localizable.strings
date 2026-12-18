@@ -1918,3 +1918,12 @@
 "（含工费与其他 %@）" = "(façon et autres %@ incl.)";
 "（手动总价）" = "(total manuel)";
 "；" = " ; ";
+"黄金短期热度" = "Or à court terme";
+"黄金长期宏观支撑" = "Soutien de l’or à long terme";
+"跨资产比较" = "Comparaison des actifs";
+"贵金属热度" = "Métaux précieux";
+"黄金、白银与金矿股动量" = "Dynamique de l’or, de l’argent et des mines";
+"3年分位" = "Centile sur 3 ans";
+"板块读数" = "Par secteur";
+"长期支撑综合美债、财政压力、央行购金、美元储备占比与实际利率，独立于下方板块。" = "Le soutien dépend de la dette américaine, de la pression budgétaire, des achats d’or des banques centrales, de la part du dollar dans les réserves et des taux réels. Son calcul est indépendant des secteurs.";
+"短期热度衡量黄金、白银和金矿股的动量。其余板块展示有效指标近三年分位的平均值，只表示历史相对位置。金银比与金油比仅供比较。" = "La dynamique des métaux inclut l’or, l’argent et les mines. Les autres secteurs affichent la moyenne des centiles disponibles sur trois ans. Une valeur élevée ne favorise pas forcément l’or. Les ratios or/argent et or/pétrole sont indicatifs.";

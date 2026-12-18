@@ -1320,6 +1320,10 @@ paths:
       description: 按 6 大板块（treasury_fiscal, opportunity_cost, dollar_liquidity, inflation_growth, official_market, risk_temperature）返回所有强关联宏观指标的最新值、涨跌幅、3 年分位、迷你 sparkline 与白话解读。公开只读接口。
       security: []
       parameters:
+        - name: view
+          in: query
+          description: 省略时保留原六板块。panorama 仅适用于全量请求，返回五组原始三年分位均值、贵金属动量和不计分的跨资产比较。贵金属按黄金、白银、XAU、HUI 各 50%、30%、10%、10% 加权，每项为 70% 的 MA200 偏离分位加 30% 的 RSI14。历史不足或日期相差超过 7 天时不返回动量分。
+          schema: {type: string, enum: [panorama]}
         - name: section
           in: query
           required: false
@@ -2143,6 +2147,10 @@ components:
                 required: [id, name_zh, description, indicators]
                 properties:
                   id: {type: string}
+                  kind: {type: string, enum: [percentile, momentum, comparison]}
+                  score: {type: number, minimum: 0, maximum: 100}
+                  level: {type: string, enum: [freezing, cool, neutral, warm, hot]}
+                  scored_count: {type: integer, minimum: 0}
                   name_zh: {type: string}
                   description: {type: string}
                   indicators:

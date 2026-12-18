@@ -304,7 +304,7 @@ func (routerMacroQuery) GetTemperatureHistory(context.Context, string) (macrodom
 func (routerMacroQuery) GetTreasuryDashboard(context.Context, string) (macrodomain.TreasuryDashboard, error) {
 	return macrodomain.TreasuryDashboard{}, nil
 }
-func (routerMacroQuery) ListIndicators(context.Context, string) ([]macrodomain.SectionWithIndicators, error) {
+func (routerMacroQuery) ListIndicators(context.Context, string, string) ([]macrodomain.SectionWithIndicators, error) {
 	return []macrodomain.SectionWithIndicators{}, nil
 }
 func (routerMacroQuery) GetIndicatorDetail(context.Context, string, string) (macrodomain.IndicatorDetail, error) {

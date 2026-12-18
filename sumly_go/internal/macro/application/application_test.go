@@ -233,11 +233,11 @@ func TestMacroQueryColdStartAndValidation(t *testing.T) {
 	if err != nil || !snap.Degraded || snap.AsOf != "" {
 		t.Fatalf("unexpected cold start temperature: snap=%+v err=%v", snap, err)
 	}
-	sections, err := query.ListIndicators(ctx, "")
+	sections, err := query.ListIndicators(ctx, "", "")
 	if err != nil || len(sections) != 6 {
 		t.Fatalf("expected 6 sections on cold start, got len=%d err=%v", len(sections), err)
 	}
-	if _, err := query.ListIndicators(ctx, "invalid_section"); err == nil {
+	if _, err := query.ListIndicators(ctx, "invalid_section", ""); err == nil {
 		t.Fatalf("expected validation error for invalid section")
 	}
 	if _, err := query.GetIndicatorDetail(ctx, "UNKNOWN_SERIES", "5y"); err == nil {

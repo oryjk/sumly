@@ -87,7 +87,7 @@ struct BackendMacroService: MacroServicing, Sendable {
         if let section, !section.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             query = [URLQueryItem(name: "section", value: section)]
         } else {
-            query = []
+            query = [URLQueryItem(name: "view", value: "panorama")]
         }
         return try buildURL(baseURL: baseURL, pathSegments: ["app", "macro", "indicators"], queryItems: query)
     }

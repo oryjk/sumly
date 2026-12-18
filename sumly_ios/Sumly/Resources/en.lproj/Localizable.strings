@@ -1918,3 +1918,12 @@
 "（含工费与其他 %@）" = "(Incl. Craft & Other %@)";
 "（手动总价）" = "(Manual Total)";
 "；" = "; ";
+"黄金短期热度" = "Short-term gold heat";
+"黄金长期宏观支撑" = "Long-term gold support";
+"跨资产比较" = "Cross-asset comparison";
+"贵金属热度" = "Metals heat";
+"黄金、白银与金矿股动量" = "Gold, silver and mining stock momentum";
+"3年分位" = "3Y percentile";
+"板块读数" = "Sector readings";
+"长期支撑综合美债、财政压力、央行购金、美元储备占比与实际利率，独立于下方板块。" = "Long-term support reflects US debt, fiscal stress, central bank gold purchases, the dollar share of reserves and real yields. It is calculated separately from the sectors below.";
+"短期热度衡量黄金、白银和金矿股的动量。其余板块展示有效指标近三年分位的平均值，只表示历史相对位置。金银比与金油比仅供比较。" = "Metals heat tracks gold, silver and mining stock momentum. Other sectors average available three-year percentiles. High readings need not favor gold. Gold/silver and gold/oil ratios are for comparison only.";

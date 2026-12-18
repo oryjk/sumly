@@ -17,7 +17,7 @@ type QueryUseCase interface {
 	GetTemperature(ctx context.Context) (domain.TemperatureSnapshot, error)
 	GetTemperatureHistory(ctx context.Context, rawRange string) (domain.Range, []domain.TemperatureDailyPoint, error)
 	GetTreasuryDashboard(ctx context.Context, rawRange string) (domain.TreasuryDashboard, error)
-	ListIndicators(ctx context.Context, section string) ([]domain.SectionWithIndicators, error)
+	ListIndicators(ctx context.Context, section, view string) ([]domain.SectionWithIndicators, error)
 	GetIndicatorDetail(ctx context.Context, seriesID, rawRange string) (domain.IndicatorDetail, error)
 	GetGoldCot(ctx context.Context, rawRange string) (domain.CotDashboard, error)
 	GetSyncStatus(ctx context.Context) (domain.SyncStatusOverview, error)
@@ -238,6 +238,10 @@ type TreasuryResponse struct {
 }
 
 type SectionIndicatorsResponse struct {
+	Kind        string                     `json:"kind,omitempty"`
+	Score       *float64                   `json:"score,omitempty"`
+	Level       string                     `json:"level,omitempty"`
+	Count       int                        `json:"scored_count,omitempty"`
 	ID          string                     `json:"id"`
 	NameZh      string                     `json:"name_zh"`
 	Description string                     `json:"description"`
@@ -526,7 +530,7 @@ func (h *Handler) Treasury(c *gin.Context) {
 }
 
 func (h *Handler) Indicators(c *gin.Context) {
-	sections, err := h.query.ListIndicators(c.Request.Context(), c.Query("section"))
+	sections, err := h.query.ListIndicators(c.Request.Context(), c.Query("section"), c.Query("view"))
 	if err != nil {
 		sharedhttpapi.WriteError(c, err)
 		return
@@ -538,6 +542,7 @@ func (h *Handler) Indicators(c *gin.Context) {
 			cards = append(cards, toIndicatorSummaryDTO(item))
 		}
 		out = append(out, SectionIndicatorsResponse{
+			Kind: sec.Kind, Score: sec.Score, Level: sec.Level, Count: sec.Count,
 			ID:          sec.Section.ID,
 			NameZh:      sec.Section.NameZh,
 			Description: sec.Section.Description,

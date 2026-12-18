@@ -150,7 +150,7 @@ struct MacroDashboardView: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(L10n.tr("黄金温度计"))
+                        Text(L10n.tr("黄金短期热度"))
                             .font(.headline)
                             .foregroundStyle(GoldTheme.text)
 
@@ -1648,7 +1648,6 @@ private struct MacroDashboardChromeModifier: ViewModifier {
             }
             .sheet(isPresented: $showingPanoramaGuide) {
                 MacroPanoramaThermometerGuideSheet(
-                    currentLevel: model.panoramaThermometerModel.level,
                     disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
                 )
             }

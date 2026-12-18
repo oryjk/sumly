@@ -111,6 +111,7 @@ func TestMacroHTTPHandlersContract(t *testing.T) {
 		"/api/v1/app/macro/treasury?range=5y",
 		"/api/v1/app/macro/indicators",
 		"/api/v1/app/macro/indicators?section=treasury_fiscal",
+		"/api/v1/app/macro/indicators?view=panorama",
 		"/api/v1/app/macro/indicators/US_DEBT_DAILY?range=5y",
 		"/api/v1/app/macro/cot/gold?range=3y",
 		"/api/v1/app/macro/sync/status",
@@ -120,6 +121,12 @@ func TestMacroHTTPHandlersContract(t *testing.T) {
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, ep, nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET %s status=%d body=%s", ep, rec.Code, rec.Body.String())
+		}
+		if strings.Contains(ep, "view=panorama") && (!strings.Contains(rec.Body.String(), `"kind":"momentum"`) || !strings.Contains(rec.Body.String(), `"id":"cross_asset"`)) {
+			t.Fatal("missing panorama fields")
+		}
+		if strings.HasSuffix(ep, "/indicators") && strings.Contains(rec.Body.String(), `"kind":`) {
+			t.Fatal("legacy response changed")
 		}
 		var env struct {
 			Code    int             `json:"code"`
@@ -160,6 +167,7 @@ func TestMacroHTTPHandlersContract(t *testing.T) {
 		url  string
 		code int
 	}{
+		{"/api/v1/app/macro/indicators?view=panorama&section=official_market", http.StatusUnprocessableEntity},
 		{"/api/v1/app/macro/indicators?section=nope", http.StatusUnprocessableEntity},
 		{"/api/v1/app/macro/indicators/NOT_REAL", http.StatusNotFound},
 		{"/api/v1/app/macro/temperature/history?range=10y", http.StatusUnprocessableEntity},
