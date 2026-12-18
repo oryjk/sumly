@@ -28,8 +28,10 @@ async function sourceFiles(): Promise<string[]> {
 const COLOR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/;
 const GRADIENT =
   /\b(?:linear|radial|conic)-gradient\(|\bbg-(?:gradient-to|linear-to|radial-to|conic-to)-/;
+// 工具类必须是一个完整的类名标记：前面只能是空白或引号，不能是连字符，
+// 否则 users-form-grid 这类语义化类名会被误判。
 const UTILITY_IN_CLASS_NAME =
-  /className="[^"]*\b(?:flex|grid|hidden|inline-flex|items-\S+|justify-\S+|gap-\S+|p[xytblr]?-\S+|m[xytblr]?-\S+|w-\S+|h-\S+|text-(?:xs|sm|base|lg|xl|center|left|right|muted-foreground|foreground|primary|destructive)\b|bg-\S+|border(?:-\S+)?|rounded(?:-\S+)?|shadow(?:-\S+)?)(?=[\s"])/;
+  /className="[^"]*(?<![\w-])(?:flex|grid|hidden|inline-flex|items-\S+|justify-\S+|gap-\S+|p[xytblr]?-\S+|m[xytblr]?-\S+|w-\S+|h-\S+|text-(?:xs|sm|base|lg|xl|center|left|right|muted-foreground|foreground|primary|destructive)\b|bg-\S+|border(?:-\S+)?|rounded(?:-\S+)?|shadow(?:-\S+)?)(?=[\s"])/;
 
 test("color literals live only in token files", async () => {
   for (const file of await sourceFiles()) {
