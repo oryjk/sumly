@@ -265,6 +265,15 @@ func TestAdminListFiltersSearchAndSummary(t *testing.T) {
 		{name: "query openid", filter: userdomain.AdminListFilter{Query: adminSeedOpenidC}, want: []int64{userC}, wantTotal: 1},
 		{name: "query profile phone", filter: userdomain.AdminListFilter{Query: "13900000004"}, want: []int64{userD}, wantTotal: 1},
 		{name: "limit and offset do not change the total", filter: userdomain.AdminListFilter{Limit: 2, Offset: 2}, want: []int64{userB, userA}, wantTotal: 4},
+		// member=none 与其他条件组合时，没有赠送行的用户（D）也必须满足其余条件。
+		{name: "member none with status active", filter: userdomain.AdminListFilter{Member: "none", Status: "active"}, want: []int64{userC}, wantTotal: 1},
+		{name: "member none with provider phone", filter: userdomain.AdminListFilter{Member: "none", Provider: "phone"}, want: []int64{}, wantTotal: 0},
+		{name: "member none with a query nobody matches", filter: userdomain.AdminListFilter{Member: "none", Query: "zzz-no-such-user"}, want: []int64{}, wantTotal: 0},
+		// status、provider、q 与分页同时出现，守住占位符的编号与参数顺序。
+		{name: "status provider query and paging together", filter: userdomain.AdminListFilter{Status: "active", Provider: "email", Query: "b@example", Limit: 1, Offset: 0}, want: []int64{userB}, wantTotal: 1},
+		// 另外两个含 OR 的条件（provider=wechat、搜索）与会排除其匹配用户的条件组合时，同样不能把人漏进来。
+		{name: "status frozen with provider wechat", filter: userdomain.AdminListFilter{Status: "frozen", Provider: "wechat"}, want: []int64{}, wantTotal: 0},
+		{name: "status frozen with a query matching an active user", filter: userdomain.AdminListFilter{Status: "frozen", Query: "b@example"}, want: []int64{}, wantTotal: 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -376,6 +385,25 @@ func TestAdminGetAggregatesIdentitiesMembershipSessions(t *testing.T) {
 	}
 	if detail.ID != 0 || detail.Identities != nil || detail.Membership != nil || detail.ActiveSessions != 0 || detail.LastAuthenticatedAt != nil {
 		t.Fatalf("GetAdmin(missing) = %+v, want the zero value", detail)
+	}
+}
+
+// 注册时间相同的用户按 ID 倒序排列。
+func TestAdminListBreaksCreatedAtTiesByIDDescending(t *testing.T) {
+	pool := testsupport.OpenTestPostgres(t)
+	repo := userpostgres.NewAdminRepository(pool)
+
+	createdAt := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	first := insertAdminUser(t, pool, "native-tie-1", "同刻甲", string(userdomain.StatusActive), createdAt)
+	newer := insertAdminUser(t, pool, "native-tie-2", "稍晚", string(userdomain.StatusActive), createdAt.Add(time.Hour))
+	third := insertAdminUser(t, pool, "native-tie-3", "同刻乙", string(userdomain.StatusActive), createdAt)
+	if first >= third {
+		t.Fatalf("user ids = %d and %d, want the user created later to have the larger id", first, third)
+	}
+
+	ids, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{})
+	if want := []int64{newer, third, first}; !slices.Equal(ids, want) {
+		t.Fatalf("order = %v, want %v (on a tie the user with the larger id comes first)", ids, want)
 	}
 }
 

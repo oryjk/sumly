@@ -31,6 +31,9 @@ const adminSummarySQL = `SELECT COUNT(*),
 	COUNT(*) FILTER (WHERE g.user_id IS NOT NULL AND ` + adminActiveGrantSQL + `),
 	COUNT(*) FILTER (WHERE g.user_id IS NOT NULL AND ` + adminActiveGrantSQL + ` AND g.expires_at IS NOT NULL)` + adminFromSQL
 
+// adminReadTxOptions 让一次查询里的多条语句看到同一个数据快照：只读、可重复读。
+var adminReadTxOptions = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+
 // AdminRepository 是管理端用户只读查询（用户列表、用户详情）的 PostgreSQL 适配器。
 type AdminRepository struct {
 	pool *pgxpool.Pool
@@ -41,8 +44,9 @@ func NewAdminRepository(pool *pgxpool.Pool) *AdminRepository {
 }
 
 // ListAdmin 返回按筛选条件查询的一页用户、筛选后的总数与全站汇总；filter 必须已经过
-// domain.NormalizeAdminListFilter 归一化。列表行的 User 只填充 ID、OpenID、Nickname、AvatarURL、
-// Status、CreatedAt；Membership 只在用户当前有有效赠送（permanent、timed）时非 nil。
+// domain.NormalizeAdminListFilter 归一化。三条语句在同一个只读的可重复读事务里执行，快照状态用
+// 事务内的时钟生成。列表行的 User 只填充 ID、OpenID、Nickname、AvatarURL、Status、CreatedAt；
+// Membership 只在用户当前有有效赠送（permanent、timed）时非 nil。
 func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminListFilter) (domain.AdminListResult, error) {
 	whereParts := make([]string, 0, 4)
 	args := make([]any, 0, 6)
@@ -53,11 +57,13 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 
 	// LEFT JOIN 下没有赠送行的用户 g.* 全为 NULL，有效赠送判定对他们反而为真：granted 要先把他们
 	// 排除，none 则用 g.user_id IS NULL 把他们包含进来。
+	// 各条件之间用 AND 拼接，所以含 OR 的条件必须自带外层括号；否则 OR 会绕过其余条件
+	// （例如 none 若不加括号，所有没有赠送行的用户都会无视 status、provider、q 被选中）。
 	switch filter.Member {
 	case domain.AdminMemberGranted:
 		whereParts = append(whereParts, "g.user_id IS NOT NULL AND "+adminActiveGrantSQL)
 	case domain.AdminMemberNone:
-		whereParts = append(whereParts, "g.user_id IS NULL OR NOT ("+adminActiveGrantSQL+")")
+		whereParts = append(whereParts, "(g.user_id IS NULL OR NOT ("+adminActiveGrantSQL+"))")
 	}
 	if filter.Status != domain.AdminFilterAll {
 		whereParts = append(whereParts, "u.status = "+nextArg(filter.Status))
@@ -84,14 +90,26 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 		whereSQL = " WHERE " + strings.Join(whereParts, " AND ")
 	}
 
-	// 依次执行三条语句：全站汇总（不带 WHERE）、筛选后的总数、当前页。
+	// 三条语句——全站汇总（不带 WHERE）、筛选后的总数、当前页——在同一个只读的可重复读事务里执行：
+	// 三者看到同一个快照，并发赠送或撤销时不会对不上。
+	tx, err := r.pool.BeginTx(ctx, adminReadTxOptions)
+	if err != nil {
+		return domain.AdminListResult{}, fmt.Errorf("begin admin user list tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	now, err := loadAdminNow(ctx, tx)
+	if err != nil {
+		return domain.AdminListResult{}, err
+	}
+
 	var summary domain.AdminSummary
-	if err := r.pool.QueryRow(ctx, adminSummarySQL).Scan(&summary.TotalUsers, &summary.GrantedMembers, &summary.GrantedTimed); err != nil {
+	if err := tx.QueryRow(ctx, adminSummarySQL).Scan(&summary.TotalUsers, &summary.GrantedMembers, &summary.GrantedTimed); err != nil {
 		return domain.AdminListResult{}, fmt.Errorf("summarize admin users: %w", err)
 	}
 
 	var total int64
-	if err := r.pool.QueryRow(ctx, "SELECT COUNT(*)"+adminFromSQL+whereSQL, args...).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT COUNT(*)"+adminFromSQL+whereSQL, args...).Scan(&total); err != nil {
 		return domain.AdminListResult{}, fmt.Errorf("count admin users: %w", err)
 	}
 
@@ -106,13 +124,12 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 		ORDER BY u.created_at DESC, u.id DESC
 		LIMIT ` + limitPlaceholder + ` OFFSET ` + offsetPlaceholder
 
-	rows, err := r.pool.Query(ctx, listSQL, args...)
+	rows, err := tx.Query(ctx, listSQL, args...)
 	if err != nil {
 		return domain.AdminListResult{}, fmt.Errorf("list admin users: %w", err)
 	}
 	defer rows.Close()
 
-	now := time.Now()
 	items := make([]domain.AdminUserSummary, 0)
 	for rows.Next() {
 		var (
@@ -152,13 +169,16 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 		return domain.AdminListResult{}, fmt.Errorf("iterate admin users: %w", err)
 	}
 
+	if err := tx.Commit(ctx); err != nil {
+		return domain.AdminListResult{}, fmt.Errorf("commit admin user list tx: %w", err)
+	}
 	return domain.AdminListResult{Items: items, Total: total, Summary: summary}, nil
 }
 
-// GetAdmin 在一个只读的可重复读事务里读取用户详情，Membership 在有赠送记录时非 nil（包含
-// expired、revoked）。用户不存在时返回零值、false 和 nil。
+// GetAdmin 在一个只读的可重复读事务里读取用户详情，快照状态用事务内的时钟生成；Membership 在有
+// 赠送记录时非 nil（包含 expired、revoked）。用户不存在时返回零值、false 和 nil。
 func (r *AdminRepository) GetAdmin(ctx context.Context, userID int64) (domain.AdminUserDetail, bool, error) {
-	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	tx, err := r.pool.BeginTx(ctx, adminReadTxOptions)
 	if err != nil {
 		return domain.AdminUserDetail{}, false, fmt.Errorf("begin admin user detail tx: %w", err)
 	}
@@ -181,6 +201,11 @@ func (r *AdminRepository) GetAdmin(ctx context.Context, userID int64) (domain.Ad
 	}
 	detail.Status = domain.Status(status)
 
+	now, err := loadAdminNow(ctx, tx)
+	if err != nil {
+		return domain.AdminUserDetail{}, false, err
+	}
+
 	identities, err := loadAdminIdentities(ctx, tx, userID)
 	if err != nil {
 		return domain.AdminUserDetail{}, false, err
@@ -191,7 +216,7 @@ func (r *AdminRepository) GetAdmin(ctx context.Context, userID int64) (domain.Ad
 	}
 	detail.Identities = identities
 
-	membership, err := loadAdminMembership(ctx, tx, userID, time.Now())
+	membership, err := loadAdminMembership(ctx, tx, userID, now)
 	if err != nil {
 		return domain.AdminUserDetail{}, false, err
 	}
@@ -257,6 +282,16 @@ func adminIdentity(provider, subject, linkedEmail string) domain.AdminIdentity {
 		identity.LinkedEmailMasked = &masked
 	}
 	return identity
+}
+
+// loadAdminNow 读取事务内的时钟。可重复读事务里 now() 是事务开始时刻、整条事务稳定，所以 SQL 里
+// 的有效期判定与 Go 侧的快照状态用的是同一个时刻。
+func loadAdminNow(ctx context.Context, tx pgx.Tx) (time.Time, error) {
+	var now time.Time
+	if err := tx.QueryRow(ctx, "SELECT now()").Scan(&now); err != nil {
+		return time.Time{}, fmt.Errorf("load admin user clock: %w", err)
+	}
+	return now, nil
 }
 
 // loadAdminMembership 读取用户的赠送记录并生成 now 这一时刻的快照；任何状态都保留，没有记录时返回 nil。
