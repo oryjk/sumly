@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"fmt"
 	"net/http"
+	"time"
 
 	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
@@ -18,7 +20,7 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 	if err := router.SetTrustedProxies(dependencies.TrustedProxies); err != nil {
 		panic("invalid trusted proxy configuration")
 	}
-	router.Use(gin.Logger(), gin.Recovery())
+	router.Use(gin.LoggerWithFormatter(accessLogFormatter), gin.Recovery())
 	router.Use(localDevelopmentCORS())
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, sharedhttp.Success(gin.H{"status": "ok"}))
@@ -115,6 +117,37 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		appconfighttp.RegisterStaticRoutes(router, dependencies.AdminStaticDir)
 	}
 	return router
+}
+
+// accessLogFormatter 是访问日志的格式化函数：字段与格式同 gin 默认日志（gin.Logger），
+// 唯一区别是路径不带查询串。管理端按完整手机号、邮箱、openid 搜索时这些标识出现在查询串里，
+// 不得进入日志。gin 传给格式化函数的 Path 已经拼上了 "?查询串"，所以这里改取请求本身的
+// URL.Path。该规则对所有路由生效。
+func accessLogFormatter(p gin.LogFormatterParams) string {
+	var statusColor, methodColor, resetColor string
+	if p.IsOutputColor() {
+		statusColor = p.StatusCodeColor()
+		methodColor = p.MethodColor()
+		resetColor = p.ResetColor()
+	}
+
+	if p.Latency > time.Minute {
+		p.Latency = p.Latency.Truncate(time.Second)
+	}
+	// Logger 中间件总会带上 Request；万一缺失就输出空串，不回退到带查询串的 Path。
+	requestPath := ""
+	if p.Request != nil && p.Request.URL != nil {
+		requestPath = p.Request.URL.Path
+	}
+	return fmt.Sprintf("[GIN] %v |%s %3d %s| %13v | %15s |%s %-7s %s %#v\n%s",
+		p.TimeStamp.Format("2006/01/02 - 15:04:05"),
+		statusColor, p.StatusCode, resetColor,
+		p.Latency,
+		p.ClientIP,
+		methodColor, p.Method, resetColor,
+		requestPath,
+		p.ErrorMessage,
+	)
 }
 
 // adminActorFromContext 把鉴权中间件写入的管理员身份转换成会员模块的操作人。

@@ -55,6 +55,10 @@ func TestEmbeddedOpenAPISpecIsValid(t *testing.T) {
 		"/api/v1/app/macro/cot/gold",
 		"/api/v1/app/macro/sync/status",
 		"/api/v1/internal/macro/strategy-brief",
+		"/api/v1/admin/users",
+		"/api/v1/admin/users/{id}",
+		"/api/v1/admin/users/{id}/membership-grant",
+		"/api/v1/admin/users/{id}/membership-grant/revoke",
 	} {
 		if document.Paths.Find(path) == nil {
 			t.Fatalf("OpenAPI spec is missing path %s", path)
