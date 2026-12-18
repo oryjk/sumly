@@ -27,6 +27,10 @@ import (
 	holdingsdomain "gitee.com/oryjk/sumly/sumly_go/internal/holdings/domain"
 	macrohttp "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/http"
 	macrodomain "gitee.com/oryjk/sumly/sumly_go/internal/macro/domain"
+	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
+	membershipapplication "gitee.com/oryjk/sumly/sumly_go/internal/membership/application"
+	membershipdomain "gitee.com/oryjk/sumly/sumly_go/internal/membership/domain"
+	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
 	sharedauth "gitee.com/oryjk/sumly/sumly_go/internal/shared/auth"
 	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
@@ -601,6 +605,108 @@ func TestFeedbackRoutesWiringAuthAndPasswordGate(t *testing.T) {
 	failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/feedbacks", nil))
 	if fcRec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("fail-closed admin feedback status=%d want 503", fcRec.Code)
+	}
+}
+
+type routerMembershipUseCase struct {
+	calls      int
+	lastUserID int64
+	lastActor  membershipports.Actor
+}
+
+func (r *routerMembershipUseCase) SetGrant(_ context.Context, userID int64, actor membershipports.Actor, _ membershipapplication.SetGrantCommand) (membershipdomain.Grant, error) {
+	r.calls++
+	r.lastUserID, r.lastActor = userID, actor
+	return membershipdomain.Grant{UserID: userID, GrantedAt: time.Now(), Reason: "活动赠送"}, nil
+}
+
+func (r *routerMembershipUseCase) Revoke(_ context.Context, userID int64, actor membershipports.Actor, _ membershipapplication.RevokeCommand) (membershipdomain.Grant, error) {
+	r.calls++
+	r.lastUserID, r.lastActor = userID, actor
+	revokedAt := time.Now()
+	return membershipdomain.Grant{UserID: userID, GrantedAt: revokedAt, RevokedAt: &revokedAt}, nil
+}
+
+func TestMembershipRoutesWiringAuthAndPasswordGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	membershipUC := &routerMembershipUseCase{}
+	adminAuth := routerAdminAuth{
+		mustChangeByToken: map[string]appconfigdomain.AdminIdentity{
+			"initial-admin-token": {UserID: 1, Username: "admin", MustChangePassword: true},
+			"ready-admin-token":   {UserID: 2, Username: "ops-admin", MustChangePassword: false},
+		},
+	}
+
+	router := NewRouter(Dependencies{
+		AppConfig: appconfighttp.NewHandler(routerAppConfigUseCase{}, appconfighttp.HandlerOptions{
+			AdminAuth: adminAuth,
+		}),
+		Membership: membershiphttp.NewHandler(membershipUC),
+	})
+	const grantPath = "/api/v1/admin/users/5/membership-grant"
+	const grantBody = `{"reason":"活动赠送"}`
+
+	// Admin unauthenticated -> 401
+	unauthRec := httptest.NewRecorder()
+	router.ServeHTTP(unauthRec, httptest.NewRequest(http.MethodPut, grantPath, strings.NewReader(grantBody)))
+	if unauthRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauth membership grant status=%d want 401 body=%s", unauthRec.Code, unauthRec.Body.String())
+	}
+
+	// Admin with MustChangePassword=true is blocked on the same PUT with 403 (40301)
+	initReq := httptest.NewRequest(http.MethodPut, grantPath, strings.NewReader(grantBody))
+	initReq.Header.Set("Authorization", "Bearer initial-admin-token")
+	initRec := httptest.NewRecorder()
+	router.ServeHTTP(initRec, initReq)
+	if initRec.Code != http.StatusForbidden || !strings.Contains(initRec.Body.String(), "40301") {
+		t.Fatalf("initial admin grant status=%d body=%s", initRec.Code, initRec.Body.String())
+	}
+	if membershipUC.calls != 0 {
+		t.Fatalf("use case calls = %d, want 0 before the password gate is satisfied", membershipUC.calls)
+	}
+
+	// Ready admin can grant; the actor is built from the authenticated admin identity
+	readyReq := httptest.NewRequest(http.MethodPut, grantPath, strings.NewReader(grantBody))
+	readyReq.Header.Set("Authorization", "Bearer ready-admin-token")
+	readyRec := httptest.NewRecorder()
+	router.ServeHTTP(readyRec, readyReq)
+	if readyRec.Code != http.StatusOK {
+		t.Fatalf("ready admin grant status=%d body=%s", readyRec.Code, readyRec.Body.String())
+	}
+	if membershipUC.lastUserID != 5 || membershipUC.lastActor.AdminUserID != 2 || membershipUC.lastActor.Username != "ops-admin" {
+		t.Fatalf("grant use case received userID=%d actor=%+v, want 5 and {2 ops-admin}", membershipUC.lastUserID, membershipUC.lastActor)
+	}
+
+	// Ready admin can revoke
+	revokeReq := httptest.NewRequest(http.MethodPost, grantPath+"/revoke", strings.NewReader(`{"reason":"误操作"}`))
+	revokeReq.Header.Set("Authorization", "Bearer ready-admin-token")
+	revokeRec := httptest.NewRecorder()
+	router.ServeHTTP(revokeRec, revokeReq)
+	if revokeRec.Code != http.StatusOK {
+		t.Fatalf("ready admin revoke status=%d body=%s", revokeRec.Code, revokeRec.Body.String())
+	}
+	if membershipUC.lastUserID != 5 || membershipUC.lastActor.AdminUserID != 2 || membershipUC.lastActor.Username != "ops-admin" {
+		t.Fatalf("revoke use case received userID=%d actor=%+v, want 5 and {2 ops-admin}", membershipUC.lastUserID, membershipUC.lastActor)
+	}
+
+	// Without AppConfig, admin membership routes fail closed with 503
+	failClosedRouter := NewRouter(Dependencies{
+		Membership: membershiphttp.NewHandler(membershipUC),
+	})
+	for _, route := range []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{http.MethodPut, grantPath, grantBody},
+		{http.MethodPost, grantPath + "/revoke", `{"reason":"误操作"}`},
+	} {
+		fcRec := httptest.NewRecorder()
+		failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(route.method, route.path, strings.NewReader(route.body)))
+		if fcRec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("fail-closed %s %s status=%d want 503 body=%s", route.method, route.path, fcRec.Code, fcRec.Body.String())
+		}
 	}
 }
 

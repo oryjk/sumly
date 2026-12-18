@@ -508,3 +508,8 @@ func AdminUsernameFromContext(c *gin.Context) string {
 	}
 	return identity.Username
 }
+
+// AdminIdentityFromContext 返回经 AdminAuthMiddleware 鉴权后的管理员身份。
+func AdminIdentityFromContext(c *gin.Context) (domain.AdminIdentity, bool) {
+	return adminIdentityFromContext(c)
+}

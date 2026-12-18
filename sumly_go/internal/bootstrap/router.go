@@ -6,6 +6,8 @@ import (
 	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
 	feedbackhttp "gitee.com/oryjk/sumly/sumly_go/internal/feedback/adapters/http"
+	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
+	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
 	"github.com/gin-gonic/gin"
 )
@@ -63,6 +65,17 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		}
 		dependencies.Feedback.RegisterAdminRoutes(admin, adminCfg)
 	}
+	if dependencies.Membership != nil {
+		grantCfg := membershiphttp.AdminRouteConfig{}
+		if dependencies.AppConfig != nil {
+			grantCfg = membershiphttp.AdminRouteConfig{
+				AuthMiddleware:         dependencies.AppConfig.AdminAuthMiddleware(),
+				RequirePasswordChanged: dependencies.AppConfig.RequirePasswordChangedMiddleware(),
+				AdminFromContext:       adminActorFromContext,
+			}
+		}
+		dependencies.Membership.RegisterAdminRoutes(admin, grantCfg)
+	}
 	if dependencies.Analytics != nil {
 		dependencies.Analytics.RegisterPublicRoutes(app)
 		var adminCfg analyticshttp.AdminRouteConfig
@@ -94,4 +107,13 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		appconfighttp.RegisterStaticRoutes(router, dependencies.AdminStaticDir)
 	}
 	return router
+}
+
+// adminActorFromContext 把鉴权中间件写入的管理员身份转换成会员模块的操作人。
+func adminActorFromContext(c *gin.Context) (membershipports.Actor, bool) {
+	identity, ok := appconfighttp.AdminIdentityFromContext(c)
+	if !ok {
+		return membershipports.Actor{}, false
+	}
+	return membershipports.Actor{AdminUserID: identity.UserID, Username: identity.Username}, true
 }

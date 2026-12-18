@@ -50,6 +50,9 @@ import (
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/yahoo"
 	marketapplication "gitee.com/oryjk/sumly/sumly_go/internal/market/application"
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/domain"
+	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
+	membershippostgres "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/postgres"
+	membershipapplication "gitee.com/oryjk/sumly/sumly_go/internal/membership/application"
 	notificationhttp "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/http"
 	notificationpostgres "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/postgres"
 	notificationwechat "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/wechat"
@@ -82,6 +85,7 @@ type Dependencies struct {
 	AppConfig       *appconfighttp.Handler
 	Feedback        *feedbackhttp.Handler
 	Analytics       *analyticshttp.Handler
+	Membership      *membershiphttp.Handler
 	AdminStaticDir  string
 }
 
@@ -342,6 +346,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		analyticsapplication.ServiceOptions{},
 	)
 	analyticsHandler := analyticshttp.NewHandler(analyticsService)
+	membershipHandler := membershiphttp.NewHandler(membershipapplication.NewService(membershippostgres.NewRepository(pool)))
 
 	return Dependencies{
 		Holdings:        holdingshttp.NewHandler(holdingsapplication.NewService(holdingspostgres.NewRepository(pool))),
@@ -360,6 +365,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		AppConfig:       appConfigHandler,
 		Feedback:        feedbackHandler,
 		Analytics:       analyticsHandler,
+		Membership:      membershipHandler,
 		AdminStaticDir:  config.AdminStaticDir,
 	}, closeAll, nil
 }
