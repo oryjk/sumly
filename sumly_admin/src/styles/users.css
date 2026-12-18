@@ -504,6 +504,13 @@
   line-height: var(--leading-tight);
 }
 
+/* 弹层关闭后焦点落到卡片标题上（tabindex="-1"）：用主题色的焦点环，不用浏览器默认的蓝圈 */
+.user-card-title h2:focus-visible {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-control);
+}
+
 .user-card-actions {
   display: flex;
   flex-wrap: wrap;

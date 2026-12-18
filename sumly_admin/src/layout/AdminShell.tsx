@@ -44,11 +44,10 @@ export function AdminShell({
   // 直接拿 route 做依赖的话，从根地址进入后第一次筛选或翻页也会被当成换了页面。
   const pageKey = route.name === "user" ? `user:${route.id}` : route.name;
 
-  // 换页面（点菜单、浏览器前进后退）后收起手机抽屉，并回到页面顶部：
-  // 单页应用切换页面时不会自己重置滚动位置，否则从列表中部进入详情时详情不在顶部。
+  // 换页面（点菜单、浏览器前进后退）后收起手机抽屉。滚动位置不在这里处理：
+  // 应用内跳转由 App.tsx 回到顶部，浏览器的前进后退由浏览器自己恢复那条历史记录的滚动位置。
   useEffect(() => {
     setSidebarOpen(false);
-    window.scrollTo(0, 0);
   }, [pageKey]);
 
   // 抽屉打开时在 body 上做标记并监听 Escape，关闭或卸载时移除标记。

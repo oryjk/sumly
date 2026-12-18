@@ -83,6 +83,12 @@ type UserListState =
 /** 首次加载还没有上一次的行数，先画这么多行骨架。 */
 const SKELETON_ROWS = 6;
 
+/**
+ * 上一次显示完成时列表容器的高度。放在模块级而不是组件状态里：
+ * 从详情返回时列表页会重新挂载，首帧就按这个高度占位，浏览器恢复滚动位置才不会被骨架屏的高度截断。
+ */
+let lastSettledListHeight = 0;
+
 /** React 的 CSSProperties 不含自定义属性，这里只声明本页会写入的那一个。 */
 type ListStyle = CSSProperties & { "--users-list-min-height"?: string };
 
@@ -129,7 +135,7 @@ export function UserListPage({
   // 上一次加载成功时的行数与列表容器高度：再次加载时骨架画同样的行数、容器保持同样的高度，
   // 分页条留在原位，不会随列表塌成骨架再弹回去。
   const [lastRowCount, setLastRowCount] = useState(SKELETON_ROWS);
-  const [settledListHeight, setSettledListHeight] = useState(0);
+  const [settledListHeight, setSettledListHeight] = useState(lastSettledListHeight);
   const listRef = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<UserListState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
@@ -188,7 +194,11 @@ export function UserListPage({
     if (list.status !== "success" || element === null) {
       return;
     }
-    const record = () => setSettledListHeight(element.getBoundingClientRect().height);
+    const record = () => {
+      const height = element.getBoundingClientRect().height;
+      lastSettledListHeight = height;
+      setSettledListHeight(height);
+    };
     record();
     const observer = new ResizeObserver(record);
     observer.observe(element);

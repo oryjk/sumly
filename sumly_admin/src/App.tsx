@@ -267,11 +267,21 @@ export default function App() {
   // 筛选条件不丢，回到列表后按浏览器后退也不会再进到这个详情。
   // 标记存在历史记录上，详情页刷新后仍然有效。
   function handleNavigate(path: string) {
+    // 应用内跳转回到页面顶部：单页应用切换页面或筛选结果时不会自己重置滚动位置。
+    // 必须在压栈之后再滚：浏览器在离开一条历史记录时记下当时的滚动位置，
+    // 先滚再压栈会把要离开的那一页记成 0，返回时就回不到原来的位置。
+    // 目标与当前地址相同时 navigate 不会压栈，这时也不动滚动位置。
+    // 浏览器的前进后退不经过这里，由浏览器自己恢复那条历史记录的滚动位置。
+    const { pathname, search, hash } = window.location;
+    const changesPage = path !== pathname + search + hash;
     if (route.name === "users") {
       navigate(path, { from: FROM_USERS_LIST });
-      return;
+    } else {
+      navigate(path);
     }
-    navigate(path);
+    if (changesPage) {
+      window.scrollTo(0, 0);
+    }
   }
 
   function handleBackToUsers() {
