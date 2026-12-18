@@ -415,11 +415,18 @@
   }
 
   /* 表头与行共用同一组五列：用户、会员、登录方式、状态、注册时间。
-     状态列至少放得下「已冻结」徽标，徽标不会挤进列间空隙 */
+     每一行是独立的网格，所以状态列的最小宽度必须与行内容无关：
+     取一个放得下「已冻结」徽标的定值（由间距 token 相减得到），
+     徽标既不挤进列间空隙，带徽标的行也不会把后面两列挤偏 */
   .users-list-header,
   .users-row {
     grid-template-areas: "user membership providers status created";
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.6fr) minmax(max-content, 0.8fr) minmax(0, 1fr);
+    grid-template-columns:
+      minmax(0, 2.4fr)
+      minmax(0, 1.5fr)
+      minmax(0, 1.6fr)
+      minmax(calc(var(--space-8) * 2 - var(--space-1)), 0.8fr)
+      minmax(0, 1fr);
     column-gap: var(--space-3);
   }
 
@@ -601,18 +608,6 @@
   font-weight: 600;
 }
 
-.user-membership-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* 手机下按钮占满宽度；桌面下不拉伸（见文件末尾的媒体查询） */
-.user-membership-actions [data-slot="button"] {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
 .user-membership-footnote {
   margin: 0;
   color: var(--muted);
@@ -714,10 +709,6 @@
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: start;
   }
-
-  .user-membership-actions [data-slot="button"] {
-    flex: 0 0 auto;
-  }
 }
 
 /* ========== 会员赠送弹层与撤销对话框 ========== */
@@ -774,12 +765,7 @@
     padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 
-  /* 类型按钮写的是 size="sm"，比手机的控件高度矮；这里抬到 --control-height，点击目标才够大 */
-  .users-form-kind [data-slot="button"] {
-    height: var(--control-height);
-  }
-
-  /* 全局提示条固定在屏幕底部，会盖住本弹层的操作按钮；点在提示条上还会被当成点击弹层外部，弹层随即关闭。
+  /* 全局提示条固定在屏幕底部，会盖住本弹层的操作按钮。
      弹层打开期间把提示条移到顶部：仍然可见，也不再挡住按钮。只在本页面的手机断点内生效 */
   body:has([data-slot="dialog-content"].users-grant-sheet) [data-slot="toast-stack"] {
     top: calc(var(--space-3) + env(safe-area-inset-top));

@@ -40,12 +40,16 @@ export function AdminShell({
   const firstMenuButtonRef = useRef<HTMLButtonElement>(null);
   const focusMovedIntoSidebarRef = useRef(false);
 
-  // 路由变化（点菜单、浏览器前进后退）后收起手机抽屉，并回到页面顶部：
+  // 页面标识。用户列表有两个地址（/sumly/admin/ 与 /sumly/admin/users），对用户是同一页：
+  // 直接拿 route 做依赖的话，从根地址进入后第一次筛选或翻页也会被当成换了页面。
+  const pageKey = route.name === "user" ? `user:${route.id}` : route.name;
+
+  // 换页面（点菜单、浏览器前进后退）后收起手机抽屉，并回到页面顶部：
   // 单页应用切换页面时不会自己重置滚动位置，否则从列表中部进入详情时详情不在顶部。
   useEffect(() => {
     setSidebarOpen(false);
     window.scrollTo(0, 0);
-  }, [route]);
+  }, [pageKey]);
 
   // 抽屉打开时在 body 上做标记并监听 Escape，关闭或卸载时移除标记。
   // 滚动锁本身写在 shell.css 里，只在手机断点内认这个标记，所以跨到桌面宽度后自动失效。
