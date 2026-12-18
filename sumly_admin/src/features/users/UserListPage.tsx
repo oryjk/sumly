@@ -33,10 +33,13 @@ import type { ToastType } from "@/components/ui/toast";
 import { AdminApiError } from "@/lib/apiClient";
 import { formatDate } from "@/lib/format";
 import { userPath, usersPath } from "@/lib/routes";
+import { UserAvatar } from "./UserAvatar";
 import {
-  QUERY_MAX_LENGTH,
+  emptyListKind,
+  fallbackPage,
   filtersToQuery,
   membershipBadge,
+  normalizeQuery,
   parseListSearchParams,
   providerLabel,
   statusLabel,
@@ -89,15 +92,6 @@ const PROVIDER_OPTIONS: ReadonlyArray<{ value: ProviderFilter; label: string }> 
   ...PROVIDER_ORDER.map((provider) => ({ value: provider, label: providerLabel(provider) })),
 ];
 
-function hasActiveFilters(filters: UserListFilters): boolean {
-  return (
-    filters.member !== "all" ||
-    filters.status !== "all" ||
-    filters.provider !== "all" ||
-    filters.q.trim() !== ""
-  );
-}
-
 export function UserListPage({
   apiBase,
   token,
@@ -117,6 +111,8 @@ export function UserListPage({
 
   // 汇总是全站数字、不随筛选变化，所以与列表分开存：翻页和筛选时保留上一次的值，不闪成占位符。
   const [summary, setSummary] = useState<AdminUserListResponse["summary"] | null>(null);
+  // 上一次成功响应里的用户总数：加载中和出错时保留，分页条不会随加载态消失、让按钮跳位置。
+  const [total, setTotal] = useState<number | null>(null);
   const [list, setList] = useState<UserListState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
@@ -133,7 +129,13 @@ export function UserListPage({
           return;
         }
         setSummary(data.summary);
+        setTotal(data.total);
         setList({ status: "success", data });
+        // 页码越界（例如地址里留着已经不存在的页码）时回到末页；末页有数据，不会再来一次。
+        const lastPage = fallbackPage(data.items.length, data.total, page);
+        if (lastPage !== null) {
+          navigateToList(filters, lastPage);
+        }
       })
       .catch((error: unknown) => {
         if (seq !== requestSeq.current) {
@@ -153,7 +155,12 @@ export function UserListPage({
         }
         setList({ status: "error", message: error.message });
       });
-  }, [apiBase, token, filters, page, retryCount, onUnauthorized, onMustChangePassword]);
+
+    return () => {
+      // 依赖变化或卸载后，这次请求的响应一律丢弃：晚到的 401 不能再把已经退出登录的用户拉回登录页。
+      requestSeq.current += 1;
+    };
+  }, [apiBase, token, filters, page, retryCount, onNavigate, onUnauthorized, onMustChangePassword]);
 
   // 筛选与页码都写进地址栏；目标与当前地址相同时由 App 的 navigate 负责不压栈。
   function navigateToList(next: UserListFilters, nextPage: number) {
@@ -162,7 +169,7 @@ export function UserListPage({
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const q = queryDraft.slice(0, QUERY_MAX_LENGTH);
+    const q = normalizeQuery(queryDraft);
     setQueryDraft(q);
     navigateToList({ ...filters, q }, 1);
   }
@@ -177,8 +184,7 @@ export function UserListPage({
     navigateToList({ ...filters, provider }, 1);
   }
 
-  const filtered = hasActiveFilters(filters);
-  const pages = list.status === "success" ? totalPages(list.data.total) : 1;
+  const pages = total === null ? 1 : totalPages(total);
   const now = Date.now();
 
   let listBody: ReactNode;
@@ -205,8 +211,7 @@ export function UserListPage({
       </div>
     );
   } else if (list.data.items.length === 0) {
-    // 有筛选或搜索词，或者用户存在只是不在本页，都说「没有符合条件的用户」。
-    const noMatch = filtered || list.data.total > 0;
+    const noMatch = emptyListKind(list.data.total, filters) === "noMatch";
     listBody = (
       <div className="users-empty">
         <EmptyState
@@ -341,12 +346,12 @@ export function UserListPage({
         {listBody}
       </div>
 
-      {list.status === "success" && list.data.total > 0 ? (
+      {/* 加载中和出错时保留分页条但禁用：翻页时按钮留在原位，不会随加载态消失再出现。 */}
+      {total !== null && total > 0 ? (
         <div className="users-pagination">
           <Button
             variant="secondary"
-            size="sm"
-            disabled={page <= 1}
+            disabled={list.status !== "success" || page <= 1}
             onClick={() => navigateToList(filters, page - 1)}
           >
             <ChevronLeft />
@@ -357,8 +362,7 @@ export function UserListPage({
           </span>
           <Button
             variant="secondary"
-            size="sm"
-            disabled={page >= pages}
+            disabled={list.status !== "success" || page >= pages}
             onClick={() => navigateToList(filters, page + 1)}
           >
             下一页
@@ -370,39 +374,13 @@ export function UserListPage({
   );
 }
 
-function UserAvatar({ user }: { user: AdminUserSummary }) {
-  // 头像地址加载失败（外链不可达或已下线）时退回昵称首字符，不留破图。
-  const [failed, setFailed] = useState(false);
-  const initial = Array.from(user.nickname.trim())[0] ?? "";
-
-  if (user.avatar_url && !failed) {
-    return (
-      <img
-        className="users-avatar"
-        src={user.avatar_url}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-
-  return (
-    <span className="users-avatar users-avatar-fallback" aria-hidden="true">
-      {initial}
-    </span>
-  );
-}
-
 function UserRow({ user, now, onOpen }: { user: AdminUserSummary; now: number; onOpen: () => void }) {
   const badge = membershipBadge(user.membership, now);
 
   return (
     <button type="button" className="users-row" onClick={onOpen}>
       <span className="users-cell-user">
-        {/* 头像地址变化时重新挂载，「加载失败」的回退状态才会清掉。 */}
-        <UserAvatar key={user.avatar_url ?? "none"} user={user} />
+        <UserAvatar user={user} />
         <span className="users-user-text">
           <span className="users-name">{user.nickname.trim() || "—"}</span>
           <span className="users-user-meta">

@@ -5,8 +5,12 @@ import {
   DEFAULT_FILTERS,
   PAGE_SIZE,
   QUERY_MAX_LENGTH,
+  emptyListKind,
+  fallbackPage,
   filtersToQuery,
+  hasActiveFilters,
   membershipBadge,
+  normalizeQuery,
   parseListSearchParams,
   providerLabel,
   statusLabel,
@@ -62,14 +66,66 @@ test("query text is capped and non-positive pages fall back to the first page", 
   }
 });
 
+test("capping search text keeps whole characters", () => {
+  // 一个码点占两个 UTF-16 码元：按码元截断会留下半个字符。
+  const emoji = "😀";
+  const capped = emoji.repeat(QUERY_MAX_LENGTH);
+  assert.equal(filtersToQuery({ ...DEFAULT_FILTERS, q: emoji.repeat(QUERY_MAX_LENGTH + 6) }, 1).q, capped);
+  assert.equal(parseListSearchParams(`?q=${emoji.repeat(QUERY_MAX_LENGTH + 6)}`).filters.q, capped);
+});
+
+test("search text is trimmed before it is capped", () => {
+  assert.equal(normalizeQuery("   "), "");
+  assert.equal(normalizeQuery("  阿甲  "), "阿甲");
+  assert.equal(normalizeQuery("字".repeat(QUERY_MAX_LENGTH + 6)), "字".repeat(QUERY_MAX_LENGTH));
+  // 全空白的搜索词等于没有搜索词：地址与默认地址相同，不会多压一条历史记录。
+  assert.equal(
+    toListSearchParams({ ...DEFAULT_FILTERS, q: normalizeQuery("   ") }, 1),
+    toListSearchParams(DEFAULT_FILTERS, 1),
+  );
+});
+
+test("a page past the last one falls back to the last page", () => {
+  assert.equal(fallbackPage(0, 24, 9), 2);
+  assert.equal(fallbackPage(0, 24, 3), 2);
+  assert.equal(fallbackPage(4, 24, 2), null); // 末页本身有数据
+  assert.equal(fallbackPage(20, 24, 1), null);
+  assert.equal(fallbackPage(4, 24, 9), null); // 本页有数据就不跳，哪怕页码看起来越界
+  assert.equal(fallbackPage(0, 0, 1), null); // 没有用户：显示空态，不跳
+  assert.equal(fallbackPage(0, 0, 9), null);
+  // 总数说这一页应该有数据、接口却返回空列表：停在原地，不跳，也就不会循环。
+  assert.equal(fallbackPage(0, 40, 2), null);
+});
+
+test("active filters ignore blank search text", () => {
+  assert.equal(hasActiveFilters(DEFAULT_FILTERS), false);
+  assert.equal(hasActiveFilters({ ...DEFAULT_FILTERS, q: "   " }), false);
+  assert.equal(hasActiveFilters({ ...DEFAULT_FILTERS, q: "阿甲" }), true);
+  assert.equal(hasActiveFilters({ ...DEFAULT_FILTERS, member: "none" }), true);
+  assert.equal(hasActiveFilters({ ...DEFAULT_FILTERS, status: "frozen" }), true);
+  assert.equal(hasActiveFilters({ ...DEFAULT_FILTERS, provider: "phone" }), true);
+});
+
+test("an empty list says no match unless there are no users at all", () => {
+  assert.equal(emptyListKind(0, DEFAULT_FILTERS), "noUsers");
+  assert.equal(emptyListKind(0, { ...DEFAULT_FILTERS, q: "   " }), "noUsers");
+  assert.equal(emptyListKind(0, { ...DEFAULT_FILTERS, member: "granted" }), "noMatch");
+  assert.equal(emptyListKind(0, { ...DEFAULT_FILTERS, q: "阿甲" }), "noMatch");
+  // 用户存在、只是本页为空（页码超出范围）
+  assert.equal(emptyListKind(24, DEFAULT_FILTERS), "noMatch");
+});
+
 test("timed badges count down to expiry and labels name providers and status", () => {
   const now = Date.parse("2026-12-19T00:00:00Z");
   const timed: AdminMembership = {
     source: "grant", state: "timed", granted_at: "2026-12-01T00:00:00Z", expires_at: "2026-12-19T01:00:00Z", revoked_at: null, reason: "",
   };
   assert.deepEqual(membershipBadge(timed, now), { variant: "default", label: "赠送·限时 · 剩 1 天" });
-  const expiring: AdminMembership = { ...timed, expires_at: "2026-12-18T00:00:00Z" };
-  assert.deepEqual(membershipBadge(expiring, now), { variant: "default", label: "赠送·限时 · 今天到期" });
+  // 剩余天数对未来时刻至少是 1，0 只出现在已经过期之后。
+  const almostExpired: AdminMembership = { ...timed, expires_at: "2026-12-19T00:00:01Z" };
+  assert.deepEqual(membershipBadge(almostExpired, now), { variant: "default", label: "赠送·限时 · 剩 1 天" });
+  const expired: AdminMembership = { ...timed, expires_at: "2026-12-18T00:00:00Z" };
+  assert.deepEqual(membershipBadge(expired, now), { variant: "default", label: "赠送·限时 · 已到期" });
   assert.deepEqual(
     (["apple", "phone", "email", "wechat", "google"] as const).map(providerLabel),
     ["Apple", "手机号", "邮箱", "微信", "Google"],
