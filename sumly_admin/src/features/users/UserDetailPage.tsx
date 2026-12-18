@@ -30,6 +30,7 @@ import { formatBeijingTime, remainingDays } from "@/lib/format";
 import { usersPath } from "@/lib/routes";
 import { MembershipGrantSheet } from "./MembershipGrantSheet";
 import { MembershipRevokeDialog } from "./MembershipRevokeDialog";
+import { UserAvatar } from "./UserAvatar";
 import { hasActiveGrant } from "./grantForm";
 import { providerLabel, statusLabel } from "./userListModel";
 
@@ -88,9 +89,9 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 function remainingDaysLabel(days: number): string {
-  // 与列表页的徽标一致：到期当天不写成「剩 0 天」。
+  // 与列表页的徽标一致（见 userModel.ts 的 membershipBadge）：剩余天数向上取整，0 只表示已经过期。
   if (days === 0) {
-    return "今天到期";
+    return "已到期";
   }
   return `${days} 天`;
 }
@@ -506,8 +507,7 @@ function UserDetail({
             <h2>基本信息</h2>
           </div>
           <div className="user-profile">
-            {/* 头像地址变化时重新挂载，「加载失败」的回退状态才会清掉。 */}
-            <UserAvatar key={user.avatar_url ?? "none"} user={user} />
+            <UserAvatar user={user} className="user-avatar-lg" />
             <div className="user-profile-text">
               <p className="user-nickname">{user.nickname.trim() || "—"}</p>
               <Badge variant={STATUS_BADGE_VARIANTS[user.status]}>{statusLabel(user.status)}</Badge>
@@ -579,31 +579,6 @@ function UserDetail({
         </Card>
       </div>
     </div>
-  );
-}
-
-function UserAvatar({ user }: { user: AdminUserDetail }) {
-  // 头像地址加载失败（外链不可达或已下线）时退回昵称首字符，不留破图。
-  const [failed, setFailed] = useState(false);
-  const initial = Array.from(user.nickname.trim())[0] ?? "";
-
-  if (user.avatar_url && !failed) {
-    return (
-      <img
-        className="users-avatar user-avatar-lg"
-        src={user.avatar_url}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-
-  return (
-    <span className="users-avatar users-avatar-fallback user-avatar-lg" aria-hidden="true">
-      {initial}
-    </span>
   );
 }
 

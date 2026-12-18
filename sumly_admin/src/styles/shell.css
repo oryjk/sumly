@@ -475,40 +475,6 @@
   color: var(--destructive);
 }
 
-/* 登录、改密失败时的提示 */
-.auth-error {
-  display: flex;
-  gap: var(--space-2-5);
-  padding: var(--space-3);
-  border: var(--space-px) solid var(--destructive-border);
-  border-radius: var(--radius-control);
-  background: var(--destructive-bg);
-}
-
-.auth-error-icon {
-  flex-shrink: 0;
-  width: var(--control-icon-size-sm);
-  height: var(--control-icon-size-sm);
-  margin-top: var(--space-0-5);
-  color: var(--destructive);
-}
-
-.auth-error-title {
-  margin: 0;
-  color: var(--foreground);
-  font-size: var(--font-size-base);
-  font-weight: 600;
-  line-height: var(--leading-normal);
-}
-
-.auth-error-message {
-  margin: var(--space-0-5) 0 0;
-  color: var(--destructive);
-  font-size: var(--font-size-xs);
-  line-height: var(--leading-relaxed);
-  overflow-wrap: anywhere;
-}
-
 /* 登录页：高级设置（可折叠的 API 地址） */
 .login-advanced {
   overflow: hidden;

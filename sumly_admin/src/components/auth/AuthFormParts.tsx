@@ -1,4 +1,4 @@
-import { AlertCircle, Check, Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,21 +106,4 @@ export function RuleRow({ passed, active, label }: RuleRowProps) {
 // 长度与字节上限的规则文案：两个改密界面共用同一种说法。
 export function passwordLengthRuleLabel(length: number, byteLength: number): string {
   return `至少 ${PASSWORD_MIN_LENGTH} 位且 ≤ ${PASSWORD_MAX_BYTES} 字节（当前 ${length} 位 / ${byteLength} 字节）`;
-}
-
-export interface AuthErrorProps {
-  title: string;
-  message: string;
-}
-
-export function AuthError({ title, message }: AuthErrorProps) {
-  return (
-    <div className="auth-error" role="alert">
-      <AlertCircle className="auth-error-icon" />
-      <div>
-        <p className="auth-error-title">{title}</p>
-        <p className="auth-error-message">{message}</p>
-      </div>
-    </div>
-  );
 }

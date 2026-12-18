@@ -503,6 +503,40 @@ textarea {
   color: var(--muted);
 }
 
+/* 表单提交失败时在表单内说明的错误块（登录、改密、会员弹层共用） */
+[data-slot="form-alert"] {
+  display: flex;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  border: var(--space-px) solid var(--destructive-border);
+  border-radius: var(--radius-control);
+  background: var(--destructive-bg);
+}
+
+[data-slot="form-alert-icon"] {
+  flex-shrink: 0;
+  width: var(--control-icon-size-sm);
+  height: var(--control-icon-size-sm);
+  margin-top: var(--space-0-5);
+  color: var(--destructive);
+}
+
+[data-slot="form-alert-title"] {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: var(--leading-normal);
+}
+
+[data-slot="form-alert-message"] {
+  margin: var(--space-0-5) 0 0;
+  color: var(--destructive);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
 [data-slot="empty-state"] {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent, type RefObject } from "react";
 
-import { AuthError } from "@/components/auth/AuthFormParts";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,6 +9,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ToastType } from "@/components/ui/toast";
@@ -128,7 +128,7 @@ export function MembershipRevokeDialog({
           </FormField>
 
           {formMessages.map((message) => (
-            <AuthError key={message} title="撤销失败" message={message} />
+            <FormAlert key={message} title="撤销失败" message={message} />
           ))}
 
           <div className="users-form-actions">

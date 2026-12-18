@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent, type RefObject } from "react";
 
 import type { AdminMembership, SetMembershipGrantPayload } from "@/api/adminUsers";
-import { AuthError } from "@/components/auth/AuthFormParts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -221,7 +221,7 @@ export function MembershipGrantSheet({
           </FormField>
 
           {formMessages.map((message) => (
-            <AuthError key={message} title="提交失败" message={message} />
+            <FormAlert key={message} title="提交失败" message={message} />
           ))}
 
           <div className="users-form-actions">

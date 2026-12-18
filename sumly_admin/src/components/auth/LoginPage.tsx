@@ -14,7 +14,8 @@ import {
   type AdminSession,
 } from "@/lib/authSession";
 
-import { AuthError, PasswordField } from "./AuthFormParts";
+import { FormAlert } from "@/components/ui/form-alert";
+import { PasswordField } from "./AuthFormParts";
 
 interface LoginPageProps {
   onAuthenticated: (session: AdminSession) => void;
@@ -181,7 +182,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             </div>
 
             {errorMessage ? (
-              <AuthError title={loginErrorTitle(errorStatus)} message={errorMessage} />
+              <FormAlert title={loginErrorTitle(errorStatus)} message={errorMessage} />
             ) : null}
 
             <Button

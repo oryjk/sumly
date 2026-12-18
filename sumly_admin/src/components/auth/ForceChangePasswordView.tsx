@@ -5,13 +5,13 @@ import { changeAdminPassword } from "@/api/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { AdminApiError } from "@/lib/apiClient";
 import type { AdminSession } from "@/lib/authSession";
 import { PASSWORD_MIN_LENGTH, validatePasswordChange } from "@/lib/password";
 
 import {
-  AuthError,
   PasswordField,
   RuleRow,
   StrengthMeter,
@@ -203,7 +203,7 @@ export function ForceChangePasswordView({
               </FormField>
 
               {errorMessage ? (
-                <AuthError title={forcePasswordErrorTitle(errorStatus)} message={errorMessage} />
+                <FormAlert title={forcePasswordErrorTitle(errorStatus)} message={errorMessage} />
               ) : null}
 
               <Button

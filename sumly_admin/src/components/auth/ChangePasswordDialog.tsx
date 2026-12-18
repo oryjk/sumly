@@ -10,13 +10,13 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { AdminApiError } from "@/lib/apiClient";
 import type { AdminSession } from "@/lib/authSession";
 import { PASSWORD_MIN_LENGTH, validatePasswordChange } from "@/lib/password";
 
 import {
-  AuthError,
   PasswordField,
   RuleRow,
   StrengthMeter,
@@ -210,7 +210,7 @@ export function ChangePasswordDialog({
           </FormField>
 
           {errorMessage ? (
-            <AuthError title={changePasswordErrorTitle(errorStatus)} message={errorMessage} />
+            <FormAlert title={changePasswordErrorTitle(errorStatus)} message={errorMessage} />
           ) : null}
 
           <DialogFooter>
