@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
+import { AuthError } from "@/components/auth/AuthFormParts";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -23,6 +24,8 @@ export type MembershipRevokeDialogProps = {
   onToast: (type: ToastType, title: string, description?: string) => void;
   // 服务端 422 返回的文案，显示在原因字段下方；调用方在重新打开对话框时清空。
   serverError?: string;
+  // 没有字段可挂的失败（网络错误、服务端异常）：显示在操作按钮上方；调用方在重新打开与再次提交时清空。
+  formError?: string;
 };
 
 export function MembershipRevokeDialog({
@@ -32,6 +35,7 @@ export function MembershipRevokeDialog({
   onConfirm,
   onToast,
   serverError,
+  formError,
 }: MembershipRevokeDialogProps) {
   const [reason, setReason] = useState("");
 
@@ -45,6 +49,8 @@ export function MembershipRevokeDialog({
   // 只输入空白也算没填：确认按钮保持禁用。还没输入时不显示本地提示。空字符串的服务端文案视为没有。
   const reasonError = validateReason(reason);
   const fieldError = fieldErrorMessage(reason ? reasonError : null, serverError?.trim() || undefined);
+  // 空字符串视为没有弹层级的错误说明。
+  const formMessage = formError?.trim() || undefined;
 
   // Escape 与取消按钮都会走到这里（AlertDialog 点遮罩不关闭）；提交中不关闭，请求结束后由调用方关闭。
   function handleOpenChange(nextOpen: boolean) {
@@ -90,6 +96,8 @@ export function MembershipRevokeDialog({
               aria-invalid={fieldError ? true : undefined}
             />
           </FormField>
+
+          {formMessage ? <AuthError title="撤销失败" message={formMessage} /> : null}
 
           <div className="users-form-actions">
             <AlertDialogCancel disabled={revoking}>取消</AlertDialogCancel>

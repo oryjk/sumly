@@ -1,11 +1,22 @@
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { AlertCircle, Copy, RefreshCw, UserX } from "lucide-react";
 
 import {
   fetchAdminUser,
+  revokeMembershipGrant,
+  setMembershipGrant,
   type AdminMembership,
   type AdminUserDetail,
   type MembershipState,
+  type SetMembershipGrantPayload,
 } from "@/api/adminUsers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +27,9 @@ import type { ToastType } from "@/components/ui/toast";
 import { AdminApiError } from "@/lib/apiClient";
 import { formatBeijingTime, remainingDays } from "@/lib/format";
 import { usersPath } from "@/lib/routes";
+import { MembershipGrantSheet } from "./MembershipGrantSheet";
+import { MembershipRevokeDialog } from "./MembershipRevokeDialog";
+import { hasActiveGrant } from "./grantForm";
 import { providerLabel, statusLabel } from "./userListModel";
 
 export interface UserDetailPageProps {
@@ -25,7 +39,7 @@ export interface UserDetailPageProps {
   onNavigate: (path: string) => void;
   onUnauthorized: (message?: string) => void;
   onMustChangePassword: (message?: string) => void;
-  /** 只用于复制用户 ID 的结果提示：加载方面的错误都在页面内展示。 */
+  /** 复制用户 ID 与赠送、撤销操作的结果提示；加载方面的错误都在页面内展示。 */
   onToast: (type: ToastType, title: string, description?: string) => void;
 }
 
@@ -122,6 +136,10 @@ function membershipRows(membership: AdminMembership, now: number): FieldRow[] {
   return rows;
 }
 
+// 赠送、修改、撤销成功后的提示共用同一句。
+const UPDATED_TITLE = "已更新";
+const UPDATED_DESCRIPTION = "用户端在下次登录或刷新时生效";
+
 export function UserDetailPage({
   apiBase,
   token,
@@ -135,46 +153,174 @@ export function UserDetailPage({
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
 
-  useEffect(() => {
-    // 每次请求一个序号：userId 变化后，先发出的请求才返回时序号已经过期，直接丢弃。
-    const seq = requestSeq.current + 1;
-    requestSeq.current = seq;
-    setDetail({ status: "loading" });
+  // 赠送、修改、撤销的状态放在这一层：详情刷新时页面内容可以整个换掉，弹层不受影响。
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [revoking, setRevoking] = useState(false);
+  // 写接口返回 422 时的文案，交给弹层显示在字段下方。
+  const [serverError, setServerError] = useState<string | undefined>(undefined);
+  // 没有字段可挂的失败（网络错误、服务端异常）的说明，交给弹层显示在操作按钮上方。
+  const [formError, setFormError] = useState<string | undefined>(undefined);
 
-    fetchAdminUser(apiBase, token, userId)
-      .then((data: unknown) => {
-        if (seq !== requestSeq.current) {
-          return;
-        }
-        setDetail(
-          isUserDetail(data)
-            ? { status: "success", data }
-            : { status: "error", message: "用户详情数据格式异常，请稍后重试" },
-        );
-      })
-      .catch((error: unknown) => {
-        if (seq !== requestSeq.current) {
-          return;
-        }
-        if (!(error instanceof AdminApiError)) {
-          setDetail({ status: "error", message: "用户详情加载失败，请稍后重试" });
-          return;
-        }
-        if (error.isUnauthorized) {
-          onUnauthorized(error.message);
-          return;
-        }
-        if (error.isMustChangePassword) {
-          onMustChangePassword(error.message);
-          return;
-        }
-        if (error.isNotFound) {
-          setDetail({ status: "not-found" });
-          return;
-        }
-        setDetail({ status: "error", message: error.message });
-      });
-  }, [apiBase, token, userId, retryCount, onUnauthorized, onMustChangePassword]);
+  // 请求详情并写入 state。每次请求一个序号：userId 变化或再次请求后，先发出的请求才返回时序号已经过期，直接丢弃。
+  // showLoading 为 false 时不清空当前内容，用于写操作之后的刷新。
+  // 它不会 reject：失败时按加载失败、未找到或会话问题各自处理。
+  const requestDetail = useCallback(
+    (showLoading: boolean): Promise<void> => {
+      const seq = requestSeq.current + 1;
+      requestSeq.current = seq;
+      if (showLoading) {
+        setDetail({ status: "loading" });
+      }
+
+      return fetchAdminUser(apiBase, token, userId)
+        .then((data: unknown) => {
+          if (seq !== requestSeq.current) {
+            return;
+          }
+          setDetail(
+            isUserDetail(data)
+              ? { status: "success", data }
+              : { status: "error", message: "用户详情数据格式异常，请稍后重试" },
+          );
+        })
+        .catch((error: unknown) => {
+          if (seq !== requestSeq.current) {
+            return;
+          }
+          if (!(error instanceof AdminApiError)) {
+            setDetail({ status: "error", message: "用户详情加载失败，请稍后重试" });
+            return;
+          }
+          if (error.isUnauthorized) {
+            onUnauthorized(error.message);
+            return;
+          }
+          if (error.isMustChangePassword) {
+            onMustChangePassword(error.message);
+            return;
+          }
+          if (error.isNotFound) {
+            setDetail({ status: "not-found" });
+            return;
+          }
+          setDetail({ status: "error", message: error.message });
+        });
+    },
+    [apiBase, token, userId, onUnauthorized, onMustChangePassword],
+  );
+
+  useEffect(() => {
+    void requestDetail(true);
+  }, [requestDetail, retryCount]);
+
+  // 401 与 40301 不在页面内提示：交给 App 清会话或切到强制改密页。返回 true 表示已经交出去。
+  function handOffSessionError(error: AdminApiError): boolean {
+    if (error.isUnauthorized) {
+      onUnauthorized(error.message);
+      return true;
+    }
+    if (error.isMustChangePassword) {
+      onMustChangePassword(error.message);
+      return true;
+    }
+    return false;
+  }
+
+  // 两类错误文案都不跨次保留：重新打开与关闭弹层时清空，再次提交时也清空。
+  function clearDialogErrors() {
+    setServerError(undefined);
+    setFormError(undefined);
+  }
+
+  function handleGrantOpenChange(nextOpen: boolean) {
+    setGrantOpen(nextOpen);
+    if (!nextOpen) {
+      clearDialogErrors();
+    }
+  }
+
+  function handleRevokeOpenChange(nextOpen: boolean) {
+    setRevokeOpen(nextOpen);
+    if (!nextOpen) {
+      clearDialogErrors();
+    }
+  }
+
+  function openGrantSheet() {
+    clearDialogErrors();
+    setGrantOpen(true);
+  }
+
+  function openRevokeDialog() {
+    clearDialogErrors();
+    setRevokeOpen(true);
+  }
+
+  // 赠送与修改共用：成功后提示并刷新详情，刷新完才关闭弹层。
+  // 提交中标志在 finally 里复位，而且要等到详情刷新之后：这之前卡片上的按钮保持禁用，
+  // 不会拿旧的赠送记录再次打开弹层（弹层在提交中不允许关闭）。
+  async function handleSubmitGrant(payload: SetMembershipGrantPayload): Promise<boolean> {
+    setSaving(true);
+    clearDialogErrors();
+    try {
+      await setMembershipGrant(apiBase, token, userId, payload);
+      onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
+      await requestDetail(false);
+      setGrantOpen(false);
+      return true;
+    } catch (error) {
+      if (error instanceof AdminApiError && handOffSessionError(error)) {
+        return false;
+      }
+      if (error instanceof AdminApiError && error.isUnprocessableEntity) {
+        setServerError(error.message);
+      } else {
+        // 没有字段可挂的失败：弹层保持打开，在弹层内说明原因，提示条只是补充。
+        reportFormFailure("保存失败", error);
+      }
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // 网络错误、服务端异常这类失败：文案同时显示在弹层内与提示条里。
+  function reportFormFailure(title: string, error: unknown) {
+    const message = error instanceof AdminApiError ? error.message : "请稍后重试";
+    setFormError(message);
+    onToast("error", title, message);
+  }
+
+  async function handleConfirmRevoke(reason: string): Promise<boolean> {
+    setRevoking(true);
+    clearDialogErrors();
+    try {
+      await revokeMembershipGrant(apiBase, token, userId, { reason });
+      onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
+      await requestDetail(false);
+      setRevokeOpen(false);
+      return true;
+    } catch (error) {
+      if (error instanceof AdminApiError && handOffSessionError(error)) {
+        return false;
+      }
+      if (error instanceof AdminApiError && error.isUnprocessableEntity) {
+        setServerError(error.message);
+      } else if (error instanceof AdminApiError && error.isConflict) {
+        // 赠送状态已经变了（例如刚刚到期，或在别处被撤销）：提示后关掉对话框并刷新详情。
+        onToast("error", "当前没有有效赠送", "撤销未执行");
+        await requestDetail(false);
+        setRevokeOpen(false);
+      } else {
+        reportFormFailure("撤销失败", error);
+      }
+      return false;
+    } finally {
+      setRevoking(false);
+    }
+  }
 
   // userId 刚变化、上面的 effect 还没执行的那一帧不显示上一个用户的数据，先按加载中处理。
   if (detail.status === "loading" || (detail.status === "success" && detail.data.id !== userId)) {
@@ -224,10 +370,52 @@ export function UserDetailPage({
     );
   }
 
-  return <UserDetail user={detail.data} onToast={onToast} />;
+  return (
+    <>
+      <UserDetail
+        user={detail.data}
+        onToast={onToast}
+        onGrant={openGrantSheet}
+        onRevoke={openRevokeDialog}
+        actionsDisabled={saving || revoking}
+      />
+      <MembershipGrantSheet
+        open={grantOpen}
+        onOpenChange={handleGrantOpenChange}
+        membership={detail.data.membership}
+        saving={saving}
+        onSubmit={handleSubmitGrant}
+        onToast={onToast}
+        serverError={serverError}
+        formError={formError}
+      />
+      <MembershipRevokeDialog
+        open={revokeOpen}
+        onOpenChange={handleRevokeOpenChange}
+        revoking={revoking}
+        onConfirm={handleConfirmRevoke}
+        onToast={onToast}
+        serverError={serverError}
+        formError={formError}
+      />
+    </>
+  );
 }
 
-function UserDetail({ user, onToast }: { user: AdminUserDetail; onToast: UserDetailPageProps["onToast"] }) {
+function UserDetail({
+  user,
+  onToast,
+  onGrant,
+  onRevoke,
+  actionsDisabled,
+}: {
+  user: AdminUserDetail;
+  onToast: UserDetailPageProps["onToast"];
+  onGrant: () => void;
+  onRevoke: () => void;
+  // 有请求在进行（含其后的详情刷新）时禁用，避免拿旧的赠送记录再次打开弹层。
+  actionsDisabled: boolean;
+}) {
   // 剩余天数按渲染时的当前时间算，与列表页一致。
   const now = Date.now();
   const membership = user.membership;
@@ -304,8 +492,23 @@ function UserDetail({ user, onToast }: { user: AdminUserDetail; onToast: UserDet
         <Card>
           <div className="user-card-title">
             <h2>会员权益</h2>
-            {/* 赠送、修改、撤销按钮由后续任务接在这里。 */}
-            <div className="user-card-actions" />
+            {/* 有有效赠送时可以修改或撤销；没有记录、已到期、已撤销时只有「赠送会员」，提交后视为新的赠送。 */}
+            <div className="user-card-actions">
+              {hasActiveGrant(membership) ? (
+                <>
+                  <Button variant="secondary" disabled={actionsDisabled} onClick={onGrant}>
+                    修改赠送
+                  </Button>
+                  <Button variant="destructive" disabled={actionsDisabled} onClick={onRevoke}>
+                    撤销赠送
+                  </Button>
+                </>
+              ) : (
+                <Button variant="primary" disabled={actionsDisabled} onClick={onGrant}>
+                  赠送会员
+                </Button>
+              )}
+            </div>
           </div>
           <div className="user-membership-headline">
             <p className="user-membership-state">{headline ? headline.title : "无赠送记录"}</p>

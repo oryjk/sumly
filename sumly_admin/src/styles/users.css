@@ -1,4 +1,4 @@
-/* 用户管理页面样式。列表页在前，详情页在后；赠送弹层的样式由后续任务追加在文件末尾。 */
+/* 用户管理页面样式。列表页在前，详情页在后，最后是赠送弹层与撤销对话框。 */
 
 .users-page {
   display: flex;
@@ -699,6 +699,90 @@
   }
 
   .user-membership-actions [data-slot="button"] {
+    flex: 0 0 auto;
+  }
+}
+
+/* ========== 会员赠送弹层与撤销对话框 ========== */
+
+/* 两个弹层里的表单：类型选择、字段、操作按钮纵向排列 */
+.users-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* 类型选择：两个按钮并排各占一半 */
+.users-form-kind {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.users-form-kind [data-slot="button"],
+.users-form-actions [data-slot="button"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 选中项沿用列表页筛选按钮的写法：外观仍来自 foundation 的按钮规则，只把背景与文字色换成按下态 */
+.users-form-kind [data-slot="button"][aria-pressed="true"] {
+  --button-bg: var(--surface-active);
+  --button-hover-bg: var(--surface-active);
+  --button-active-bg: var(--surface-active);
+  --button-fg: var(--accent-foreground);
+}
+
+/* 底部的取消与确认：手机上并排各占一半；桌面下右对齐、按钮不拉伸（见文件末尾的媒体查询） */
+.users-form-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  /* 赠送表单从底部弹出。共享 Dialog 用 top、left 各 50% 加负的位移居中，而 Tailwind v4 的 translate-x-*
+     输出的是 translate 属性而不是 transform：只取消 transform 不生效，面板会横向偏出一半，两个都要取消。
+     顶部留出一截遮罩，提示可以点弹层以外关闭；可见区域变矮（例如键盘弹出）时表单在弹层内滚动 */
+  [data-slot="dialog-content"].users-grant-sheet {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    translate: none;
+    transform: none;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  /* 类型按钮写的是 size="sm"，比手机的控件高度矮；这里抬到 --control-height，点击目标才够大 */
+  .users-form-kind [data-slot="button"] {
+    height: var(--control-height);
+  }
+
+  /* 全局提示条固定在屏幕底部，会盖住本弹层的操作按钮；点在提示条上还会被当成点击弹层外部，弹层随即关闭。
+     弹层打开期间把提示条移到顶部：仍然可见，也不再挡住按钮。只在本页面的手机断点内生效 */
+  body:has([data-slot="dialog-content"].users-grant-sheet) [data-slot="toast-stack"] {
+    top: calc(var(--space-3) + env(safe-area-inset-top));
+    bottom: auto;
+  }
+
+  /* 撤销对话框保持居中：可见区域变矮时内容可滚动 */
+  [data-slot="alert-dialog-content"]:has(.users-form-fields) {
+    max-height: calc(100% - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 768px) {
+  .users-form-actions {
+    justify-content: flex-end;
+  }
+
+  .users-form-actions [data-slot="button"] {
     flex: 0 0 auto;
   }
 }

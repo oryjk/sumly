@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import type { AdminMembership, SetMembershipGrantPayload } from "@/api/adminUsers";
+import { AuthError } from "@/components/auth/AuthFormParts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,6 +35,8 @@ export type MembershipGrantSheetProps = {
   onToast: (type: ToastType, title: string, description?: string) => void;
   // 服务端 422 返回的文案，显示在字段下方；调用方在重新打开弹层时清空。
   serverError?: string;
+  // 没有字段可挂的失败（网络错误、服务端异常）：显示在操作按钮上方；调用方在重新打开与再次提交时清空。
+  formError?: string;
 };
 
 // 一条服务端文案应该显示在哪个字段下方。
@@ -50,6 +53,7 @@ export function MembershipGrantSheet({
   onSubmit,
   onToast,
   serverError,
+  formError,
 }: MembershipGrantSheetProps) {
   const [values, setValues] = useState<GrantFormValues>(() => initialGrantFormValues(membership));
   // 打开时是否有有效赠送，决定标题与确认按钮的文案。
@@ -66,8 +70,9 @@ export function MembershipGrantSheet({
     setAttempted(false);
   }, [open]);
 
-  // 空字符串视为没有服务端文案。
+  // 空字符串视为没有服务端文案，也没有弹层级的错误说明。
   const serverMessage = serverError?.trim() || undefined;
+  const formMessage = formError?.trim() || undefined;
 
   const errors = validateGrantForm(values);
   const expiresError = attempted || values.expiresLocal !== "" ? errors.expires_at : undefined;
@@ -188,6 +193,8 @@ export function MembershipGrantSheet({
               aria-invalid={reasonFieldError ? true : undefined}
             />
           </FormField>
+
+          {formMessage ? <AuthError title="提交失败" message={formMessage} /> : null}
 
           <div className="users-form-actions">
             <Button
