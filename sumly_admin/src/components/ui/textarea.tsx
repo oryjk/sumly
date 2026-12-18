@@ -2,15 +2,17 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+// 最小高度、圆角、边框、背景、字号、聚焦与出错时的边框色由 foundation.css 按 data-slot 负责，
+// 这里的工具类只管宽度、内边距、占位文字与禁用态
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
+      {...props}
       data-slot="textarea"
       className={cn(
-        "flex min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive",
+        "flex w-full px-3 py-2 transition-[color,box-shadow] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
-      {...props}
     />
   )
 }

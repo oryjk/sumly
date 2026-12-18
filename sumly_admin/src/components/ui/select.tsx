@@ -11,7 +11,7 @@ export const SelectTrigger = forwardRef<
   ElementRef<typeof SelectPrimitive.Trigger>,
   ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
 >(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Trigger ref={ref} data-slot="select-trigger" className={cn("select-trigger", className)} {...props}>
+  <SelectPrimitive.Trigger ref={ref} {...props} data-slot="select-trigger" className={cn("select-trigger", className)}>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown size={15} />
@@ -29,10 +29,10 @@ export const SelectContent = forwardRef<
   <SelectPrimitive.Portal container={portalContainer ?? undefined}>
     <SelectPrimitive.Content
       ref={ref}
+      {...props}
       data-slot="select-content"
       className={cn("select-content", className)}
       position={position}
-      {...props}
     >
       <SelectPrimitive.Viewport className="select-viewport">
         {children}
@@ -46,7 +46,7 @@ export const SelectLabel = forwardRef<
   ElementRef<typeof SelectPrimitive.Label>,
   ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
 >(({ className, ...props }, ref) => (
-  <SelectPrimitive.Label ref={ref} className={cn("select-label", className)} {...props} />
+  <SelectPrimitive.Label ref={ref} {...props} className={cn("select-label", className)} />
 ));
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
@@ -54,7 +54,7 @@ export const SelectItem = forwardRef<
   ElementRef<typeof SelectPrimitive.Item>,
   ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
 >(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Item ref={ref} className={cn("select-item", className)} {...props}>
+  <SelectPrimitive.Item ref={ref} {...props} className={cn("select-item", className)}>
     <SelectPrimitive.ItemIndicator className="select-item-indicator">
       <Check size={14} />
     </SelectPrimitive.ItemIndicator>
@@ -69,8 +69,8 @@ export const SelectSeparator = forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={cn("select-separator", className)}
     {...props}
+    className={cn("select-separator", className)}
   />
 ));
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName;

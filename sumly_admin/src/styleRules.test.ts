@@ -93,3 +93,25 @@ test("every data-slot painted by foundation.css is rendered by a ui component", 
     assert.ok(rendered.has(slot), `foundation.css 画了 [data-slot="${slot}"]，但没有组件渲染它`);
   }
 });
+
+// 设计系统修正补充：styles.css 用 source(none) 关掉了自动扫描，Tailwind 只认 @source 登记的目录。
+// 路径写错时构建既不报错也不警告，只是工具类全部消失，所以在这里检查每个目录确实存在并且里面有组件文件。
+test("every @source directory in styles.css exists and holds component files", async () => {
+  const entry = await readFile(`${ROOT}/styles.css`, "utf8");
+  const sources = [...entry.matchAll(/@source\s+["']([^"']+)["']/g)].map((match) => match[1]);
+  if (/@import\s+["']tailwindcss["']\s+source\(none\)/.test(entry)) {
+    assert.ok(sources.length > 0, "styles.css 关掉了自动扫描，却没有登记任何 @source 目录");
+  }
+  for (const source of sources) {
+    assert.doesNotMatch(source, /[*{]/, `@source "${source}" 是通配符，这条规则只检查目录`);
+    // 与 Tailwind 的解析一致：路径相对 styles.css 所在的目录（src/）
+    let files: string[] = [];
+    try {
+      files = await walk(path.resolve(ROOT, source));
+    } catch {
+      files = [];
+    }
+    assert.ok(files.length > 0, `@source "${source}" 指向的目录不存在或为空（路径相对 src/styles.css）`);
+    assert.ok(files.some((file) => /\.tsx?$/.test(file)), `@source "${source}" 里没有组件文件`);
+  }
+});

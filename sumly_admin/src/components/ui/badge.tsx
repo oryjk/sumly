@@ -13,7 +13,14 @@ export type BadgeProps = React.ComponentProps<"span"> & VariantProps<typeof badg
 
 function Badge({ className, variant, asChild = false, ...props }: BadgeProps) {
   const Comp = asChild ? Slot : "span";
-  return <Comp data-slot="badge" data-variant={variant ?? "default"} className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return (
+    <Comp
+      {...props}
+      data-slot="badge"
+      data-variant={variant ?? "default"}
+      className={cn(badgeVariants({ variant }), className)}
+    />
+  );
 }
 
 export { Badge, badgeVariants };

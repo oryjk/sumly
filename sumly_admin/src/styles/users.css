@@ -94,19 +94,10 @@
   gap: var(--space-2);
 }
 
-/* 手机上三枚筛选按钮等分一行；小号按钮在这里拉到统一的触控高度（桌面在媒体查询里恢复） */
+/* 手机上三枚筛选按钮等分一行；高度与选中态的外观来自 foundation 的按钮规则 */
 .users-chip-group [data-slot="button"] {
   flex: 1 1 0;
   min-width: 0;
-  min-height: var(--control-height);
-}
-
-/* 选中项沿用 foundation 的按钮规则，只把背景与文字色换成按下态 */
-.users-chip-group [data-slot="button"][aria-pressed="true"] {
-  --button-bg: var(--surface-active);
-  --button-hover-bg: var(--surface-active);
-  --button-active-bg: var(--surface-active);
-  --button-fg: var(--accent-foreground);
 }
 
 /* 两个下拉框始终并排，各占一半 */
@@ -400,10 +391,9 @@
     flex: 0 0 auto;
   }
 
-  /* 桌面恢复小号按钮的高度 */
+  /* 桌面筛选按钮按内容宽度排列，不拉伸 */
   .users-chip-group [data-slot="button"] {
     flex: 0 0 auto;
-    min-height: 0;
   }
 
   .users-filter-selects {
@@ -739,21 +729,13 @@
   min-width: 0;
 }
 
-/* 选中项沿用列表页筛选按钮的写法：外观仍来自 foundation 的按钮规则，只把背景与文字色换成按下态 */
-.users-form-kind [data-slot="button"][aria-pressed="true"] {
-  --button-bg: var(--surface-active);
-  --button-hover-bg: var(--surface-active);
-  --button-active-bg: var(--surface-active);
-  --button-fg: var(--accent-foreground);
-}
-
 /* 底部的取消与确认：手机上并排各占一半；桌面下右对齐、按钮不拉伸（见文件末尾的媒体查询） */
 .users-form-actions {
   display: flex;
   gap: var(--space-2);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   /* 赠送表单从底部弹出。共享 Dialog 用 top、left 各 50% 加负的位移居中，而 Tailwind v4 的 translate-x-*
      输出的是 translate 属性而不是 transform：只取消 transform 不生效，面板会横向偏出一半，两个都要取消。
      顶部留出一截遮罩，提示可以点弹层以外关闭；可见区域变矮（例如键盘弹出）时表单在弹层内滚动 */

@@ -145,8 +145,11 @@ body {
   font-family: var(--font-family-sans);
   font-size: var(--font-size-base);
   line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* 表单控件的字体（含行高）一律继承页面；字号由下面按 data-slot 的规则覆盖 */
 button,
 input,
 select,
@@ -200,6 +203,11 @@ textarea {
   height: var(--control-height);
 }
 
+/* iOS Safari 会把 datetime-local 的值居中显示（按浏览器已知行为，未在真机确认）：输入框统一靠左 */
+[data-slot="input"] {
+  text-align: left;
+}
+
 [data-slot="textarea"] {
   min-height: calc(var(--control-height) * 2);
 }
@@ -226,6 +234,13 @@ textarea {
   padding: var(--space-2) var(--space-2-5);
   color: var(--foreground);
   outline: none;
+  cursor: pointer;
+}
+
+/* 禁用的触发器与禁用的按钮一样变暗（共用同一个不透明度） */
+.select-trigger[data-disabled] {
+  cursor: not-allowed;
+  opacity: var(--button-disabled-opacity);
 }
 
 .select-trigger[data-placeholder] {
@@ -350,6 +365,15 @@ textarea {
   --button-hover-border: transparent;
 }
 
+/* 按下态（列表页的筛选按钮、赠送弹层的类型选择）：边框沿用所在变体，
+   背景与文字色换成激活色，悬停与按下时保持不变 */
+[data-slot="button"][data-variant][aria-pressed="true"] {
+  --button-bg: var(--surface-active);
+  --button-hover-bg: var(--surface-active);
+  --button-active-bg: var(--surface-active);
+  --button-fg: var(--accent-foreground);
+}
+
 [data-slot="button"][data-variant]:not(:disabled):hover {
   background: var(--button-hover-bg);
   border-color: var(--button-hover-border);
@@ -369,8 +393,9 @@ textarea {
   opacity: var(--button-disabled-opacity);
 }
 
+/* 小号按钮：手机上保持完整的触控高度，只在桌面断点内缩小（见下面的媒体查询） */
 [data-slot="button"][data-size="sm"] {
-  height: calc(var(--control-height) - var(--space-2));
+  height: var(--control-height);
   padding: 0 var(--space-3);
   font-size: var(--font-size-xs);
 }
@@ -381,14 +406,28 @@ textarea {
   font-size: var(--font-size-lg);
 }
 
+/* 图标按钮：宽度等于控件高度（高度来自上面的基础规则，所以是正方形） */
 [data-slot="button"][data-size="icon"] {
   width: var(--control-height);
   padding: 0;
 }
 
+/* icon-sm 手机上与 icon 同大；桌面上比基础高度矮，宽与高都要自己写才一直是正方形 */
 [data-slot="button"][data-size="icon-sm"] {
-  width: calc(var(--control-height) - var(--space-2));
+  width: var(--control-height);
+  height: var(--control-height);
   padding: 0;
+}
+
+@media (min-width: 768px) {
+  [data-slot="button"][data-size="sm"] {
+    height: calc(var(--control-height) - var(--space-2));
+  }
+
+  [data-slot="button"][data-size="icon-sm"] {
+    width: calc(var(--control-height) - var(--space-2));
+    height: calc(var(--control-height) - var(--space-2));
+  }
 }
 
 [data-slot="button"] svg {
@@ -561,7 +600,7 @@ textarea {
 @media (min-width: 768px) {
   [data-slot="toast-stack"] {
     right: var(--space-6);
-    bottom: var(--space-6);
+    bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
     left: auto;
     width: var(--sidebar-width);
   }
