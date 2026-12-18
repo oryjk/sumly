@@ -295,6 +295,10 @@ struct BackendGoldPriceService: GoldPriceServicing, GoldQuoteServicing, GoldIntr
 
     // MARK: - 请求
 
+    func fetchTechnicals(_ request: TechnicalRequest) async throws -> TechnicalSeries {
+        try await get("app/market/gold/instruments/\(request.instrument)/technicals?limit=\(request.limit)")
+    }
+
     private func get<T: Decodable>(_ path: String) async throws -> T {
         var request = URLRequest(url: Self.requestURL(baseURL: baseURL, path: path))
         request.timeoutInterval = 10

@@ -1,0 +1,1788 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0091E03B6D9DA0FB2009057A /* RealtimeIntradaySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 899B1AE4E37038280C97E6EF /* RealtimeIntradaySession.swift */; };
+		01042E5905C9A4ED32A8182D /* GoldTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A1C229E97BE9C6406F63BA /* GoldTheme.swift */; };
+		0150F0291C0DFB17241CDC90 /* GoldQuote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 906D45419C0B94D9EA9A6493 /* GoldQuote.swift */; };
+		015E7EA01E3E320229C62BBE /* SumlyWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F8B8E067E1F1435FECEFC9 /* SumlyWidgetBundle.swift */; };
+		01B7C33F3F226A3C6F3763C5 /* GoldVaultCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B114891DF7A59C43F61BF207 /* GoldVaultCard.swift */; };
+		05062D5CA2387B0471A58265 /* GoldProfitRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81DE16B789C812D4B4EDE575 /* GoldProfitRenderingTests.swift */; };
+		05D0750FAA93452DD2577F49 /* GoldTabBarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1140E82338F013B884AE2CDC /* GoldTabBarLayout.swift */; };
+		072045976411D81D91F5DBCF /* MembershipStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 776C2256F4D65FEE29D5A5CD /* MembershipStoreTests.swift */; };
+		0D674D9B2173C1AF5F03BF50 /* GoldReturnComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DDEF1DF7AB063B6E28494B9 /* GoldReturnComponents.swift */; };
+		0F4B39D86E24E99258E5F9B6 /* ChartDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF98BA7E896D47C359219945 /* ChartDrawing.swift */; };
+		0F4B53E12EFABC6DAF79D5B5 /* FeedbackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76FE288765E0291539AA351B /* FeedbackModels.swift */; };
+		123961D638BFDBC0CE121212 /* HoldingAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C6A588D49272FCDCB38AAF1 /* HoldingAlertTests.swift */; };
+		1734AB30478057597225989D /* GoldCalendarEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AB1B68603829B13746A64E0 /* GoldCalendarEngineTests.swift */; };
+		1ACB47C2C9FA1752E1095B31 /* HoldingsCloudTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22D8B33B7CC9B3A55579C38 /* HoldingsCloudTests.swift */; };
+		1BFC5A0CE5DA6D3CFFE551D2 /* AccountProfilePresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678B99E376106BA2415818CD /* AccountProfilePresentationTests.swift */; };
+		1C11C56FE12550CA7821A17A /* ChartPriceScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC2B2DC9D94A7BCB9DB9FD8E /* ChartPriceScaleTests.swift */; };
+		1F3FE74E45B1AE9E459554B5 /* GoldVaultTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1406F3D7CB889731726E3559 /* GoldVaultTests.swift */; };
+		204A60BF62E55D212DAFEB15 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3525B10D92C3E75D628B21D8 /* Localizable.strings */; };
+		20B4E3BA6915A9C7A529341A /* GoldWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B18BB64EDAF5CA345847DC5 /* GoldWidgetViews.swift */; };
+		21B922E0C5D2AC8FD3789662 /* LiveGoldQuoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1530B9C3B35C87291D1CA9E6 /* LiveGoldQuoteStore.swift */; };
+		2248E25FE17E86EF46783448 /* TechnicalChartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D06847D7B938F439545F43B4 /* TechnicalChartTests.swift */; };
+		2323EA4ABCA15DDF14B64EA6 /* GoldProfitBreakdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93D6E4B8B12F666A688AB87 /* GoldProfitBreakdownView.swift */; };
+		2463945E48A68BEE6BD93789 /* MacroChartScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA407AEE523C7C42D0EC547B /* MacroChartScaleTests.swift */; };
+		24B6C1FE411208DB61229EF7 /* FeedbackCenterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7EA4CB964D4C005C6204E23 /* FeedbackCenterViewModel.swift */; };
+		25E6C4ECAD60CAE55C2BFFDF /* MarketSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E60DAF895716073142E0D94 /* MarketSyncService.swift */; };
+		273DA9B7F2B974E6D9F3435A /* MarketHistoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B889D515B0B1B2F35D6A3FA2 /* MarketHistoryCache.swift */; };
+		28416959ABD2CA2319B43533 /* HoldingsInsightsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDACE0352CA13C2BBCA36311 /* HoldingsInsightsCard.swift */; };
+		2955442D5734D45348DEC943 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E1EB289BD51034619824555C /* PrivacyInfo.xcprivacy */; };
+		2A482DEC76B19D0878208382 /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1532FABF3D3577A51029FF48 /* OnboardingTests.swift */; };
+		2A615CDB199E6050411508B0 /* MarketHomeChartContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 747376D13866FA2074BF30E7 /* MarketHomeChartContent.swift */; };
+		2CC94FE67A1516272F3090CD /* HoldingHolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937CB3EDD53D048A75C97606 /* HoldingHolder.swift */; };
+		2D004C12BE4BEBB68C7F4FE7 /* BackendGoldPriceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4C2DE968572DF4A070720A /* BackendGoldPriceService.swift */; };
+		2D035EBB43E64E9464B4CFB5 /* GoldTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A1C229E97BE9C6406F63BA /* GoldTheme.swift */; };
+		2D4591EBC3F3397F5C285BE1 /* HoldingsSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1920A4AB1D8E5CADF0DAEE05 /* HoldingsSheets.swift */; };
+		30073BD3FA611326B9B95D43 /* HoldingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 554B9128EC1C937814145FDD /* HoldingDetailView.swift */; };
+		31FEEAF8FB1AF21A9AAAAA64 /* PriceRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99722827AD5019B535A20674 /* PriceRange.swift */; };
+		3226ECABDEB7F171E082D0EC /* ChartPriceScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 248C9392E2DB1D7E98181CD8 /* ChartPriceScale.swift */; };
+		33A990D06EED074A831D8940 /* NativeAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F26AA8DC972F5FAE4E2FAF0 /* NativeAuthService.swift */; };
+		33ABCC5CE18A5790B9A91216 /* HoldingAssetFormProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA4B97B5F616516848BDF92 /* HoldingAssetFormProfileTests.swift */; };
+		347FB44FDF7F05B06C126785 /* GoldTabBarLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D3A4D32EE59920E92D6559 /* GoldTabBarLayoutTests.swift */; };
+		38E2C65956D110C11F874C91 /* AuthL10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50E163270D61B330D1F8D8AE /* AuthL10n.swift */; };
+		3A7858413837912B7591983E /* MacroSupplementaryGauges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3857C91DF653225CA5626582 /* MacroSupplementaryGauges.swift */; };
+		3FE357FF50D21D20D57408D4 /* AppleAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = C327A4EF84BB727E891EFD4D /* AppleAuthentication.swift */; };
+		40C98F32FF7E713ED0FA30E7 /* HoldingPurchasePriceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE93D68E158760F129FAE28C /* HoldingPurchasePriceModel.swift */; };
+		42E6B8419A864C3045CB5118 /* GoldAssetGlyphs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C80FB5738796BF956C37AC9 /* GoldAssetGlyphs.swift */; };
+		43116090A371CF923A14CB48 /* ChartViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2438F02E3B95AEEEE042BCF8 /* ChartViewport.swift */; };
+		44F7CD73A756AB85898345BB /* ChartWindowStatisticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0462E91DACB7F768BAD22EDC /* ChartWindowStatisticsTests.swift */; };
+		46264F3F2C3B826A23209B6F /* ChartDateRangeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ADDA5542D5579B2AAA00EB /* ChartDateRangeSheet.swift */; };
+		46A2F9B79F33193785F6FE3B /* GoldReturnCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E271250CDF3E5EF21AE09F /* GoldReturnCalculator.swift */; };
+		4796F430F1F691424B159865 /* GoldWidgetIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC04F5A11BDCA75E3FEA89BA /* GoldWidgetIntent.swift */; };
+		481ECBDA310A5F374454B442 /* RealtimeChartTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADE6527A3805D24C5138037 /* RealtimeChartTimingTests.swift */; };
+		492BB4E867B53A023B7201A3 /* GoldScenarioSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E26C9111887B2759AAA2FA39 /* GoldScenarioSheet.swift */; };
+		495CCEA3D46C30890D2E05F3 /* MacroDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9E62E7D87050E5A037C506D /* MacroDashboardView.swift */; };
+		496CA09F12DAFCA23D6387C2 /* HoldingRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE1FE898EF2085F96E6F2DA /* HoldingRecord.swift */; };
+		49EA0C1FF0207A1D6E6A107D /* ChartRangeNavigatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE47DED11D0BA45F75977400 /* ChartRangeNavigatorTests.swift */; };
+		4B4F911EA8DF89D8DDDD9325 /* SumlyWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B1B24DCE878C5937014D3674 /* SumlyWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4ED6304AAFC1CF9560FFA487 /* GoldTemperatureGaugeGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97A092F80DEA1363272FAA3E /* GoldTemperatureGaugeGeometryTests.swift */; };
+		4FD8B03255F000BB387A9488 /* HoldingAlertMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D6377C137D71D4E53FFAF4 /* HoldingAlertMonitor.swift */; };
+		5035A6D4294E2E811AA0E480 /* HoldingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE62847D74EF423E9B992967 /* HoldingsView.swift */; };
+		51048FFD621664473E4659FC /* GoldProfitBreakdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD8562A94F331C825A3F2EF /* GoldProfitBreakdown.swift */; };
+		536EBF0743C60A989B2C8F5F /* AuthKeyboardAvoidance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 394A52AB8301FD70D79D45A5 /* AuthKeyboardAvoidance.swift */; };
+		53EE8083DF66AEE71661A3C9 /* HoldingsCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE947467469B16712588184E /* HoldingsCalendarTests.swift */; };
+		55B1908A59ED939D5199D92E /* GoldPriceServicing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 038160AA17A3698DB74EC2E7 /* GoldPriceServicing.swift */; };
+		58C142F2B149DDB5EA93DC5B /* SumlyProductionEndpoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97D8B1B147D860D147297E57 /* SumlyProductionEndpoints.swift */; };
+		5944367AFD06B18C7A15EE36 /* HoldingsCalendarSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119D95CB072DBD99BA2E4295 /* HoldingsCalendarSheet.swift */; };
+		59695450BA5353E8B073C37F /* MacroTemperatureHistoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8624EE863938579E4E957B18 /* MacroTemperatureHistoryCache.swift */; };
+		5AF966C19F507FAF9DB167FF /* ChartPurchaseMarkerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3672BCAEFA16719D7CF948E3 /* ChartPurchaseMarkerSheet.swift */; };
+		5BDDA610E9F13C5DD1AA6668 /* OnboardingSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1355ACF3193A903995BD3684 /* OnboardingSheetView.swift */; };
+		5C5FAB41D556EB39F59C845A /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A8E909EA101D11DE61D4AA7 /* CredentialStore.swift */; };
+		5C94D416BF95A67846F3E3C5 /* HoldingsStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3249AE478C746A8DC481AB4B /* HoldingsStats.swift */; };
+		5DAEAF18CABAE644027FE508 /* AppleCredentialChecking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B2EDF35C3DEC447C951853 /* AppleCredentialChecking.swift */; };
+		5EBC6FE5BD877EB2E49ABA37 /* HoldingAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33267746C6FEB9DD1C90217B /* HoldingAlert.swift */; };
+		61BE82B07537F4FB3DAE4D38 /* MembershipPaywallSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A715E3685BA01300A5CF444D /* MembershipPaywallSheet.swift */; };
+		66F90C4B388123EA3609CF05 /* SinaGoldPriceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8F515313B57F1F5A91CCFAA /* SinaGoldPriceService.swift */; };
+		67DFC0A4961F186AD16228DF /* GoldWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B18BB64EDAF5CA345847DC5 /* GoldWidgetViews.swift */; };
+		6941BE17E53ABAEB4D28A574 /* MarketLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A8D88531CE43EE6EF25266 /* MarketLoadingView.swift */; };
+		69D2F774EB161D889DEF7BC8 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F838D7958C86A07753B6CC10 /* InfoPlist.strings */; };
+		6A4C79B8E059D139E36CDEC0 /* AuthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D748F10EACC730FB432C584 /* AuthModels.swift */; };
+		6CF331FB57B39E9B82676C2A /* HoldingDetailsDrawerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD76601503BDC83871AFC2E0 /* HoldingDetailsDrawerView.swift */; };
+		6E07C791B088EA03976BD381 /* ChanlunWebPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311DC16C5FDBE45705070CBE /* ChanlunWebPage.swift */; };
+		6E7824841ED8ED6B49794708 /* HoldingPurchasePriceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4302C6C80EB4785BA54AE76A /* HoldingPurchasePriceTests.swift */; };
+		702D1E9B2B05C6538C8D5C17 /* MembershipModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 260A783E80515011C099D52B /* MembershipModels.swift */; };
+		7181EA75806CE534A7B4BD08 /* SmoothingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 406BF1234060250D9BD881E6 /* SmoothingTests.swift */; };
+		7283A7335A40FB35569FAA02 /* ExperienceUpgradesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F679542C7117672EC3D58CA1 /* ExperienceUpgradesTests.swift */; };
+		7329D4DA05E1966A71C4F61F /* AppleAttempt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 815EC7AD56AC64010FBB6547 /* AppleAttempt.swift */; };
+		74700A2F8DDA578CBC1D9B62 /* GoldReturnTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBEFA85C05D77F97487B8AC9 /* GoldReturnTests.swift */; };
+		760CC7B0EFACE4985958E5DC /* GoldDailyPrice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2AF55E318F03E6565604836 /* GoldDailyPrice.swift */; };
+		7B5AD84B8AB129621CB7C004 /* ProductReviewUpgradesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E371D8D63605DB736A99C480 /* ProductReviewUpgradesTests.swift */; };
+		7CEEB644CD55D4AB8D8D7B8F /* ChartRangeNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C33A15608E7DF36966D95FB /* ChartRangeNavigator.swift */; };
+		7D99C85F9074FEE6E978DF2E /* ChartWindowStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F0C42A5A4B88988E4B0921 /* ChartWindowStatistics.swift */; };
+		8055B6D9170E1A0870A4433F /* GoldCalculationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD8516D51735280DF3F1C2E /* GoldCalculationSheet.swift */; };
+		8112825807A2A11A2D3E26EC /* AddHoldingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEF3C3D85EAD0FD0D1F5C75B /* AddHoldingSheet.swift */; };
+		812A9851E4DA60C5F4A228AF /* MarketHomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C872B5C6B59780FCFDF0B0C0 /* MarketHomeViewModel.swift */; };
+		8182CEC461243B1C662190EE /* MacroLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFBE88E99E219AF8CF8C8E4B /* MacroLocalization.swift */; };
+		83839CBF636E3D4130DF351A /* GoldWidgetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF49EB70EA9A41BBE8FF569 /* GoldWidgetProvider.swift */; };
+		843D3CB4686F047235BD4C0A /* HoldingDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27316A11813519B3DD4B516A /* HoldingDraft.swift */; };
+		85CCF2EEBF97BFD92E85C7C0 /* GoldWidgetSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FF9050B57DA54B71D822F5 /* GoldWidgetSnapshotTests.swift */; };
+		8627DF54E1B08AB868EFF269 /* HoldingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74204B53C8825ABAD99DC5AC /* HoldingsViewModel.swift */; };
+		866FC1F1CA1F5B24F6325D3E /* OnboardingPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE2EECBCFFBA789A47E696DF /* OnboardingPresentation.swift */; };
+		8687F082C25F4A09B938644C /* HoldingsCalendarComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E16BBEFA83BFFAF9F4FA33 /* HoldingsCalendarComponents.swift */; };
+		86B29F61D6F01F3EC76B3435 /* MarketHomeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE8D13570AAFAD410CBE6FE /* MarketHomeViewModelTests.swift */; };
+		8725FA70B2FB27BF910628EF /* GoldKeyboardDismissTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E4C69FDEFDFF7DF5C63759B /* GoldKeyboardDismissTests.swift */; };
+		8772138DEF59AE1E4E4EA866 /* MacroModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8BA421315CF8CC3F0327A65 /* MacroModels.swift */; };
+		888597AB8446299B2F443398 /* GoldCalendarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3F223F351961A8EFAB5EE62 /* GoldCalendarEngine.swift */; };
+		89075E9486E5FBEAC83C6BE2 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7A3A2C932D94A82821CAF3 /* AppLanguage.swift */; };
+		8983595EF0FED3171487D1FE /* GoldWidgetCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F039164959D3D49DE693A9E3 /* GoldWidgetCore.swift */; };
+		8A736784054AE61C60D792E9 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3525B10D92C3E75D628B21D8 /* Localizable.strings */; };
+		8E53D959795E614C33D23C51 /* GoldCalendarPosterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96B4BE3A855848D99ED1BD11 /* GoldCalendarPosterSheet.swift */; };
+		90FDA116FD4969DF6B7D4446 /* MembershipStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94DA7870B1593AC572C70390 /* MembershipStore.swift */; };
+		922B65ACDB92F7F79909BE3B /* ProductEventTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDA2618F004DAE90F0D4B67 /* ProductEventTracker.swift */; };
+		924A5FAA4BAEB2B662347617 /* WidgetSnapshotBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324A1DA48F1F6F44D7F10BFE /* WidgetSnapshotBridge.swift */; };
+		92C713EF1748FEFA04610B54 /* HoldingsDesignPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB0C1A458BD1ADB7B1312B9E /* HoldingsDesignPreview.swift */; };
+		935F301A06D4EA08A1CDBAC8 /* AuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D834F3E2AC9140FEA6AC64C /* AuthenticationTests.swift */; };
+		987A9F00F9D4D50389E1BCDD /* MarketHistoryCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A64CEE18DE8FC2094D2FEBA /* MarketHistoryCacheTests.swift */; };
+		9A0CE4190A67053128D578E0 /* MacroChartScaleBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF4F1D21C712A43147F1E94F /* MacroChartScaleBar.swift */; };
+		9C292F470FA64926614E3546 /* ChartViewportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C88053643D7DA686E246DBD1 /* ChartViewportTests.swift */; };
+		9D52F415C86D0B871E93A0FC /* HoldingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B8595991DAC3B565B00B2A0 /* HoldingsTests.swift */; };
+		9E9CFEB38A3FC0ABB8238A5B /* BackendGoldPriceServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDEB0974AFA5F21B0F03354E /* BackendGoldPriceServiceTests.swift */; };
+		9F31333D294BBBBA015EA016 /* HoldingsCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97A8604996566505859DBAB7 /* HoldingsCloud.swift */; };
+		A11770FED3B222C38806B0A9 /* GoldTemperatureCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3EC5C1973C2E6D72057868B /* GoldTemperatureCard.swift */; };
+		A212288624A0BA2A64852C6B /* BackendMacroService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A278B9DF66F367327909877 /* BackendMacroService.swift */; };
+		A2E5F7E719277FB6ECD4667D /* RemoteAppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A3DA220F342742FDB640EA8 /* RemoteAppConfigTests.swift */; };
+		A32E1812B5C8471CFCD0CC7E /* GoldMarketBasis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 196B9B82A1D47105B2FBFD45 /* GoldMarketBasis.swift */; };
+		A38FE88987345F745DF57311 /* SinaGoldPriceParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0A271CADBFFDAADF7A9CA5 /* SinaGoldPriceParsingTests.swift */; };
+		A3E0C82FBE20352400C3D70B /* HoldingCalendarValuationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478168FAD1C3677D8485D734 /* HoldingCalendarValuationTests.swift */; };
+		A4040FE141725A4241ACA29F /* FeedbackAttachmentImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD929B9EBF46A4AD028C22A0 /* FeedbackAttachmentImage.swift */; };
+		A40514EB7DE904E7299CA1FA /* SumlyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F975BF3B3CF2572A8422E7 /* SumlyApp.swift */; };
+		A4A2877DFE57DC9B321157FE /* GoldCalculatorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5877EE0E6AACF4D23B3E703 /* GoldCalculatorSheet.swift */; };
+		A66F818604A881C5EB68BB1D /* HoldingCloudService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E32DA6DB4E49AB904CFA0A58 /* HoldingCloudService.swift */; };
+		A7B7DFB5116F29C7B5EE1DD5 /* FeedbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6385592927BB34533A84FB8 /* FeedbackTests.swift */; };
+		A7F7BF376FA98F00924D8502 /* AuthSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 086D80994031329C508B3D3C /* AuthSession.swift */; };
+		A88D2B71585B83FB29BF7CCF /* TechnicalChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = F15C0D321EC273BEEAF43932 /* TechnicalChart.swift */; };
+		AB52F124B9FB19999233A701 /* PriceRangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84B4C6447E638C129C7EC36D /* PriceRangeTests.swift */; };
+		AC1473117BAAD571B9D27E7E /* MacroDashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BFB39EFB1FF4AB5132B9080 /* MacroDashboardViewModel.swift */; };
+		AC415B8569232E55910DB636 /* HomeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C201AC1D9561F21AA0FC39E /* HomeViewModelTests.swift */; };
+		AD95B28139AB300DFF266011 /* GoldWidgetCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F039164959D3D49DE693A9E3 /* GoldWidgetCore.swift */; };
+		AF977DE2AC0F8C78F085E213 /* OnboardingQuickStartCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD19340AC3FF863F526218 /* OnboardingQuickStartCard.swift */; };
+		AFC487ED7C6FE23271679F17 /* GoldReturnMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17631A884224F9758C181FA5 /* GoldReturnMigrationTests.swift */; };
+		AFE8C4698DB15DCD607231F0 /* ChartOverviewSampling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BA73F96C45DC93BE7DF103 /* ChartOverviewSampling.swift */; };
+		B00EA88ACAABD6A03DBEA093 /* AuthenticationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E0F3DEBB6620384B6A6872 /* AuthenticationSheet.swift */; };
+		B0872FFA9C730823443FA637 /* FeedbackImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10B19C1E744EF28C97B8C9F /* FeedbackImageProcessor.swift */; };
+		B1E691B7E7FEA7AE2DD97D8C /* GoldFloatingTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 889FAC8E7B5473AA29E1C0BA /* GoldFloatingTabBar.swift */; };
+		B36405B16135FF64FB143A07 /* MacroTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B03E4D0A6E00B2348AE14D17 /* MacroTests.swift */; };
+		B5615BC7560CB6E718B9424D /* RealtimeIntradaySessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6005A26C268A6CBFD3F9D471 /* RealtimeIntradaySessionTests.swift */; };
+		B74BA7F5E8FA0E0C8A32C2B8 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 541F084790AD513AD945B6B4 /* InfoPlist.strings */; };
+		B7985BB0038FC0C7500178E3 /* ChartHoldingMarkerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB23038478C2A0DD3962C67 /* ChartHoldingMarkerTests.swift */; };
+		B7F2BC54721E8AF0DF41E60E /* AppleEmailLinkSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5BA854A053947FFF5231456 /* AppleEmailLinkSheet.swift */; };
+		B93993FB44B02728DDBFD986 /* HoldingHolderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5397F71B1F68DDB51C768CC3 /* HoldingHolderTests.swift */; };
+		BA322211AF997B8D89E26CD4 /* HoldingHolderAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115A382E579C38F0662CCF9F /* HoldingHolderAvatar.swift */; };
+		BB4B8CE91B087C0329A752CB /* MacroIndicatorDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCD137A760D26FBFD432E018 /* MacroIndicatorDetailViewModel.swift */; };
+		C25D66EA13DBE9B8E2E7377E /* HoldingAlertSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5A2EC99BAB17FBCD2E3B5C /* HoldingAlertSheet.swift */; };
+		C2E6A7153484BA5D1D57DE3E /* SumlyAPITransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8ECEF80677ED6F8E20D295 /* SumlyAPITransportTests.swift */; };
+		C407D3BE2B7051B595A82CD7 /* SumlyProductionEndpoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97D8B1B147D860D147297E57 /* SumlyProductionEndpoints.swift */; };
+		C48AAABC5873B236D9FDA83B /* HoldingsSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455AD38AA22046928602C27D /* HoldingsSelection.swift */; };
+		C6D5DE79EE407566B64BB51B /* MacroServicing.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6164106A1F9E84BFB6113A /* MacroServicing.swift */; };
+		C72859706BB5F013A4D5F8E7 /* RemoteAppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81428EA1249FDDD9F0FA3D62 /* RemoteAppConfig.swift */; };
+		C7D26FA69C0D92293CECB1A4 /* RealtimeChartCompaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 044A50B4186E2A189112AC3B /* RealtimeChartCompaction.swift */; };
+		C8916F2CD436E6A7BB7D60A7 /* FeedbackCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4667170300780C9B3EACD572 /* FeedbackCenterView.swift */; };
+		C9963D039422783689291702 /* ChartGestureSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F928276249E2BF9DDFF8DB6 /* ChartGestureSurface.swift */; };
+		CACD6FB1DD2FE1D0ABD036F1 /* LanguageSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E6D75DD978AD4B8EA7146D /* LanguageSelectionView.swift */; };
+		CC932A534AADD3F31CD1DE03 /* HoldingCloudDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D64D4A729005C9F29307E0B /* HoldingCloudDocument.swift */; };
+		CF6CF815BA3BA51E2CC63BDD /* RealtimeChartTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A9B0BD3011B80C6AD3BB562 /* RealtimeChartTiming.swift */; };
+		CFA55CFBF2A017440103AB88 /* GoldProfitBreakdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5460BB883D56839BB413DD3B /* GoldProfitBreakdownTests.swift */; };
+		CFAECFFC7EF873DE30355E9A /* ChanlunWebViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699ED5E184BBF3A101B56DD5 /* ChanlunWebViewTests.swift */; };
+		D38FC7A7FB6F990420115A48 /* AccountRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78FC623461D3EF48B3C1F324 /* AccountRenderingTests.swift */; };
+		D421E9C6AECD346A427E846E /* HoldingAssetFormProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 726D9ADBDC3776FEEBC4B5F5 /* HoldingAssetFormProfile.swift */; };
+		D42FF03171BDC23F63A55A36 /* GoldCalculationBreakdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB3BEEF66B39B3A4A8E4BA42 /* GoldCalculationBreakdownTests.swift */; };
+		D496F1CEEEB9F6CA24944AD5 /* ChartWindowSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23558B2F0EC6D2B538D74554 /* ChartWindowSummary.swift */; };
+		D6734273EC1B82BABE16034A /* RealtimeChartCompactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F1E803AA206D4900C6DB1B /* RealtimeChartCompactionTests.swift */; };
+		D9EBDACBFCBAA588014F9D37 /* HoldingsCSVExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C45A24118BD24E5631BC7F1F /* HoldingsCSVExporter.swift */; };
+		DB9ED63FD8C6359DA4A7BEEB /* AccountProfilePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E885BA2D0943D3E12770A7B /* AccountProfilePresentation.swift */; };
+		DC50CDC542FB40ADC5794389 /* HoldingsCalendarViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587EB81E3CFDC19B9FC8D2B1 /* HoldingsCalendarViewModel.swift */; };
+		DCFE4BE025A19B3BC1F4BC0C /* RealtimeIntradayChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA58C6CFACC4A8C184D79B62 /* RealtimeIntradayChartView.swift */; };
+		DDA1BB4CBEEE204F968B4DE4 /* ReviewRoundOneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 781FBD4D30B12D524DAD6C33 /* ReviewRoundOneTests.swift */; };
+		E0BAD6501FC6E36F3B102476 /* HoldingReceiptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9250EA6E0452AAD04CBF14FD /* HoldingReceiptSheet.swift */; };
+		E11839322DE2F7D48B0C38F9 /* GoldHistoryPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8C66C4E080B71CBFE1CD21 /* GoldHistoryPoint.swift */; };
+		E4D1305295BF22FBCAD0204C /* FeedbackService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF936AA762CBE629B9DDF622 /* FeedbackService.swift */; };
+		E503DEFEF0C9CA6286F484F3 /* HomeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C7A264C203D15484658089 /* HomeViewModel.swift */; };
+		E5B3061DCA202AACF98F085E /* HoldingsPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F155C755F451BFAF48413853 /* HoldingsPageTests.swift */; };
+		E8D92A2A8F0BFDB1ABB2BEB7 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91825412B50FA10D7996001E /* HomeView.swift */; };
+		E996433C1E152FED73A63A24 /* LocalizationCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBB55DBDFC5D3245E48DE39B /* LocalizationCoreTests.swift */; };
+		EB86760766FFBF7C5DD1A7A4 /* AuthFormModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A6C8A2F64396069FCC42BF6 /* AuthFormModel.swift */; };
+		EB896D3E80FD6422CB2B6344 /* AccountSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA2789E02307672D392872 /* AccountSettingsView.swift */; };
+		EC203F9B6E9FFC46C562ED70 /* MacroIndicatorDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF26515B26E2E9A609BE79D /* MacroIndicatorDetailView.swift */; };
+		EC51B2FC90971AFCBA61626D /* HoldingDisposal.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B2286E262B91EA5A6E5832 /* HoldingDisposal.swift */; };
+		ECC560425508269A98567CB0 /* HoldingsInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01C0E9C3DA694B534C630B6B /* HoldingsInsights.swift */; };
+		F1162E04569860A7F1C567A4 /* SumlyAPITransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A164ABECE5EA9FA77C8F956 /* SumlyAPITransport.swift */; };
+		F4187D6833572D46B448BC49 /* AppleEmailLinkModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3345B5FD3D5B3108379522F9 /* AppleEmailLinkModel.swift */; };
+		F44FAC23A1AA60D32662CA5E /* SumlyAPITransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A164ABECE5EA9FA77C8F956 /* SumlyAPITransport.swift */; };
+		F798C531F229D70027974948 /* MacroDualHorizonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4244E89F2F6E4C6AAC89A695 /* MacroDualHorizonTests.swift */; };
+		F7F3890F208F6775656DA0F1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 674642AB28D1E55DB68FFD2B /* Assets.xcassets */; };
+		F846FDC4619668D0B32DA63F /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD7A3A2C932D94A82821CAF3 /* AppLanguage.swift */; };
+		F8D519CE2FC6F6DD38883FD3 /* AppReviewPrompter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED5E90E88515D2CBD3D836D /* AppReviewPrompter.swift */; };
+		F8E14F51BBE5037B1D1941F1 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BB505901020F1A7076738C /* AccountView.swift */; };
+		FA5F80527049AEFC5D3D9AE4 /* MacroTemperatureGuideSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C6B842078C75CA1628785DF /* MacroTemperatureGuideSheet.swift */; };
+		FAE6B27F186C59F62B86231A /* HoldingCalendarLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879744EBEA2671847DADCC37 /* HoldingCalendarLogic.swift */; };
+		FCE3F3E33A2C481D758ED78A /* GoldCompanionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E721C1594551B63684C82544 /* GoldCompanionView.swift */; };
+		FF8F092E22E11D5827646FDD /* MacroChartScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F90E83D511B65D941D2F32D /* MacroChartScale.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F4B133F653963D0D5C3AE3C4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FDFBF37A111EE82CB83BD351 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C67D45DD2D1CD15FB06294DF;
+			remoteInfo = Sumly;
+		};
+		F9252A434E8A97E205C8616D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FDFBF37A111EE82CB83BD351 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 83B365565D4304813A1FA8EC;
+			remoteInfo = SumlyWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B94D63AE2A4B640BD67B22BE /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4B4F911EA8DF89D8DDDD9325 /* SumlyWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		01C0E9C3DA694B534C630B6B /* HoldingsInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsInsights.swift; sourceTree = "<group>"; };
+		01C5BD14B83094C1174CC66A /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		034D8C6BAFD82CF84380CB0B /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		038160AA17A3698DB74EC2E7 /* GoldPriceServicing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldPriceServicing.swift; sourceTree = "<group>"; };
+		044A50B4186E2A189112AC3B /* RealtimeChartCompaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeChartCompaction.swift; sourceTree = "<group>"; };
+		0462E91DACB7F768BAD22EDC /* ChartWindowStatisticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartWindowStatisticsTests.swift; sourceTree = "<group>"; };
+		05D3A4D32EE59920E92D6559 /* GoldTabBarLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldTabBarLayoutTests.swift; sourceTree = "<group>"; };
+		06B2EDF35C3DEC447C951853 /* AppleCredentialChecking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleCredentialChecking.swift; sourceTree = "<group>"; };
+		070AD03B36CD6887FEDBA574 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		086D80994031329C508B3D3C /* AuthSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSession.swift; sourceTree = "<group>"; };
+		0A4C2DE968572DF4A070720A /* BackendGoldPriceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendGoldPriceService.swift; sourceTree = "<group>"; };
+		0AB1B68603829B13746A64E0 /* GoldCalendarEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalendarEngineTests.swift; sourceTree = "<group>"; };
+		0B43CC3C16F55BD63F5FB550 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		0FA4B97B5F616516848BDF92 /* HoldingAssetFormProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAssetFormProfileTests.swift; sourceTree = "<group>"; };
+		1140E82338F013B884AE2CDC /* GoldTabBarLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldTabBarLayout.swift; sourceTree = "<group>"; };
+		115A382E579C38F0662CCF9F /* HoldingHolderAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingHolderAvatar.swift; sourceTree = "<group>"; };
+		119D95CB072DBD99BA2E4295 /* HoldingsCalendarSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCalendarSheet.swift; sourceTree = "<group>"; };
+		11A8C5B792E8FA9E22B6B9C8 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		1205AE44756ADA0BF387F1B3 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		1355ACF3193A903995BD3684 /* OnboardingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSheetView.swift; sourceTree = "<group>"; };
+		1406F3D7CB889731726E3559 /* GoldVaultTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldVaultTests.swift; sourceTree = "<group>"; };
+		1530B9C3B35C87291D1CA9E6 /* LiveGoldQuoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveGoldQuoteStore.swift; sourceTree = "<group>"; };
+		1532FABF3D3577A51029FF48 /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTests.swift; sourceTree = "<group>"; };
+		17631A884224F9758C181FA5 /* GoldReturnMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldReturnMigrationTests.swift; sourceTree = "<group>"; };
+		1920A4AB1D8E5CADF0DAEE05 /* HoldingsSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsSheets.swift; sourceTree = "<group>"; };
+		196B9B82A1D47105B2FBFD45 /* GoldMarketBasis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldMarketBasis.swift; sourceTree = "<group>"; };
+		19E6D75DD978AD4B8EA7146D /* LanguageSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSelectionView.swift; sourceTree = "<group>"; };
+		1D64D4A729005C9F29307E0B /* HoldingCloudDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingCloudDocument.swift; sourceTree = "<group>"; };
+		23558B2F0EC6D2B538D74554 /* ChartWindowSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartWindowSummary.swift; sourceTree = "<group>"; };
+		2438F02E3B95AEEEE042BCF8 /* ChartViewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartViewport.swift; sourceTree = "<group>"; };
+		248C9392E2DB1D7E98181CD8 /* ChartPriceScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartPriceScale.swift; sourceTree = "<group>"; };
+		260A783E80515011C099D52B /* MembershipModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipModels.swift; sourceTree = "<group>"; };
+		27316A11813519B3DD4B516A /* HoldingDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingDraft.swift; sourceTree = "<group>"; };
+		2A8E909EA101D11DE61D4AA7 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
+		2C92CE51303A5C08C16FE0F5 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		2E60DAF895716073142E0D94 /* MarketSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketSyncService.swift; sourceTree = "<group>"; };
+		2ED5E90E88515D2CBD3D836D /* AppReviewPrompter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPrompter.swift; sourceTree = "<group>"; };
+		311DC16C5FDBE45705070CBE /* ChanlunWebPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChanlunWebPage.swift; sourceTree = "<group>"; };
+		3249AE478C746A8DC481AB4B /* HoldingsStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsStats.swift; sourceTree = "<group>"; };
+		324A1DA48F1F6F44D7F10BFE /* WidgetSnapshotBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotBridge.swift; sourceTree = "<group>"; };
+		33267746C6FEB9DD1C90217B /* HoldingAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAlert.swift; sourceTree = "<group>"; };
+		3345B5FD3D5B3108379522F9 /* AppleEmailLinkModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleEmailLinkModel.swift; sourceTree = "<group>"; };
+		33F1E803AA206D4900C6DB1B /* RealtimeChartCompactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeChartCompactionTests.swift; sourceTree = "<group>"; };
+		358F1BFBBB98B80F2983EA80 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		3672BCAEFA16719D7CF948E3 /* ChartPurchaseMarkerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartPurchaseMarkerSheet.swift; sourceTree = "<group>"; };
+		37FF9050B57DA54B71D822F5 /* GoldWidgetSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldWidgetSnapshotTests.swift; sourceTree = "<group>"; };
+		3857C91DF653225CA5626582 /* MacroSupplementaryGauges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroSupplementaryGauges.swift; sourceTree = "<group>"; };
+		390947366CEBD13CFD7EEED6 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		394A52AB8301FD70D79D45A5 /* AuthKeyboardAvoidance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthKeyboardAvoidance.swift; sourceTree = "<group>"; };
+		3A164ABECE5EA9FA77C8F956 /* SumlyAPITransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyAPITransport.swift; sourceTree = "<group>"; };
+		3C201AC1D9561F21AA0FC39E /* HomeViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModelTests.swift; sourceTree = "<group>"; };
+		3C33A15608E7DF36966D95FB /* ChartRangeNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartRangeNavigator.swift; sourceTree = "<group>"; };
+		3D748F10EACC730FB432C584 /* AuthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModels.swift; sourceTree = "<group>"; };
+		3E885BA2D0943D3E12770A7B /* AccountProfilePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountProfilePresentation.swift; sourceTree = "<group>"; };
+		3EF26515B26E2E9A609BE79D /* MacroIndicatorDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroIndicatorDetailView.swift; sourceTree = "<group>"; };
+		406BF1234060250D9BD881E6 /* SmoothingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmoothingTests.swift; sourceTree = "<group>"; };
+		4244E89F2F6E4C6AAC89A695 /* MacroDualHorizonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroDualHorizonTests.swift; sourceTree = "<group>"; };
+		4302C6C80EB4785BA54AE76A /* HoldingPurchasePriceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPurchasePriceTests.swift; sourceTree = "<group>"; };
+		455AD38AA22046928602C27D /* HoldingsSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsSelection.swift; sourceTree = "<group>"; };
+		4667170300780C9B3EACD572 /* FeedbackCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackCenterView.swift; sourceTree = "<group>"; };
+		478168FAD1C3677D8485D734 /* HoldingCalendarValuationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingCalendarValuationTests.swift; sourceTree = "<group>"; };
+		4ADE6527A3805D24C5138037 /* RealtimeChartTimingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeChartTimingTests.swift; sourceTree = "<group>"; };
+		4BE8D13570AAFAD410CBE6FE /* MarketHomeViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketHomeViewModelTests.swift; sourceTree = "<group>"; };
+		4DD8516D51735280DF3F1C2E /* GoldCalculationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalculationSheet.swift; sourceTree = "<group>"; };
+		4F5BFA00A7049806A99C534F /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		4F90E83D511B65D941D2F32D /* MacroChartScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroChartScale.swift; sourceTree = "<group>"; };
+		50E163270D61B330D1F8D8AE /* AuthL10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthL10n.swift; sourceTree = "<group>"; };
+		5397F71B1F68DDB51C768CC3 /* HoldingHolderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingHolderTests.swift; sourceTree = "<group>"; };
+		53A1C229E97BE9C6406F63BA /* GoldTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldTheme.swift; sourceTree = "<group>"; };
+		5460BB883D56839BB413DD3B /* GoldProfitBreakdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldProfitBreakdownTests.swift; sourceTree = "<group>"; };
+		554B9128EC1C937814145FDD /* HoldingDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingDetailView.swift; sourceTree = "<group>"; };
+		587EB81E3CFDC19B9FC8D2B1 /* HoldingsCalendarViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCalendarViewModel.swift; sourceTree = "<group>"; };
+		5A278B9DF66F367327909877 /* BackendMacroService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendMacroService.swift; sourceTree = "<group>"; };
+		5A3DA220F342742FDB640EA8 /* RemoteAppConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAppConfigTests.swift; sourceTree = "<group>"; };
+		5A6C8A2F64396069FCC42BF6 /* AuthFormModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthFormModel.swift; sourceTree = "<group>"; };
+		5A9B0BD3011B80C6AD3BB562 /* RealtimeChartTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeChartTiming.swift; sourceTree = "<group>"; };
+		5C6B842078C75CA1628785DF /* MacroTemperatureGuideSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroTemperatureGuideSheet.swift; sourceTree = "<group>"; };
+		5D97528DA27453572E742BA3 /* Sumly.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sumly.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5DE70C4B238112D141C0403B /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		6005A26C268A6CBFD3F9D471 /* RealtimeIntradaySessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeIntradaySessionTests.swift; sourceTree = "<group>"; };
+		62F8B8E067E1F1435FECEFC9 /* SumlyWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyWidgetBundle.swift; sourceTree = "<group>"; };
+		64677AC68037677A185445CC /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		64BA73F96C45DC93BE7DF103 /* ChartOverviewSampling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartOverviewSampling.swift; sourceTree = "<group>"; };
+		674642AB28D1E55DB68FFD2B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		678B99E376106BA2415818CD /* AccountProfilePresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountProfilePresentationTests.swift; sourceTree = "<group>"; };
+		68333FCC54890EB3682EF2EE /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		68E0F3DEBB6620384B6A6872 /* AuthenticationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationSheet.swift; sourceTree = "<group>"; };
+		68F975BF3B3CF2572A8422E7 /* SumlyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyApp.swift; sourceTree = "<group>"; };
+		699ED5E184BBF3A101B56DD5 /* ChanlunWebViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChanlunWebViewTests.swift; sourceTree = "<group>"; };
+		6AF49EB70EA9A41BBE8FF569 /* GoldWidgetProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldWidgetProvider.swift; sourceTree = "<group>"; };
+		6BFB39EFB1FF4AB5132B9080 /* MacroDashboardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroDashboardViewModel.swift; sourceTree = "<group>"; };
+		6DDEF1DF7AB063B6E28494B9 /* GoldReturnComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldReturnComponents.swift; sourceTree = "<group>"; };
+		726D9ADBDC3776FEEBC4B5F5 /* HoldingAssetFormProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAssetFormProfile.swift; sourceTree = "<group>"; };
+		74204B53C8825ABAD99DC5AC /* HoldingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsViewModel.swift; sourceTree = "<group>"; };
+		747376D13866FA2074BF30E7 /* MarketHomeChartContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketHomeChartContent.swift; sourceTree = "<group>"; };
+		76FE288765E0291539AA351B /* FeedbackModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackModels.swift; sourceTree = "<group>"; };
+		776C2256F4D65FEE29D5A5CD /* MembershipStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipStoreTests.swift; sourceTree = "<group>"; };
+		781FBD4D30B12D524DAD6C33 /* ReviewRoundOneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewRoundOneTests.swift; sourceTree = "<group>"; };
+		78FC623461D3EF48B3C1F324 /* AccountRenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountRenderingTests.swift; sourceTree = "<group>"; };
+		7A64CEE18DE8FC2094D2FEBA /* MarketHistoryCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketHistoryCacheTests.swift; sourceTree = "<group>"; };
+		7B18BB64EDAF5CA345847DC5 /* GoldWidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldWidgetViews.swift; sourceTree = "<group>"; };
+		7BDA2618F004DAE90F0D4B67 /* ProductEventTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductEventTracker.swift; sourceTree = "<group>"; };
+		7F928276249E2BF9DDFF8DB6 /* ChartGestureSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartGestureSurface.swift; sourceTree = "<group>"; };
+		81428EA1249FDDD9F0FA3D62 /* RemoteAppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAppConfig.swift; sourceTree = "<group>"; };
+		815EC7AD56AC64010FBB6547 /* AppleAttempt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleAttempt.swift; sourceTree = "<group>"; };
+		81DE16B789C812D4B4EDE575 /* GoldProfitRenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldProfitRenderingTests.swift; sourceTree = "<group>"; };
+		82C7A264C203D15484658089 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
+		84B4C6447E638C129C7EC36D /* PriceRangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceRangeTests.swift; sourceTree = "<group>"; };
+		84F6A93E4DB9140C76298F38 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/Localizable.strings; sourceTree = "<group>"; };
+		8624EE863938579E4E957B18 /* MacroTemperatureHistoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroTemperatureHistoryCache.swift; sourceTree = "<group>"; };
+		879744EBEA2671847DADCC37 /* HoldingCalendarLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingCalendarLogic.swift; sourceTree = "<group>"; };
+		889FAC8E7B5473AA29E1C0BA /* GoldFloatingTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldFloatingTabBar.swift; sourceTree = "<group>"; };
+		899B1AE4E37038280C97E6EF /* RealtimeIntradaySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeIntradaySession.swift; sourceTree = "<group>"; };
+		89ADDA5542D5579B2AAA00EB /* ChartDateRangeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartDateRangeSheet.swift; sourceTree = "<group>"; };
+		8AB23038478C2A0DD3962C67 /* ChartHoldingMarkerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartHoldingMarkerTests.swift; sourceTree = "<group>"; };
+		8BD8562A94F331C825A3F2EF /* GoldProfitBreakdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldProfitBreakdown.swift; sourceTree = "<group>"; };
+		8C6A588D49272FCDCB38AAF1 /* HoldingAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAlertTests.swift; sourceTree = "<group>"; };
+		8C80FB5738796BF956C37AC9 /* GoldAssetGlyphs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldAssetGlyphs.swift; sourceTree = "<group>"; };
+		8D834F3E2AC9140FEA6AC64C /* AuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationTests.swift; sourceTree = "<group>"; };
+		8E4C69FDEFDFF7DF5C63759B /* GoldKeyboardDismissTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldKeyboardDismissTests.swift; sourceTree = "<group>"; };
+		906D45419C0B94D9EA9A6493 /* GoldQuote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldQuote.swift; sourceTree = "<group>"; };
+		90BB505901020F1A7076738C /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		91825412B50FA10D7996001E /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		9250EA6E0452AAD04CBF14FD /* HoldingReceiptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingReceiptSheet.swift; sourceTree = "<group>"; };
+		937CB3EDD53D048A75C97606 /* HoldingHolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingHolder.swift; sourceTree = "<group>"; };
+		94DA7870B1593AC572C70390 /* MembershipStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipStore.swift; sourceTree = "<group>"; };
+		96B4BE3A855848D99ED1BD11 /* GoldCalendarPosterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalendarPosterSheet.swift; sourceTree = "<group>"; };
+		97A092F80DEA1363272FAA3E /* GoldTemperatureGaugeGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldTemperatureGaugeGeometryTests.swift; sourceTree = "<group>"; };
+		97A8604996566505859DBAB7 /* HoldingsCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCloud.swift; sourceTree = "<group>"; };
+		97D8B1B147D860D147297E57 /* SumlyProductionEndpoints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyProductionEndpoints.swift; sourceTree = "<group>"; };
+		99722827AD5019B535A20674 /* PriceRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceRange.swift; sourceTree = "<group>"; };
+		9B8595991DAC3B565B00B2A0 /* HoldingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsTests.swift; sourceTree = "<group>"; };
+		9F26AA8DC972F5FAE4E2FAF0 /* NativeAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAuthService.swift; sourceTree = "<group>"; };
+		A10B19C1E744EF28C97B8C9F /* FeedbackImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackImageProcessor.swift; sourceTree = "<group>"; };
+		A2AA2789E02307672D392872 /* AccountSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSettingsView.swift; sourceTree = "<group>"; };
+		A2F0C42A5A4B88988E4B0921 /* ChartWindowStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartWindowStatistics.swift; sourceTree = "<group>"; };
+		A5877EE0E6AACF4D23B3E703 /* GoldCalculatorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalculatorSheet.swift; sourceTree = "<group>"; };
+		A715E3685BA01300A5CF444D /* MembershipPaywallSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipPaywallSheet.swift; sourceTree = "<group>"; };
+		AD76601503BDC83871AFC2E0 /* HoldingDetailsDrawerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingDetailsDrawerView.swift; sourceTree = "<group>"; };
+		AE947467469B16712588184E /* HoldingsCalendarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCalendarTests.swift; sourceTree = "<group>"; };
+		B03E4D0A6E00B2348AE14D17 /* MacroTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroTests.swift; sourceTree = "<group>"; };
+		B114891DF7A59C43F61BF207 /* GoldVaultCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldVaultCard.swift; sourceTree = "<group>"; };
+		B1B24DCE878C5937014D3674 /* SumlyWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SumlyWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B22D8B33B7CC9B3A55579C38 /* HoldingsCloudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCloudTests.swift; sourceTree = "<group>"; };
+		B2AF55E318F03E6565604836 /* GoldDailyPrice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldDailyPrice.swift; sourceTree = "<group>"; };
+		B2E271250CDF3E5EF21AE09F /* GoldReturnCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldReturnCalculator.swift; sourceTree = "<group>"; };
+		B889D515B0B1B2F35D6A3FA2 /* MarketHistoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketHistoryCache.swift; sourceTree = "<group>"; };
+		B8F515313B57F1F5A91CCFAA /* SinaGoldPriceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SinaGoldPriceService.swift; sourceTree = "<group>"; };
+		B8FD19340AC3FF863F526218 /* OnboardingQuickStartCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingQuickStartCard.swift; sourceTree = "<group>"; };
+		BA58C6CFACC4A8C184D79B62 /* RealtimeIntradayChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeIntradayChartView.swift; sourceTree = "<group>"; };
+		BAE1FE898EF2085F96E6F2DA /* HoldingRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingRecord.swift; sourceTree = "<group>"; };
+		BB18CB3A3E9C0A148DB325F3 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		BB8C66C4E080B71CBFE1CD21 /* GoldHistoryPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldHistoryPoint.swift; sourceTree = "<group>"; };
+		BCD137A760D26FBFD432E018 /* MacroIndicatorDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroIndicatorDetailViewModel.swift; sourceTree = "<group>"; };
+		BDEB0974AFA5F21B0F03354E /* BackendGoldPriceServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendGoldPriceServiceTests.swift; sourceTree = "<group>"; };
+		BE47DED11D0BA45F75977400 /* ChartRangeNavigatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartRangeNavigatorTests.swift; sourceTree = "<group>"; };
+		BE62847D74EF423E9B992967 /* HoldingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsView.swift; sourceTree = "<group>"; };
+		BE93D68E158760F129FAE28C /* HoldingPurchasePriceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingPurchasePriceModel.swift; sourceTree = "<group>"; };
+		BF41301A3B55DAA6D83D8824 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C327A4EF84BB727E891EFD4D /* AppleAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleAuthentication.swift; sourceTree = "<group>"; };
+		C45A24118BD24E5631BC7F1F /* HoldingsCSVExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCSVExporter.swift; sourceTree = "<group>"; };
+		C5BA854A053947FFF5231456 /* AppleEmailLinkSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleEmailLinkSheet.swift; sourceTree = "<group>"; };
+		C872B5C6B59780FCFDF0B0C0 /* MarketHomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketHomeViewModel.swift; sourceTree = "<group>"; };
+		C88053643D7DA686E246DBD1 /* ChartViewportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartViewportTests.swift; sourceTree = "<group>"; };
+		CBEFA85C05D77F97487B8AC9 /* GoldReturnTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldReturnTests.swift; sourceTree = "<group>"; };
+		CF6164106A1F9E84BFB6113A /* MacroServicing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroServicing.swift; sourceTree = "<group>"; };
+		D06847D7B938F439545F43B4 /* TechnicalChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechnicalChartTests.swift; sourceTree = "<group>"; };
+		D1B2286E262B91EA5A6E5832 /* HoldingDisposal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingDisposal.swift; sourceTree = "<group>"; };
+		D2D6377C137D71D4E53FFAF4 /* HoldingAlertMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAlertMonitor.swift; sourceTree = "<group>"; };
+		D517AA4FD53DBC0609849D6B /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		D7E16BBEFA83BFFAF9F4FA33 /* HoldingsCalendarComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsCalendarComponents.swift; sourceTree = "<group>"; };
+		D7EA4CB964D4C005C6204E23 /* FeedbackCenterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackCenterViewModel.swift; sourceTree = "<group>"; };
+		D9E62E7D87050E5A037C506D /* MacroDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroDashboardView.swift; sourceTree = "<group>"; };
+		DA407AEE523C7C42D0EC547B /* MacroChartScaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroChartScaleTests.swift; sourceTree = "<group>"; };
+		DB3BEEF66B39B3A4A8E4BA42 /* GoldCalculationBreakdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalculationBreakdownTests.swift; sourceTree = "<group>"; };
+		DBB55DBDFC5D3245E48DE39B /* LocalizationCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationCoreTests.swift; sourceTree = "<group>"; };
+		DC0A271CADBFFDAADF7A9CA5 /* SinaGoldPriceParsingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SinaGoldPriceParsingTests.swift; sourceTree = "<group>"; };
+		DC2B2DC9D94A7BCB9DB9FD8E /* ChartPriceScaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartPriceScaleTests.swift; sourceTree = "<group>"; };
+		DD7A3A2C932D94A82821CAF3 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		DE2EECBCFFBA789A47E696DF /* OnboardingPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingPresentation.swift; sourceTree = "<group>"; };
+		DEF3C3D85EAD0FD0D1F5C75B /* AddHoldingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddHoldingSheet.swift; sourceTree = "<group>"; };
+		DF98BA7E896D47C359219945 /* ChartDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartDrawing.swift; sourceTree = "<group>"; };
+		DFBE88E99E219AF8CF8C8E4B /* MacroLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroLocalization.swift; sourceTree = "<group>"; };
+		E1EB289BD51034619824555C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E26C9111887B2759AAA2FA39 /* GoldScenarioSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldScenarioSheet.swift; sourceTree = "<group>"; };
+		E32DA6DB4E49AB904CFA0A58 /* HoldingCloudService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingCloudService.swift; sourceTree = "<group>"; };
+		E371D8D63605DB736A99C480 /* ProductReviewUpgradesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductReviewUpgradesTests.swift; sourceTree = "<group>"; };
+		E3DA800BEFDC0B4D5493B6D0 /* SumlyTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SumlyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3EC5C1973C2E6D72057868B /* GoldTemperatureCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldTemperatureCard.swift; sourceTree = "<group>"; };
+		E3F223F351961A8EFAB5EE62 /* GoldCalendarEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalendarEngine.swift; sourceTree = "<group>"; };
+		E721C1594551B63684C82544 /* GoldCompanionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCompanionView.swift; sourceTree = "<group>"; };
+		E8BA421315CF8CC3F0327A65 /* MacroModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroModels.swift; sourceTree = "<group>"; };
+		EB0C1A458BD1ADB7B1312B9E /* HoldingsDesignPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsDesignPreview.swift; sourceTree = "<group>"; };
+		EF8ECEF80677ED6F8E20D295 /* SumlyAPITransportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyAPITransportTests.swift; sourceTree = "<group>"; };
+		F039164959D3D49DE693A9E3 /* GoldWidgetCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldWidgetCore.swift; sourceTree = "<group>"; };
+		F0A8D88531CE43EE6EF25266 /* MarketLoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketLoadingView.swift; sourceTree = "<group>"; };
+		F155C755F451BFAF48413853 /* HoldingsPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsPageTests.swift; sourceTree = "<group>"; };
+		F15C0D321EC273BEEAF43932 /* TechnicalChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechnicalChart.swift; sourceTree = "<group>"; };
+		F1856640971924D9796D652F /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F6385592927BB34533A84FB8 /* FeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackTests.swift; sourceTree = "<group>"; };
+		F679542C7117672EC3D58CA1 /* ExperienceUpgradesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperienceUpgradesTests.swift; sourceTree = "<group>"; };
+		F93D6E4B8B12F666A688AB87 /* GoldProfitBreakdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldProfitBreakdownView.swift; sourceTree = "<group>"; };
+		FC04F5A11BDCA75E3FEA89BA /* GoldWidgetIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldWidgetIntent.swift; sourceTree = "<group>"; };
+		FC5A2EC99BAB17FBCD2E3B5C /* HoldingAlertSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAlertSheet.swift; sourceTree = "<group>"; };
+		FD929B9EBF46A4AD028C22A0 /* FeedbackAttachmentImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackAttachmentImage.swift; sourceTree = "<group>"; };
+		FDACE0352CA13C2BBCA36311 /* HoldingsInsightsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsInsightsCard.swift; sourceTree = "<group>"; };
+		FF4F1D21C712A43147F1E94F /* MacroChartScaleBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroChartScaleBar.swift; sourceTree = "<group>"; };
+		FF936AA762CBE629B9DDF622 /* FeedbackService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackService.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		070DEBFDF794191B9F9E1357 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				889FAC8E7B5473AA29E1C0BA /* GoldFloatingTabBar.swift */,
+				1140E82338F013B884AE2CDC /* GoldTabBarLayout.swift */,
+				53A1C229E97BE9C6406F63BA /* GoldTheme.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		1A9349399A35E730D8C850D0 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				C95A34B2B671BBAC105C9E41 /* Account */,
+				ED2236DBC1B13ED52FC6F580 /* Feedback */,
+				2C4E294CD84ED9F896F9DCB0 /* Holdings */,
+				54B229C980B041D7218F04D6 /* Home */,
+				75F3E515A5B6ED22BD2D4BE4 /* Macro */,
+				6388886D211CB24CE13AA2B4 /* Membership */,
+				C9132A44642FDBFDE16F7187 /* Onboarding */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		2C4E294CD84ED9F896F9DCB0 /* Holdings */ = {
+			isa = PBXGroup;
+			children = (
+				DEF3C3D85EAD0FD0D1F5C75B /* AddHoldingSheet.swift */,
+				8C80FB5738796BF956C37AC9 /* GoldAssetGlyphs.swift */,
+				4DD8516D51735280DF3F1C2E /* GoldCalculationSheet.swift */,
+				A5877EE0E6AACF4D23B3E703 /* GoldCalculatorSheet.swift */,
+				E721C1594551B63684C82544 /* GoldCompanionView.swift */,
+				8BD8562A94F331C825A3F2EF /* GoldProfitBreakdown.swift */,
+				F93D6E4B8B12F666A688AB87 /* GoldProfitBreakdownView.swift */,
+				B2E271250CDF3E5EF21AE09F /* GoldReturnCalculator.swift */,
+				6DDEF1DF7AB063B6E28494B9 /* GoldReturnComponents.swift */,
+				E26C9111887B2759AAA2FA39 /* GoldScenarioSheet.swift */,
+				B114891DF7A59C43F61BF207 /* GoldVaultCard.swift */,
+				33267746C6FEB9DD1C90217B /* HoldingAlert.swift */,
+				D2D6377C137D71D4E53FFAF4 /* HoldingAlertMonitor.swift */,
+				FC5A2EC99BAB17FBCD2E3B5C /* HoldingAlertSheet.swift */,
+				726D9ADBDC3776FEEBC4B5F5 /* HoldingAssetFormProfile.swift */,
+				879744EBEA2671847DADCC37 /* HoldingCalendarLogic.swift */,
+				AD76601503BDC83871AFC2E0 /* HoldingDetailsDrawerView.swift */,
+				554B9128EC1C937814145FDD /* HoldingDetailView.swift */,
+				D1B2286E262B91EA5A6E5832 /* HoldingDisposal.swift */,
+				27316A11813519B3DD4B516A /* HoldingDraft.swift */,
+				937CB3EDD53D048A75C97606 /* HoldingHolder.swift */,
+				115A382E579C38F0662CCF9F /* HoldingHolderAvatar.swift */,
+				BE93D68E158760F129FAE28C /* HoldingPurchasePriceModel.swift */,
+				9250EA6E0452AAD04CBF14FD /* HoldingReceiptSheet.swift */,
+				BAE1FE898EF2085F96E6F2DA /* HoldingRecord.swift */,
+				119D95CB072DBD99BA2E4295 /* HoldingsCalendarSheet.swift */,
+				C45A24118BD24E5631BC7F1F /* HoldingsCSVExporter.swift */,
+				EB0C1A458BD1ADB7B1312B9E /* HoldingsDesignPreview.swift */,
+				01C0E9C3DA694B534C630B6B /* HoldingsInsights.swift */,
+				FDACE0352CA13C2BBCA36311 /* HoldingsInsightsCard.swift */,
+				455AD38AA22046928602C27D /* HoldingsSelection.swift */,
+				1920A4AB1D8E5CADF0DAEE05 /* HoldingsSheets.swift */,
+				3249AE478C746A8DC481AB4B /* HoldingsStats.swift */,
+				BE62847D74EF423E9B992967 /* HoldingsView.swift */,
+				74204B53C8825ABAD99DC5AC /* HoldingsViewModel.swift */,
+				38EB456A9528D6F6F0390A67 /* Calendar */,
+				3012F0F5D0AB2205DBC8A7EA /* Cloud */,
+			);
+			path = Holdings;
+			sourceTree = "<group>";
+		};
+		2FB94E83BAA30132FD6A2190 /* SumlyWidget */ = {
+			isa = PBXGroup;
+			children = (
+				AD7363301645A8041BDEDBE8 /* Resources */,
+				A70686A0755F7B66C3F2EEE1 /* Shared */,
+				B6FF8A48F74C54F5E1DEF7EE /* Sources */,
+			);
+			path = SumlyWidget;
+			sourceTree = "<group>";
+		};
+		3012F0F5D0AB2205DBC8A7EA /* Cloud */ = {
+			isa = PBXGroup;
+			children = (
+				1D64D4A729005C9F29307E0B /* HoldingCloudDocument.swift */,
+				E32DA6DB4E49AB904CFA0A58 /* HoldingCloudService.swift */,
+				97A8604996566505859DBAB7 /* HoldingsCloud.swift */,
+			);
+			path = Cloud;
+			sourceTree = "<group>";
+		};
+		30166D0B829037281343456B /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				3A164ABECE5EA9FA77C8F956 /* SumlyAPITransport.swift */,
+				97D8B1B147D860D147297E57 /* SumlyProductionEndpoints.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		38EB456A9528D6F6F0390A67 /* Calendar */ = {
+			isa = PBXGroup;
+			children = (
+				E3F223F351961A8EFAB5EE62 /* GoldCalendarEngine.swift */,
+				96B4BE3A855848D99ED1BD11 /* GoldCalendarPosterSheet.swift */,
+				D7E16BBEFA83BFFAF9F4FA33 /* HoldingsCalendarComponents.swift */,
+				587EB81E3CFDC19B9FC8D2B1 /* HoldingsCalendarViewModel.swift */,
+				8624EE863938579E4E957B18 /* MacroTemperatureHistoryCache.swift */,
+			);
+			path = Calendar;
+			sourceTree = "<group>";
+		};
+		4A5CE4C189482D07ACD6114B /* App */ = {
+			isa = PBXGroup;
+			children = (
+				68F975BF3B3CF2572A8422E7 /* SumlyApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		502B908E560474CE4FB5A00D /* GoldMarket */ = {
+			isa = PBXGroup;
+			children = (
+				0A4C2DE968572DF4A070720A /* BackendGoldPriceService.swift */,
+				B2AF55E318F03E6565604836 /* GoldDailyPrice.swift */,
+				BB8C66C4E080B71CBFE1CD21 /* GoldHistoryPoint.swift */,
+				196B9B82A1D47105B2FBFD45 /* GoldMarketBasis.swift */,
+				038160AA17A3698DB74EC2E7 /* GoldPriceServicing.swift */,
+				906D45419C0B94D9EA9A6493 /* GoldQuote.swift */,
+				1530B9C3B35C87291D1CA9E6 /* LiveGoldQuoteStore.swift */,
+				B889D515B0B1B2F35D6A3FA2 /* MarketHistoryCache.swift */,
+				2E60DAF895716073142E0D94 /* MarketSyncService.swift */,
+				B8F515313B57F1F5A91CCFAA /* SinaGoldPriceService.swift */,
+				324A1DA48F1F6F44D7F10BFE /* WidgetSnapshotBridge.swift */,
+			);
+			path = GoldMarket;
+			sourceTree = "<group>";
+		};
+		5488949A8DEEE11BF9ACCB1E /* Authentication */ = {
+			isa = PBXGroup;
+			children = (
+				8D834F3E2AC9140FEA6AC64C /* AuthenticationTests.swift */,
+				699ED5E184BBF3A101B56DD5 /* ChanlunWebViewTests.swift */,
+				781FBD4D30B12D524DAD6C33 /* ReviewRoundOneTests.swift */,
+				EF8ECEF80677ED6F8E20D295 /* SumlyAPITransportTests.swift */,
+			);
+			path = Authentication;
+			sourceTree = "<group>";
+		};
+		54B229C980B041D7218F04D6 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				89ADDA5542D5579B2AAA00EB /* ChartDateRangeSheet.swift */,
+				DF98BA7E896D47C359219945 /* ChartDrawing.swift */,
+				7F928276249E2BF9DDFF8DB6 /* ChartGestureSurface.swift */,
+				64BA73F96C45DC93BE7DF103 /* ChartOverviewSampling.swift */,
+				248C9392E2DB1D7E98181CD8 /* ChartPriceScale.swift */,
+				3672BCAEFA16719D7CF948E3 /* ChartPurchaseMarkerSheet.swift */,
+				3C33A15608E7DF36966D95FB /* ChartRangeNavigator.swift */,
+				2438F02E3B95AEEEE042BCF8 /* ChartViewport.swift */,
+				A2F0C42A5A4B88988E4B0921 /* ChartWindowStatistics.swift */,
+				23558B2F0EC6D2B538D74554 /* ChartWindowSummary.swift */,
+				91825412B50FA10D7996001E /* HomeView.swift */,
+				82C7A264C203D15484658089 /* HomeViewModel.swift */,
+				747376D13866FA2074BF30E7 /* MarketHomeChartContent.swift */,
+				C872B5C6B59780FCFDF0B0C0 /* MarketHomeViewModel.swift */,
+				F0A8D88531CE43EE6EF25266 /* MarketLoadingView.swift */,
+				99722827AD5019B535A20674 /* PriceRange.swift */,
+				044A50B4186E2A189112AC3B /* RealtimeChartCompaction.swift */,
+				5A9B0BD3011B80C6AD3BB562 /* RealtimeChartTiming.swift */,
+				BA58C6CFACC4A8C184D79B62 /* RealtimeIntradayChartView.swift */,
+				899B1AE4E37038280C97E6EF /* RealtimeIntradaySession.swift */,
+				F15C0D321EC273BEEAF43932 /* TechnicalChart.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		54B7C8944F1B3CF82F531A0A /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				4A5CE4C189482D07ACD6114B /* App */,
+				070DEBFDF794191B9F9E1357 /* DesignSystem */,
+				1A9349399A35E730D8C850D0 /* Features */,
+				502B908E560474CE4FB5A00D /* GoldMarket */,
+				8B5D544779CB9C5279E8994C /* Shared */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		6388886D211CB24CE13AA2B4 /* Membership */ = {
+			isa = PBXGroup;
+			children = (
+				260A783E80515011C099D52B /* MembershipModels.swift */,
+				A715E3685BA01300A5CF444D /* MembershipPaywallSheet.swift */,
+				94DA7870B1593AC572C70390 /* MembershipStore.swift */,
+				81428EA1249FDDD9F0FA3D62 /* RemoteAppConfig.swift */,
+			);
+			path = Membership;
+			sourceTree = "<group>";
+		};
+		7381F6719FBD54DB5C86A05A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				674642AB28D1E55DB68FFD2B /* Assets.xcassets */,
+				F838D7958C86A07753B6CC10 /* InfoPlist.strings */,
+				3525B10D92C3E75D628B21D8 /* Localizable.strings */,
+				E1EB289BD51034619824555C /* PrivacyInfo.xcprivacy */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		75F3E515A5B6ED22BD2D4BE4 /* Macro */ = {
+			isa = PBXGroup;
+			children = (
+				5A278B9DF66F367327909877 /* BackendMacroService.swift */,
+				E3EC5C1973C2E6D72057868B /* GoldTemperatureCard.swift */,
+				4F90E83D511B65D941D2F32D /* MacroChartScale.swift */,
+				FF4F1D21C712A43147F1E94F /* MacroChartScaleBar.swift */,
+				D9E62E7D87050E5A037C506D /* MacroDashboardView.swift */,
+				6BFB39EFB1FF4AB5132B9080 /* MacroDashboardViewModel.swift */,
+				3EF26515B26E2E9A609BE79D /* MacroIndicatorDetailView.swift */,
+				BCD137A760D26FBFD432E018 /* MacroIndicatorDetailViewModel.swift */,
+				DFBE88E99E219AF8CF8C8E4B /* MacroLocalization.swift */,
+				E8BA421315CF8CC3F0327A65 /* MacroModels.swift */,
+				CF6164106A1F9E84BFB6113A /* MacroServicing.swift */,
+				3857C91DF653225CA5626582 /* MacroSupplementaryGauges.swift */,
+				5C6B842078C75CA1628785DF /* MacroTemperatureGuideSheet.swift */,
+			);
+			path = Macro;
+			sourceTree = "<group>";
+		};
+		87A29EC6C08E67B40221DB81 /* Localization */ = {
+			isa = PBXGroup;
+			children = (
+				DD7A3A2C932D94A82821CAF3 /* AppLanguage.swift */,
+			);
+			path = Localization;
+			sourceTree = "<group>";
+		};
+		8B5D544779CB9C5279E8994C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				9712D5328FEC4EA3DF5C2827 /* Analytics */,
+				87A29EC6C08E67B40221DB81 /* Localization */,
+				F3FE214D6F9A6A6B6F3125AB /* Review */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		95823D6BFE113B37DCD59ACB = {
+			isa = PBXGroup;
+			children = (
+				A17E98987399568ADBA4B90F /* Sumly */,
+				2FB94E83BAA30132FD6A2190 /* SumlyWidget */,
+				BC2FAEE15B30634A5977278B /* Tests */,
+				FEAFF867C7F4BCAB61FD3A53 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9712D5328FEC4EA3DF5C2827 /* Analytics */ = {
+			isa = PBXGroup;
+			children = (
+				7BDA2618F004DAE90F0D4B67 /* ProductEventTracker.swift */,
+			);
+			path = Analytics;
+			sourceTree = "<group>";
+		};
+		9771C1FB827E7E9C1CD62AF4 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				815EC7AD56AC64010FBB6547 /* AppleAttempt.swift */,
+				06B2EDF35C3DEC447C951853 /* AppleCredentialChecking.swift */,
+				3345B5FD3D5B3108379522F9 /* AppleEmailLinkModel.swift */,
+				5A6C8A2F64396069FCC42BF6 /* AuthFormModel.swift */,
+				50E163270D61B330D1F8D8AE /* AuthL10n.swift */,
+				3D748F10EACC730FB432C584 /* AuthModels.swift */,
+				086D80994031329C508B3D3C /* AuthSession.swift */,
+				2A8E909EA101D11DE61D4AA7 /* CredentialStore.swift */,
+				9F26AA8DC972F5FAE4E2FAF0 /* NativeAuthService.swift */,
+				30166D0B829037281343456B /* Networking */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A17E98987399568ADBA4B90F /* Sumly */ = {
+			isa = PBXGroup;
+			children = (
+				7381F6719FBD54DB5C86A05A /* Resources */,
+				54B7C8944F1B3CF82F531A0A /* Sources */,
+			);
+			path = Sumly;
+			sourceTree = "<group>";
+		};
+		A70686A0755F7B66C3F2EEE1 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F039164959D3D49DE693A9E3 /* GoldWidgetCore.swift */,
+				7B18BB64EDAF5CA345847DC5 /* GoldWidgetViews.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AD7363301645A8041BDEDBE8 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				541F084790AD513AD945B6B4 /* InfoPlist.strings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		B6FF8A48F74C54F5E1DEF7EE /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				FC04F5A11BDCA75E3FEA89BA /* GoldWidgetIntent.swift */,
+				6AF49EB70EA9A41BBE8FF569 /* GoldWidgetProvider.swift */,
+				62F8B8E067E1F1435FECEFC9 /* SumlyWidgetBundle.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		BC2FAEE15B30634A5977278B /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				678B99E376106BA2415818CD /* AccountProfilePresentationTests.swift */,
+				78FC623461D3EF48B3C1F324 /* AccountRenderingTests.swift */,
+				BDEB0974AFA5F21B0F03354E /* BackendGoldPriceServiceTests.swift */,
+				8AB23038478C2A0DD3962C67 /* ChartHoldingMarkerTests.swift */,
+				DC2B2DC9D94A7BCB9DB9FD8E /* ChartPriceScaleTests.swift */,
+				BE47DED11D0BA45F75977400 /* ChartRangeNavigatorTests.swift */,
+				C88053643D7DA686E246DBD1 /* ChartViewportTests.swift */,
+				0462E91DACB7F768BAD22EDC /* ChartWindowStatisticsTests.swift */,
+				F679542C7117672EC3D58CA1 /* ExperienceUpgradesTests.swift */,
+				F6385592927BB34533A84FB8 /* FeedbackTests.swift */,
+				DB3BEEF66B39B3A4A8E4BA42 /* GoldCalculationBreakdownTests.swift */,
+				0AB1B68603829B13746A64E0 /* GoldCalendarEngineTests.swift */,
+				8E4C69FDEFDFF7DF5C63759B /* GoldKeyboardDismissTests.swift */,
+				5460BB883D56839BB413DD3B /* GoldProfitBreakdownTests.swift */,
+				81DE16B789C812D4B4EDE575 /* GoldProfitRenderingTests.swift */,
+				17631A884224F9758C181FA5 /* GoldReturnMigrationTests.swift */,
+				CBEFA85C05D77F97487B8AC9 /* GoldReturnTests.swift */,
+				05D3A4D32EE59920E92D6559 /* GoldTabBarLayoutTests.swift */,
+				97A092F80DEA1363272FAA3E /* GoldTemperatureGaugeGeometryTests.swift */,
+				1406F3D7CB889731726E3559 /* GoldVaultTests.swift */,
+				37FF9050B57DA54B71D822F5 /* GoldWidgetSnapshotTests.swift */,
+				8C6A588D49272FCDCB38AAF1 /* HoldingAlertTests.swift */,
+				0FA4B97B5F616516848BDF92 /* HoldingAssetFormProfileTests.swift */,
+				478168FAD1C3677D8485D734 /* HoldingCalendarValuationTests.swift */,
+				5397F71B1F68DDB51C768CC3 /* HoldingHolderTests.swift */,
+				4302C6C80EB4785BA54AE76A /* HoldingPurchasePriceTests.swift */,
+				AE947467469B16712588184E /* HoldingsCalendarTests.swift */,
+				B22D8B33B7CC9B3A55579C38 /* HoldingsCloudTests.swift */,
+				F155C755F451BFAF48413853 /* HoldingsPageTests.swift */,
+				9B8595991DAC3B565B00B2A0 /* HoldingsTests.swift */,
+				3C201AC1D9561F21AA0FC39E /* HomeViewModelTests.swift */,
+				DBB55DBDFC5D3245E48DE39B /* LocalizationCoreTests.swift */,
+				DA407AEE523C7C42D0EC547B /* MacroChartScaleTests.swift */,
+				4244E89F2F6E4C6AAC89A695 /* MacroDualHorizonTests.swift */,
+				B03E4D0A6E00B2348AE14D17 /* MacroTests.swift */,
+				7A64CEE18DE8FC2094D2FEBA /* MarketHistoryCacheTests.swift */,
+				4BE8D13570AAFAD410CBE6FE /* MarketHomeViewModelTests.swift */,
+				776C2256F4D65FEE29D5A5CD /* MembershipStoreTests.swift */,
+				1532FABF3D3577A51029FF48 /* OnboardingTests.swift */,
+				84B4C6447E638C129C7EC36D /* PriceRangeTests.swift */,
+				E371D8D63605DB736A99C480 /* ProductReviewUpgradesTests.swift */,
+				33F1E803AA206D4900C6DB1B /* RealtimeChartCompactionTests.swift */,
+				4ADE6527A3805D24C5138037 /* RealtimeChartTimingTests.swift */,
+				6005A26C268A6CBFD3F9D471 /* RealtimeIntradaySessionTests.swift */,
+				5A3DA220F342742FDB640EA8 /* RemoteAppConfigTests.swift */,
+				DC0A271CADBFFDAADF7A9CA5 /* SinaGoldPriceParsingTests.swift */,
+				406BF1234060250D9BD881E6 /* SmoothingTests.swift */,
+				D06847D7B938F439545F43B4 /* TechnicalChartTests.swift */,
+				5488949A8DEEE11BF9ACCB1E /* Authentication */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		C9132A44642FDBFDE16F7187 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				DE2EECBCFFBA789A47E696DF /* OnboardingPresentation.swift */,
+				B8FD19340AC3FF863F526218 /* OnboardingQuickStartCard.swift */,
+				1355ACF3193A903995BD3684 /* OnboardingSheetView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		C95A34B2B671BBAC105C9E41 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				3E885BA2D0943D3E12770A7B /* AccountProfilePresentation.swift */,
+				A2AA2789E02307672D392872 /* AccountSettingsView.swift */,
+				90BB505901020F1A7076738C /* AccountView.swift */,
+				C327A4EF84BB727E891EFD4D /* AppleAuthentication.swift */,
+				C5BA854A053947FFF5231456 /* AppleEmailLinkSheet.swift */,
+				68E0F3DEBB6620384B6A6872 /* AuthenticationSheet.swift */,
+				394A52AB8301FD70D79D45A5 /* AuthKeyboardAvoidance.swift */,
+				311DC16C5FDBE45705070CBE /* ChanlunWebPage.swift */,
+				19E6D75DD978AD4B8EA7146D /* LanguageSelectionView.swift */,
+				9771C1FB827E7E9C1CD62AF4 /* Core */,
+			);
+			path = Account;
+			sourceTree = "<group>";
+		};
+		ED2236DBC1B13ED52FC6F580 /* Feedback */ = {
+			isa = PBXGroup;
+			children = (
+				FD929B9EBF46A4AD028C22A0 /* FeedbackAttachmentImage.swift */,
+				4667170300780C9B3EACD572 /* FeedbackCenterView.swift */,
+				D7EA4CB964D4C005C6204E23 /* FeedbackCenterViewModel.swift */,
+				A10B19C1E744EF28C97B8C9F /* FeedbackImageProcessor.swift */,
+				76FE288765E0291539AA351B /* FeedbackModels.swift */,
+				FF936AA762CBE629B9DDF622 /* FeedbackService.swift */,
+			);
+			path = Feedback;
+			sourceTree = "<group>";
+		};
+		F3FE214D6F9A6A6B6F3125AB /* Review */ = {
+			isa = PBXGroup;
+			children = (
+				2ED5E90E88515D2CBD3D836D /* AppReviewPrompter.swift */,
+			);
+			path = Review;
+			sourceTree = "<group>";
+		};
+		FEAFF867C7F4BCAB61FD3A53 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5D97528DA27453572E742BA3 /* Sumly.app */,
+				E3DA800BEFDC0B4D5493B6D0 /* SumlyTests.xctest */,
+				B1B24DCE878C5937014D3674 /* SumlyWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		68A5E497E0D14C057CAB9F9E /* SumlyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 603D2C6ED132F910047ABD65 /* Build configuration list for PBXNativeTarget "SumlyTests" */;
+			buildPhases = (
+				3D01B845E4DD22BF55A58638 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1797E737D3B84083DF126ADE /* PBXTargetDependency */,
+			);
+			name = SumlyTests;
+			productName = SumlyTests;
+			productReference = E3DA800BEFDC0B4D5493B6D0 /* SumlyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		83B365565D4304813A1FA8EC /* SumlyWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9040CD6E4A2FCBF70DB06D1D /* Build configuration list for PBXNativeTarget "SumlyWidget" */;
+			buildPhases = (
+				CE3F8B46B9AFBC36624C2A07 /* Sources */,
+				D3C9A1D6654CC20E7B2AB7B9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SumlyWidget;
+			productName = SumlyWidget;
+			productReference = B1B24DCE878C5937014D3674 /* SumlyWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C67D45DD2D1CD15FB06294DF /* Sumly */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F6E1A819D66E9115092C545D /* Build configuration list for PBXNativeTarget "Sumly" */;
+			buildPhases = (
+				46F59D539030C86BE1FFDE44 /* Sources */,
+				0D100D43C5BE526A7F077E1E /* Resources */,
+				B94D63AE2A4B640BD67B22BE /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				186DC14CCB78AD652EBD108F /* PBXTargetDependency */,
+			);
+			name = Sumly;
+			productName = Sumly;
+			productReference = 5D97528DA27453572E742BA3 /* Sumly.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FDFBF37A111EE82CB83BD351 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					68A5E497E0D14C057CAB9F9E = {
+						DevelopmentTeam = 237PA3LEYJ;
+						ProvisioningStyle = Automatic;
+					};
+					83B365565D4304813A1FA8EC = {
+						DevelopmentTeam = 237PA3LEYJ;
+					};
+					C67D45DD2D1CD15FB06294DF = {
+						DevelopmentTeam = 237PA3LEYJ;
+					};
+				};
+			};
+			buildConfigurationList = AB2C97905BDBAB3C903E3153 /* Build configuration list for PBXProject "Sumly" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				es,
+				fr,
+				ja,
+				pt,
+				"zh-Hans",
+			);
+			mainGroup = 95823D6BFE113B37DCD59ACB;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C67D45DD2D1CD15FB06294DF /* Sumly */,
+				68A5E497E0D14C057CAB9F9E /* SumlyTests */,
+				83B365565D4304813A1FA8EC /* SumlyWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0D100D43C5BE526A7F077E1E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F7F3890F208F6775656DA0F1 /* Assets.xcassets in Resources */,
+				69D2F774EB161D889DEF7BC8 /* InfoPlist.strings in Resources */,
+				8A736784054AE61C60D792E9 /* Localizable.strings in Resources */,
+				2955442D5734D45348DEC943 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D3C9A1D6654CC20E7B2AB7B9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B74BA7F5E8FA0E0C8A32C2B8 /* InfoPlist.strings in Resources */,
+				204A60BF62E55D212DAFEB15 /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3D01B845E4DD22BF55A58638 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1BFC5A0CE5DA6D3CFFE551D2 /* AccountProfilePresentationTests.swift in Sources */,
+				D38FC7A7FB6F990420115A48 /* AccountRenderingTests.swift in Sources */,
+				935F301A06D4EA08A1CDBAC8 /* AuthenticationTests.swift in Sources */,
+				9E9CFEB38A3FC0ABB8238A5B /* BackendGoldPriceServiceTests.swift in Sources */,
+				CFAECFFC7EF873DE30355E9A /* ChanlunWebViewTests.swift in Sources */,
+				B7985BB0038FC0C7500178E3 /* ChartHoldingMarkerTests.swift in Sources */,
+				1C11C56FE12550CA7821A17A /* ChartPriceScaleTests.swift in Sources */,
+				49EA0C1FF0207A1D6E6A107D /* ChartRangeNavigatorTests.swift in Sources */,
+				9C292F470FA64926614E3546 /* ChartViewportTests.swift in Sources */,
+				44F7CD73A756AB85898345BB /* ChartWindowStatisticsTests.swift in Sources */,
+				7283A7335A40FB35569FAA02 /* ExperienceUpgradesTests.swift in Sources */,
+				A7B7DFB5116F29C7B5EE1DD5 /* FeedbackTests.swift in Sources */,
+				D42FF03171BDC23F63A55A36 /* GoldCalculationBreakdownTests.swift in Sources */,
+				1734AB30478057597225989D /* GoldCalendarEngineTests.swift in Sources */,
+				8725FA70B2FB27BF910628EF /* GoldKeyboardDismissTests.swift in Sources */,
+				CFA55CFBF2A017440103AB88 /* GoldProfitBreakdownTests.swift in Sources */,
+				05062D5CA2387B0471A58265 /* GoldProfitRenderingTests.swift in Sources */,
+				AFC487ED7C6FE23271679F17 /* GoldReturnMigrationTests.swift in Sources */,
+				74700A2F8DDA578CBC1D9B62 /* GoldReturnTests.swift in Sources */,
+				347FB44FDF7F05B06C126785 /* GoldTabBarLayoutTests.swift in Sources */,
+				4ED6304AAFC1CF9560FFA487 /* GoldTemperatureGaugeGeometryTests.swift in Sources */,
+				1F3FE74E45B1AE9E459554B5 /* GoldVaultTests.swift in Sources */,
+				85CCF2EEBF97BFD92E85C7C0 /* GoldWidgetSnapshotTests.swift in Sources */,
+				123961D638BFDBC0CE121212 /* HoldingAlertTests.swift in Sources */,
+				33ABCC5CE18A5790B9A91216 /* HoldingAssetFormProfileTests.swift in Sources */,
+				A3E0C82FBE20352400C3D70B /* HoldingCalendarValuationTests.swift in Sources */,
+				B93993FB44B02728DDBFD986 /* HoldingHolderTests.swift in Sources */,
+				6E7824841ED8ED6B49794708 /* HoldingPurchasePriceTests.swift in Sources */,
+				53EE8083DF66AEE71661A3C9 /* HoldingsCalendarTests.swift in Sources */,
+				1ACB47C2C9FA1752E1095B31 /* HoldingsCloudTests.swift in Sources */,
+				E5B3061DCA202AACF98F085E /* HoldingsPageTests.swift in Sources */,
+				9D52F415C86D0B871E93A0FC /* HoldingsTests.swift in Sources */,
+				AC415B8569232E55910DB636 /* HomeViewModelTests.swift in Sources */,
+				E996433C1E152FED73A63A24 /* LocalizationCoreTests.swift in Sources */,
+				2463945E48A68BEE6BD93789 /* MacroChartScaleTests.swift in Sources */,
+				F798C531F229D70027974948 /* MacroDualHorizonTests.swift in Sources */,
+				B36405B16135FF64FB143A07 /* MacroTests.swift in Sources */,
+				987A9F00F9D4D50389E1BCDD /* MarketHistoryCacheTests.swift in Sources */,
+				86B29F61D6F01F3EC76B3435 /* MarketHomeViewModelTests.swift in Sources */,
+				072045976411D81D91F5DBCF /* MembershipStoreTests.swift in Sources */,
+				2A482DEC76B19D0878208382 /* OnboardingTests.swift in Sources */,
+				AB52F124B9FB19999233A701 /* PriceRangeTests.swift in Sources */,
+				7B5AD84B8AB129621CB7C004 /* ProductReviewUpgradesTests.swift in Sources */,
+				D6734273EC1B82BABE16034A /* RealtimeChartCompactionTests.swift in Sources */,
+				481ECBDA310A5F374454B442 /* RealtimeChartTimingTests.swift in Sources */,
+				B5615BC7560CB6E718B9424D /* RealtimeIntradaySessionTests.swift in Sources */,
+				A2E5F7E719277FB6ECD4667D /* RemoteAppConfigTests.swift in Sources */,
+				DDA1BB4CBEEE204F968B4DE4 /* ReviewRoundOneTests.swift in Sources */,
+				A38FE88987345F745DF57311 /* SinaGoldPriceParsingTests.swift in Sources */,
+				7181EA75806CE534A7B4BD08 /* SmoothingTests.swift in Sources */,
+				C2E6A7153484BA5D1D57DE3E /* SumlyAPITransportTests.swift in Sources */,
+				2248E25FE17E86EF46783448 /* TechnicalChartTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		46F59D539030C86BE1FFDE44 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB9ED63FD8C6359DA4A7BEEB /* AccountProfilePresentation.swift in Sources */,
+				EB896D3E80FD6422CB2B6344 /* AccountSettingsView.swift in Sources */,
+				F8E14F51BBE5037B1D1941F1 /* AccountView.swift in Sources */,
+				8112825807A2A11A2D3E26EC /* AddHoldingSheet.swift in Sources */,
+				89075E9486E5FBEAC83C6BE2 /* AppLanguage.swift in Sources */,
+				F8D519CE2FC6F6DD38883FD3 /* AppReviewPrompter.swift in Sources */,
+				7329D4DA05E1966A71C4F61F /* AppleAttempt.swift in Sources */,
+				3FE357FF50D21D20D57408D4 /* AppleAuthentication.swift in Sources */,
+				5DAEAF18CABAE644027FE508 /* AppleCredentialChecking.swift in Sources */,
+				F4187D6833572D46B448BC49 /* AppleEmailLinkModel.swift in Sources */,
+				B7F2BC54721E8AF0DF41E60E /* AppleEmailLinkSheet.swift in Sources */,
+				EB86760766FFBF7C5DD1A7A4 /* AuthFormModel.swift in Sources */,
+				536EBF0743C60A989B2C8F5F /* AuthKeyboardAvoidance.swift in Sources */,
+				38E2C65956D110C11F874C91 /* AuthL10n.swift in Sources */,
+				6A4C79B8E059D139E36CDEC0 /* AuthModels.swift in Sources */,
+				A7F7BF376FA98F00924D8502 /* AuthSession.swift in Sources */,
+				B00EA88ACAABD6A03DBEA093 /* AuthenticationSheet.swift in Sources */,
+				2D004C12BE4BEBB68C7F4FE7 /* BackendGoldPriceService.swift in Sources */,
+				A212288624A0BA2A64852C6B /* BackendMacroService.swift in Sources */,
+				6E07C791B088EA03976BD381 /* ChanlunWebPage.swift in Sources */,
+				46264F3F2C3B826A23209B6F /* ChartDateRangeSheet.swift in Sources */,
+				0F4B39D86E24E99258E5F9B6 /* ChartDrawing.swift in Sources */,
+				C9963D039422783689291702 /* ChartGestureSurface.swift in Sources */,
+				AFE8C4698DB15DCD607231F0 /* ChartOverviewSampling.swift in Sources */,
+				3226ECABDEB7F171E082D0EC /* ChartPriceScale.swift in Sources */,
+				5AF966C19F507FAF9DB167FF /* ChartPurchaseMarkerSheet.swift in Sources */,
+				7CEEB644CD55D4AB8D8D7B8F /* ChartRangeNavigator.swift in Sources */,
+				43116090A371CF923A14CB48 /* ChartViewport.swift in Sources */,
+				7D99C85F9074FEE6E978DF2E /* ChartWindowStatistics.swift in Sources */,
+				D496F1CEEEB9F6CA24944AD5 /* ChartWindowSummary.swift in Sources */,
+				5C5FAB41D556EB39F59C845A /* CredentialStore.swift in Sources */,
+				A4040FE141725A4241ACA29F /* FeedbackAttachmentImage.swift in Sources */,
+				C8916F2CD436E6A7BB7D60A7 /* FeedbackCenterView.swift in Sources */,
+				24B6C1FE411208DB61229EF7 /* FeedbackCenterViewModel.swift in Sources */,
+				B0872FFA9C730823443FA637 /* FeedbackImageProcessor.swift in Sources */,
+				0F4B53E12EFABC6DAF79D5B5 /* FeedbackModels.swift in Sources */,
+				E4D1305295BF22FBCAD0204C /* FeedbackService.swift in Sources */,
+				42E6B8419A864C3045CB5118 /* GoldAssetGlyphs.swift in Sources */,
+				8055B6D9170E1A0870A4433F /* GoldCalculationSheet.swift in Sources */,
+				A4A2877DFE57DC9B321157FE /* GoldCalculatorSheet.swift in Sources */,
+				888597AB8446299B2F443398 /* GoldCalendarEngine.swift in Sources */,
+				8E53D959795E614C33D23C51 /* GoldCalendarPosterSheet.swift in Sources */,
+				FCE3F3E33A2C481D758ED78A /* GoldCompanionView.swift in Sources */,
+				760CC7B0EFACE4985958E5DC /* GoldDailyPrice.swift in Sources */,
+				B1E691B7E7FEA7AE2DD97D8C /* GoldFloatingTabBar.swift in Sources */,
+				E11839322DE2F7D48B0C38F9 /* GoldHistoryPoint.swift in Sources */,
+				A32E1812B5C8471CFCD0CC7E /* GoldMarketBasis.swift in Sources */,
+				55B1908A59ED939D5199D92E /* GoldPriceServicing.swift in Sources */,
+				51048FFD621664473E4659FC /* GoldProfitBreakdown.swift in Sources */,
+				2323EA4ABCA15DDF14B64EA6 /* GoldProfitBreakdownView.swift in Sources */,
+				0150F0291C0DFB17241CDC90 /* GoldQuote.swift in Sources */,
+				46A2F9B79F33193785F6FE3B /* GoldReturnCalculator.swift in Sources */,
+				0D674D9B2173C1AF5F03BF50 /* GoldReturnComponents.swift in Sources */,
+				492BB4E867B53A023B7201A3 /* GoldScenarioSheet.swift in Sources */,
+				05D0750FAA93452DD2577F49 /* GoldTabBarLayout.swift in Sources */,
+				A11770FED3B222C38806B0A9 /* GoldTemperatureCard.swift in Sources */,
+				01042E5905C9A4ED32A8182D /* GoldTheme.swift in Sources */,
+				01B7C33F3F226A3C6F3763C5 /* GoldVaultCard.swift in Sources */,
+				AD95B28139AB300DFF266011 /* GoldWidgetCore.swift in Sources */,
+				67DFC0A4961F186AD16228DF /* GoldWidgetViews.swift in Sources */,
+				5EBC6FE5BD877EB2E49ABA37 /* HoldingAlert.swift in Sources */,
+				4FD8B03255F000BB387A9488 /* HoldingAlertMonitor.swift in Sources */,
+				C25D66EA13DBE9B8E2E7377E /* HoldingAlertSheet.swift in Sources */,
+				D421E9C6AECD346A427E846E /* HoldingAssetFormProfile.swift in Sources */,
+				FAE6B27F186C59F62B86231A /* HoldingCalendarLogic.swift in Sources */,
+				CC932A534AADD3F31CD1DE03 /* HoldingCloudDocument.swift in Sources */,
+				A66F818604A881C5EB68BB1D /* HoldingCloudService.swift in Sources */,
+				30073BD3FA611326B9B95D43 /* HoldingDetailView.swift in Sources */,
+				6CF331FB57B39E9B82676C2A /* HoldingDetailsDrawerView.swift in Sources */,
+				EC51B2FC90971AFCBA61626D /* HoldingDisposal.swift in Sources */,
+				843D3CB4686F047235BD4C0A /* HoldingDraft.swift in Sources */,
+				2CC94FE67A1516272F3090CD /* HoldingHolder.swift in Sources */,
+				BA322211AF997B8D89E26CD4 /* HoldingHolderAvatar.swift in Sources */,
+				40C98F32FF7E713ED0FA30E7 /* HoldingPurchasePriceModel.swift in Sources */,
+				E0BAD6501FC6E36F3B102476 /* HoldingReceiptSheet.swift in Sources */,
+				496CA09F12DAFCA23D6387C2 /* HoldingRecord.swift in Sources */,
+				D9EBDACBFCBAA588014F9D37 /* HoldingsCSVExporter.swift in Sources */,
+				8687F082C25F4A09B938644C /* HoldingsCalendarComponents.swift in Sources */,
+				5944367AFD06B18C7A15EE36 /* HoldingsCalendarSheet.swift in Sources */,
+				DC50CDC542FB40ADC5794389 /* HoldingsCalendarViewModel.swift in Sources */,
+				9F31333D294BBBBA015EA016 /* HoldingsCloud.swift in Sources */,
+				92C713EF1748FEFA04610B54 /* HoldingsDesignPreview.swift in Sources */,
+				ECC560425508269A98567CB0 /* HoldingsInsights.swift in Sources */,
+				28416959ABD2CA2319B43533 /* HoldingsInsightsCard.swift in Sources */,
+				C48AAABC5873B236D9FDA83B /* HoldingsSelection.swift in Sources */,
+				2D4591EBC3F3397F5C285BE1 /* HoldingsSheets.swift in Sources */,
+				5C94D416BF95A67846F3E3C5 /* HoldingsStats.swift in Sources */,
+				5035A6D4294E2E811AA0E480 /* HoldingsView.swift in Sources */,
+				8627DF54E1B08AB868EFF269 /* HoldingsViewModel.swift in Sources */,
+				E8D92A2A8F0BFDB1ABB2BEB7 /* HomeView.swift in Sources */,
+				E503DEFEF0C9CA6286F484F3 /* HomeViewModel.swift in Sources */,
+				CACD6FB1DD2FE1D0ABD036F1 /* LanguageSelectionView.swift in Sources */,
+				21B922E0C5D2AC8FD3789662 /* LiveGoldQuoteStore.swift in Sources */,
+				FF8F092E22E11D5827646FDD /* MacroChartScale.swift in Sources */,
+				9A0CE4190A67053128D578E0 /* MacroChartScaleBar.swift in Sources */,
+				495CCEA3D46C30890D2E05F3 /* MacroDashboardView.swift in Sources */,
+				AC1473117BAAD571B9D27E7E /* MacroDashboardViewModel.swift in Sources */,
+				EC203F9B6E9FFC46C562ED70 /* MacroIndicatorDetailView.swift in Sources */,
+				BB4B8CE91B087C0329A752CB /* MacroIndicatorDetailViewModel.swift in Sources */,
+				8182CEC461243B1C662190EE /* MacroLocalization.swift in Sources */,
+				8772138DEF59AE1E4E4EA866 /* MacroModels.swift in Sources */,
+				C6D5DE79EE407566B64BB51B /* MacroServicing.swift in Sources */,
+				3A7858413837912B7591983E /* MacroSupplementaryGauges.swift in Sources */,
+				FA5F80527049AEFC5D3D9AE4 /* MacroTemperatureGuideSheet.swift in Sources */,
+				59695450BA5353E8B073C37F /* MacroTemperatureHistoryCache.swift in Sources */,
+				273DA9B7F2B974E6D9F3435A /* MarketHistoryCache.swift in Sources */,
+				2A615CDB199E6050411508B0 /* MarketHomeChartContent.swift in Sources */,
+				812A9851E4DA60C5F4A228AF /* MarketHomeViewModel.swift in Sources */,
+				6941BE17E53ABAEB4D28A574 /* MarketLoadingView.swift in Sources */,
+				25E6C4ECAD60CAE55C2BFFDF /* MarketSyncService.swift in Sources */,
+				702D1E9B2B05C6538C8D5C17 /* MembershipModels.swift in Sources */,
+				61BE82B07537F4FB3DAE4D38 /* MembershipPaywallSheet.swift in Sources */,
+				90FDA116FD4969DF6B7D4446 /* MembershipStore.swift in Sources */,
+				33A990D06EED074A831D8940 /* NativeAuthService.swift in Sources */,
+				866FC1F1CA1F5B24F6325D3E /* OnboardingPresentation.swift in Sources */,
+				AF977DE2AC0F8C78F085E213 /* OnboardingQuickStartCard.swift in Sources */,
+				5BDDA610E9F13C5DD1AA6668 /* OnboardingSheetView.swift in Sources */,
+				31FEEAF8FB1AF21A9AAAAA64 /* PriceRange.swift in Sources */,
+				922B65ACDB92F7F79909BE3B /* ProductEventTracker.swift in Sources */,
+				C7D26FA69C0D92293CECB1A4 /* RealtimeChartCompaction.swift in Sources */,
+				CF6CF815BA3BA51E2CC63BDD /* RealtimeChartTiming.swift in Sources */,
+				DCFE4BE025A19B3BC1F4BC0C /* RealtimeIntradayChartView.swift in Sources */,
+				0091E03B6D9DA0FB2009057A /* RealtimeIntradaySession.swift in Sources */,
+				C72859706BB5F013A4D5F8E7 /* RemoteAppConfig.swift in Sources */,
+				66F90C4B388123EA3609CF05 /* SinaGoldPriceService.swift in Sources */,
+				F1162E04569860A7F1C567A4 /* SumlyAPITransport.swift in Sources */,
+				A40514EB7DE904E7299CA1FA /* SumlyApp.swift in Sources */,
+				C407D3BE2B7051B595A82CD7 /* SumlyProductionEndpoints.swift in Sources */,
+				A88D2B71585B83FB29BF7CCF /* TechnicalChart.swift in Sources */,
+				924A5FAA4BAEB2B662347617 /* WidgetSnapshotBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CE3F8B46B9AFBC36624C2A07 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F846FDC4619668D0B32DA63F /* AppLanguage.swift in Sources */,
+				2D035EBB43E64E9464B4CFB5 /* GoldTheme.swift in Sources */,
+				8983595EF0FED3171487D1FE /* GoldWidgetCore.swift in Sources */,
+				4796F430F1F691424B159865 /* GoldWidgetIntent.swift in Sources */,
+				83839CBF636E3D4130DF351A /* GoldWidgetProvider.swift in Sources */,
+				20B4E3BA6915A9C7A529341A /* GoldWidgetViews.swift in Sources */,
+				F44FAC23A1AA60D32662CA5E /* SumlyAPITransport.swift in Sources */,
+				58C142F2B149DDB5EA93DC5B /* SumlyProductionEndpoints.swift in Sources */,
+				015E7EA01E3E320229C62BBE /* SumlyWidgetBundle.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1797E737D3B84083DF126ADE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C67D45DD2D1CD15FB06294DF /* Sumly */;
+			targetProxy = F4B133F653963D0D5C3AE3C4 /* PBXContainerItemProxy */;
+		};
+		186DC14CCB78AD652EBD108F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 83B365565D4304813A1FA8EC /* SumlyWidget */;
+			targetProxy = F9252A434E8A97E205C8616D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		3525B10D92C3E75D628B21D8 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				2C92CE51303A5C08C16FE0F5 /* en */,
+				1205AE44756ADA0BF387F1B3 /* es */,
+				034D8C6BAFD82CF84380CB0B /* fr */,
+				D517AA4FD53DBC0609849D6B /* ja */,
+				84F6A93E4DB9140C76298F38 /* pt */,
+				390947366CEBD13CFD7EEED6 /* zh-Hans */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		541F084790AD513AD945B6B4 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				BF41301A3B55DAA6D83D8824 /* en */,
+				0B43CC3C16F55BD63F5FB550 /* es */,
+				64677AC68037677A185445CC /* fr */,
+				F1856640971924D9796D652F /* ja */,
+				070AD03B36CD6887FEDBA574 /* pt */,
+				11A8C5B792E8FA9E22B6B9C8 /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		F838D7958C86A07753B6CC10 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				01C5BD14B83094C1174CC66A /* en */,
+				BB18CB3A3E9C0A148DB325F3 /* es */,
+				4F5BFA00A7049806A99C534F /* fr */,
+				358F1BFBBB98B80F2983EA80 /* ja */,
+				68333FCC54890EB3682EF2EE /* pt */,
+				5DE70C4B238112D141C0403B /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		2B801994BC74F46F0DEABAC5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.SumlyTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sumly.app/Sumly";
+			};
+			name = Release;
+		};
+		3A25356CB8B03D8F9D1FF09D /* Cloud */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 237PA3LEYJ;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Cloud;
+		};
+		557D3BD45CB5E91B8E14F0D2 /* InternalTest */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.SumlyTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sumly.app/Sumly";
+			};
+			name = InternalTest;
+		};
+		5B46AA73509D36DDAB614F7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.SumlyTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sumly.app/Sumly";
+			};
+			name = Debug;
+		};
+		627D0A403AC5F793C4ED8F0F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sumly/Support/Sumly.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Sumly/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7D2ECC0E148F830664651A0A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SumlyWidget/Support/SumlyWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				INFOPLIST_FILE = SumlyWidget/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly.widget;
+				PROVISIONING_PROFILE_SPECIFIER = "Sumly Widget App Store Distribution";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		810769DF0928938932D5114E /* Cloud */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sumly/Support/Sumly.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Sumly/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Cloud;
+		};
+		853A8FB84F09117C82C03234 /* InternalTest */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sumly/Support/Sumly.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				INFOPLIST_FILE = Sumly/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly;
+				PROVISIONING_PROFILE_SPECIFIER = "Sumly API App Store Distribution";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = InternalTest;
+		};
+		978C21313ABE7A48299DED0F /* Cloud */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SumlyWidget/Support/SumlyWidget.entitlements;
+				INFOPLIST_FILE = SumlyWidget/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Cloud;
+		};
+		A4C1B459F8F2F55B981733F8 /* InternalTest */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SumlyWidget/Support/SumlyWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				INFOPLIST_FILE = SumlyWidget/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly.widget;
+				PROVISIONING_PROFILE_SPECIFIER = "Sumly Widget App Store Distribution";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = InternalTest;
+		};
+		D6C2C79FEB06A999730D48A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 237PA3LEYJ;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		E56438AC65A271F4C86199E7 /* InternalTest */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 237PA3LEYJ;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = InternalTest;
+		};
+		F015285E87A860903DCA8B82 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sumly/Support/Sumly.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				INFOPLIST_FILE = Sumly/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly;
+				PROVISIONING_PROFILE_SPECIFIER = "Sumly API App Store Distribution";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F875C55F064871C65D892A66 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SumlyWidget/Support/SumlyWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = SumlyWidget/Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.sumly.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F89865DA4791B60A626D06F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 237PA3LEYJ;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		FCCB4561DC047F85B72FDE51 /* Cloud */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oryjk.SumlyTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sumly.app/Sumly";
+			};
+			name = Cloud;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		603D2C6ED132F910047ABD65 /* Build configuration list for PBXNativeTarget "SumlyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FCCB4561DC047F85B72FDE51 /* Cloud */,
+				5B46AA73509D36DDAB614F7D /* Debug */,
+				557D3BD45CB5E91B8E14F0D2 /* InternalTest */,
+				2B801994BC74F46F0DEABAC5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Cloud;
+		};
+		9040CD6E4A2FCBF70DB06D1D /* Build configuration list for PBXNativeTarget "SumlyWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				978C21313ABE7A48299DED0F /* Cloud */,
+				F875C55F064871C65D892A66 /* Debug */,
+				A4C1B459F8F2F55B981733F8 /* InternalTest */,
+				7D2ECC0E148F830664651A0A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Cloud;
+		};
+		AB2C97905BDBAB3C903E3153 /* Build configuration list for PBXProject "Sumly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3A25356CB8B03D8F9D1FF09D /* Cloud */,
+				F89865DA4791B60A626D06F1 /* Debug */,
+				E56438AC65A271F4C86199E7 /* InternalTest */,
+				D6C2C79FEB06A999730D48A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Cloud;
+		};
+		F6E1A819D66E9115092C545D /* Build configuration list for PBXNativeTarget "Sumly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				810769DF0928938932D5114E /* Cloud */,
+				627D0A403AC5F793C4ED8F0F /* Debug */,
+				853A8FB84F09117C82C03234 /* InternalTest */,
+				F015285E87A860903DCA8B82 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Cloud;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FDFBF37A111EE82CB83BD351 /* Project object */;
+}

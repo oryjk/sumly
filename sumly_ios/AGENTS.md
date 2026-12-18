@@ -21,12 +21,12 @@ make upload     # 本地归档/签名导出，再通过 JWT API 上传
 
 ## iOS 发布与 TestFlight（必须遵守）
 
-发布前先读 [上传操作文档](docs/app-store-connect-api-upload.md)。用户已确认采用「本地签名 IPA + App Store Connect JWT API」流程；后续发布必须沿用。
+发布前先读 [上传操作文档](docs/app-store-connect-api-upload.md)。用户确认 1.0.10（82）在本机签名并通过 JWT API 上传。之后使用 Xcode Cloud。首次需在 Xcode 中关联仓库，选择 Sumly 共享方案的 Cloud 自动签名归档，构建号高于已有构建，分发至内部「测试」组。若尚未关联，报告阻塞，不自动改回本地。
 
 - 每轮完成用户要求的 iOS 应用代码、界面或功能修改并通过必要验证后，默认自动递增 build number，打包上传新的 TestFlight 构建并加入内部「测试」组，无需再次询问是否上传。将同一轮修改合并到一个新构建；纯文档、说明或发布记录更新不重复打包。除非用户另有要求，不自动分发给外部测试员，也不替换 App Store 待审核构建或提交正式发布。
 - 每次上传 IPA、分发 TestFlight 构建、提交 App Store 审核或发布前，必须遵守[根目录发布规则](../AGENTS.md)：先将本次版本涉及的最新代码提交并成功推送到 `origin` 对应分支，确认远端包含该提交后再继续。推送失败就暂停上传、提审或发布。
 - 发布记录必须包含源码分支、提交 SHA、版本号和 build number；复用已有 IPA 时保留其原始源码提交对应关系。发布过程中新增的相关修复和记录也须提交、推送。
-- 标准入口是 `make upload` → `scripts/upload_app_store.sh` → `scripts/upload_signed_ipa.py`。
+- 仅本地发布的入口是 `make upload` → `scripts/upload_app_store.sh` → `scripts/upload_signed_ipa.py`。
   Xcode / `xcodebuild` 仅用于编译、归档和本地导出（`destination=export`）。
   除非用户明确要求换方式，禁止使用 Xcode Organizer 上传、`destination=upload`、`altool` 或 Transporter 上传；API 网络异常也不得自行切回这些方式。
 - 已有该版本的签名 IPA 时，使用 `bash scripts/upload_app_store.sh --ipa <IPA路径>`，复用对应的 `.asc-upload-state.json`。
@@ -60,7 +60,7 @@ scripts/make_appicon.py    # AppIcon 生成脚本（Pillow，可选）
 
 ## 协作约定
 
-- 工程由 XcodeGen 生成，`.xcodeproj` 不入库：新增/删除文件后必须 `make generate`，
+- 工程由 XcodeGen 生成，将 project.pbxproj 和共享 Sumly.xcscheme 一同入库供 Xcode Cloud 使用：新增/删除文件后必须 `make generate`，
   工程结构改动只改 `project.yml`。
 - 视觉只允许引用 `DesignSystem/GoldTheme.swift` 的令牌（深色 + 金行情风），
   页面禁止硬编码颜色/形状；涨跌配色遵守国内习惯：红涨（`up`）绿跌（`down`）。

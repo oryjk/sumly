@@ -16,6 +16,25 @@ struct MarketHomeChartContent: View {
     var onSelectPurchaseMarker: ((ChartHoldingMarkerResolver.ResolvedMarker) -> Void)? = nil
     @State private var markerTapFeedbackTrigger = 0
 
+    @State private var technical = TechnicalChartState()
+
+    private var technicalRequest: TechnicalRequest? {
+        guard model.range != .realtime, technical.selection.count > 0,
+              let last = model.points.last, last.granularity == .daily else { return nil }
+        return TechnicalRequest(basis: model.basis, limit: min(10000, model.points.count + 7),
+                                last: last.date, retry: technical.retry)
+    }
+
+    private func plot(_ kind: TechnicalKind, data: [MarketChartPoint]) -> IndicatorPlot {
+        let factor = model.basis == .international ? (model.quote?.usdCNY ?? 0) / 31.1034768 : 1
+        let empty = [Double?](repeating: nil, count: kind.names.count)
+        let rows = data.map { point in
+            let source = point.granularity == .daily ? technical.values[point.date] : nil
+            return (point.date, source?.values(kind, factor: factor) ?? empty)
+        }
+        return IndicatorPlot(kind: kind, rows: rows, dates: model.xDomain, cursor: model.selectedPoint?.date)
+    }
+
     private static let quickRanges: [MarketRange] = [.realtime, .month, .quarter, .year, .fiveYears]
 
     private var quoteSnapshot: MarketQuoteSnapshot? {
@@ -24,7 +43,11 @@ struct MarketHomeChartContent: View {
 
     var body: some View {
         let visibleData = model.visiblePoints
-        let priceDomain: ClosedRange<Double> = {
+        let request = technicalRequest
+        let ready = request != nil && technical.request == request && !technical.values.isEmpty
+        let indicator = ready ? technical.selection.main.map { plot($0, data: visibleData) } : nil
+        let panels = ready ? technical.selection.panels.map { plot($0, data: visibleData) } : []
+        let baseDomain: ClosedRange<Double> = {
             guard showHoldingOverlay, let overlay = holdingOverlay, model.range != .realtime else {
                 return model.priceScale.domain(visibleData.map(\.price))
             }
@@ -35,6 +58,9 @@ struct MarketHomeChartContent: View {
                 scale: model.priceScale
             )
         }()
+        let overlayPrices = indicator?.prices ?? []
+        let extra = overlayPrices.isEmpty ? baseDomain : model.priceScale.domain(overlayPrices)
+        let priceDomain = min(baseDomain.lowerBound, extra.lowerBound)...max(baseDomain.upperBound, extra.upperBound)
         let resolvedMarkers: [ChartHoldingMarkerResolver.ResolvedMarker] = {
             guard showHoldingOverlay, let overlay = holdingOverlay, model.range != .realtime else { return [] }
             return ChartHoldingMarkerResolver.resolve(
@@ -52,10 +78,15 @@ struct MarketHomeChartContent: View {
                 resolvedMarkers: resolvedMarkers
             )
         }()
-        MarketDashboardLayout(availableHeight: availableHeight) {
+        MarketDashboardLayout(availableHeight: availableHeight, minimumChartHeight: panels.isEmpty ? 140 : 195) {
             quoteHeader
             chartControls
             VStack(alignment: .leading, spacing: 6) {
+                if model.range != .realtime {
+                    TechnicalTools(state: technical, model: model)
+                    indicator?.legend
+                    if ready { dailyReadout }
+                }
                 chartCaption
                 HStack(spacing: 6) {
                     if model.range == .realtime, !model.canReset,
@@ -111,19 +142,48 @@ struct MarketHomeChartContent: View {
                 realtimeIntradayChart
                     .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
             } else if model.range.dateBounds() != nil {
-                trendChart(data: visibleData, domain: priceDomain, resolvedMarkers: resolvedMarkers)
+                trendChart(data: visibleData, domain: priceDomain, indicator: indicator, resolvedMarkers: resolvedMarkers)
                     .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
             } else {
                 Text(L10n.tr("今年暂无已收盘数据，首个交易日收盘后更新"))
                     .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            navigator
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(panels, id: \.kind) { panel in
+                    Divider()
+                    panel.legend
+                    panel.canvas().frame(height: 80)
+                        .overlay {
+                            ChartGestureSurface(begin: model.beginChartGesture, transform: model.transformChart,
+                                                end: model.endChartGesture, select: model.selectChart, reset: model.resetViewport)
+                        }
+                }
+                navigator
+            }
         }
+        .task(id: request) { await technical.load(request) }
+        .onChange(of: model.basis, initial: true) { technical.editor.activate(model.basis) }
+        .onChange(of: model.range) { technical.editor.choose(.inspect) }
         .sensoryFeedback(.selection, trigger: model.selectedPoint?.date)
         .sensoryFeedback(.selection, trigger: model.range)
         .sensoryFeedback(.selection, trigger: model.priceScale)
         .sensoryFeedback(.impact(weight: .light), trigger: markerTapFeedbackTrigger)
+    }
+
+    @ViewBuilder private var dailyReadout: some View {
+        if let point = model.selectedPoint ?? model.windowPoints.last, point.granularity == .daily,
+           let bar = model.daily.last(where: { $0.date == point.date }) {
+            let factor = model.basis == .international ? (model.quote?.usdCNY ?? 0) / 31.1034768 : 1
+            HStack(spacing: 8) {
+                Text("O " + (bar.open * factor).moneyText)
+                Text("H " + (bar.high * factor).moneyText)
+                Text("L " + (bar.low * factor).moneyText)
+                Text("C " + (bar.close * factor).moneyText)
+            }
+            .font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+            .foregroundStyle(GoldTheme.textSecondary)
+        }
     }
 
     private var quoteHeader: some View {
@@ -351,9 +411,18 @@ struct MarketHomeChartContent: View {
                 Spacer()
                 Text(overviewLabel(model.fullDomain.upperBound))
             }.font(.system(size: 10)).foregroundStyle(GoldTheme.textFaint)
-            Text(L10n.tr("区间内拖动浏览 · 两端缩放 · 主图单指查价"))
+            Text(drawingHint)
                 .font(.system(size: 11)).foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+
+    private var drawingHint: String {
+        switch technical.editor.tool {
+        case .inspect: L10n.tr("区间内拖动浏览 · 两端缩放 · 主图单指查价")
+        case .trend: L10n.tr("在主图点两次或拖动绘制趋势线")
+        case .horizontal: L10n.tr("点选价格位置绘制水平线")
+        case .edit: L10n.tr("点选线条 · 拖动线条或端点调整")
         }
     }
 
@@ -435,6 +504,7 @@ struct MarketHomeChartContent: View {
     private func trendChart(
         data: [MarketChartPoint],
         domain: ClosedRange<Double>,
+        indicator: IndicatorPlot?,
         resolvedMarkers: [ChartHoldingMarkerResolver.ResolvedMarker]
     ) -> some View {
         let baseline = domain.lowerBound
@@ -531,6 +601,7 @@ struct MarketHomeChartContent: View {
                 }
             }
             .chartYScale(domain: domain)
+            .chartYScale(range: .plotDimension(startPadding: 0, endPadding: 0))
             .chartXScale(domain: model.xDomain)
             .chartXScale(range: .plotDimension(startPadding: 0, endPadding: 0))
             .chartXAxis {
@@ -552,6 +623,9 @@ struct MarketHomeChartContent: View {
                 GeometryReader { geometry in
                     if let plotFrame = proxy.plotFrame {
                         let frame = geometry[plotFrame]
+                        indicator?.canvas(priceDomain: domain, scale: model.priceScale)
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
                         let markerScreenPoints: [ChartHoldingMarkerResolver.MarkerScreenPoint] = resolvedMarkers.compactMap { item in
                             guard let x = proxy.position(forX: item.plotDate),
                                   let y = proxy.position(forY: item.scaledCost),
@@ -635,6 +709,11 @@ struct MarketHomeChartContent: View {
                             .accessibilityAction(named: L10n.tr("放大")) { model.accessibleZoom(2) }
                             .accessibilityAction(named: L10n.tr("缩小")) { model.accessibleZoom(0.5) }
                             .accessibilityAction(named: L10n.tr("复位")) { model.resetViewport() }
+                            .allowsHitTesting(technical.editor.tool == .inspect)
+                        DrawingLayer(editor: technical.editor, plot: DrawingProjection(
+                            dates: model.xDomain, prices: domain, scale: model.priceScale, size: frame.size))
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
                     }
                     if let point = model.selectedPoint, let x = proxy.position(forX: point.date) {
                         inspectionTooltip(
@@ -889,7 +968,7 @@ struct MarketHomeChartContent: View {
 private struct MarketDashboardLayout: Layout {
     let availableHeight: CGFloat
     private let spacing: CGFloat = 10
-    private let minimumChartHeight: CGFloat = 140
+    let minimumChartHeight: CGFloat
 
     private func measurements(width: CGFloat, subviews: Subviews) -> (heights: [CGFloat], total: CGFloat) {
         let proposal = ProposedViewSize(width: width, height: nil)

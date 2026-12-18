@@ -23,7 +23,7 @@ Go 采样持久化到 PostgreSQL 并保留以最后有效行情为终点的20分
 | UI | SwiftUI + `@Observable` | iOS 17 起 |
 | 图表 | Swift Charts | `chartXSelection` 十字光标、区间最高/最低标注、悬浮气泡 |
 | 并发 | Swift 6 严格并发 | async/await，服务层 `Sendable` |
-| 工程 | XcodeGen | `project.yml` 声明式生成 `.xcodeproj`（产物不入库） |
+| 工程 | XcodeGen | `project.yml` 声明式生成 `.xcodeproj`（工程及共享方案入库供 Xcode Cloud 使用） |
 | 测试 | Swift Testing | 解析 / 区间切片 / ViewModel 编排 |
 | 依赖 | 无 | 零第三方依赖 |
 
