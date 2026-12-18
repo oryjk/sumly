@@ -96,4 +96,6 @@ test("the search is the part from the first question mark up to a fragment", () 
   assert.equal(searchOf(`${USERS}#top?x=1`), "");
   // 搜索词里的问号是编码过的，不会被当成分隔符。
   assert.equal(searchOf(`${USERS}?q=%3F&page=2`), "?q=%3F&page=2");
+  // 地址以单独一个问号结尾时，location.search 是空串。
+  assert.equal(searchOf(`${USERS}?`), "");
 });

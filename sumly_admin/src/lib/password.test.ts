@@ -5,6 +5,7 @@ import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
   evaluatePasswordStrength,
+  passwordLength,
   validatePasswordChange,
 } from "./password.ts";
 
@@ -13,6 +14,13 @@ const STRENGTH_KEYS = ["hint", "label", "level"];
 test("constants are exported", () => {
   assert.equal(PASSWORD_MIN_LENGTH, 8);
   assert.equal(PASSWORD_MAX_BYTES, 72);
+});
+
+test("the exported length counter counts code points, like the rules", () => {
+  // 界面上显示的位数要用它：用 .length 的话，含增补字符的密码会显示得比规则算的多。
+  assert.equal(passwordLength(""), 0);
+  assert.equal(passwordLength("abc123"), 6);
+  assert.equal(passwordLength(`${ASTRAL.repeat(7)}a`), 8);
 });
 
 test("strength info carries no class names", () => {

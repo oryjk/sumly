@@ -14,7 +14,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { AdminApiError } from "@/lib/apiClient";
 import type { AdminSession } from "@/lib/authSession";
-import { PASSWORD_MIN_LENGTH, validatePasswordChange } from "@/lib/password";
+import { PASSWORD_MIN_LENGTH, passwordLength, validatePasswordChange } from "@/lib/password";
 
 import {
   PasswordField,
@@ -132,11 +132,7 @@ export function ChangePasswordDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* 右上角用 DialogContent 自带的关闭按钮，提交中禁用；它排在内容之后，打开时默认聚焦的仍是「当前密码」输入框 */}
-      <DialogContent
-        className="change-password-content"
-        closeButtonDisabled={submitting}
-        onCloseAutoFocus={handleCloseAutoFocus}
-      >
+      <DialogContent closeButtonDisabled={submitting} onCloseAutoFocus={handleCloseAutoFocus}>
         <div className="change-password-heading">
           <div className="change-password-title-row">
             <span className="change-password-mark" aria-hidden="true">
@@ -182,12 +178,12 @@ export function ChangePasswordDialog({
               placeholder={`请输入至少 ${PASSWORD_MIN_LENGTH} 位新密码`}
               disabled={submitting}
             />
-            <StrengthMeter strength={validation.strength} length={newPassword.length} />
+            <StrengthMeter strength={validation.strength} length={passwordLength(newPassword)} />
             <ul className="auth-rules" role="list">
               <RuleRow
                 passed={validation.lengthOk && validation.maxBytesOk}
                 active={newPassword.length > 0}
-                label={passwordLengthRuleLabel(newPassword.length, validation.byteLength)}
+                label={passwordLengthRuleLabel(passwordLength(newPassword), validation.byteLength)}
               />
               <RuleRow
                 passed={validation.differentFromCurrent}

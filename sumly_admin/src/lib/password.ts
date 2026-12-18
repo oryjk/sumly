@@ -24,7 +24,8 @@ export interface PasswordValidationState {
 
 // 密码的位数按码点数，与后端一致（Go 的 utf8.RuneCountInString）。增补平面的字符（如 emoji）
 // 在 JS 字符串里占两个码元，用 .length 会把一位密码算成两位。
-function passwordLength(password: string): number {
+// 规则与界面显示的位数都用它，两边的数字才对得上。
+export function passwordLength(password: string): number {
   return [...password].length;
 }
 

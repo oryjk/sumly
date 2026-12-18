@@ -32,10 +32,12 @@ function getServerSnapshot(): string {
 
 /**
  * 从整段地址里取出查询串（含开头的 ?），没有查询串时是空串。
- * 与 location.search 的取法一致：查询串从第一个 ? 开始、到 # 之前结束，片段里的 ? 不算。
+ * 与 location.search 的取法一致：查询串从第一个 ? 开始、到 # 之前结束，片段里的 ? 不算；
+ * 地址以单独一个 ? 结尾时 location.search 是空串，这里也一样。
  */
 export function searchOf(location: string): string {
-  return /^[^?#]*(\?[^#]*)?/.exec(location)?.[1] ?? "";
+  const search = /^[^?#]*(\?[^#]*)?/.exec(location)?.[1] ?? "";
+  return search === "?" ? "" : search;
 }
 
 /**

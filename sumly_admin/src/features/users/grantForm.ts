@@ -1,4 +1,4 @@
-import type { AdminMembership, SetMembershipGrantPayload } from "../../api/adminUsers";
+import type { AdminMembership, SetMembershipGrantPayload } from "../../api/adminUsers.ts";
 
 // 原因最多 200 个字，与后端的上限一致。
 export const MAX_REASON_LENGTH = 200;
