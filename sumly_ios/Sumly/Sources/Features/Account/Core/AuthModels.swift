@@ -10,6 +10,22 @@ enum AuthProvider: String, Codable, Sendable {
         }
     }
 }
+struct AccountMembership: Codable, Sendable, Equatable {
+    // Only an explicit null means lifetime. Preserve it when caching in Keychain.
+    let expiresAt: Int64?
+    enum CodingKeys: String, CodingKey { case expiresAt = "expires_at" }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        expiresAt = try container.decode(Int64?.self, forKey: .expiresAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(expiresAt, forKey: .expiresAt)
+    }
+}
+
 struct NativeUser: Codable, Sendable, Equatable {
     let id: Int64
     let nickname: String
@@ -18,8 +34,9 @@ struct NativeUser: Codable, Sendable, Equatable {
     let phoneNumber: String?
     let status: String
     let provider: AuthProvider
+    var membership: AccountMembership? = nil
     enum CodingKeys: String, CodingKey {
-        case id, nickname, email, status, provider
+        case id, nickname, email, status, provider, membership
         case avatarURL = "avatar_url", phoneNumber = "phone_number"
     }
     var maskedIdentifier: String {

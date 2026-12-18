@@ -354,7 +354,18 @@ final class MembershipStore {
     private let nowProvider: @Sendable () -> Date
 
     private(set) var products: [MembershipPlan: MembershipProductInfo] = [:]
-    private(set) var entitlement: MembershipEntitlement = .inactive
+    private(set) var storeEntitlement: MembershipEntitlement = .inactive
+    private weak var session: AuthSession?
+
+    // Read through the live session so a logout or account switch takes effect immediately.
+    var entitlement: MembershipEntitlement {
+        guard let grant = session?.user?.membership, !storeEntitlement.isLifetime else { return storeEntitlement }
+        let expiry = grant.expiresAt.map { Date(timeIntervalSince1970: Double($0)) }
+        if let expiry, expiry <= nowProvider() || storeEntitlement.isActive { return storeEntitlement }
+        return MembershipEntitlement(isActive: true, activeProductID: nil,
+                                     planTitle: expiry == nil ? MembershipPlan.lifetime.title : MembershipCopy.title,
+                                     expirationDate: expiry, willAutoRenew: false, isSandbox: false, isAccountGrant: true)
+    }
     private(set) var isLoadingProducts = false
     private(set) var isPurchasing = false
     private(set) var isRestoring = false
@@ -368,14 +379,16 @@ final class MembershipStore {
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
     init(
+        session: AuthSession? = nil,
         client: any MembershipStoreKitClient = LiveStoreKitMembershipClient(),
         now: @escaping @Sendable () -> Date = { .now },
         initialEntitlement: MembershipEntitlement = .inactive,
         initialProducts: [MembershipPlan: MembershipProductInfo] = [:]
     ) {
+        self.session = session
         self.client = client
         self.nowProvider = now
-        self.entitlement = initialEntitlement
+        self.storeEntitlement = initialEntitlement
         self.products = initialProducts
     }
 
@@ -515,7 +528,7 @@ final class MembershipStore {
 
     func refreshEntitlements() async {
         let records = await client.currentEntitlements()
-        entitlement = MembershipEntitlement.resolve(from: records, now: nowProvider())
+        storeEntitlement = MembershipEntitlement.resolve(from: records, now: nowProvider())
     }
 
     /// 发起购买；遵循 Guideline 5.1.1(v)，不要求先注册或登录账号即可直接完成 StoreKit 2 购买。
@@ -533,8 +546,8 @@ final class MembershipStore {
             case .purchased(let record):
                 let currentRecords = await client.currentEntitlements()
                 let merged = Self.merge(records: currentRecords, latest: record)
-                entitlement = MembershipEntitlement.resolve(from: merged, now: nowProvider())
-                if entitlement.isActive {
+                storeEntitlement = MembershipEntitlement.resolve(from: merged, now: nowProvider())
+                if storeEntitlement.isActive {
                     statusMessage = MembershipCopy.purchaseSucceededNotice
                     return true
                 } else {
@@ -544,7 +557,7 @@ final class MembershipStore {
             case .userCancelled:
                 // 沙盒环境下偶发弹窗返回 userCancelled 但交易已落入 currentEntitlements 的情况，顺手复查一次权益避免漏解锁。
                 await refreshEntitlements()
-                if entitlement.isActive {
+                if storeEntitlement.isActive {
                     statusMessage = MembershipCopy.purchaseSucceededNotice
                     return true
                 }
@@ -578,7 +591,7 @@ final class MembershipStore {
         do {
             try await client.syncAppStore()
             await refreshEntitlements()
-            if entitlement.isActive {
+            if storeEntitlement.isActive {
                 statusMessage = MembershipCopy.restoreSucceededNotice
                 return true
             } else {
@@ -610,7 +623,7 @@ final class MembershipStore {
                 guard !Task.isCancelled, let self else { break }
                 let currentRecords = await self.client.currentEntitlements()
                 let merged = Self.merge(records: currentRecords, latest: updatedRecord)
-                self.entitlement = MembershipEntitlement.resolve(from: merged, now: self.nowProvider())
+                self.storeEntitlement = MembershipEntitlement.resolve(from: merged, now: self.nowProvider())
             }
         }
     }

@@ -372,6 +372,8 @@ struct MembershipEntitlement: Equatable, Sendable {
     let willAutoRenew: Bool
     let isSandbox: Bool
 
+    var isAccountGrant = false
+
     static let inactive = MembershipEntitlement(
         isActive: false,
         activeProductID: nil,
@@ -385,9 +387,9 @@ struct MembershipEntitlement: Equatable, Sendable {
         activeProductID.flatMap(MembershipPlan.init(rawValue:))
     }
 
-    /// 当前是否持有永久有效的非消耗型终身会员权益。
+    /// 永久权益可来自 Apple 买断或当前账号赠送。
     var isLifetime: Bool {
-        isActive && activePlan?.isLifetime == true
+        isActive && (isAccountGrant ? expirationDate == nil : activePlan?.isLifetime == true)
     }
 
     /// 格式化到期日期（中文年月日，例如 `2027年11月22日`；终身会员返回 nil）。

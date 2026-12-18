@@ -397,7 +397,9 @@ struct MembershipPaywallContent: View {
 
                 Spacer()
 
-                if let plan = membership.entitlement.activePlan {
+                if membership.entitlement.isAccountGrant {
+                    Text(L10n.tr("账号赠送")).foregroundStyle(GoldTheme.gold).font(.subheadline.bold())
+                } else if let plan = membership.entitlement.activePlan {
                     if plan.isLifetime {
                         Text(MembershipCopy.lifetimePriceCaption)
                             .font(.system(.subheadline, design: .rounded).bold())
@@ -888,7 +890,7 @@ struct MembershipPaywallContent: View {
                 .accessibilityIdentifier("membership.openMacroDashboard")
             }
 
-            if !membership.entitlement.isLifetime {
+            if membership.storeEntitlement.activePlan?.isLifetime == false || (!membership.entitlement.isLifetime && !membership.entitlement.isAccountGrant) {
                 Button(action: onManageSubscriptions) {
                     HStack(spacing: 6) {
                         if isOpeningManageSubscriptions {
@@ -985,7 +987,9 @@ struct MembershipPaywallContent: View {
             }
             .frame(maxWidth: .infinity)
 
-            Text(showsLifetimeDisclosure ? MembershipCopy.lifetimePurchaseDisclosure : MembershipCopy.autoRenewalDisclosure)
+            Text(membership.entitlement.isAccountGrant
+                 ? L10n.tr("赠送权益跟随当前记金账号，不会扣费，也不会取消已有的 Apple 订阅。")
+                 : (showsLifetimeDisclosure ? MembershipCopy.lifetimePurchaseDisclosure : MembershipCopy.autoRenewalDisclosure))
                 .font(.system(size: 10))
                 .foregroundStyle(GoldTheme.textFaint)
                 .multilineTextAlignment(.center)

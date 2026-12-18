@@ -1147,3 +1147,49 @@ private final class MockAccountRenderStore: CredentialStoring {
         try (pngData as Data).write(to: envURL, options: .atomic)
     }
 }
+
+private actor GrantProfileService: AuthServicing {
+    private var grant = ""
+    func set(_ field: String) { grant = field }
+    func execute(_ request: AuthRequest) async throws -> Data {
+        let profile = #"{"id":42,"provider":"apple","status":"active","nickname":"test","avatar_url":""\#(grant)}"#
+        if request.path == "me" { return Data(profile.utf8) }
+        return Data(#"{"token":"access","refresh_token":"refresh","expires_in":900,"user":\#(profile)}"#.utf8)
+    }
+}
+
+@MainActor @Test func membershipGrantTracksProfileWithoutReplacingApplePurchases() async throws {
+    let service = GrantProfileService()
+    let auth = AuthSession(service: service, store: MockAccountRenderStore())
+    let membership = MembershipStore(session: auth, client: MockMembershipStoreKitClient(),
+                                     now: { Date(timeIntervalSince1970: 100) })
+    let apple = MembershipEntitlement(isActive: true, activeProductID: MembershipPlan.yearly.rawValue,
+                                      planTitle: nil, expirationDate: .distantFuture, willAutoRenew: true, isSandbox: true)
+    let paid = MembershipStore(session: auth, client: MockMembershipStoreKitClient(), initialEntitlement: apple)
+    try await auth.login(.appleLogin(challengeID: "login", token: "test", code: "code", nickname: nil))
+    #expect(!membership.isActive)
+    await service.set(#","membership":{"expires_at":null}"#)
+    await auth.restore()
+    await membership.refreshEntitlements()
+    #expect(membership.entitlement.isLifetime && membership.entitlement.isAccountGrant)
+    #expect(membership.entitlement.activeProductID == nil)
+    #expect(paid.entitlement.isLifetime && paid.storeEntitlement == apple)
+    let data = try JSONEncoder().encode(auth.user)
+    #expect(try JSONDecoder().decode(NativeUser.self, from: data).membership != nil)
+    await service.set(#","membership":{"expires_at":200}"#)
+    await auth.restore()
+    #expect(membership.isActive && !membership.entitlement.isLifetime)
+    await service.set(#","membership":{"expires_at":100}"#)
+    await auth.restore()
+    #expect(!membership.isActive)
+    await service.set(#","membership":{"expires_at":null}"#)
+    await auth.restore()
+    await service.set("")
+    await auth.restore()
+    #expect(!membership.isActive)
+    await service.set(#","membership":{"expires_at":null}"#)
+    await auth.restore()
+    #expect(membership.isActive)
+    auth.clearLocal()
+    #expect(!membership.isActive && paid.entitlement == apple)
+}

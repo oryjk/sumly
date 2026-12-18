@@ -35,8 +35,17 @@ struct SumlyApp: App {
 
 private struct GoldRootView: View {
     let guestContainer: ModelContainer
-    @State private var session = AuthSession(service: NativeAuthService(baseURL: BackendGoldPriceService.defaultBaseURL), store: KeychainCredentialStore())
-    @State private var membership = MembershipStore()
+    @State private var session: AuthSession
+    @State private var membership: MembershipStore
+
+    init(guestContainer: ModelContainer) {
+        self.guestContainer = guestContainer
+        let auth = AuthSession(service: NativeAuthService(baseURL: BackendGoldPriceService.defaultBaseURL),
+                               store: KeychainCredentialStore())
+        _session = State(initialValue: auth)
+        _membership = State(initialValue: MembershipStore(session: auth))
+    }
+
     @State private var remoteConfig = RemoteAppConfigStore()
     @State private var languageStore = AppLanguageStore.shared
     @State private var selectedTab = HoldingsDesignPreview.isEnabled ? 1 : 0

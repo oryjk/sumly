@@ -71,7 +71,8 @@ import Observation
         }
     }
     func currentUser() async throws -> NativeUser {
-        try await authorized(NativeUser.self, request: AuthRequest.me)
+        let profile = try await authorized(NativeUser.self, request: AuthRequest.me)
+        return try cacheProfile(profile)
     }
 
     func authorized<T: Decodable & Sendable>(_ type: T.Type, request: (String) -> AuthRequest) async throws -> T {
@@ -195,7 +196,12 @@ import Observation
             try await service.fetch(NativeUser.self, .me(bearer))
         }
         try requireAppleEmailScope(scope)
-        guard var next = stored, profile.id == scope.userID, profile.provider == .apple else { throw AuthError.stale }
+        return try cacheProfile(profile)
+    }
+
+    private func cacheProfile(_ profile: NativeUser) throws -> NativeUser {
+        guard var next = stored, profile.id == next.result.user.id,
+              profile.provider == next.result.user.provider else { throw AuthError.stale }
         if next.result.user != profile {
             let result = next.result
             next.result = LoginResult(token: result.token, refreshToken: result.refreshToken, expiresIn: result.expiresIn, user: profile)
