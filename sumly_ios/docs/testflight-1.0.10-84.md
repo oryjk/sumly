@@ -26,4 +26,8 @@
 
 - 本地回归验证全绿：`verify_i18n.py` 六语 1,965/1,965 键零错误，`swift test` 35/35 通过，iPhone 17 串行全量单测 `455/455` 通过。
 - Xcode Cloud 已关联 GitHub `oryjk/sumly`，已启用 `Default` 工作流（`3F5D89D2-706B-49E0-BBC1-03BD152E926D`）。归档使用 `main` 的 Sumly 共享方案，发布目标为内部「测试」组。
-- 首次构建待启动。TestFlight 上一构建为 83，需先在 App Store Connect 的 Xcode Cloud 设置中核对并设置下一构建号为 84。启动前先查已有运行，避免重复构建。尚未分发 1.0.10（84）。
+- 首次云端归档使用默认编号 1，生成了归档与签名包。由于 1.0.10 已分发到 83，在 App Store Connect 将下一个构建版本编号从 2 调整为 84。
+- Xcode Cloud 确认构建 `1.0.10 (84)`，分支 `main`，提交 `436a6c4267036fa47d62d13fdf16728a64671206`，运行 ID `82fa7009-5360-4b4e-9942-198b86aaa27a`。
+- 兼容检查见 [兼容与清理记录](../../docs/compatibility.md)。旧版退出条件尚未满足，准备 1.0.11 时复查。
+- TestFlight 构建 ID `dc4fdba0-1586-488e-9b8c-4dfb563ad915`。Apple 处理通过后，内部「测试」组已开自动分发但当时尚未包含 84。通过 API 补加后确认组内包含该构建，`processingState=VALID`、`internalBuildState=IN_BETA_TESTING`。后续云端归档仍须核对组内是否包含实际构建。
+- 本次只分发到内部「测试」组，未提交外部测试或 App Store 审核。
