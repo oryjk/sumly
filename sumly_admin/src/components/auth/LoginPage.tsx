@@ -194,10 +194,10 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
               {submitting ? (
                 <>
                   <Loader2 className="icon-spin" />
-                  正在登录控制台...
+                  正在登录管理后台...
                 </>
               ) : (
-                "登录控制台"
+                "登录管理后台"
               )}
             </Button>
           </form>

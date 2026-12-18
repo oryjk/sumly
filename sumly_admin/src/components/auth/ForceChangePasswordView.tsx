@@ -122,7 +122,7 @@ export function ForceChangePasswordView({
             </div>
             <Badge>首次登录安全拦截</Badge>
             <h1 className="auth-title">首次登录请设置永久密码</h1>
-            <p className="auth-subtitle">完成初始密码更换后，即可立即进入配置工作台</p>
+            <p className="auth-subtitle">完成初始密码更换后，即可立即进入管理后台</p>
           </header>
 
           <Card className="auth-card">
@@ -130,7 +130,7 @@ export function ForceChangePasswordView({
               <div className="force-password-notice">
                 <Database />
                 <div>
-                  <p className="force-password-notice-title">新密码将加密持久化保存至数据库</p>
+                  <p className="force-password-notice-title">新密码将以哈希形式保存到数据库</p>
                   <p className="force-password-notice-body">
                     密码使用 bcrypt 哈希安全持久化，服务重启不会被重置；修改完成后，以后均请使用此永久密码登录。
                   </p>
@@ -216,10 +216,10 @@ export function ForceChangePasswordView({
                 {submitting ? (
                   <>
                     <Loader2 className="icon-spin" />
-                    正在加密保存并进入...
+                    正在保存并进入...
                   </>
                 ) : (
-                  "确认修改并进入控制台"
+                  "确认修改并进入管理后台"
                 )}
               </Button>
 

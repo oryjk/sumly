@@ -109,7 +109,7 @@ export async function adminRequest<T>(
             ? '登录会话无效或已过期，请重新登录'
             : '管理员账号或密码错误，请核对后重试');
       } else if (response.status === 403 && serverCode === MUST_CHANGE_PASSWORD_ERROR_CODE) {
-        friendly = serverMessage || '请先修改初始密码后再变更配置';
+        friendly = serverMessage || '请先修改初始密码后再进行管理操作';
       } else if (response.status === 422) {
         friendly = serverMessage || '输入内容不符合校验要求，请检查后重试';
       } else if (response.status === 503) {

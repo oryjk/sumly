@@ -133,7 +133,7 @@ export function ChangePasswordDialog({
 
         <div className="change-password-notice">
           <ShieldCheck />
-          <p>新密码将加密持久化保存至数据库。修改成功后，当前登录会话保持有效，其他设备或标签页的旧会话将自动注销。</p>
+          <p>新密码将以哈希形式保存到数据库。修改成功后，当前登录会话保持有效，其他设备或标签页的旧会话将自动注销。</p>
         </div>
 
         <form className="auth-form" onSubmit={handleSubmit}>

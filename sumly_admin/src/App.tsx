@@ -129,7 +129,7 @@ export default function App() {
       pushToast(
         "error",
         "请先完成首次修改密码",
-        message || "当前账号仍在使用初始密码，设置永久密码后方可修改配置",
+        message || "当前账号仍在使用初始密码，设置永久密码后方可进行管理操作",
       );
     },
     [pushToast],
@@ -190,7 +190,7 @@ export default function App() {
     setPendingVerifySession(null);
     setSessionCheckState("ready");
     if (nextSession.mustChangePassword) {
-      pushToast("info", "首次登录安全提示", "请先设置永久密码后再进入控制台");
+      pushToast("info", "首次登录安全提示", "请先设置永久密码后再进入管理后台");
     } else {
       pushToast(
         "success",
@@ -214,7 +214,7 @@ export default function App() {
         operator: previous.operator.trim() || normalizedUsername,
       };
     });
-    pushToast("success", "永久密码设置成功", "已加密持久化保存，正在进入配置工作台");
+    pushToast("success", "永久密码设置成功", "密码已更新，正在进入管理后台");
   }
 
   function handleModalPasswordChanged(username: string) {
@@ -229,7 +229,7 @@ export default function App() {
         mustChangePassword: false,
       };
     });
-    pushToast("success", "管理员密码已更新", "新密码已加密保存，其他终端会话已自动失效");
+    pushToast("success", "管理员密码已更新", "新密码已更新，其他终端会话已自动失效");
   }
 
   // 先吊销服务端会话，再清本地凭据；远端失败或会话已过期时照常清理。
@@ -309,6 +309,7 @@ export default function App() {
           onNavigate={handleNavigate}
           // 返回按钮只在用户详情页出现。
           onBack={route.name === "user" ? handleBackToUsers : undefined}
+          busy={loggingOut}
           onChangePassword={() => setShowChangePasswordDialog(true)}
           onLogout={() => void handleLogout()}
         >
