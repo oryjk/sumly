@@ -78,8 +78,9 @@ src/
   （`h-9`、`rounded-md`、`border`、`bg-*`、`shadow-lg` 等已经删掉，写上去也会被 foundation 盖掉：
   foundation 的规则不分层，优先于 `@layer utilities` 里的工具类）。ui 里保留的 Tailwind 类只负责布局与
   定位（`flex`、`grid`、`gap-*`、`p-*`、`fixed`、`translate-*`、`z-*`）、排版（`text-*`、`font-*`、
-  `leading-*`、对齐），以及 foundation 没有画的少数状态样式（占位文字颜色、输入框与文本域的禁用态、
-  `sr-only`）。页面的业务类只负责排列，不改按钮、输入框的颜色、字号与尺寸；选中态之类的差异通过
+  `leading-*`、对齐），以及上面这些属性之外 foundation 没有画的样式（占位文字颜色、禁用态——输入框、
+  文本域与 `label`、`outline-none`、输入框的过渡、文件按钮 `file:*`、`select-none`、`sr-only`）。
+  页面的业务类只负责排列，不改按钮、输入框的颜色、字号与尺寸；选中态之类的差异通过
   `data-*` 属性覆盖 foundation 的变量（如 `--button-bg`），类名不从数据拼出来。
 - `select.tsx` 不用工具类：触发器与面板带 `select-trigger`、`select-content` 等类名和 `data-slot`，外观
   全部在 `foundation.css`；`SelectContent` 默认 `position="popper"`，面板宽度跟随触发器。
@@ -100,8 +101,10 @@ src/
 - 弹层的焦点：不用 `DialogTrigger` 的受控弹层，调用方要传 `onCloseAutoFocus` 把焦点还给触发它的按钮或一个
   稳定的目标。Radix 关闭时只聚焦 Trigger 的 ref，没有 Trigger 时焦点会落到 body。处理函数里先看归还目标是否
   存在：存在才 `preventDefault()` 并聚焦，不存在就不拦截。
-- 受控弹层每次打开都应是一个新实例：调用方在打开时递增 `key`。不要在 `useEffect` 里按 `open` 重置表单，
-  那要到第二帧才生效，而弹层没有淡入动画。弹层的提交回调（`onSubmit`、`onConfirm`）由调用方负责全部错误提示
+- 受控弹层每次打开都应是一个新实例：需要预填当前数据、出错后还会重开的弹层（赠送、撤销）由调用方在打开时
+  递增 `key`。只在关闭时的 `useEffect` 里清空也可以（`ChangePasswordDialog` 就是这样，重开的首帧本来就是
+  干净的）；不要在打开时靠 `useEffect` 预填或重置，那要到第二帧才生效，而弹层没有淡入动画。
+  弹层的提交回调（`onSubmit`、`onConfirm`）由调用方负责全部错误提示
   并返回布尔值，不向弹层抛出；弹层自己不接收 `onToast`。原因输入框的 `maxLength` 按 UTF-16 码元计、校验按码点计，
   含 emoji 时实际能输入的字数更少，只会比后端上限短。
 - 提示条只是通知：主体不拦截点击（盖在按钮上时点击会穿透），只有关闭按钮可点。页面不要再改它的
@@ -124,9 +127,10 @@ src/
   `history.back()`。页面跳转只走 `navigate()`，不用 `location.href`。用户操作的跳转（筛选、搜索、翻页、进详情）压栈；
   自动纠正式的跳转传 `{ replace: true }`，目前只有用户列表页越界回末页一处。`useAdminRoute()` 同时返回 `search`
   （查询串，来自同一份快照），页面要查询串时用它，不在渲染期间读 `window.location`。
-- 交给页面的回调必须引用稳定（`useCallback`，依赖只写真正用到的值）：页面把 `onNavigate`、`onUnauthorized` 这类
-  回调列在加载 effect 的依赖里，App 每次渲染都换一个新函数的话，提示条出现或消失、打开对话框都会让页面清状态、
-  闪骨架并重新请求。页面一侧同理：从 App 接收的回调只影响「做什么」，不是重新请求的理由，需要时经 ref 读取。
+- 会被列进 effect 依赖的回调必须引用稳定（`useCallback`，依赖只写真正用到的值）：页面把 `onNavigate`、
+  `onUnauthorized` 这类回调列在加载 effect 的依赖里，App 每次渲染都换一个新函数的话，提示条出现或消失、
+  打开对话框都会让页面清状态、闪骨架并重新请求。只当事件处理器用、不进任何 effect 依赖的回调不强制。
+  页面一侧同理：从 App 接收的回调只影响「做什么」，不是重新请求的理由，需要时经 ref 读取。
 - 错误边界有两层，页面不用自己 try/catch 渲染错误：`AdminShell` 的内容区一层（`components/ErrorBoundary.tsx`，
   出错时顶栏还在，可以返回、退出登录或重新加载；换页面后内容区自动恢复），`main.tsx` 最外层一层兜底（没有顶栏，
   卡片上可以重新加载或退出登录）。新页面不需要另加边界。出错卡片复用 `shell.css` 的 `session-check-*` 类名；
