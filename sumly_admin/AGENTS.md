@@ -40,9 +40,9 @@ src/
   components/ui/         共享组件，唯一允许写 Tailwind 工具类的目录
   components/auth/       登录页、强制改密页、修改密码对话框及共用部件
   layout/                AdminShell、AppSidebar
-  features/users/        用户列表页、详情页、赠送弹层、撤销对话框及其纯逻辑模型
+  features/users/        用户列表页、详情页、赠送弹层、撤销对话框、共享的用户头像及其纯逻辑模型
   lib/                   请求、会话、路由、菜单、格式化、密码规则
-  api/                   接口类型与请求：auth.ts、adminUsers.ts
+  api/                   接口类型与请求：auth.ts、adminUsers.ts；adminUserShape.ts 是详情响应的形状守卫（带测试）
 ```
 
 路径别名 `@` 指向 `src/`。
@@ -63,8 +63,9 @@ src/
   只写语义化类名，样式写到 `styles/` 对应文件并在 `styles.css` 登记。颜色与像素的任意值（如 `bg-[#…]`、
   `p-[13px]`）任何文件都不写。
 - 共享组件：`button`、`badge`、`card`、`input`、`textarea`、`label`、`select`、`dialog`、`alert-dialog`、
-  `separator`、`skeleton`、`empty-state`、`form-field`、`toast`。页面不得手写这些通用控件；缺变体或缺样式时
-  改 `components/ui` 或 `foundation.css`，不在页面里另写一份。
+  `separator`、`skeleton`、`empty-state`、`form-field`、`form-alert`、`toast`。页面不得手写这些通用控件；缺变体或缺样式时
+  改 `components/ui` 或 `foundation.css`，不在页面里另写一份。字段下方的提示与错误用 `form-field` 的 `error`/`hint`；
+  表单内的错误说明块（登录、改密、会员弹层）用 `form-alert`。
 - 控件外观由 `foundation.css` 按 `data-slot`（以及 `data-variant`、`data-size` 等状态属性）统一负责，
   `components/ui` 里的 Tailwind 类只管布局。页面的业务类只负责排列，不改按钮、输入框的颜色、字号与尺寸；
   选中态之类的差异通过 `data-*` 属性覆盖 foundation 的变量（如 `--button-bg`），类名不从数据拼出来。
@@ -83,6 +84,10 @@ src/
 - 样式规则测试失败时按规则改代码；要放宽规则，先确认不违背视觉主题再改测试。
 - 弹层定位：`DialogContent` 与 `AlertDialogContent` 靠 Tailwind v4 的 `translate` 属性居中，不是 `transform`。
   页面要把弹层改成底部弹出时必须同时写 `translate: none` 与 `transform: none`，只写后者盖不掉居中偏移。
+- 弹层的焦点：不用 `DialogTrigger` 的受控弹层，调用方要传 `onCloseAutoFocus` 把焦点还给触发它的按钮或一个
+  稳定的目标。Radix 关闭时只聚焦 Trigger 的 ref，没有 Trigger 时焦点会落到 body。
+- 提示条只是通知：主体不拦截点击（盖在按钮上时点击会穿透），只有关闭按钮可点。页面不要再改它的
+  `pointer-events`；贴底的弹层打开期间提示条会挡住按钮时，像 `users.css` 的赠送弹层那样在手机断点内把它移到顶部。
 - 断点只有两档：小于 768px 为手机（菜单收进抽屉、内容单列、控件高度 44px），768px 及以上为桌面（菜单
   常驻左侧、控件高度 36px）。尺寸差异靠 `foundation.css` 里随断点切换的 token（`--control-height`、
   `--shell-gutter` 等）自动生效；共享组件里用 `md:`，页面样式用 `@media (min-width: 768px)` 写桌面差异，
@@ -123,8 +128,8 @@ src/
 
 - 后端按 `../sumly_go/README.md` 用本地测试库启动（`make migrate-up`、`make run`，默认监听 `:18090`），
   启动时配置 `ADMIN_BOOTSTRAP_PASSWORD`，再用对应的管理员账号登录；首次登录会要求先设置永久密码。
-- Vite 把 `/sumly/api/*` 代理到 `VITE_API_TARGET`。不设置时它回退到 `http://127.0.0.1:8080`，与后端
-  默认端口不一致，所以联调时显式指定：`VITE_API_TARGET=http://127.0.0.1:18090 npm run dev`，
+- Vite 把 `/sumly/api/*` 代理到 `VITE_API_TARGET`。不设置时默认代理到 `http://127.0.0.1:18090`
+  （后端的默认监听地址）；后端换了端口就显式指定：`VITE_API_TARGET=http://127.0.0.1:18090 npm run dev`，
   然后打开 `http://localhost:5173/sumly/admin/`。
 - `VITE_API_TARGET` 只指向本地或测试后端。登录、修改密码、赠送与撤销都是写操作，本地开发与联调一律
   不发给生产后端。登录页的「高级设置 · API 地址」同理，不填生产地址。

@@ -57,9 +57,8 @@ VITE_API_TARGET=http://127.0.0.1:18090 npm run dev
 
 1. 按 `sumly_go/README.md` 用**本地测试库**启动后端（`make migrate-up`、`make run`，默认监听 `:18090`），
    并在启动时配置 `ADMIN_BOOTSTRAP_PASSWORD`。
-2. 按上面的命令启动前端。`VITE_API_TARGET` 不设置时 Vite 回退到 `http://127.0.0.1:8080`，与后端默认端口
-   不一致，所以要么像上面这样显式指定，要么让后端监听 8080。该变量也可以写进 `sumly_admin/.env.local`
-   （已被忽略，不入库）。
+2. 按上面的命令启动前端。不设置 `VITE_API_TARGET` 时默认代理到 `http://127.0.0.1:18090`（后端的默认
+   监听地址）；后端换了端口就显式指定。该变量也可以写进 `sumly_admin/.env.local`（已被忽略，不入库）。
 3. 打开 `http://localhost:5173/sumly/admin/`，用 `ADMIN_BOOTSTRAP_PASSWORD` 对应的管理员账号登录；首次登录
    按提示设置永久密码。
 

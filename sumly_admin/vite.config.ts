@@ -3,8 +3,11 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// 后端的默认监听地址（sumly_go 的 HTTP_ADDR 默认是 :18090）：本地没有另设 VITE_API_TARGET 时就代理到这里。
+const DEFAULT_API_TARGET = 'http://127.0.0.1:18090';
+
 function resolveApiProxy(rawTarget: string) {
-  const fallback = 'http://127.0.0.1:8080';
+  const fallback = DEFAULT_API_TARGET;
   const trimmed = rawTarget.trim() || fallback;
 
   let parsed: URL;
@@ -15,7 +18,7 @@ function resolveApiProxy(rawTarget: string) {
   }
 
   // Normalize optional deployment prefix (e.g. "/sumly" for https://oryjk.cn/sumly,
-  // or "" for local Go server http://127.0.0.1:8080).
+  // or "" for local Go server http://127.0.0.1:18090).
   const basePath = parsed.pathname.replace(/\/+$/, '').replace(/\/api(?:\/v1)?$/, '');
 
   return {
@@ -27,7 +30,7 @@ function resolveApiProxy(rawTarget: string) {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:8080';
+  const apiTarget = env.VITE_API_TARGET || DEFAULT_API_TARGET;
   const proxy = {
     '/sumly/api': resolveApiProxy(apiTarget),
   };
