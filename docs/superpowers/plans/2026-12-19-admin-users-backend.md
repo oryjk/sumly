@@ -627,7 +627,7 @@ VALUES ($1, $2, 'email', 'family-1', $3, $4, $5);
 
 脱敏与会员字段：A 的 `ContactMasked == "138****0001"`，`Membership.State == permanent`；B 的 `ContactMasked == "***@example.com"`（本地部分只有 1 个字符时整个打码），`Providers == ["apple", "email"]`（原生用户的 `openid` 是 `native-` 占位串，不得因此补上 `wechat`），`Membership.State == timed` 且 `ExpiresAt` 为未来；C 的 `Providers == ["wechat"]`，`Membership == nil`；D 的 `Membership == nil`，`Providers` 非 nil。
 
-`TestAdminGetAggregatesIdentitiesMembershipSessions`：查 B 的详情。断言 `Identities` 按提供商排序为 apple、email；apple 的 `Masked == "****0001"`，`LinkedEmailMasked == "b***@example.com"`；email 的 `LinkedEmailMasked == nil`；`Membership.State == timed`；插入一条已过期和一条有效的会话（有效的 `authenticated_at` 取固定时间）后 `ActiveSessions == 1`，`LastAuthenticatedAt` 等于固定时间；查询不存在的 id 返回 `found == false` 且错误为 nil。
+`TestAdminGetAggregatesIdentitiesMembershipSessions`：查 B 的详情。断言 `Identities` 按提供商排序为 apple、email；apple 的 `Masked == "****0001"`，`LinkedEmailMasked == "***@example.com"`（同样是 1 个字符的本地部分）；email 的 `LinkedEmailMasked == nil`；`Membership.State == timed`；插入一条已过期和一条有效的会话（有效的 `authenticated_at` 取固定时间）后 `ActiveSessions == 1`，`LastAuthenticatedAt` 等于固定时间；查询不存在的 id 返回 `found == false` 且错误为 nil。
 
 - [ ] **Step 2: 运行确认失败**
 
