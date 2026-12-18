@@ -1,14 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
+import { CheckCircle2, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
 
 import { changeAdminPassword } from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -20,108 +11,23 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { AdminApiError } from "@/lib/apiClient";
 import type { AdminSession } from "@/lib/authSession";
+import { PASSWORD_MIN_LENGTH, validatePasswordChange } from "@/lib/password";
+
 import {
-  PASSWORD_MAX_BYTES,
-  PASSWORD_MIN_LENGTH,
-  validatePasswordChange,
-  type PasswordStrengthInfo,
-} from "@/lib/password";
+  AuthError,
+  PasswordField,
+  RuleRow,
+  StrengthMeter,
+  passwordLengthRuleLabel,
+} from "./AuthFormParts";
 
 interface ChangePasswordDialogProps {
   open: boolean;
   session: AdminSession;
   onClose: () => void;
   onSuccess: (username: string) => void;
-}
-
-interface PasswordFieldProps {
-  id: string;
-  // 用于拼出显隐按钮的无障碍标签，例如「显示新密码」
-  name: string;
-  autoComplete: string;
-  value: string;
-  onChange: (value: string) => void;
-  show: boolean;
-  onToggle: () => void;
-  placeholder: string;
-  disabled: boolean;
-  invalid?: boolean;
-  autoFocus?: boolean;
-}
-
-function PasswordField({
-  id,
-  name,
-  autoComplete,
-  value,
-  onChange,
-  show,
-  onToggle,
-  placeholder,
-  disabled,
-  invalid = false,
-  autoFocus = false,
-}: PasswordFieldProps) {
-  return (
-    <div className="auth-password-field">
-      <Input
-        id={id}
-        className="auth-password-input"
-        type={show ? "text" : "password"}
-        autoComplete={autoComplete}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-invalid={invalid || undefined}
-        disabled={disabled}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="auth-password-toggle"
-        aria-label={`${show ? "隐藏" : "显示"}${name}`}
-        onClick={onToggle}
-      >
-        {show ? <EyeOff /> : <Eye />}
-      </Button>
-    </div>
-  );
-}
-
-function StrengthMeter({ strength, length }: { strength: PasswordStrengthInfo; length: number }) {
-  return (
-    <div className="auth-strength">
-      <div className="auth-strength-meter" aria-hidden="true">
-        {[1, 2, 3, 4].map((step) => (
-          <span
-            key={step}
-            className="auth-strength-segment"
-            data-level={strength.level >= step ? strength.level : 0}
-          />
-        ))}
-      </div>
-      <p className="auth-strength-label" data-level={strength.level}>
-        {strength.label} · {length} 位
-      </p>
-      <p className="auth-strength-hint">{strength.hint}</p>
-    </div>
-  );
-}
-
-function RuleRow({ passed, active, label }: { passed: boolean; active: boolean; label: string }) {
-  return (
-    <li className="auth-rule" data-passed={passed} data-active={active}>
-      <span className="auth-rule-mark" aria-hidden="true">
-        {passed ? <Check /> : <span className="auth-rule-dot" />}
-      </span>
-      <span>{label}</span>
-    </li>
-  );
 }
 
 function changePasswordErrorTitle(status: number | null): string {
@@ -168,7 +74,7 @@ export function ChangePasswordDialog({
     setErrorStatus(null);
   }, [open]);
 
-  // Escape、点遮罩和右上角关闭按钮都会走到 onOpenChange(false)，统一在这里拦住提交中的关闭。
+  // Escape、点遮罩和右上角关闭按钮都会走到这里，统一拦住提交中的关闭。
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen || submitting) {
       return;
@@ -211,7 +117,8 @@ export function ChangePasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="change-password-content">
+      {/* 不用 DialogContent 自带的关闭按钮：它提交中仍可点击；换成下面自己的那一个 */}
+      <DialogContent className="change-password-content" showCloseButton={false}>
         <div className="change-password-heading">
           <div className="change-password-title-row">
             <span className="change-password-mark" aria-hidden="true">
@@ -262,7 +169,7 @@ export function ChangePasswordDialog({
               <RuleRow
                 passed={validation.lengthOk && validation.maxBytesOk}
                 active={newPassword.length > 0}
-                label={`至少 ${PASSWORD_MIN_LENGTH} 位且 ≤ ${PASSWORD_MAX_BYTES} 字节（当前 ${newPassword.length} 位 / ${validation.byteLength} 字节）`}
+                label={passwordLengthRuleLabel(newPassword.length, validation.byteLength)}
               />
               <RuleRow
                 passed={validation.differentFromCurrent}
@@ -293,13 +200,7 @@ export function ChangePasswordDialog({
           </FormField>
 
           {errorMessage ? (
-            <div className="auth-error" role="alert">
-              <AlertCircle className="auth-error-icon" />
-              <div>
-                <p className="auth-error-title">{changePasswordErrorTitle(errorStatus)}</p>
-                <p className="auth-error-message">{errorMessage}</p>
-              </div>
-            </div>
+            <AuthError title={changePasswordErrorTitle(errorStatus)} message={errorMessage} />
           ) : null}
 
           <DialogFooter>
@@ -325,6 +226,19 @@ export function ChangePasswordDialog({
             </Button>
           </DialogFooter>
         </form>
+
+        {/* 放在内容之后，打开对话框时默认聚焦的仍是「当前密码」输入框 */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="change-password-close"
+          aria-label="关闭修改密码弹窗"
+          disabled={submitting}
+          onClick={() => handleOpenChange(false)}
+        >
+          <X />
+        </Button>
       </DialogContent>
     </Dialog>
   );

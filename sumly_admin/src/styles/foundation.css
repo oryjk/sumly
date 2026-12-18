@@ -229,7 +229,7 @@ textarea {
      并设到包裹层上；面板定位后这个值在各浏览器都确定是 70，层级才能在页面级盖过吸顶顶栏 */
   position: relative;
   z-index: 70;
-  min-width: var(--space-8);
+  min-width: var(--radix-select-trigger-width, var(--space-8));
   overflow: hidden;
   color: var(--popover-foreground);
 }
@@ -568,5 +568,16 @@ textarea {
   from {
     opacity: 0;
     transform: translateY(var(--space-2));
+  }
+}
+
+/* 工具类：等待中的图标旋转，各页面共用 */
+.icon-spin {
+  animation: icon-spin 0.8s linear infinite;
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

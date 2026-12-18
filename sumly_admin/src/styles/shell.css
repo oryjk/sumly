@@ -14,11 +14,20 @@
   background: var(--surface-sidebar);
   border-right: var(--space-px) solid var(--sidebar-border);
   transform: translateX(-100%);
-  transition: transform var(--motion-sidebar-duration) var(--motion-sidebar-easing);
+  /* 手机上收起后不可聚焦、也不进无障碍树；visibility 等滑出动画结束才变成 hidden */
+  visibility: hidden;
+  transition:
+    transform var(--motion-sidebar-duration) var(--motion-sidebar-easing),
+    visibility 0s var(--motion-sidebar-duration);
 }
 
 .admin-shell[data-sidebar-open="true"] .sidebar {
   transform: translateX(0);
+  /* 打开时立即可见、可聚焦，不等过渡 */
+  visibility: visible;
+  transition:
+    transform var(--motion-sidebar-duration) var(--motion-sidebar-easing),
+    visibility 0s;
 }
 
 .sidebar-mobile-backdrop {
@@ -34,6 +43,13 @@
 .admin-shell[data-sidebar-open="true"] .sidebar-mobile-backdrop {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* 抽屉打开时锁住页面滚动：只在手机断点内认 body 上的标记，跨到桌面宽度后自动失效 */
+@media (max-width: 767.98px) {
+  body[data-admin-sidebar-open="true"] {
+    overflow: hidden;
+  }
 }
 
 .sidebar-brand {
@@ -124,6 +140,12 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* 手机上抽屉打开后，后面的页面不可聚焦、也不进无障碍树；等遮罩淡入结束再隐藏，避免内容瞬间消失 */
+.admin-shell[data-sidebar-open="true"] .admin-main {
+  visibility: hidden;
+  transition: visibility 0s var(--motion-sidebar-duration);
+}
+
 .admin-topbar {
   position: sticky;
   top: 0;
@@ -165,6 +187,11 @@
   gap: var(--space-2);
 }
 
+/* 顶栏左侧的返回按钮：手机上在菜单按钮右侧，桌面上菜单按钮隐藏后排在最左 */
+.admin-back-button {
+  flex-shrink: 0;
+}
+
 .admin-content {
   flex: 1;
   width: 100%;
@@ -184,17 +211,6 @@
   text-align: center;
 }
 
-/* 等待中的图标旋转 */
-.icon-spin {
-  animation: icon-spin 0.8s linear infinite;
-}
-
-@keyframes icon-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (min-width: 768px) {
   .admin-shell {
     display: grid;
@@ -206,6 +222,9 @@
     top: 0;
     height: 100dvh;
     transform: none;
+    /* 桌面上侧栏常驻：始终可见、可聚焦，也不做过渡 */
+    visibility: visible;
+    transition: none;
   }
 
   .sidebar-mobile-backdrop,
@@ -220,6 +239,12 @@
 
   .admin-main {
     padding-top: 0;
+  }
+
+  /* 桌面没有抽屉，页面始终可见 */
+  .admin-shell[data-sidebar-open="true"] .admin-main {
+    visibility: visible;
+    transition: none;
   }
 
   .admin-topbar-account {
@@ -765,6 +790,13 @@
 .change-password-content {
   max-height: calc(100dvh - var(--space-8));
   overflow-y: auto;
+}
+
+/* 自带的关闭按钮：位置与 DialogContent 默认关闭按钮一致（右上角各留 space-4），提交中禁用 */
+.change-password-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
 }
 
 .change-password-heading {

@@ -1,123 +1,28 @@
 import { useState, type FormEvent } from "react";
-import {
-  AlertCircle,
-  Check,
-  Database,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  LogOut,
-  ShieldAlert,
-} from "lucide-react";
+import { Database, KeyRound, Loader2, LogOut, ShieldAlert } from "lucide-react";
 
 import { changeAdminPassword } from "@/api/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { AdminApiError } from "@/lib/apiClient";
 import type { AdminSession } from "@/lib/authSession";
+import { PASSWORD_MIN_LENGTH, validatePasswordChange } from "@/lib/password";
+
 import {
-  PASSWORD_MAX_BYTES,
-  PASSWORD_MIN_LENGTH,
-  validatePasswordChange,
-  type PasswordStrengthInfo,
-} from "@/lib/password";
+  AuthError,
+  PasswordField,
+  RuleRow,
+  StrengthMeter,
+  passwordLengthRuleLabel,
+} from "./AuthFormParts";
 
 interface ForceChangePasswordViewProps {
   session: AdminSession;
   loggingOut: boolean;
   onPasswordChanged: (username: string) => void;
   onLogout: () => Promise<void> | void;
-}
-
-interface PasswordFieldProps {
-  id: string;
-  // 用于拼出显隐按钮的无障碍标签，例如「显示新密码」
-  name: string;
-  autoComplete: string;
-  value: string;
-  onChange: (value: string) => void;
-  show: boolean;
-  onToggle: () => void;
-  placeholder: string;
-  disabled: boolean;
-  invalid?: boolean;
-  autoFocus?: boolean;
-}
-
-function PasswordField({
-  id,
-  name,
-  autoComplete,
-  value,
-  onChange,
-  show,
-  onToggle,
-  placeholder,
-  disabled,
-  invalid = false,
-  autoFocus = false,
-}: PasswordFieldProps) {
-  return (
-    <div className="auth-password-field">
-      <Input
-        id={id}
-        className="auth-password-input"
-        type={show ? "text" : "password"}
-        autoComplete={autoComplete}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-invalid={invalid || undefined}
-        disabled={disabled}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="auth-password-toggle"
-        aria-label={`${show ? "隐藏" : "显示"}${name}`}
-        onClick={onToggle}
-      >
-        {show ? <EyeOff /> : <Eye />}
-      </Button>
-    </div>
-  );
-}
-
-function StrengthMeter({ strength, length }: { strength: PasswordStrengthInfo; length: number }) {
-  return (
-    <div className="auth-strength">
-      <div className="auth-strength-meter" aria-hidden="true">
-        {[1, 2, 3, 4].map((step) => (
-          <span
-            key={step}
-            className="auth-strength-segment"
-            data-level={strength.level >= step ? strength.level : 0}
-          />
-        ))}
-      </div>
-      <p className="auth-strength-label" data-level={strength.level}>
-        {strength.label} · {length} 位
-      </p>
-      <p className="auth-strength-hint">{strength.hint}</p>
-    </div>
-  );
-}
-
-function RuleRow({ passed, active, label }: { passed: boolean; active: boolean; label: string }) {
-  return (
-    <li className="auth-rule" data-passed={passed} data-active={active}>
-      <span className="auth-rule-mark" aria-hidden="true">
-        {passed ? <Check /> : <span className="auth-rule-dot" />}
-      </span>
-      <span>{label}</span>
-    </li>
-  );
 }
 
 function forcePasswordErrorTitle(status: number | null): string {
@@ -267,7 +172,7 @@ export function ForceChangePasswordView({
                   <RuleRow
                     passed={validation.lengthOk && validation.maxBytesOk}
                     active={newPassword.length > 0}
-                    label={`长度 ≥ ${PASSWORD_MIN_LENGTH} 位且不超过 ${PASSWORD_MAX_BYTES} 字节（当前 ${newPassword.length} 位 / ${validation.byteLength} 字节）`}
+                    label={passwordLengthRuleLabel(newPassword.length, validation.byteLength)}
                   />
                   <RuleRow
                     passed={validation.differentFromCurrent}
@@ -298,13 +203,7 @@ export function ForceChangePasswordView({
               </FormField>
 
               {errorMessage ? (
-                <div className="auth-error" role="alert">
-                  <AlertCircle className="auth-error-icon" />
-                  <div>
-                    <p className="auth-error-title">{forcePasswordErrorTitle(errorStatus)}</p>
-                    <p className="auth-error-message">{errorMessage}</p>
-                  </div>
-                </div>
+                <AuthError title={forcePasswordErrorTitle(errorStatus)} message={errorMessage} />
               ) : null}
 
               <Button

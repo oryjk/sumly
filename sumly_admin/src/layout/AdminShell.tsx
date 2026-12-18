@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { KeyRound, LogOut, Menu } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, KeyRound, Loader2, LogOut, Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { activeNavKey } from "@/lib/sidebarNav";
@@ -14,6 +14,10 @@ interface AdminShellProps {
   onNavigate: (path: string) => void;
   onChangePassword: () => void;
   onLogout: () => void;
+  // 正在退出登录：为真时「退出登录」按钮禁用并显示转圈图标。
+  busy?: boolean;
+  // 有值时在菜单按钮之后显示返回按钮，例如从用户详情回到列表。
+  onBack?: () => void;
   children: ReactNode;
 }
 
@@ -24,21 +28,27 @@ export function AdminShell({
   onNavigate,
   onChangePassword,
   onLogout,
+  busy = false,
+  onBack,
   children,
 }: AdminShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const firstMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const focusMovedIntoSidebarRef = useRef(false);
 
   // 路由变化（点菜单、浏览器前进后退）后收起手机抽屉。
   useEffect(() => {
     setSidebarOpen(false);
   }, [route]);
 
-  // 抽屉打开时锁住页面滚动并监听 Escape；关闭或卸载时恢复。
+  // 抽屉打开时在 body 上做标记并监听 Escape，关闭或卸载时移除标记。
+  // 滚动锁本身写在 shell.css 里，只在手机断点内认这个标记，所以跨到桌面宽度后自动失效。
   useEffect(() => {
     if (!sidebarOpen) {
       return;
     }
-    document.body.style.overflow = "hidden";
+    document.body.setAttribute("data-admin-sidebar-open", "true");
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -48,9 +58,31 @@ export function AdminShell({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = "";
+      document.body.removeAttribute("data-admin-sidebar-open");
       window.removeEventListener("keydown", handleKeyDown);
     };
+  }, [sidebarOpen]);
+
+  // 抽屉打开时把焦点移进抽屉，关闭时还给菜单按钮。
+  // 菜单按钮只在手机布局下渲染（桌面是 display: none，没有布局盒子），所以桌面不做焦点管理；
+  // 首次挂载时抽屉本来就没打开，不需要还焦点。
+  useEffect(() => {
+    const menuButton = menuButtonRef.current;
+    const menuButtonRendered = Boolean(menuButton && menuButton.getClientRects().length > 0);
+
+    if (sidebarOpen) {
+      if (!menuButtonRendered) {
+        return;
+      }
+      focusMovedIntoSidebarRef.current = true;
+      firstMenuButtonRef.current?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (focusMovedIntoSidebarRef.current && menuButtonRendered) {
+      menuButton?.focus({ preventScroll: true });
+    }
+    focusMovedIntoSidebarRef.current = false;
   }, [sidebarOpen]);
 
   // 点当前已选中的菜单项时路径不变、route 不会更新，所以点击本身也要收起抽屉。
@@ -61,7 +93,11 @@ export function AdminShell({
 
   return (
     <div className="admin-shell" data-sidebar-open={sidebarOpen}>
-      <AppSidebar activeKey={activeNavKey(route)} onNavigate={handleNavigate} />
+      <AppSidebar
+        activeKey={activeNavKey(route)}
+        onNavigate={handleNavigate}
+        firstItemRef={firstMenuButtonRef}
+      />
       <div
         className="sidebar-mobile-backdrop"
         aria-hidden="true"
@@ -70,6 +106,7 @@ export function AdminShell({
       <div className="admin-main">
         <header className="admin-topbar">
           <Button
+            ref={menuButtonRef}
             variant="ghost"
             size="icon-sm"
             className="admin-menu-button"
@@ -79,6 +116,17 @@ export function AdminShell({
           >
             <Menu />
           </Button>
+          {onBack ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="admin-back-button"
+              aria-label="返回用户列表"
+              onClick={onBack}
+            >
+              <ArrowLeft />
+            </Button>
+          ) : null}
           <h1 className="admin-page-title">{title}</h1>
           <span className="admin-topbar-account" title={`当前登录账号：${accountLabel}`}>
             {accountLabel}
@@ -87,8 +135,14 @@ export function AdminShell({
             <Button variant="ghost" size="icon" aria-label="修改密码" onClick={onChangePassword}>
               <KeyRound />
             </Button>
-            <Button variant="ghost" size="icon" aria-label="退出登录" onClick={onLogout}>
-              <LogOut />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="退出登录"
+              onClick={onLogout}
+              disabled={busy}
+            >
+              {busy ? <Loader2 className="icon-spin" /> : <LogOut />}
             </Button>
           </div>
         </header>

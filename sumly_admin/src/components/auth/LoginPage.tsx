@@ -1,14 +1,5 @@
 import { useState, type FormEvent } from "react";
-import {
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  EyeOff,
-  Loader2,
-  Server,
-  ShieldCheck,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Server, ShieldCheck } from "lucide-react";
 
 import { loginAdmin } from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -22,6 +13,8 @@ import {
   normalizeApiBase,
   type AdminSession,
 } from "@/lib/authSession";
+
+import { AuthError, PasswordField } from "./AuthFormParts";
 
 interface LoginPageProps {
   onAuthenticated: (session: AdminSession) => void;
@@ -121,29 +114,18 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             </FormField>
 
             <FormField label="登录密码" htmlFor="admin-password-input">
-              <div className="auth-password-field">
-                <Input
-                  id="admin-password-input"
-                  className="auth-password-input"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  autoFocus
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="请输入管理员密码"
-                  disabled={submitting}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="auth-password-toggle"
-                  aria-label={showPassword ? "隐藏密码" : "显示密码"}
-                  onClick={() => setShowPassword((previous) => !previous)}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </Button>
-              </div>
+              <PasswordField
+                id="admin-password-input"
+                name="密码"
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                onChange={setPassword}
+                show={showPassword}
+                onToggle={() => setShowPassword((previous) => !previous)}
+                placeholder="请输入管理员密码"
+                disabled={submitting}
+              />
             </FormField>
 
             <div className="login-advanced">
@@ -199,13 +181,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
             </div>
 
             {errorMessage ? (
-              <div className="auth-error" role="alert">
-                <AlertCircle className="auth-error-icon" />
-                <div>
-                  <p className="auth-error-title">{loginErrorTitle(errorStatus)}</p>
-                  <p className="auth-error-message">{errorMessage}</p>
-                </div>
-              </div>
+              <AuthError title={loginErrorTitle(errorStatus)} message={errorMessage} />
             ) : null}
 
             <Button
