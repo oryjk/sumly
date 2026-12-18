@@ -21,7 +21,10 @@ make upload     # 本地归档/签名导出，再通过 JWT API 上传
 
 ## iOS 发布与 TestFlight（必须遵守）
 
-发布前先读 [上传操作文档](docs/app-store-connect-api-upload.md)。用户确认 1.0.10（82）在本机签名并通过 JWT API 上传。之后使用 Xcode Cloud。首次需在 Xcode 中关联仓库，选择 Sumly 共享方案的 Cloud 自动签名归档，构建号高于已有构建，分发至内部「测试」组。若尚未关联，报告阻塞，不自动改回本地。
+记金已关联 Xcode Cloud。默认由 GitHub `oryjk/sumly` 的 `main` 触发 `Sumly / Default`，共享方案 Sumly 使用 Cloud 自动签名归档。主应用、Widget、Tests、Sumly.xcodeproj 及 project.yml 的变更触发，纯文档不触发。分发至内部「测试」组。用户明确要求本机上传时再读[本机上传操作文档](docs/app-store-connect-api-upload.md)，云端失败不得自行切回本机。
+
+- 推送后先查看对应 SHA 的 GitHub check-runs 和 Apple ciBuildRuns，避免重复触发。手动补建仅在确认无对应任务时使用。核对云端实际 build number 高于已有构建，失败重试可能占用编号。注意云端编号与 project.yml 可能不同，以 Apple 实际分发编号记账。
+- Archive - iOS 采用 App Store 分发准备。归档成功后继续核实 TestFlight 处理结果和内部组实际接收情况，不自动提交审核。
 
 - 每轮完成用户要求的 iOS 应用代码、界面或功能修改并通过必要验证后，默认自动递增 build number，打包上传新的 TestFlight 构建并加入内部「测试」组，无需再次询问是否上传。将同一轮修改合并到一个新构建；纯文档、说明或发布记录更新不重复打包。除非用户另有要求，不自动分发给外部测试员，也不替换 App Store 待审核构建或提交正式发布。
 - 每次上传 IPA、分发 TestFlight 构建、提交 App Store 审核或发布前，必须遵守[根目录发布规则](../AGENTS.md)：先将本次版本涉及的最新代码提交并成功推送到 `origin` 对应分支，确认远端包含该提交后再继续。推送失败就暂停上传、提审或发布。

@@ -4,7 +4,7 @@
 
 ## 固定发布方式与结束条件
 
-发布约定见 [AGENTS.md](../AGENTS.md#ios-发布与-testflight必须遵守)。构建 82 按用户要求使用本地签名 IPA + JWT API 上传，后续使用 Xcode Cloud。本页仅适用于明确选择本地上传的情况；Xcode 仅负责编译、归档和本地导出。除非用户明确要求更换，不使用 Xcode Organizer、`destination=upload`、`altool` 或 Transporter 上传，也不在网络失败时自动回退到这些工具。
+发布约定见 [AGENTS.md](../AGENTS.md#ios-发布与-testflight必须遵守)。构建 82、83 按用户要求使用本地签名 IPA + JWT API 上传，后续使用 Xcode Cloud。本页仅适用于明确选择本地上传的情况；Xcode 仅负责编译、归档和本地导出。除非用户明确要求更换，不使用 Xcode Organizer、`destination=upload`、`altool` 或 Transporter 上传，也不在网络失败时自动回退到这些工具。
 
 发布前完成必要的代码、签名与离线脚本验证。日常内测上传后核实目标构建：`processingState=VALID`、`internalBuildState=IN_BETA_TESTING`，并确认所有目标内部测试组均包含目标构建并保持自动分发。达到这些条件后立即向用户报告版本/build，结束发布；不得为了测试恢复流程再次执行上传命令，也不重复联网检查或在成功后继续改上传工具。外部组按需发布，不是日常内测完成的前提。
 

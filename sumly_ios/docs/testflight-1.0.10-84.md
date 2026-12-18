@@ -25,4 +25,5 @@
 ## iOS 验证与分发状态
 
 - 本地回归验证全绿：`verify_i18n.py` 六语 1,965/1,965 键零错误，`swift test` 35/35 通过，iPhone 17 串行全量单测 `455/455` 通过。
-- **TestFlight 分发阻塞（待确认）**：通过 App Store Connect JWT API 核查 `GET /v1/apps/6813884595/ciProduct` 返回 `404 Not Found`，Apple 侧尚未完成 Xcode Cloud 仓库与工作流关联。按 `sumly_ios/AGENTS.md` 约定，暂不自动改回本机签名上传，待用户确认是否继续由本机签名上传 `1.0.10 (84)` 或先在 Xcode 关联 Cloud。
+- Xcode Cloud 已关联 GitHub `oryjk/sumly`，已启用 `Default` 工作流（`3F5D89D2-706B-49E0-BBC1-03BD152E926D`）。归档使用 `main` 的 Sumly 共享方案，发布目标为内部「测试」组。
+- 首次构建待启动。TestFlight 上一构建为 83，需先在 App Store Connect 的 Xcode Cloud 设置中核对并设置下一构建号为 84。启动前先查已有运行，避免重复构建。尚未分发 1.0.10（84）。
