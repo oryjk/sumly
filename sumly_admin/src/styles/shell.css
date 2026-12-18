@@ -201,16 +201,6 @@
   padding-bottom: calc(var(--page-content-padding) + env(safe-area-inset-bottom));
 }
 
-/* 页面接入前的占位段落 */
-.admin-placeholder {
-  margin: 0;
-  padding: var(--space-6) var(--space-4);
-  color: var(--muted);
-  border: var(--space-px) dashed var(--border-strong);
-  border-radius: var(--radius-panel);
-  text-align: center;
-}
-
 @media (min-width: 768px) {
   .admin-shell {
     display: grid;

@@ -28,6 +28,9 @@ type SessionCheckState = "idle" | "verifying" | "ready" | "error";
 const TOAST_LIMIT = 4;
 const TOAST_DURATION_MS = 4200;
 
+// 从用户列表进入详情时写在历史记录上的标记，返回按钮据此判断前一条是不是列表页。
+const FROM_USERS_LIST = "users-list";
+
 interface SessionCheckCardProps {
   state: "verifying" | "error";
   message: string | null;
@@ -257,20 +260,35 @@ export default function App() {
     setVerifyAttempt((previous) => previous + 1);
   }
 
-  // 离开列表页时的地址（含筛选与页码）：详情页的返回按钮回到这里，筛选条件不丢。
-  // 直接打开或刷新进入详情时没有记录，回到不带筛选的列表。
-  const lastListLocationRef = useRef<string | null>(null);
-
-  // 壳子里的导航都经过这里：从列表页进入详情之前，先记下列表页当时的地址。
+  // 壳子里的导航都经过这里。从列表页进入详情时给这条历史记录带上标记：
+  // 它的前一条就是用户刚才看的列表（含筛选与页码），返回按钮直接后退一步即可，
+  // 筛选条件不丢，回到列表后按浏览器后退也不会再进到这个详情。
+  // 标记存在历史记录上，详情页刷新后仍然有效。
   function handleNavigate(path: string) {
     if (route.name === "users") {
-      lastListLocationRef.current = window.location.pathname + window.location.search;
+      navigate(path, { from: FROM_USERS_LIST });
+      return;
     }
     navigate(path);
   }
 
   function handleBackToUsers() {
-    navigate(lastListLocationRef.current ?? usersPath());
+    const state = window.history.state as { from?: unknown } | null;
+    if (state?.from === FROM_USERS_LIST) {
+      window.history.back();
+      return;
+    }
+    // 直接打开或分享进来的详情：前一条不是列表，回到不带筛选的列表。
+    navigate(usersPath());
+  }
+
+  // 详情页里唯一的导航是「用户不存在」卡片上的返回列表，目标与顶栏返回按钮一致。
+  function handleDetailNavigate(path: string) {
+    if (path === usersPath()) {
+      handleBackToUsers();
+      return;
+    }
+    navigate(path);
   }
 
   let content: ReactNode;
@@ -329,7 +347,7 @@ export default function App() {
               apiBase={session.apiBase}
               token={session.token}
               userId={route.id}
-              onNavigate={navigate}
+              onNavigate={handleDetailNavigate}
               onUnauthorized={handleUnauthorized}
               onMustChangePassword={handleMustChangePasswordRequired}
               onToast={pushToast}

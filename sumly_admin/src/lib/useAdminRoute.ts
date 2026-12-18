@@ -29,10 +29,11 @@ function getServerSnapshot(): string {
  * 项目没有路由库：pushState 本身不会通知任何人，所以压栈后手动派发 popstate，
  * 让 useAdminRoute 的订阅者重新读取路径。目标与当前地址完全相同时不压栈，
  * 否则重复点当前菜单项会让后退多按几次却看不到变化。
+ * state 跟着这条历史记录保存（刷新后仍在），页面用它判断「是从哪一页进来的」。
  */
-export function navigate(path: string): void {
+export function navigate(path: string, state: unknown = null): void {
   if (path === currentLocation()) return;
-  window.history.pushState(null, "", path);
+  window.history.pushState(state, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 

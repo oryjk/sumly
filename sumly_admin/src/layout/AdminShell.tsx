@@ -37,9 +37,11 @@ export function AdminShell({
   const firstMenuButtonRef = useRef<HTMLButtonElement>(null);
   const focusMovedIntoSidebarRef = useRef(false);
 
-  // 路由变化（点菜单、浏览器前进后退）后收起手机抽屉。
+  // 路由变化（点菜单、浏览器前进后退）后收起手机抽屉，并回到页面顶部：
+  // 单页应用切换页面时不会自己重置滚动位置，否则从列表中部进入详情时详情不在顶部。
   useEffect(() => {
     setSidebarOpen(false);
+    window.scrollTo(0, 0);
   }, [route]);
 
   // 抽屉打开时在 body 上做标记并监听 Escape，关闭或卸载时移除标记。
