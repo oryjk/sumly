@@ -82,9 +82,12 @@ func TestNormalizeAdminListFilter(t *testing.T) {
 	}
 	for _, tc := range invalid {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := NormalizeAdminListFilter(tc.filter)
+			got, err := NormalizeAdminListFilter(tc.filter)
 			if !errors.Is(err, sharederror.ErrValidation) {
 				t.Fatalf("NormalizeAdminListFilter(%+v) expected validation error, got %v", tc.filter, err)
+			}
+			if got != (AdminListFilter{}) {
+				t.Fatalf("NormalizeAdminListFilter(%+v) = %+v on error, want the zero AdminListFilter", tc.filter, got)
 			}
 		})
 	}
@@ -122,6 +125,8 @@ func TestMaskEmail(t *testing.T) {
 		{name: "local part keeps first character", email: "alice@example.com", want: "a***@example.com"},
 		{name: "local part of two characters", email: "ab@example.com", want: "a***@example.com"},
 		{name: "single character local part", email: "a@example.com", want: "***@example.com"},
+		{name: "multibyte local part keeps first character", email: "小明@example.com", want: "小***@example.com"},
+		{name: "single multibyte character local part", email: "小@example.com", want: "***@example.com"},
 		{name: "multiple at signs split at the last one", email: "alice@bob@example.com", want: "a***@example.com"},
 		{name: "without at sign", email: "not-an-email", want: "****mail"},
 		{name: "empty", email: "", want: ""},

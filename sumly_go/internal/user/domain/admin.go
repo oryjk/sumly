@@ -62,8 +62,9 @@ type AdminListResult struct {
 	Summary AdminSummary
 }
 
-// AdminUserSummary 是用户列表中的一行，联系方式已脱敏。Membership 只在用户当前有有效赠送
-// （permanent、timed）时非 nil。
+// AdminUserSummary 是用户列表中的一行。ContactMasked 已脱敏，但内嵌的 User 仍是原值，带着
+// OpenID、RealName、PhoneNumber，JSON 编码会把这些内嵌字段一并输出：不得直接序列化，接口层
+// 必须用显式 DTO 挑字段。Membership 只在用户当前有有效赠送（permanent、timed）时非 nil。
 type AdminUserSummary struct {
 	User
 	Providers     []string
