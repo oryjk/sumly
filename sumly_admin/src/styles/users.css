@@ -1,1 +1,442 @@
-/* 由 Task 4 填充 */
+/* 用户管理页面样式。列表页在前；详情页与赠送弹层的样式由后续任务追加在文件末尾。 */
+
+.users-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-section-gap);
+}
+
+/* 汇总行：三张卡片 */
+.users-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.users-summary-item {
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.users-summary-label {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.users-summary-value {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 汇总行下方的固定说明 */
+.users-note {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+}
+
+.users-note svg {
+  flex-shrink: 0;
+  width: var(--control-icon-size-sm);
+  height: var(--control-icon-size-sm);
+  margin-top: var(--space-0-5);
+  color: var(--primary);
+}
+
+/* 工具栏：手机上搜索与筛选纵向排列，桌面上同一行 */
+.users-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* 搜索框右侧内嵌提交按钮，输入框给按钮留出位置 */
+.users-search {
+  position: relative;
+}
+
+.users-search-input {
+  padding-right: calc(var(--control-height) + var(--space-2));
+}
+
+.users-search-submit {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  transform: translateY(-50%);
+}
+
+.users-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.users-chip-group {
+  display: flex;
+  flex: 1 0 100%;
+  gap: var(--space-2);
+}
+
+.users-chip-group [data-slot="button"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 选中项沿用 foundation 的按钮规则，只把背景与文字色换成按下态 */
+.users-chip-group [data-slot="button"][aria-pressed="true"] {
+  --button-bg: var(--surface-active);
+  --button-hover-bg: var(--surface-active);
+  --button-active-bg: var(--surface-active);
+  --button-fg: var(--accent-foreground);
+}
+
+/* 两个下拉框始终并排，各占一半 */
+.users-filter-selects {
+  display: flex;
+  flex: 1 0 100%;
+  gap: var(--space-2);
+}
+
+.users-filter-select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 列表：卡片面容器，行之间用分隔线 */
+.users-list {
+  overflow: hidden;
+  border: var(--space-px) solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-hairline);
+}
+
+/* 整行是一个按钮：手机上是两行网格，桌面是五列（见文件末尾的媒体查询） */
+.users-row {
+  display: grid;
+  grid-template-areas:
+    "user membership"
+    "providers created";
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-3);
+  border: 0;
+  border-bottom: var(--space-px) solid var(--border-subtle);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 表头只在桌面上显示 */
+.users-list-header {
+  display: none;
+}
+
+.users-row:hover {
+  background: var(--surface-hover);
+}
+
+/* 外框画在行内，避免被列表容器的圆角裁掉 */
+.users-row:focus-visible {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: calc(var(--space-0-5) * -1);
+}
+
+.users-cell-user {
+  grid-area: user;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-width: 0;
+}
+
+.users-avatar {
+  flex-shrink: 0;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  object-fit: cover;
+  border-radius: var(--radius-control);
+}
+
+.users-avatar-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--surface-hover);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.users-user-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.users-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.users-user-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.users-contact {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+}
+
+.users-cell-id {
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+/* 用户 ID 渲染两份：手机上跟在注册时间旁，桌面上放进用户列的第二行 */
+.users-cell-id-compact {
+  display: inline;
+}
+
+.users-cell-id-wide {
+  display: none;
+}
+
+.users-cell-membership {
+  grid-area: membership;
+  justify-self: end;
+}
+
+.users-cell-providers {
+  grid-area: providers;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.users-cell-status {
+  display: none;
+}
+
+.users-cell-created {
+  grid-area: created;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: end;
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+/* 加载中的骨架行 */
+.users-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  border-bottom: var(--space-px) solid var(--border-subtle);
+}
+
+.users-row:last-child,
+.users-skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.users-skeleton-avatar {
+  flex-shrink: 0;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+}
+
+.users-skeleton-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.users-skeleton-line {
+  width: 45%;
+  height: var(--space-3);
+}
+
+.users-skeleton-line-wide {
+  width: 65%;
+}
+
+.users-skeleton-badge {
+  width: var(--space-8);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+}
+
+/* 空列表与加载失败 */
+.users-empty [data-slot="empty-state"] > p:first-child,
+.users-error [data-slot="empty-state"] > p:first-child {
+  font-weight: 600;
+}
+
+.users-empty [data-slot="empty-state"] > p:not(:first-child),
+.users-error [data-slot="empty-state"] > p:not(:first-child) {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.users-state-icon {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  color: var(--muted);
+  border: var(--space-px) solid var(--border-strong);
+  border-radius: var(--radius-full);
+}
+
+.users-state-icon svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.users-error .users-state-icon {
+  color: var(--destructive);
+  border-color: var(--destructive-border);
+  background: var(--destructive-bg);
+}
+
+/* 分页 */
+.users-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.users-page-info {
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+@media (min-width: 768px) {
+  .users-summary-item {
+    padding: var(--space-4);
+  }
+
+  .users-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .users-search {
+    flex: 1 1 0;
+    min-width: calc(var(--sidebar-width) + var(--space-8));
+  }
+
+  .users-filter-row {
+    flex: 1 1 auto;
+  }
+
+  .users-chip-group {
+    flex: 0 0 auto;
+  }
+
+  .users-chip-group [data-slot="button"] {
+    flex: 0 0 auto;
+  }
+
+  .users-filter-selects {
+    flex: 1 1 auto;
+  }
+
+  .users-filter-select {
+    flex: 1 1 calc(var(--sidebar-width) * 0.6);
+  }
+
+  /* 表头与行共用同一组五列：用户、会员、登录方式、状态、注册时间 */
+  .users-list-header,
+  .users-row {
+    grid-template-areas: "user membership providers status created";
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+
+  .users-list-header {
+    display: grid;
+    padding: var(--space-2-5) var(--space-3);
+    border-bottom: var(--space-px) solid var(--border-subtle);
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .users-row,
+  .users-skeleton-row {
+    padding: var(--space-2-5) var(--space-3);
+  }
+
+  .users-cell-membership,
+  .users-cell-created {
+    justify-self: start;
+  }
+
+  .users-cell-status {
+    display: flex;
+  }
+
+  .users-cell-id-compact {
+    display: none;
+  }
+
+  .users-cell-id-wide {
+    display: inline;
+  }
+
+  /* 刚过断点时五列很窄：限时徽标与日期放不下就折行，不溢出到相邻列 */
+  .users-cell-membership [data-slot="badge"] {
+    height: auto;
+    min-height: var(--space-6);
+    line-height: var(--leading-normal);
+    white-space: normal;
+  }
+
+  .users-cell-created {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

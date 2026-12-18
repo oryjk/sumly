@@ -8,6 +8,7 @@ import { LoginPage } from "@/components/auth/LoginPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToastStack, type ToastItem, type ToastType } from "@/components/ui/toast";
+import { UserListPage } from "@/features/users/UserListPage";
 import { AdminApiError } from "@/lib/apiClient";
 import {
   clearAdminSession,
@@ -35,9 +36,9 @@ type PageProps = {
   onMustChangePasswordRequired: (message?: string) => void;
 };
 
-// 用户管理页面在后续任务实现，届时在这里按 route 分支并沿用同一组 props。
+// 用户详情页在后续任务实现；占位段落沿用与页面相同的两个处理函数。
 function RoutePlaceholder(_props: PageProps) {
-  return <p className="admin-placeholder">用户管理页面将在后续任务实现</p>;
+  return <p className="admin-placeholder">用户详情页面将在后续任务实现</p>;
 }
 
 interface SessionCheckCardProps {
@@ -306,10 +307,23 @@ export default function App() {
           onChangePassword={() => setShowChangePasswordDialog(true)}
           onLogout={() => void handleLogout()}
         >
-          <RoutePlaceholder
-            onUnauthorized={handleUnauthorized}
-            onMustChangePasswordRequired={handleMustChangePasswordRequired}
-          />
+          {route.name === "users" ? (
+            <UserListPage
+              apiBase={session.apiBase}
+              token={session.token}
+              // 查询串在渲染时现读：useAdminRoute 的快照包含查询串，筛选或页码一变 App 就会重渲染。
+              routeSearch={window.location.search}
+              onNavigate={navigate}
+              onUnauthorized={handleUnauthorized}
+              onMustChangePassword={handleMustChangePasswordRequired}
+              onToast={pushToast}
+            />
+          ) : (
+            <RoutePlaceholder
+              onUnauthorized={handleUnauthorized}
+              onMustChangePasswordRequired={handleMustChangePasswordRequired}
+            />
+          )}
         </AdminShell>
         <ChangePasswordDialog
           open={showChangePasswordDialog}
