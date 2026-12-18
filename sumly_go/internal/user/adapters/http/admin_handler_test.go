@@ -3,6 +3,7 @@ package userhttp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -424,6 +425,36 @@ func TestAdminListRejectsInvalidFilters(t *testing.T) {
 	}
 }
 
+// 数据库无法编码的搜索词（NUL 字节、非法 UTF-8）如果进到仓库会变成 500；必须在进用例之前拒绝为 422，
+// 文案也不回显搜索词。
+func TestAdminListRejectsUnencodableQuery(t *testing.T) {
+	useCase := &fakeAdminUsers{}
+	router := newAdminRouter(useCase, allowAllConfig())
+
+	for _, tc := range []struct {
+		name  string
+		query string
+	}{
+		{name: "q contains a NUL byte", query: "q=138%00%0000000001"},
+		{name: "q is not valid UTF-8", query: "q=138%FF00000001"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := serveAdmin(router, adminListPath+"?"+tc.query)
+			env := decodeAdmin(t, rec, http.StatusUnprocessableEntity)
+			assertEnvelopeCode(t, env, http.StatusUnprocessableEntity)
+			if env.Message == "" {
+				t.Fatalf("envelope message is empty, body = %s", rec.Body.String())
+			}
+			if body := rec.Body.String(); strings.Contains(body, "138") || strings.Contains(body, "00000001") {
+				t.Fatalf("response echoes the rejected query: %s", body)
+			}
+		})
+	}
+	if useCase.calls != 0 {
+		t.Fatalf("use case calls = %d, want 0: an unencodable query must not reach the use case", useCase.calls)
+	}
+}
+
 func TestAdminGetNotFound(t *testing.T) {
 	useCase := &fakeAdminUsers{err: sharederror.ErrNotFound}
 	router := newAdminRouter(useCase, allowAllConfig())
@@ -452,6 +483,41 @@ func TestAdminGetRejectsBadID(t *testing.T) {
 	}
 	if useCase.calls != 0 {
 		t.Fatalf("use case calls = %d, want 0: an invalid id must not reach the use case", useCase.calls)
+	}
+}
+
+// 用例出错时列表与详情都映射为 500：信封 code 等于状态码，文案是通用文案，不带底层错误的内容。
+// 应用服务会把仓库错误包成 KindInternal，所以两种形状都要守住。
+func TestAdminUserRoutesMapUseCaseErrorsToGeneric500(t *testing.T) {
+	const cause = `pq: password authentication failed for user "sumly_admin"`
+	shapes := []struct {
+		name string
+		err  error
+	}{
+		{name: "plain error", err: errors.New(cause)},
+		{name: "internal business error", err: sharederror.Wrap(sharederror.KindInternal, "查询用户列表失败", errors.New(cause))},
+	}
+
+	for _, shape := range shapes {
+		t.Run(shape.name, func(t *testing.T) {
+			useCase := &fakeAdminUsers{err: shape.err}
+			router := newAdminRouter(useCase, allowAllConfig())
+
+			for _, path := range adminUserRoutes {
+				rec := serveAdmin(router, path)
+				env := decodeAdmin(t, rec, http.StatusInternalServerError)
+				assertEnvelopeCode(t, env, http.StatusInternalServerError)
+				if env.Message != "internal error" {
+					t.Fatalf("%s: envelope message = %q, want the generic internal error text", path, env.Message)
+				}
+				if body := rec.Body.String(); strings.Contains(body, "password authentication") || string(env.Data) != "null" {
+					t.Fatalf("%s: response carries the underlying error or data: %s", path, body)
+				}
+			}
+			if useCase.calls != len(adminUserRoutes) {
+				t.Fatalf("use case calls = %d, want %d", useCase.calls, len(adminUserRoutes))
+			}
+		})
 	}
 }
 

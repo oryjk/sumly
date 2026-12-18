@@ -639,7 +639,9 @@ func routerEnvelopeCode(t *testing.T, rec *httptest.ResponseRecorder) int {
 	return env.Code
 }
 
-func TestAdminUserRoutesWiringAuthAndPasswordGate(t *testing.T) {
+// 用户管理的两条只读接口要求管理员会话，但不经过「已改密」闸门：仍在使用初始密码的管理员也能读。
+// 同一个 :id 上的会员写接口仍各自到达自己的用例。
+func TestAdminUserRoutesRequireAuthButSkipPasswordGate(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	usersUC := &routerAdminUsersUseCase{}

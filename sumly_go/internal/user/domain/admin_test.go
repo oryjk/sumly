@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
 )
@@ -93,6 +94,34 @@ func TestNormalizeAdminListFilter(t *testing.T) {
 	}
 }
 
+// 数据库拒绝无法编码的字符串（SQLSTATE 22021，落到接口上是 500），这类搜索词必须在进仓库之前
+// 拦下为校验错误；搜索词可能是完整的手机号或 openid，文案里不能回显它。
+func TestNormalizeAdminListFilterRejectsUnencodableQueryWithoutEchoingIt(t *testing.T) {
+	cases := []struct {
+		name  string
+		query string
+	}{
+		{name: "NUL byte", query: "138\x0000000001"},
+		{name: "invalid UTF-8 byte", query: "138\xff00000001"},
+		{name: "truncated multibyte character", query: "阿\xE9"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := NormalizeAdminListFilter(AdminListFilter{Query: tc.query})
+			if !errors.Is(err, sharederror.ErrValidation) {
+				t.Fatalf("NormalizeAdminListFilter(%q) expected validation error, got %v", tc.query, err)
+			}
+			if got != (AdminListFilter{}) {
+				t.Fatalf("NormalizeAdminListFilter(%q) = %+v on error, want the zero AdminListFilter", tc.query, got)
+			}
+			if message := err.Error(); strings.Contains(message, "138") || strings.Contains(message, "00000001") ||
+				strings.Contains(message, "阿") || strings.ContainsRune(message, 0) || !utf8.ValidString(message) {
+				t.Fatalf("error message %q echoes the rejected query", message)
+			}
+		})
+	}
+}
+
 func TestMaskPhone(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -100,7 +129,11 @@ func TestMaskPhone(t *testing.T) {
 		want  string
 	}{
 		{name: "mobile number", phone: "13812345678", want: "138****5678"},
-		{name: "country code and separators", phone: "+86 138 1234 5678", want: "861****5678"},
+		// 认证模块把手机身份的 subject 规范成 +86 加 11 位，这是库里的真实形状。
+		{name: "country code and separators", phone: "+86 138 1234 5678", want: "138****5678"},
+		{name: "normalized E.164 subject", phone: "+8613800000001", want: "138****0001"},
+		{name: "13 digits without the 86 country code", phone: "1234567890123", want: "123****0123"},
+		{name: "12 digits starting with 86 are not a country code", phone: "861234567890", want: "861****7890"},
 		{name: "exactly 8 digits", phone: "12345678", want: "123****5678"},
 		{name: "7 digits", phone: "1234567", want: "****"},
 		{name: "6 digits", phone: "123456", want: "****"},
@@ -169,7 +202,8 @@ func TestMaskIdentity(t *testing.T) {
 		subject  string
 		want     string
 	}{
-		{name: "phone", provider: "phone", subject: "+86 138 1234 5678", want: "861****5678"},
+		{name: "phone", provider: "phone", subject: "+86 138 1234 5678", want: "138****5678"},
+		{name: "phone with a normalized E.164 subject", provider: "phone", subject: "+8613800000001", want: "138****0001"},
 		{name: "email", provider: "email", subject: "alice@example.com", want: "a***@example.com"},
 		{name: "wechat", provider: "wechat", subject: "wx-openid-c-0001", want: "****0001"},
 		{name: "apple", provider: "apple", subject: "apple-sub-b-0001", want: "****0001"},
@@ -200,6 +234,12 @@ func TestContactMasked(t *testing.T) {
 		{
 			name:  "only phone",
 			phone: "13812345678",
+			want:  "138****5678",
+		},
+		{
+			name:  "phone with the country code",
+			phone: "+8613812345678",
+			email: "alice@example.com",
 			want:  "138****5678",
 		},
 		{

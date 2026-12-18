@@ -17,9 +17,11 @@ import (
 )
 
 // 管理端查询测试的造数。原生认证（手机、邮箱、Apple、Google）注册的用户，openid 是
-// native- 加随机串的占位值，不是微信 openid。
+// native- 加随机串的占位值，不是微信 openid。手机号用库里的真实形状：认证模块把手机身份的
+// subject 规范成 +86 加 11 位。
 const (
-	adminSeedPhone         = "13800000001"
+	adminSeedPhone         = "+8613800000001"
+	adminSeedProfilePhone  = "+8613900000004"
 	adminSeedEmail         = "b@example.com"
 	adminSeedAppleSubject  = "apple-sub-b-0001"
 	adminSeedGoogleSubject = "google-sub-d-0001"
@@ -174,7 +176,7 @@ func TestAdminListFiltersSearchAndSummary(t *testing.T) {
 	insertAdminIdentity(t, pool, userD, "google", adminSeedGoogleSubject)
 	// D 没有手机号身份，只有资料里的手机号。
 	if _, err := pool.Exec(context.Background(),
-		`UPDATE users SET phone_number = $2 WHERE id = $1;`, userD, "13900000004"); err != nil {
+		`UPDATE users SET phone_number = $2 WHERE id = $1;`, userD, adminSeedProfilePhone); err != nil {
 		t.Fatalf("set profile phone for user D: %v", err)
 	}
 
@@ -257,13 +259,16 @@ func TestAdminListFiltersSearchAndSummary(t *testing.T) {
 		{name: "status frozen", filter: userdomain.AdminListFilter{Status: "frozen"}, want: []int64{userD}, wantTotal: 1},
 		{name: "provider phone", filter: userdomain.AdminListFilter{Provider: "phone"}, want: []int64{userA}, wantTotal: 1},
 		{name: "provider wechat includes the openid only legacy user", filter: userdomain.AdminListFilter{Provider: "wechat"}, want: []int64{userC}, wantTotal: 1},
-		{name: "query phone identity", filter: userdomain.AdminListFilter{Query: adminSeedPhone}, want: []int64{userA}, wantTotal: 1},
+		// 手机号带不带国家码都要能搜到。
+		{name: "query phone identity with the country code", filter: userdomain.AdminListFilter{Query: adminSeedPhone}, want: []int64{userA}, wantTotal: 1},
+		{name: "query phone identity without the country code", filter: userdomain.AdminListFilter{Query: "13800000001"}, want: []int64{userA}, wantTotal: 1},
 		{name: "query email identity", filter: userdomain.AdminListFilter{Query: adminSeedEmail}, want: []int64{userB}, wantTotal: 1},
 		{name: "query user id", filter: userdomain.AdminListFilter{Query: strconv.FormatInt(userA, 10)}, want: []int64{userA}, wantTotal: 1},
 		{name: "query user id is an exact match", filter: userdomain.AdminListFilter{Query: "100"}, want: []int64{}, wantTotal: 0},
 		{name: "query nickname", filter: userdomain.AdminListFilter{Query: "阿甲"}, want: []int64{userA}, wantTotal: 1},
 		{name: "query openid", filter: userdomain.AdminListFilter{Query: adminSeedOpenidC}, want: []int64{userC}, wantTotal: 1},
-		{name: "query profile phone", filter: userdomain.AdminListFilter{Query: "13900000004"}, want: []int64{userD}, wantTotal: 1},
+		// D 的手机号只在资料里：搜索同样覆盖 users.phone_number。
+		{name: "query profile phone without the country code", filter: userdomain.AdminListFilter{Query: "13900000004"}, want: []int64{userD}, wantTotal: 1},
 		{name: "limit and offset do not change the total", filter: userdomain.AdminListFilter{Limit: 2, Offset: 2}, want: []int64{userB, userA}, wantTotal: 4},
 		// member=none 与其他条件组合时，没有赠送行的用户（D）也必须满足其余条件。
 		{name: "member none with status active", filter: userdomain.AdminListFilter{Member: "none", Status: "active"}, want: []int64{userC}, wantTotal: 1},
@@ -295,6 +300,18 @@ func TestAdminGetAggregatesIdentitiesMembershipSessions(t *testing.T) {
 	pool := testsupport.OpenTestPostgres(t)
 	repo := userpostgres.NewAdminRepository(pool)
 	ctx := context.Background()
+
+	// A：手机号登录。subject 是 +86 加 11 位，脱敏先去掉国家码。
+	userA := insertAdminUser(t, pool, "native-admin-detail-a", "用户甲", string(userdomain.StatusActive), time.Now())
+	insertAdminIdentity(t, pool, userA, "phone", adminSeedPhone)
+
+	detailA, foundA, errA := repo.GetAdmin(ctx, userA)
+	if errA != nil || !foundA {
+		t.Fatalf("GetAdmin(user A) found = %v, err = %v", foundA, errA)
+	}
+	if want := []userdomain.AdminIdentity{{Provider: "phone", Masked: "138****0001"}}; !slices.Equal(detailA.Identities, want) {
+		t.Fatalf("user A Identities = %s, want %s", adminIdentitiesText(detailA.Identities), adminIdentitiesText(want))
+	}
 
 	// B：邮箱加 Apple，限时赠送 30 天。
 	userB := insertAdminUser(t, pool, "native-admin-detail-b", "用户乙", string(userdomain.StatusActive), time.Now())
@@ -385,6 +402,30 @@ func TestAdminGetAggregatesIdentitiesMembershipSessions(t *testing.T) {
 	}
 	if detail.ID != 0 || detail.Identities != nil || detail.Membership != nil || detail.ActiveSessions != 0 || detail.LastAuthenticatedAt != nil {
 		t.Fatalf("GetAdmin(missing) = %+v, want the zero value", detail)
+	}
+}
+
+// 详情里的手机号只来自身份行，不读资料里的 users.phone_number（详情没有任何消费者）：
+// 在本用例的隔离 schema 里去掉这一列之后，详情查询照常工作。
+func TestAdminGetDoesNotReadTheProfilePhoneColumn(t *testing.T) {
+	pool := testsupport.OpenTestPostgres(t)
+	repo := userpostgres.NewAdminRepository(pool)
+
+	userID := insertAdminUser(t, pool, "native-admin-detail-phone", "用户庚", string(userdomain.StatusActive), time.Now())
+	insertAdminIdentity(t, pool, userID, "phone", adminSeedPhone)
+	if _, err := pool.Exec(context.Background(), `ALTER TABLE users DROP COLUMN phone_number;`); err != nil {
+		t.Fatalf("drop users.phone_number in the isolated test schema: %v", err)
+	}
+
+	detail, found, err := repo.GetAdmin(context.Background(), userID)
+	if err != nil || !found {
+		t.Fatalf("GetAdmin() found = %v, err = %v", found, err)
+	}
+	if detail.PhoneNumber != nil {
+		t.Fatalf("PhoneNumber = %q, want nil: the detail must not read the profile phone", *detail.PhoneNumber)
+	}
+	if want := []userdomain.AdminIdentity{{Provider: "phone", Masked: "138****0001"}}; !slices.Equal(detail.Identities, want) {
+		t.Fatalf("Identities = %s, want %s", adminIdentitiesText(detail.Identities), adminIdentitiesText(want))
 	}
 }
 

@@ -27,7 +27,8 @@ type UseCase interface {
 	Revoke(ctx context.Context, userID int64, actor ports.Actor, cmd application.RevokeCommand) (domain.Grant, error)
 }
 
-// AdminRouteConfig 由调用方提供管理员鉴权中间件与身份提取函数。
+// AdminRouteConfig 由调用方提供管理员鉴权中间件、「已改密」闸门与身份提取函数。
+// 两个中间件任一缺失时，写接口一律返回 503，不放行。
 type AdminRouteConfig struct {
 	AuthMiddleware         gin.HandlerFunc
 	RequirePasswordChanged gin.HandlerFunc
@@ -46,25 +47,33 @@ func NewHandler(useCase UseCase) *Handler {
 // RegisterAdminRoutes 注册两条管理写接口：赠送或修改赠送、撤销赠送。
 // 两条接口都要求管理员鉴权与已修改初始密码。
 func (h *Handler) RegisterAdminRoutes(group *gin.RouterGroup, cfg AdminRouteConfig) {
-	authMW := cfg.AuthMiddleware
-	if authMW == nil {
-		// Fail-closed：未提供管理员鉴权中间件时明确返回 503，绝不裸奔放行。
-		authMW = func(c *gin.Context) {
-			c.AbortWithStatusJSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
-				Code:    http.StatusServiceUnavailable,
-				Message: "admin api is not configured",
-				Data:    nil,
-			})
-		}
-	}
-
 	protected := group.Group("")
-	protected.Use(authMW)
-	if cfg.RequirePasswordChanged != nil {
-		protected.Use(cfg.RequirePasswordChanged)
-	}
+	// 响应带有用户数据，任何响应（包括鉴权与闸门中间件写出的错误）都不得被缓存。
+	protected.Use(func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		c.Next()
+	})
+	protected.Use(adminMiddlewareOrUnavailable(cfg.AuthMiddleware))
+	protected.Use(adminMiddlewareOrUnavailable(cfg.RequirePasswordChanged))
 	protected.PUT("/users/:id/membership-grant", h.setGrant(cfg.AdminFromContext))
 	protected.POST("/users/:id/membership-grant/revoke", h.revoke(cfg.AdminFromContext))
+}
+
+// adminMiddlewareOrUnavailable 返回调用方提供的中间件；没有提供时返回明确拒绝的 503（fail-closed）。
+func adminMiddlewareOrUnavailable(middleware gin.HandlerFunc) gin.HandlerFunc {
+	if middleware != nil {
+		return middleware
+	}
+	return adminNotConfigured
+}
+
+// adminNotConfigured 是 fail-closed 的兜底：未提供管理员鉴权或「已改密」闸门时明确返回 503，绝不放行。
+func adminNotConfigured(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
+		Code:    http.StatusServiceUnavailable,
+		Message: "admin api is not configured",
+		Data:    nil,
+	})
 }
 
 // SetGrantRequest 是赠送接口的请求体；ExpiresAt 省略或为 null 表示永久。

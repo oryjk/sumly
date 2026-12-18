@@ -172,7 +172,8 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 }
 
 // GetAdmin 在一个只读的可重复读事务里读取用户详情，快照状态用事务内的时钟生成；Membership 在有
-// 赠送记录时非 nil（包含 expired、revoked）。用户不存在时返回零值、false 和 nil。
+// 赠送记录时非 nil（包含 expired、revoked）。手机号只来自身份行，不读资料里的 users.phone_number。
+// 用户不存在时返回零值、false 和 nil。
 func (r *AdminRepository) GetAdmin(ctx context.Context, userID int64) (domain.AdminUserDetail, bool, error) {
 	tx, err := r.pool.BeginTx(ctx, adminReadTxOptions)
 	if err != nil {
@@ -185,9 +186,9 @@ func (r *AdminRepository) GetAdmin(ctx context.Context, userID int64) (domain.Ad
 		status string
 	)
 	err = tx.QueryRow(ctx, `
-		SELECT id, openid, nickname, avatar_url, real_name, phone_number, status, created_at, updated_at
+		SELECT id, openid, nickname, avatar_url, real_name, status, created_at, updated_at
 		FROM users WHERE id = $1
-	`, userID).Scan(&detail.ID, &detail.OpenID, &detail.Nickname, &detail.AvatarURL, &detail.RealName, &detail.PhoneNumber,
+	`, userID).Scan(&detail.ID, &detail.OpenID, &detail.Nickname, &detail.AvatarURL, &detail.RealName,
 		&status, &detail.CreatedAt, &detail.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.AdminUserDetail{}, false, nil
@@ -333,7 +334,11 @@ func adminWhereSQL(conditions []string) string {
 	return " WHERE " + strings.Join(wrapped, " AND ")
 }
 
-// escapeILIKE 转义 LIKE / ILIKE 模式里的转义符与通配符，让关键词按字面匹配；SQL 里需配合 ESCAPE '\'。
+// adminLikeEscaper 把 LIKE / ILIKE 模式里的转义符与通配符换成它们的字面形式。strings.Replacer 并发安全，
+// 建成一次反复使用。
+var adminLikeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// escapeILIKE 转义搜索关键词，让它按字面匹配；SQL 里需配合 ESCAPE '\'。
 func escapeILIKE(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+	return adminLikeEscaper.Replace(s)
 }

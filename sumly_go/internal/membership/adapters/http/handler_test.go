@@ -62,11 +62,13 @@ func (fakeStore) Apply(_ context.Context, _ int64, _ ports.Actor, _ string, _ st
 	return mutate(nil)
 }
 
-// grantTestConfig 返回放行所有请求的鉴权中间件与固定的管理员身份。
+// grantTestConfig 返回放行所有请求的鉴权中间件与「已改密」闸门，以及固定的管理员身份。
+// 闸门必须显式给出：缺失时写接口 fail-closed 返回 503。
 func grantTestConfig() AdminRouteConfig {
 	return AdminRouteConfig{
-		AuthMiddleware:   func(c *gin.Context) { c.Next() },
-		AdminFromContext: func(*gin.Context) (ports.Actor, bool) { return testAdminActor, true },
+		AuthMiddleware:         func(c *gin.Context) { c.Next() },
+		RequirePasswordChanged: func(c *gin.Context) { c.Next() },
+		AdminFromContext:       func(*gin.Context) (ports.Actor, bool) { return testAdminActor, true },
 	}
 }
 
@@ -100,11 +102,37 @@ func serveGrant(router *gin.Engine, method, path, body string) *httptest.Respons
 
 func decodeGrant(t *testing.T, rec *httptest.ResponseRecorder) grantEnvelope {
 	t.Helper()
+	assertGrantNoStore(t, rec)
 	var env grantEnvelope
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode response %q: %v", rec.Body.String(), err)
 	}
 	return env
+}
+
+// grantStatusEnvelope 是失败响应的信封；data 按契约是 null。
+type grantStatusEnvelope struct {
+	Code    int             `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data"`
+}
+
+func decodeGrantStatus(t *testing.T, rec *httptest.ResponseRecorder) grantStatusEnvelope {
+	t.Helper()
+	assertGrantNoStore(t, rec)
+	var env grantStatusEnvelope
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode response %q: %v", rec.Body.String(), err)
+	}
+	return env
+}
+
+// assertGrantNoStore 断言响应带 Cache-Control: no-store，错误响应也不例外。
+func assertGrantNoStore(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("status %d: Cache-Control = %q, want no-store; body = %s", rec.Code, got, rec.Body.String())
+	}
 }
 
 func TestSetGrantValidation(t *testing.T) {
@@ -320,6 +348,65 @@ func TestGrantRoutesFailClosedWithoutAuth(t *testing.T) {
 	}
 	if useCase.calls != 0 {
 		t.Fatalf("use case calls = %d, want 0 without auth middleware", useCase.calls)
+	}
+}
+
+// 没有提供「已改密」闸门时不放行写接口：与鉴权中间件缺失时一样 fail-closed 返回 503，信封也相同。
+func TestGrantRoutesFailClosedWithoutPasswordGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	useCase := &fakeUseCase{grant: domain.Grant{UserID: 42}}
+	cfg := grantTestConfig()
+	cfg.RequirePasswordChanged = nil
+	router := newGrantRouter(useCase, cfg)
+
+	for _, route := range grantRoutes {
+		rec := serveGrant(router, route.method, route.path, route.body)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("%s %s status=%d want 503 body=%s", route.method, route.path, rec.Code, rec.Body.String())
+		}
+		env := decodeGrantStatus(t, rec)
+		if env.Code != http.StatusServiceUnavailable || env.Message != "admin api is not configured" || string(env.Data) != "null" {
+			t.Fatalf("%s %s envelope = %+v, want code 503, the not-configured message and null data", route.method, route.path, env)
+		}
+	}
+	if useCase.calls != 0 {
+		t.Fatalf("use case calls = %d, want 0 without the password gate", useCase.calls)
+	}
+}
+
+// 写接口的响应与读接口一致：成功、鉴权失败、被闸门拦下、未配置，每一种都带 Cache-Control: no-store。
+func TestGrantRoutesSetNoStoreOnEveryResponse(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	pass := func(c *gin.Context) { c.Next() }
+	abortWith := func(status int) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			c.AbortWithStatusJSON(status, sharedhttp.Response[any]{Code: status, Message: "blocked", Data: nil})
+		}
+	}
+	scenarios := []struct {
+		name string
+		cfg  AdminRouteConfig
+		want int
+	}{
+		{name: "success", cfg: grantTestConfig(), want: http.StatusOK},
+		{name: "unauthorized", cfg: AdminRouteConfig{AuthMiddleware: abortWith(http.StatusUnauthorized), RequirePasswordChanged: pass}, want: http.StatusUnauthorized},
+		{name: "blocked by the password gate", cfg: AdminRouteConfig{AuthMiddleware: pass, RequirePasswordChanged: abortWith(http.StatusForbidden)}, want: http.StatusForbidden},
+		{name: "not configured", cfg: AdminRouteConfig{}, want: http.StatusServiceUnavailable},
+	}
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			useCase := &fakeUseCase{grant: domain.Grant{UserID: 42}}
+			router := newGrantRouter(useCase, scenario.cfg)
+
+			for _, route := range grantRoutes {
+				rec := serveGrant(router, route.method, route.path, route.body)
+				if rec.Code != scenario.want {
+					t.Fatalf("%s %s status=%d want %d body=%s", route.method, route.path, rec.Code, scenario.want, rec.Body.String())
+				}
+				assertGrantNoStore(t, rec)
+			}
+		})
 	}
 }
 

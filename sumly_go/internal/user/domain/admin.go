@@ -37,6 +37,13 @@ const (
 // 是为了保证至少遮住 1 位（7 位时保留 3+4 会露出全部数字）。
 const adminPhoneMinDigits = 8
 
+// 带国家码的 +86 手机号：认证模块把手机身份的 subject 规范成 +86 加 11 位，共 13 位数字。
+// 脱敏前先去掉国家码，展示的才是用户熟悉的 11 位号码。
+const (
+	adminPhoneCountryCode       = "86"
+	adminPhoneDigitsWithCountry = 13
+)
+
 // AdminListFilter 是管理端用户列表的筛选条件。Member、Status、Provider 是各自的枚举字符串，
 // 交给查询之前必须先经过 NormalizeAdminListFilter 归一化。
 type AdminListFilter struct {
@@ -62,9 +69,9 @@ type AdminListResult struct {
 	Summary AdminSummary
 }
 
-// AdminUserSummary 是用户列表中的一行。ContactMasked 已脱敏，但内嵌的 User 仍是原值，带着
-// OpenID、RealName、PhoneNumber，JSON 编码会把这些内嵌字段一并输出：不得直接序列化，接口层
-// 必须用显式 DTO 挑字段。Membership 只在用户当前有有效赠送（permanent、timed）时非 nil。
+// AdminUserSummary 是用户列表中的一行。ContactMasked 已脱敏；内嵌的 User 带着 OpenID 原值，它只用于
+// 判定与脱敏，JSON 编码会把内嵌字段一并输出：不得直接序列化，接口层必须用显式 DTO 挑字段。
+// Membership 只在用户当前有有效赠送（permanent、timed）时非 nil。
 type AdminUserSummary struct {
 	User
 	Providers     []string
@@ -80,8 +87,9 @@ type AdminIdentity struct {
 	LinkedEmailMasked *string
 }
 
-// AdminUserDetail 是管理端的用户详情，身份已脱敏；Membership 在有赠送记录时非 nil，
-// 包含 expired、revoked 状态。
+// AdminUserDetail 是管理端的用户详情。Identities 已脱敏，但内嵌的 User 仍是原值（带着 OpenID、
+// RealName）：OpenID 原值只用于判定与脱敏，JSON 编码会把内嵌字段一并输出，不得直接序列化，接口层
+// 必须用显式 DTO 挑字段。Membership 在有赠送记录时非 nil，包含 expired、revoked 状态。
 type AdminUserDetail struct {
 	User
 	Identities          []AdminIdentity
@@ -91,8 +99,9 @@ type AdminUserDetail struct {
 }
 
 // NormalizeAdminListFilter 归一化管理端用户列表的筛选条件：Member、Status、Provider 去掉首尾空白
-// 并转小写，空串视为 all；Query 去掉首尾空白且不能超过 AdminMaxQueryRunes 个字符；
-// Limit 为 0 时取 AdminDefaultListLimit。任何一项不合法时返回 KindValidation。
+// 并转小写，空串视为 all；Query 去掉首尾空白，必须是合法的 UTF-8 且不含 NUL，且不能超过
+// AdminMaxQueryRunes 个字符；Limit 为 0 时取 AdminDefaultListLimit。任何一项不合法时返回 KindValidation
+// 与零值。
 func NormalizeAdminListFilter(filter AdminListFilter) (AdminListFilter, error) {
 	normalized := AdminListFilter{
 		Member:   normalizeAdminEnum(filter.Member),
@@ -116,6 +125,11 @@ func NormalizeAdminListFilter(filter AdminListFilter) (AdminListFilter, error) {
 	case AdminFilterAll, ProviderApple, ProviderPhone, ProviderEmail, ProviderWechat, ProviderGoogle:
 	default:
 		return AdminListFilter{}, sharederror.New(sharederror.KindValidation, "provider 必须是 all 或 apple、phone、email、wechat、google")
+	}
+	// PostgreSQL 拒绝无法编码的字符串（SQLSTATE 22021），放过去会变成 500，所以在这里拦下。
+	// 文案不回显搜索词：它可能是完整的手机号、邮箱或 openid。
+	if !utf8.ValidString(normalized.Query) || strings.ContainsRune(normalized.Query, 0) {
+		return AdminListFilter{}, sharederror.New(sharederror.KindValidation, "搜索关键词包含不支持的字符")
 	}
 	if utf8.RuneCountInString(normalized.Query) > AdminMaxQueryRunes {
 		return AdminListFilter{}, sharederror.New(sharederror.KindValidation, fmt.Sprintf("搜索关键词不能超过 %d 个字符", AdminMaxQueryRunes))
@@ -141,8 +155,8 @@ func normalizeAdminEnum(value string) string {
 	return value
 }
 
-// MaskPhone 脱敏手机号：只保留数字，8 位及以上保留前 3 位和后 4 位，中间换成 ****；
-// 不足 8 位全部打码。没有数字时返回空串。
+// MaskPhone 脱敏手机号：只保留数字，13 位且以 86 开头时先去掉国家码；之后 8 位及以上保留前 3 位和
+// 后 4 位，中间换成 ****，不足 8 位全部打码。没有数字时返回空串。
 func MaskPhone(phone string) string {
 	var digits strings.Builder
 	for i := 0; i < len(phone); i++ {
@@ -151,6 +165,9 @@ func MaskPhone(phone string) string {
 		}
 	}
 	value := digits.String()
+	if len(value) == adminPhoneDigitsWithCountry && strings.HasPrefix(value, adminPhoneCountryCode) {
+		value = value[len(adminPhoneCountryCode):]
+	}
 	switch {
 	case value == "":
 		return ""

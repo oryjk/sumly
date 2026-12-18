@@ -1494,11 +1494,11 @@ paths:
       description: |
         需要 Bearer 管理员会话，不要求已修改初始密码。所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
         limit 默认 20、最大 100。limit 不是整数或小于 1、offset 不是整数或为负数时返回 400。
-        筛选值不在枚举内、q 超过 64 个字符、limit 超过 100 时返回 422。
+        筛选值不在枚举内、q 超过 64 个字符或含 NUL 字节与非法 UTF-8、limit 超过 100 时返回 422。
         member、status、provider 去掉首尾空白并转小写后匹配，省略或为空串等同 all。
         total 是筛选后的用户总数；summary 是全站数字，不随筛选变化。结果按注册时间倒序排列。
         q 去掉首尾空白后匹配：用户 id 需完全相等，昵称、openid、手机号与各登录标识按包含匹配、不区分大小写，
-        可以用完整的手机号、邮箱或 openid 检索。返回的联系方式一律由服务端脱敏，不返回原值。
+        可以用完整的手机号、邮箱或 openid 检索，手机号带不带 +86 国家码都能搜到。返回的联系方式一律由服务端脱敏，不返回原值。
       security: *bearerSecurity
       parameters:
         - name: member
@@ -1514,15 +1514,15 @@ paths:
           schema: {type: string, enum: [all, apple, phone, email, wechat, google], default: all}
         - name: q
           in: query
-          description: 搜索关键词，最多 64 个字符
+          description: 搜索关键词，最多 64 个字符；含 NUL 字节或非法 UTF-8 时返回 422
           schema: {type: string, maxLength: 64}
         - name: limit
           in: query
-          description: 每页条数，默认 20，最大 100
+          description: 每页条数，默认 20，最大 100；空串按省略处理
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
         - name: offset
           in: query
-          description: 偏移量，默认 0
+          description: 偏移量，默认 0；空串按省略处理
           schema: {type: integer, minimum: 0, default: 0}
       responses:
         "200":
@@ -1650,6 +1650,8 @@ paths:
       summary: 赠送或修改会员赠送
       description: |
         需要 Bearer 管理员会话，并且已修改初始密码：仍在使用初始密码时返回 403，信封 code 为 40301。
+        使用 ADMIN_API_TOKEN 兜底令牌的请求不经过「已改密」闸门：操作记录里管理员为 token-admin、admin_user_id 为空。
+        所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
         该用户当前有有效赠送（未撤销且未到期）时为修改，只更新到期时间与原因，保留本轮赠送的开始时间；
         没有记录、已到期或已撤销时为新赠送，赠送时间取当前时间。
         expires_at 省略或为 null 表示永久，提供时必须是 RFC 3339 时间并且晚于当前时间。
@@ -1671,6 +1673,10 @@ paths:
       responses:
         "200":
           description: 写入后的赠送状态，state 为 permanent 或 timed
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AdminMembershipResponse"}
@@ -1686,7 +1692,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
         "503":
-          description: 未配置管理员鉴权
+          description: 未配置管理员鉴权或「已改密」闸门
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
@@ -1698,6 +1704,8 @@ paths:
       summary: 撤销会员赠送
       description: |
         需要 Bearer 管理员会话，并且已修改初始密码：仍在使用初始密码时返回 403，信封 code 为 40301。
+        使用 ADMIN_API_TOKEN 兜底令牌的请求不经过「已改密」闸门：操作记录里管理员为 token-admin、admin_user_id 为空。
+        所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
         只撤销当前有效的赠送；没有有效赠送（无记录、已到期或已撤销）时返回 409，数据不变。
         reason 必填，去掉首尾空白后不能为空，最多 200 个字符。
         请求体不是 JSON、超过 64 KiB 或参数不合法时返回 422；用户不存在时返回 404。
@@ -1717,6 +1725,10 @@ paths:
       responses:
         "200":
           description: 撤销后的赠送状态，state 为 revoked
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AdminMembershipResponse"}
@@ -1732,7 +1744,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
         "503":
-          description: 未配置管理员鉴权
+          description: 未配置管理员鉴权或「已改密」闸门
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
@@ -2786,7 +2798,8 @@ components:
           type: string
           description: |
             脱敏后的联系方式，手机号优先，其次邮箱，都没有时为空串。
-            手机号只取数字，8 位及以上保留前 3 位和后 4 位（如 138****5678），不足 8 位全部打码为 ****。
+            手机号只取数字；带 +86 国家码时（13 位且以 86 开头）先去掉国家码，之后 8 位及以上保留前 3 位和后 4 位
+            （如 +8613812345678 输出 138****5678），不足 8 位全部打码为 ****。
             邮箱的本地部分保留首字符并接 ***（如 a***@example.com），本地部分只有 1 个字符时整个打码（如 ***@example.com）。
         membership:
           description: 仅在用户当前有有效赠送（state 为 permanent 或 timed）时存在，否则为 null。
@@ -2827,7 +2840,7 @@ components:
         masked:
           type: string
           description: |
-            脱敏后的登录标识。phone 按手机号规则、email 按邮箱规则（都与 contact_masked 相同）；
+            脱敏后的登录标识。phone 按手机号规则（带 +86 国家码的先去掉国家码）、email 按邮箱规则（都与 contact_masked 相同）；
             wechat、apple、google 保留末 4 位并在前面加 ****（如 ****ab12），不足 5 个字符时只输出 ****。
         linked_email_masked:
           type: string

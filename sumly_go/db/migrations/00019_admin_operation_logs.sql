@@ -17,8 +17,11 @@ CREATE INDEX idx_admin_operation_logs_target
     ON admin_operation_logs (target_type, target_id, created_at DESC);
 CREATE INDEX idx_admin_operation_logs_created_at
     ON admin_operation_logs (created_at DESC);
+CREATE INDEX idx_admin_operation_logs_admin_user_id
+    ON admin_operation_logs (admin_user_id);
 
 -- +goose Down
+DROP INDEX IF EXISTS idx_admin_operation_logs_admin_user_id;
 DROP INDEX IF EXISTS idx_admin_operation_logs_created_at;
 DROP INDEX IF EXISTS idx_admin_operation_logs_target;
 DROP TABLE IF EXISTS admin_operation_logs;
