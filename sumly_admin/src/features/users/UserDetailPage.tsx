@@ -43,11 +43,13 @@ export interface UserDetailPageProps {
   onToast: (type: ToastType, title: string, description?: string) => void;
 }
 
+// 成功、未找到、加载失败都记下是哪个 userId 的结果：userId 变化之后这些状态已经过期，
+// 渲染时统一与当前的 userId 比较。
 type DetailState =
   | { status: "loading" }
-  | { status: "success"; data: AdminUserDetail }
-  | { status: "not-found" }
-  | { status: "error"; message: string };
+  | { status: "success"; userId: number; data: AdminUserDetail }
+  | { status: "not-found"; userId: number }
+  | { status: "error"; userId: number; message: string };
 
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
 
@@ -69,28 +71,6 @@ const MEMBERSHIP_HEADLINES: Record<
 };
 
 type FieldRow = { label: string; value: ReactNode; mono?: boolean };
-
-// 服务端正常时 data 一定是完整对象。这里只拦住会让渲染崩溃的形状（例如 data 为 null、
-// 身份数组或会话字段缺失），交给页面按可重试的错误处理，而不是抛异常让整页白屏。
-function isUserDetail(value: unknown): value is AdminUserDetail {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const data = value as Partial<AdminUserDetail>;
-  const membership = data.membership as Partial<AdminMembership> | null | undefined;
-  return (
-    typeof data.id === "number" &&
-    typeof data.nickname === "string" &&
-    Array.isArray(data.identities) &&
-    data.identities.every((identity) => typeof identity === "object" && identity !== null) &&
-    typeof data.sessions?.active_count === "number" &&
-    (membership === null ||
-      membership === undefined ||
-      (typeof membership.state === "string" &&
-        membership.state in MEMBERSHIP_HEADLINES &&
-        typeof membership.reason === "string"))
-  );
-}
 
 // navigator.clipboard 只在安全上下文（https 或 localhost）里存在，手机经局域网 http 访问时是 undefined。
 // 不可用或写入失败都返回 false，由调用方提示手动复制。
@@ -153,6 +133,17 @@ export function UserDetailPage({
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
 
+  // 页面是否仍然挂载。赠送与撤销的请求由弹层触发，页面卸载后（例如提交中退出登录）仍可能返回，
+  // 之后不再调用交给 App 的回调、不再设置状态。开发模式的 StrictMode 会挂载→清理→再挂载，
+  // 所以在 effect 里置位、清理时复位。
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   // 赠送、修改、撤销的状态放在这一层：详情刷新时页面内容可以整个换掉，弹层不受影响。
   const [grantOpen, setGrantOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
@@ -175,22 +166,18 @@ export function UserDetailPage({
       }
 
       return fetchAdminUser(apiBase, token, userId)
-        .then((data: unknown) => {
+        .then((data) => {
           if (seq !== requestSeq.current) {
             return;
           }
-          setDetail(
-            isUserDetail(data)
-              ? { status: "success", data }
-              : { status: "error", message: "用户详情数据格式异常，请稍后重试" },
-          );
+          setDetail({ status: "success", userId, data });
         })
         .catch((error: unknown) => {
           if (seq !== requestSeq.current) {
             return;
           }
           if (!(error instanceof AdminApiError)) {
-            setDetail({ status: "error", message: "用户详情加载失败，请稍后重试" });
+            setDetail({ status: "error", userId, message: "用户详情加载失败，请稍后重试" });
             return;
           }
           if (error.isUnauthorized) {
@@ -201,11 +188,13 @@ export function UserDetailPage({
             onMustChangePassword(error.message);
             return;
           }
-          if (error.isNotFound) {
-            setDetail({ status: "not-found" });
+          // 只有服务端明确回了「不存在」的信封（code 与 HTTP 状态同为 404）才算用户不存在。
+          // 接口前缀配错、被静态托管或代理接住时返回的 404 没有信封（code 为空），按可重试的加载失败处理。
+          if (error.isNotFound && error.code === 404) {
+            setDetail({ status: "not-found", userId });
             return;
           }
-          setDetail({ status: "error", message: error.message });
+          setDetail({ status: "error", userId, message: error.message });
         });
     },
     [apiBase, token, userId, onUnauthorized, onMustChangePassword],
@@ -213,6 +202,10 @@ export function UserDetailPage({
 
   useEffect(() => {
     void requestDetail(true);
+    return () => {
+      // 依赖变化或卸载后，这次请求的响应一律丢弃：晚到的 401 不能再把已经退出登录的用户拉回登录页。
+      requestSeq.current += 1;
+    };
   }, [requestDetail, retryCount]);
 
   // 401 与 40301 不在页面内提示：交给 App 清会话或切到强制改密页。返回 true 表示已经交出去。
@@ -261,16 +254,26 @@ export function UserDetailPage({
   // 赠送与修改共用：成功后提示并刷新详情，刷新完才关闭弹层。
   // 提交中标志在 finally 里复位，而且要等到详情刷新之后：这之前卡片上的按钮保持禁用，
   // 不会拿旧的赠送记录再次打开弹层（弹层在提交中不允许关闭）。
+  // 每个 await 之后都先看页面是否仍然挂载：卸载后（例如提交中退出登录）返回的请求不再提示、
+  // 不再交给 App、不再设置状态。
   async function handleSubmitGrant(payload: SetMembershipGrantPayload): Promise<boolean> {
     setSaving(true);
     clearDialogErrors();
     try {
       await setMembershipGrant(apiBase, token, userId, payload);
+      if (!mountedRef.current) {
+        return true;
+      }
       onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
       await requestDetail(false);
-      setGrantOpen(false);
+      if (mountedRef.current) {
+        setGrantOpen(false);
+      }
       return true;
     } catch (error) {
+      if (!mountedRef.current) {
+        return false;
+      }
       if (error instanceof AdminApiError && handOffSessionError(error)) {
         return false;
       }
@@ -282,7 +285,9 @@ export function UserDetailPage({
       }
       return false;
     } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   }
 
@@ -293,16 +298,25 @@ export function UserDetailPage({
     onToast("error", title, message);
   }
 
+  // 撤销同样在每个 await 之后先看页面是否仍然挂载，卸载后返回的请求不再提示、不再改状态。
   async function handleConfirmRevoke(reason: string): Promise<boolean> {
     setRevoking(true);
     clearDialogErrors();
     try {
       await revokeMembershipGrant(apiBase, token, userId, { reason });
+      if (!mountedRef.current) {
+        return true;
+      }
       onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
       await requestDetail(false);
-      setRevokeOpen(false);
+      if (mountedRef.current) {
+        setRevokeOpen(false);
+      }
       return true;
     } catch (error) {
+      if (!mountedRef.current) {
+        return false;
+      }
       if (error instanceof AdminApiError && handOffSessionError(error)) {
         return false;
       }
@@ -312,18 +326,23 @@ export function UserDetailPage({
         // 赠送状态已经变了（例如刚刚到期，或在别处被撤销）：提示后关掉对话框并刷新详情。
         onToast("error", "当前没有有效赠送", "撤销未执行");
         await requestDetail(false);
-        setRevokeOpen(false);
+        if (mountedRef.current) {
+          setRevokeOpen(false);
+        }
       } else {
         reportFormFailure("撤销失败", error);
       }
       return false;
     } finally {
-      setRevoking(false);
+      if (mountedRef.current) {
+        setRevoking(false);
+      }
     }
   }
 
-  // userId 刚变化、上面的 effect 还没执行的那一帧不显示上一个用户的数据，先按加载中处理。
-  if (detail.status === "loading" || (detail.status === "success" && detail.data.id !== userId)) {
+  // 状态里的 userId 与当前的不同时（userId 刚变化、上面的 effect 还没执行），成功、未找到、加载失败
+  // 都已经过期：不显示上一个用户的任何内容，先按加载中处理。
+  if (detail.status === "loading" || detail.userId !== userId) {
     return <DetailSkeleton />;
   }
 
@@ -337,7 +356,7 @@ export function UserDetailPage({
             </span>
           }
           title="用户不存在"
-          description={`没有 ID 为 ${userId} 的用户`}
+          description={`没有 ID 为 ${detail.userId} 的用户`}
           action={
             <Button variant="secondary" onClick={() => onNavigate(usersPath())}>
               返回列表
@@ -448,7 +467,7 @@ function UserDetail({
             variant="ghost"
             size="icon-sm"
             className="user-id-copy"
-            aria-label="复制用户 ID"
+            aria-label={`复制用户 ID ${user.id}`}
             onClick={() => void handleCopyId()}
           >
             <Copy />

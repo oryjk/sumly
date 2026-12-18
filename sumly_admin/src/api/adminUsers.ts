@@ -1,4 +1,5 @@
-import { adminRequest } from '../lib/apiClient';
+import { AdminApiError, adminRequest } from '../lib/apiClient';
+import { isAdminUserDetail } from './adminUserShape.ts';
 
 export type MembershipState = 'permanent' | 'timed' | 'expired' | 'revoked';
 export type Provider = 'apple' | 'phone' | 'email' | 'wechat' | 'google';
@@ -83,7 +84,13 @@ export async function fetchAdminUsers(apiBase: string, token: string, query: Adm
 }
 
 export async function fetchAdminUser(apiBase: string, token: string, id: number): Promise<AdminUserDetail> {
-  return adminRequest<AdminUserDetail>(apiBase, token, `/admin/users/${encodeURIComponent(String(id))}`, { method: 'GET' });
+  const data: unknown = await adminRequest<unknown>(apiBase, token, `/admin/users/${encodeURIComponent(String(id))}`, { method: 'GET' });
+  if (!isAdminUserDetail(data)) {
+    // 服务端回了 200，但 data 不是用户详情的形状（前后端版本不一致，或网关、代理换掉了内容）。
+    // 状态码取 502：不会被页面当成 401、403、404 或 409，而是按可重试的加载失败显示这句文案。
+    throw new AdminApiError('用户详情数据格式异常，请稍后重试', { status: 502 });
+  }
+  return data;
 }
 
 export async function setMembershipGrant(
