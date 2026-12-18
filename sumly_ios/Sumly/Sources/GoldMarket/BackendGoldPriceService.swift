@@ -47,10 +47,11 @@ struct BackendGoldPriceService: GoldPriceServicing, GoldQuoteServicing, GoldIntr
         let prevClose: Double
         let usdCNY: Double
         let cnyPerGram: Double
+        let display: QuoteDisplay?
         let asOf: String
 
         enum CodingKeys: String, CodingKey {
-            case symbol, price, open, high, low
+            case symbol, price, open, high, low, display
             case prevClose = "prev_close"
             case usdCNY = "usd_cny"
             case cnyPerGram = "cny_per_gram"
@@ -279,7 +280,8 @@ struct BackendGoldPriceService: GoldPriceServicing, GoldQuoteServicing, GoldIntr
             prevClose: dto.prevClose,
             usdCNY: dto.usdCNY,
             cnyPerGram: dto.cnyPerGram,
-            asOf: asOf
+            asOf: asOf,
+            display: dto.display
         )
     }
 

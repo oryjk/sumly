@@ -7,6 +7,8 @@ const GramsPerTroyOunce = 31.1034768
 
 // GoldQuote 原始报价；Currency 为 CNY 时单位元/克，否则美元/金衡盎司。
 type GoldQuote struct {
+	DayCloseCNY        float64
+	LondonCNY          float64
 	SourceDelaySeconds int
 	Currency           string
 	Symbol             string

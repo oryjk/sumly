@@ -418,16 +418,16 @@ func buildTreasuryGoldImpactNote(s domain.TreasurySummary) string {
 		}
 	}
 	if s.Yield10YRealPct != nil {
-		if *s.Yield10YRealPct >= 1.8 {
+		if domain.RealYieldLevel(s.Yield10YRealPct) == "high" {
 			parts = append(parts, fmt.Sprintf("10Y 实际利率 %.2f%% 处于偏高水平，短期对金价构成机会成本约束", *s.Yield10YRealPct))
-		} else if *s.Yield10YRealPct <= 0.8 {
+		} else if domain.RealYieldLevel(s.Yield10YRealPct) == "low" {
 			parts = append(parts, fmt.Sprintf("10Y 实际利率 %.2f%% 偏低，显著利好无息黄金配置", *s.Yield10YRealPct))
 		} else {
 			parts = append(parts, fmt.Sprintf("10Y 实际利率 %.2f%% 处于温和区间", *s.Yield10YRealPct))
 		}
 	}
 	if s.FiscalStressScore != nil {
-		if *s.FiscalStressScore >= 65 {
+		if level := domain.FiscalLevel(s.FiscalStressScore); level == "high" || level == "extreme" {
 			parts = append(parts, fmt.Sprintf("财政压力指数 %.1f 偏高，强化长期顺风", *s.FiscalStressScore))
 		} else {
 			parts = append(parts, fmt.Sprintf("财政压力指数 %.1f", *s.FiscalStressScore))

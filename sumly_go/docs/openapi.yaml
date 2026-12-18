@@ -1053,6 +1053,7 @@ paths:
                   data:
                     type: object
                     properties:
+                      display: {$ref: "#/components/schemas/QuoteDisplay"}
                       instrument: {$ref: '#/components/schemas/GoldInstrument'}
         "404":
           description: 未知行情品种
@@ -1858,6 +1859,24 @@ components:
         data:
           nullable: true
 
+    QuoteDisplay:
+      type: object
+      description: 人民币每克盘口与涨跌。session 为当前交易时段，day 为全天口径。国内报价附带国际折算价和沪伦价差，缺数据时为 null。
+      properties:
+        open: {type: number, nullable: true}
+        high: {type: number, nullable: true}
+        low: {type: number, nullable: true}
+        session: {$ref: "#/components/schemas/QuoteMove"}
+        day: {$ref: "#/components/schemas/QuoteMove"}
+        international: {type: number, nullable: true}
+        spread: {type: number, nullable: true}
+        spread_pct: {type: number, nullable: true}
+    QuoteMove:
+      type: object
+      properties:
+        close: {type: number, nullable: true}
+        change: {type: number, nullable: true}
+        percent: {type: number, nullable: true}
     GoldQuoteResponse:
       type: object
       properties:
@@ -1902,6 +1921,7 @@ components:
               type: number
               description: 每克人民币价；0 表示不可用
               example: 924.98
+            display: {$ref: "#/components/schemas/QuoteDisplay"}
             as_of:
               type: string
               format: date-time
@@ -2106,6 +2126,8 @@ components:
                 debt_to_gdp_pct: {type: number, nullable: true}
                 interest_to_revenue_pct: {type: number, nullable: true}
                 fiscal_stress_score: {type: number, nullable: true}
+                fiscal_level: {type: string, enum: [low, moderate, elevated, high, extreme]}
+                real_yield_level: {type: string, enum: [low, moderate, high]}
                 yield_10y_nominal_pct: {type: number, nullable: true}
                 yield_2y_nominal_pct: {type: number, nullable: true}
                 spread_10y_2y_pct: {type: number, nullable: true}

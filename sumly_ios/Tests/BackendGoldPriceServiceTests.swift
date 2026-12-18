@@ -13,6 +13,7 @@ import Foundation
     let json = """
     {"symbol":"XAUUSD","price":4288.66,"open":4288.66,
     "high":4318.02,"low":4257.40,"prev_close":4263.94,"change":24.72,"change_percent":0.58,
+    "display":{"session":{"change":5.33,"percent":0.58}},
     "usd_cny":6.7084,"cny_per_gram":925.93,
     "as_of":"2026-09-17T13:19:00+08:00"}
     """
@@ -24,8 +25,8 @@ import Foundation
     #expect(quote.prevClose == 4263.94)
     #expect(quote.usdCNY == 6.7084)
     #expect(quote.cnyPerGram == 925.93)
-    #expect(abs(quote.change - 24.72) < 0.0001)
-    #expect(abs(quote.changePercent - 24.72 / 4263.94 * 100) < 0.0001)
+    #expect(quote.display?.session?.change == 5.33)
+    #expect(quote.display?.session?.percent == 0.58)
 
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!

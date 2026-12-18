@@ -14,11 +14,5 @@ struct GoldQuote: Hashable, Sendable, Codable {
     let cnyPerGram: Double
     let asOf: Date
 
-    /// 当日涨跌 = 最新价 − 昨收。
-    var change: Double { price - prevClose }
-
-    /// 当日涨跌幅（百分数）。
-    var changePercent: Double {
-        prevClose > 0 ? change / prevClose * 100 : 0
-    }
+    var display: QuoteDisplay?
 }

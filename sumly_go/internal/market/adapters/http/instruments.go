@@ -59,7 +59,7 @@ func (h *InstrumentsHandler) Quote(c *gin.Context) {
 	shared.WriteSuccess(c, struct {
 		Instrument InstrumentDTO `json:"instrument"`
 		GoldQuoteResponse
-	}{instrumentDTO(i), GoldQuoteResponse{Symbol: q.Symbol, Price: q.Price, Open: q.Open, High: q.High, Low: q.Low, PrevClose: q.PrevClose, Change: q.Change(), ChangePercent: q.ChangePercent(), USDCNY: q.USDCNY, CNYPerGram: q.CNYPerGram(), AsOf: q.AsOf.In(beijingZone).Format(time.RFC3339)}})
+	}{instrumentDTO(i), GoldQuoteResponse{Display: q.Display(q.DayCloseCNY, q.LondonCNY), Symbol: q.Symbol, Price: q.Price, Open: q.Open, High: q.High, Low: q.Low, PrevClose: q.PrevClose, Change: q.Change(), ChangePercent: q.ChangePercent(), USDCNY: q.USDCNY, CNYPerGram: q.CNYPerGram(), AsOf: q.AsOf.In(beijingZone).Format(time.RFC3339)}})
 }
 func (h *InstrumentsHandler) Daily(c *gin.Context) {
 	i, bars, e := h.service.Daily(c.Request.Context(), c.Param("instrument"))

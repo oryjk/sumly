@@ -655,7 +655,7 @@ struct MacroDashboardView: View {
 
     private func dimensionRow(_ dim: MacroTemperatureDimension) -> some View {
         let clamped = MacroPresentation.clampedTemperatureScore(dim.score)
-        let tint = dim.available ? MacroPresentation.temperatureColor(forScore: clamped) : GoldTheme.textFaint
+        let tint = dim.available ? (MacroTemperatureLevel(rawValue: dim.status).map(MacroPresentation.temperatureColor(for:)) ?? GoldTheme.textFaint) : GoldTheme.textFaint
         let summaryText = dim.localizedSummary
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -798,7 +798,7 @@ struct MacroDashboardView: View {
                 treasuryMetricCell(L10n.tr("TLT 长债 ETF"), s.tltPrice.map { "$" + $0.formatted(.number.precision(.fractionLength(2))) } ?? "—")
                 treasuryMetricCell(L10n.tr("美债 / GDP"), MacroPresentation.formatPercent(s.debtToGDPPct))
                 treasuryMetricCell(L10n.tr("付息 / 财政收入"), MacroPresentation.formatPercent(s.interestToRevenuePct))
-                treasuryMetricCell(L10n.tr("财政压力指数"), s.fiscalStressScore.map { String(format: "%.1f", $0) } ?? "—", tint: s.fiscalStressScore.map { MacroPresentation.temperatureColor(forScore: $0) } ?? GoldTheme.text)
+                treasuryMetricCell(L10n.tr("财政压力指数"), s.fiscalStressScore.map { String(format: "%.1f", $0) } ?? "—", tint: s.fiscalLevel.flatMap(MacroTreasuryPressureLevel.init(rawValue:))?.color ?? GoldTheme.text)
             }
 
             if !impactNote.isEmpty {

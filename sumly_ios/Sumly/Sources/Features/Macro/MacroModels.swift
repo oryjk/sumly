@@ -886,6 +886,8 @@ struct MacroTreasurySummary: Codable, Sendable, Equatable {
     let debtToGDPPct: Double?
     let interestToRevenuePct: Double?
     let fiscalStressScore: Double?
+    var fiscalLevel: String?
+    var realYieldLevel: String?
     let yield10yNominalPct: Double?
     let yield2yNominalPct: Double?
     let spread10y2yPct: Double?
@@ -904,6 +906,8 @@ struct MacroTreasurySummary: Codable, Sendable, Equatable {
         case debtToGDPPct = "debt_to_gdp_pct"
         case interestToRevenuePct = "interest_to_revenue_pct"
         case fiscalStressScore = "fiscal_stress_score"
+        case fiscalLevel = "fiscal_level"
+        case realYieldLevel = "real_yield_level"
         case yield10yNominalPct = "yield_10y_nominal_pct"
         case yield2yNominalPct = "yield_2y_nominal_pct"
         case spread10y2yPct = "spread_10y_2y_pct"
@@ -947,6 +951,8 @@ struct MacroTreasurySummary: Codable, Sendable, Equatable {
         debtChangeYoYTrillion = try c.decodeIfPresent(Double.self, forKey: .debtChangeYoYTrillion)
         debtToGDPPct = try c.decodeIfPresent(Double.self, forKey: .debtToGDPPct)
         interestToRevenuePct = try c.decodeIfPresent(Double.self, forKey: .interestToRevenuePct)
+        fiscalLevel = try c.decodeIfPresent(String.self, forKey: .fiscalLevel)
+        realYieldLevel = try c.decodeIfPresent(String.self, forKey: .realYieldLevel)
         fiscalStressScore = try c.decodeIfPresent(Double.self, forKey: .fiscalStressScore)
         yield10yNominalPct = try c.decodeIfPresent(Double.self, forKey: .yield10yNominalPct)
         yield2yNominalPct = try c.decodeIfPresent(Double.self, forKey: .yield2yNominalPct)
@@ -1683,13 +1689,7 @@ enum MacroPresentation {
         guard let dev = guide.ma200DeviationPct, dev.isFinite else {
             return L10n.tr("暂无 200 日均线偏离统计")
         }
-        if dev > 0.05 {
-            return L10n.fmt("高于 200 日均线 %@，处于年线上方", "\(String(format: "%.2f", dev))%")
-        } else if dev < -0.05 {
-            return L10n.fmt("低于 200 日均线 %@，处于年线下方", "\(String(format: "%.2f", abs(dev)))%")
-        } else {
-            return L10n.tr("接近 200 日均线位置")
-        }
+        return L10n.tr("200日均线偏离") + " " + formatPercent(dev, signed: true)
     }
 
     static func objectiveDomesticPremiumNote(for guide: MacroActionGuide) -> String {
@@ -1700,13 +1700,7 @@ enum MacroPresentation {
         guard let premium = guide.domesticPremiumPct, premium.isFinite else {
             return L10n.tr("暂无上海金溢价统计")
         }
-        if premium > 0.05 {
-            return L10n.fmt("国内金价较国际溢价 %@", "+\(String(format: "%.2f", premium))%")
-        } else if premium < -0.05 {
-            return L10n.fmt("国内金价较国际折价 %@", "\(String(format: "%.2f", premium))%")
-        } else {
-            return L10n.tr("国内与国际金价基本平水")
-        }
+        return L10n.tr("上海金溢价率") + " " + formatPercent(premium, signed: true)
     }
 
     static func objectiveVolatilityNote(for report: MacroTemperatureReport) -> String {

@@ -361,11 +361,8 @@ final class MarketHomeViewModel {
 
     var quoteSnapshot: MarketQuoteSnapshot? {
         guard let quote else { return nil }
-        let overrideClose: Double? = {
-            guard basis == .domestic, let dayAnchor = domesticDayPlusNightAnchor else { return nil }
-            return RealtimeIntradayAxis.priorTradingDayClose(before: dayAnchor, in: daily)
-        }()
-        return MarketQuoteSnapshot.make(from: quote, basis: basis, referenceCloseOverride: overrideClose)
+        return MarketQuoteSnapshot.make(from: quote, basis: basis,
+                                        fullDay: basis == .domestic && domesticDayPlusNightAnchor != nil)
     }
 
     var realtimeReferenceClose: Double? {

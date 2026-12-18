@@ -2,6 +2,8 @@ package application
 
 import (
 	"context"
+	"sync"
+	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/domain"
 	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
@@ -19,10 +21,16 @@ type InstrumentMarket struct {
 	Instrument domain.Instrument
 	Service    InstrumentQueries
 }
-type Instruments struct{ markets []InstrumentMarket }
+type Instruments struct {
+	markets     []InstrumentMarket
+	closeMu     sync.Mutex
+	closeDay    int
+	priorClose  float64
+	closeExpiry time.Time
+}
 
 func NewInstruments(markets []InstrumentMarket) *Instruments {
-	return &Instruments{append([]InstrumentMarket(nil), markets...)}
+	return &Instruments{markets: append([]InstrumentMarket(nil), markets...)}
 }
 func (s *Instruments) Catalog() []domain.Instrument {
 	result := make([]domain.Instrument, 0, len(s.markets))
@@ -45,6 +53,20 @@ func (s *Instruments) Quote(ctx context.Context, id string) (domain.Instrument, 
 		return domain.Instrument{}, domain.GoldQuote{}, e
 	}
 	q, e := m.Service.GetGoldQuote(ctx)
+	if e == nil && id == "au9999" {
+		if london, err := s.lookup("xauusd"); err == nil {
+			if ref, err := london.Service.GetGoldQuote(ctx); err == nil {
+				q.LondonCNY = ref.CNYPerGram()
+			}
+		}
+		bj := q.AsOf.In(shanghaiZone)
+		if !bj.IsZero() && (bj.Hour() >= 20 || bj.Hour() < 9) {
+			if bj.Hour() < 9 {
+				bj = bj.AddDate(0, 0, -1)
+			}
+			q.DayCloseCNY = s.domesticClose(ctx, m.Service, bj)
+		}
+	}
 	return m.Instrument, q, e
 }
 func (s *Instruments) Daily(ctx context.Context, id string) (domain.Instrument, []domain.DailyBar, error) {
@@ -79,4 +101,22 @@ func (s *Instruments) RealtimeWindow(ctx context.Context, id string, mode domain
 	}
 	window, e := m.Service.GetGoldRealtimeWindow(ctx, mode)
 	return m.Instrument, window, e
+}
+
+// Avoid loading the full daily history on every three-second quote poll.
+func (s *Instruments) domesticClose(ctx context.Context, market InstrumentQueries, anchor time.Time) float64 {
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	day := shanghaiDateKey(anchor)
+	if s.closeDay == day && time.Now().Before(s.closeExpiry) {
+		return s.priorClose
+	}
+	bars, err := market.GetGoldDailyKLines(ctx)
+	if err != nil {
+		return 0
+	}
+	s.priorClose = priorDailyCloseBeforeDate(bars, anchor)
+	s.closeDay = day
+	s.closeExpiry = time.Now().Add(time.Minute)
+	return s.priorClose
 }

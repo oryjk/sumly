@@ -1,5 +1,28 @@
 import Foundation
 
+/// Shared by the app and widget. The API returns all moves in CNY per gram.
+struct QuoteDisplay: Codable, Hashable, Sendable {
+    struct Move: Codable, Hashable, Sendable {
+        var close: Double?
+        var change: Double?
+        var percent: Double?
+    }
+    var open: Double?
+    var high: Double?
+    var low: Double?
+    var session: Move?
+    var day: Move?
+    var international: Double?
+    var spread: Double?
+    var spreadPct: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case open, high, low, session, day, international, spread
+        case spreadPct = "spread_pct"
+    }
+}
+
+
 // MARK: - 小组件口径与客观语义模型
 
 /// 小组件可选行情口径（与主 App `GoldMarketBasis` 保持 1:1 语义一致）。
@@ -55,17 +78,6 @@ enum GoldWidgetTemperatureLevel: String, Codable, Sendable, CaseIterable, Hashab
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased() ?? ""
         self = GoldWidgetTemperatureLevel(rawValue: raw) ?? .neutral
-    }
-
-    static func from(score: Double) -> GoldWidgetTemperatureLevel {
-        guard score.isFinite else { return .neutral }
-        switch score {
-        case ..<20: return .freezing
-        case 20..<40: return .cool
-        case 40..<60: return .neutral
-        case 60..<80: return .warm
-        default: return .hot
-        }
     }
 
     /// 短标签（用于小号/中号/锁屏小组件徽章）。
@@ -428,10 +440,11 @@ struct GoldWidgetAPIClient: Sendable {
         let prevClose: Double?
         let usdCNY: Double?
         let cnyPerGram: Double
+        let display: QuoteDisplay?
         let asOf: String
 
         enum CodingKeys: String, CodingKey {
-            case symbol, price, open, high, low
+            case symbol, price, open, high, low, display
             case prevClose = "prev_close"
             case usdCNY = "usd_cny"
             case cnyPerGram = "cny_per_gram"
@@ -523,18 +536,8 @@ struct GoldWidgetAPIClient: Sendable {
             }
         }
 
-        let prevCloseCNY: Double? = {
-            guard let prev = dto.prevClose, prev.isFinite, prev > 0, ratio > 0 else { return nil }
-            let converted = prev * ratio
-            return converted.isFinite && converted > 0 ? converted : nil
-        }()
-
-        let changeCNY = prevCloseCNY.map { dto.cnyPerGram - $0 }
-        let changePercent: Double? = {
-            guard let prevCloseCNY, prevCloseCNY > 0, let changeCNY else { return nil }
-            return changeCNY / prevCloseCNY * 100
-        }()
-
+        let changeCNY = dto.display?.session?.change
+        let changePercent = dto.display?.session?.percent
         let usdPerOz: Double? = (basis == .international && dto.price.isFinite && dto.price > 0)
             ? dto.price
             : nil
@@ -591,8 +594,7 @@ struct GoldWidgetAPIClient: Sendable {
             throw ClientError.emptyData
         }
         let clamped = min(max(dto.score, 0), 100)
-        let level = dto.level ?? GoldWidgetTemperatureLevel.from(score: clamped)
-        let regime = dto.macroRegime?.regime ?? .neutral
+        guard let level = dto.level, let regime = dto.macroRegime?.regime else { throw ClientError.emptyData }
         return GoldWidgetTemperatureSnapshot(
             score: clamped,
             level: level,

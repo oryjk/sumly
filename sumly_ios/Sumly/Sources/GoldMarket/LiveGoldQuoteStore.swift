@@ -18,47 +18,20 @@ struct MarketQuoteSnapshot: Equatable, Sendable {
     static func make(
         from quote: GoldQuote,
         basis: GoldMarketBasis,
-        referenceCloseOverride: Double? = nil
+        fullDay: Bool = false
     ) -> MarketQuoteSnapshot? {
         guard quote.cnyPerGram.isFinite, quote.cnyPerGram > 0 else { return nil }
-        let ratio: Double? = {
-            switch basis {
-            case .domestic:
-                return 1
-            case .international:
-                if quote.price.isFinite, quote.price > 0 {
-                    return quote.cnyPerGram / quote.price
-                }
-                if quote.usdCNY.isFinite, quote.usdCNY > 0 {
-                    return quote.usdCNY / 31.1034768
-                }
-                return nil
-            }
-        }()
-
-        func convert(_ raw: Double) -> Double? {
-            guard raw.isFinite, raw > 0, let ratio else { return nil }
-            let value = raw * ratio
-            return value.isFinite && value > 0 ? value : nil
-        }
-
-        let overrideClose = referenceCloseOverride.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
-        let prevCloseCNY = overrideClose ?? convert(quote.prevClose)
-        let changeCNY = prevCloseCNY.map { quote.cnyPerGram - $0 }
-        let changePercent: Double? = {
-            guard let prevCloseCNY, prevCloseCNY > 0, let changeCNY else { return nil }
-            return changeCNY / prevCloseCNY * 100
-        }()
-
+        let display = quote.display
+        let move = fullDay ? display?.day : display?.session
         return MarketQuoteSnapshot(
             basis: basis,
             cnyPerGram: quote.cnyPerGram,
-            changeCNY: changeCNY,
-            changePercent: changePercent,
-            openCNY: convert(quote.open),
-            highCNY: convert(quote.high),
-            lowCNY: convert(quote.low),
-            prevCloseCNY: prevCloseCNY,
+            changeCNY: move?.change,
+            changePercent: move?.percent,
+            openCNY: display?.open,
+            highCNY: display?.high,
+            lowCNY: display?.low,
+            prevCloseCNY: move?.close,
             usdPerOz: basis == .international && quote.price.isFinite && quote.price > 0 ? quote.price : nil,
             usdCNY: quote.usdCNY.isFinite && quote.usdCNY > 0 ? quote.usdCNY : nil,
             asOf: quote.asOf
@@ -74,16 +47,12 @@ struct GoldMarketSpread: Equatable, Sendable {
     let spreadCNY: Double
     let spreadPercent: Double
 
-    static func calculate(domestic: GoldQuote?, international: GoldQuote?) -> GoldMarketSpread? {
-        guard let d = domestic?.cnyPerGram, d.isFinite, d > 0,
-              let i = international?.cnyPerGram, i.isFinite, i > 0 else { return nil }
-        let diff = d - i
-        return GoldMarketSpread(
-            domesticCNY: d,
-            internationalCNY: i,
-            spreadCNY: diff,
-            spreadPercent: diff / i * 100
-        )
+    static func snapshot(domestic: GoldQuote?) -> GoldMarketSpread? {
+        guard let domestic, let display = domestic.display,
+              let london = display.international, let spread = display.spread,
+              let percent = display.spreadPct else { return nil }
+        return GoldMarketSpread(domesticCNY: domestic.cnyPerGram, internationalCNY: london,
+                                spreadCNY: spread, spreadPercent: percent)
     }
 }
 
@@ -139,7 +108,7 @@ final class LiveGoldQuoteStore {
     }
 
     var spread: GoldMarketSpread? {
-        GoldMarketSpread.calculate(domestic: domesticQuote, international: internationalQuote)
+        GoldMarketSpread.snapshot(domestic: domesticQuote)
     }
 
     /// 由其他页面（如行情主视图）拉到最新报价时回写，保持全局一致。

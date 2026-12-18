@@ -101,7 +101,9 @@ struct RealtimeIntradaySessionTests {
         // 新浪在 20:00 后把 prevClose 切换为今日 15:30 日盘收盘 784.0
         let nightQuote = GoldQuote(
             symbol: "AU9999", price: 779.0, open: 785.0, high: 787.5, low: 778.0,
-            prevClose: 784.0, usdCNY: 6.6547, cnyPerGram: 779.0, asOf: now
+            prevClose: 784.0, usdCNY: 6.6547, cnyPerGram: 779.0, asOf: now,
+            display: QuoteDisplay(session: .init(close: 784, change: -5, percent: -0.64),
+                                  day: .init(close: 764.5, change: 14.5, percent: 1.9))
         )
         let daily = [
             GoldDailyPrice(date: Self.bjDate(2026, 11, 26, 12, 0), open: 760, high: 766, low: 758, close: 764.5)

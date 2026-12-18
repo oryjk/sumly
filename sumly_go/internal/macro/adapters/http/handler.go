@@ -214,6 +214,8 @@ type IndicatorSummaryResponse struct {
 }
 
 type TreasurySummaryResponse struct {
+	FiscalLevel           string   `json:"fiscal_level,omitempty"`
+	RealYieldLevel        string   `json:"real_yield_level,omitempty"`
 	TotalDebtTrillionUSD  *float64 `json:"total_debt_trillion_usd"`
 	DebtChangeYoYTrillion *float64 `json:"debt_change_yoy_trillion"`
 	DebtToGDPPct          *float64 `json:"debt_to_gdp_pct"`
@@ -513,6 +515,8 @@ func (h *Handler) Treasury(c *gin.Context) {
 			DebtChangeYoYTrillion: dash.Summary.DebtChangeYoYTrillion,
 			DebtToGDPPct:          dash.Summary.DebtToGDPPct,
 			InterestToRevenuePct:  dash.Summary.InterestToRevenuePct,
+			FiscalLevel:           domain.FiscalLevel(dash.Summary.FiscalStressScore),
+			RealYieldLevel:        domain.RealYieldLevel(dash.Summary.Yield10YRealPct),
 			FiscalStressScore:     dash.Summary.FiscalStressScore,
 			Yield10YNominalPct:    dash.Summary.Yield10YNominalPct,
 			Yield2YNominalPct:     dash.Summary.Yield2YNominalPct,

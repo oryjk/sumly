@@ -56,17 +56,6 @@ enum MacroTreasuryPressureLevel: String, Sendable, CaseIterable, Equatable, Hash
         }
     }
 
-    static func from(score: Double) -> MacroTreasuryPressureLevel {
-        guard score.isFinite else { return .elevated }
-        let clamped = MacroPresentation.clampedTemperatureScore(score)
-        switch clamped {
-        case ..<25: return .low
-        case 25..<45: return .moderate
-        case 45..<65: return .elevated
-        case 65..<80: return .high
-        default: return .extreme
-        }
-    }
 }
 
 struct MacroTreasuryPressureDriver: Sendable, Equatable, Identifiable {
@@ -122,7 +111,7 @@ struct MacroTreasuryPressureModel: Sendable, Equatable {
             source = .unavailable
         }
 
-        let level = resolvedScore.map(MacroTreasuryPressureLevel.from(score:))
+        let level = resolvedScore == nil ? nil : summary.fiscalLevel.flatMap(MacroTreasuryPressureLevel.init(rawValue:))
 
         let debtToGDP = finiteOrNil(summary.debtToGDPPct)
             ?? cardLatestValue(in: cards, matching: ["GFDEGDQ188S"])

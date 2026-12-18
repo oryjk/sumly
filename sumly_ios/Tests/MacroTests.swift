@@ -1444,7 +1444,7 @@ struct MacroSupplementaryGaugesTests {
         totalDebt: Double? = 36.21,
         fiscalStress: Double? = 76.5
     ) -> MacroTreasurySummary {
-        MacroTreasurySummary(
+        var result = MacroTreasurySummary(
             totalDebtTrillionUSD: totalDebt,
             debtChangeYoYTrillion: 2.15,
             debtToGDPPct: debtToGDP,
@@ -1458,6 +1458,8 @@ struct MacroSupplementaryGaugesTests {
             tltPrice: 91.25,
             goldImpactNote: ""
         )
+        result.fiscalLevel = fiscalStress == nil ? nil : (fiscalStress == 23.0 ? "low" : "high")
+        return result
     }
 
     private static func makeIndicator(
@@ -1489,30 +1491,11 @@ struct MacroSupplementaryGaugesTests {
         )
     }
 
-    @Test func treasuryPressureFiveTierBoundariesAndClamping() {
-        let cases: [(Double, MacroTreasuryPressureLevel, String)] = [
-            (-10.0, .low, "压力偏低"),
-            (0.0, .low, "压力偏低"),
-            (24.99, .low, "压力偏低"),
-            (25.0, .moderate, "温和区间"),
-            (44.99, .moderate, "温和区间"),
-            (45.0, .elevated, "压力偏高"),
-            (64.99, .elevated, "压力偏高"),
-            (65.0, .high, "高压区间"),
-            (79.99, .high, "高压区间"),
-            (80.0, .extreme, "极高压力"),
-            (100.0, .extreme, "极高压力"),
-            (130.0, .extreme, "极高压力")
-        ]
-
-        for (score, expectedLevel, expectedLabel) in cases {
-            let level = MacroTreasuryPressureLevel.from(score: score)
-            #expect(level == expectedLevel)
-            #expect(level.label == expectedLabel)
-        }
-
-        #expect(MacroTreasuryPressureLevel.from(score: .nan) == .elevated)
-        #expect(MacroTreasuryPressureLevel.from(score: .infinity) == .elevated)
+    @Test func treasuryUsesServerLevelEvenWhenOldThresholdsDiffer() throws {
+        let payload = #"{"fiscal_stress_score":78.5,"fiscal_level":"moderate","real_yield_level":"low"}"#
+        let value = try JSONDecoder().decode(MacroTreasurySummary.self, from: Data(payload.utf8))
+        #expect(MacroTreasuryPressureModel.make(summary: value).level == .moderate)
+        #expect(value.realYieldLevel == "low")
     }
 
     @Test func treasuryPressureExtractsDriversAndHandlesSummaryFallbackAndUnavailable() {
@@ -1548,8 +1531,8 @@ struct MacroSupplementaryGaugesTests {
         #expect(cardFallback.hasScore)
         #expect(cardFallback.score == 84.2)
         #expect(cardFallback.scoreSource == .cardFallback)
-        #expect(cardFallback.level == .extreme)
-        #expect(cardFallback.levelLabel == "极高压力")
+        #expect(cardFallback.level == nil)
+        #expect(cardFallback.levelLabel == "待同步")
         #expect(cardFallback.drivers[0].valueText == "121.00%")
         #expect(cardFallback.drivers[1].valueText == "17.50%")
         #expect(cardFallback.drivers[2].valueText == "$35.90 万亿")

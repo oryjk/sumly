@@ -38,17 +38,18 @@ func NewHandler(goldMarket GoldMarketUseCase) *Handler {
 }
 
 type GoldQuoteResponse struct {
-	Symbol        string  `json:"symbol"`
-	Price         float64 `json:"price"`
-	Open          float64 `json:"open"`
-	High          float64 `json:"high"`
-	Low           float64 `json:"low"`
-	PrevClose     float64 `json:"prev_close"`
-	Change        float64 `json:"change"`
-	ChangePercent float64 `json:"change_percent"`
-	USDCNY        float64 `json:"usd_cny"`      // 美元兑人民币中间价（买卖均值）；0 表示不可用
-	CNYPerGram    float64 `json:"cny_per_gram"` // 每克人民币价；0 表示不可用
-	AsOf          string  `json:"as_of"`        // RFC3339，北京时间
+	Display       domain.QuoteDisplay `json:"display"`
+	Symbol        string              `json:"symbol"`
+	Price         float64             `json:"price"`
+	Open          float64             `json:"open"`
+	High          float64             `json:"high"`
+	Low           float64             `json:"low"`
+	PrevClose     float64             `json:"prev_close"`
+	Change        float64             `json:"change"`
+	ChangePercent float64             `json:"change_percent"`
+	USDCNY        float64             `json:"usd_cny"`      // 美元兑人民币中间价（买卖均值）；0 表示不可用
+	CNYPerGram    float64             `json:"cny_per_gram"` // 每克人民币价；0 表示不可用
+	AsOf          string              `json:"as_of"`        // RFC3339，北京时间
 }
 
 type GoldDailyBarResponse struct {
@@ -71,6 +72,7 @@ func (h *Handler) GoldQuote(c *gin.Context) {
 		return
 	}
 	sharedhttpapi.WriteSuccess(c, GoldQuoteResponse{
+		Display:       quote.Display(0, 0),
 		Symbol:        quote.Symbol,
 		Price:         quote.Price,
 		Open:          quote.Open,

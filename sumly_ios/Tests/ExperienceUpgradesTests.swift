@@ -3,10 +3,11 @@ import Observation
 import Testing
 @testable import Sumly
 
-@Test func marketQuoteSnapshotConvertsDomesticAndInternationalCorrectly() throws {
+@Test func marketQuoteSnapshotUsesServerValues() throws {
     let domesticQuote = GoldQuote(
         symbol: "AU9999", price: 620.5, open: 615.0, high: 625.0, low: 612.0,
-        prevClose: 610.0, usdCNY: 0, cnyPerGram: 620.5, asOf: .now
+        prevClose: 610.0, usdCNY: 0, cnyPerGram: 620.5, asOf: .now,
+        display: QuoteDisplay(open: 615, high: 625, low: 612, session: .init(close: 610, change: 10.5, percent: 1.7213))
     )
     let domestic = try #require(MarketQuoteSnapshot.make(from: domesticQuote, basis: .domestic))
     #expect(abs((domestic.changeCNY ?? 0) - 10.5) < 0.001)
@@ -18,10 +19,11 @@ import Testing
 
     let intlQuote = GoldQuote(
         symbol: "XAUUSD", price: 2700, open: 2680, high: 2710, low: 2670,
-        prevClose: 2650, usdCNY: 7.2, cnyPerGram: 625.0, asOf: .now
+        prevClose: 2650, usdCNY: 7.2, cnyPerGram: 625.0, asOf: .now,
+        display: QuoteDisplay(session: .init(close: 614, change: 11, percent: 1.79))
     )
     let intl = try #require(MarketQuoteSnapshot.make(from: intlQuote, basis: .international))
-    let expectedPrev = 2650 * (625.0 / 2700.0)
+    let expectedPrev = 614.0
     #expect(abs((intl.prevCloseCNY ?? 0) - expectedPrev) < 0.001)
     #expect(abs((intl.changeCNY ?? 0) - (625.0 - expectedPrev)) < 0.001)
     #expect(intl.usdPerOz == 2700)
@@ -30,8 +32,10 @@ import Testing
 
 @Test func goldMarketSpreadCalculatesPremiumAndDiscount() throws {
     let d = GoldQuote(symbol: "AU9999", price: 630, open: 628, high: 631, low: 627, prevClose: 628, usdCNY: 0, cnyPerGram: 630, asOf: .now)
-    let i = GoldQuote(symbol: "XAUUSD", price: 2700, open: 2690, high: 2710, low: 2680, prevClose: 2690, usdCNY: 7.2, cnyPerGram: 625, asOf: .now)
-    let spread = try #require(GoldMarketSpread.calculate(domestic: d, international: i))
+    #expect(GoldMarketSpread.snapshot(domestic: d) == nil)
+    var live = d
+    live.display = QuoteDisplay(international: 625, spread: 5, spreadPct: 0.8)
+    let spread = try #require(GoldMarketSpread.snapshot(domestic: live))
     #expect(abs(spread.spreadCNY - 5.0) < 0.001)
     #expect(abs(spread.spreadPercent - (5.0 / 625.0 * 100)) < 0.001)
 }
@@ -39,7 +43,7 @@ import Testing
 @MainActor @Test func liveGoldQuoteStoreIngestsAndPreventsOlderOverwrite() {
     let store = LiveGoldQuoteStore()
     let now = Date.now
-    let newer = GoldQuote(symbol: "AU9999", price: 632, open: 630, high: 635, low: 629, prevClose: 630, usdCNY: 0, cnyPerGram: 632, asOf: now)
+    let newer = GoldQuote(symbol: "AU9999", price: 632, open: 630, high: 635, low: 629, prevClose: 630, usdCNY: 0, cnyPerGram: 632, asOf: now, display: QuoteDisplay(international: 625, spread: 7, spreadPct: 1.12))
     let older = GoldQuote(symbol: "AU9999", price: 620, open: 618, high: 622, low: 617, prevClose: 618, usdCNY: 0, cnyPerGram: 620, asOf: now.addingTimeInterval(-60))
     let intl = GoldQuote(symbol: "XAUUSD", price: 2700, open: 2700, high: 2700, low: 2700, prevClose: 2700, usdCNY: 7.2, cnyPerGram: 625, asOf: now)
 

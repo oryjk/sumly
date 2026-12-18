@@ -32,6 +32,7 @@ struct GoldWidgetSnapshotTests {
             "high": 773.50,
             "low": 755.01,
             "prev_close": 764.55,
+            "display":{"session":{"change":-9.54,"percent":-1.24779}},
             "usd_cny": 6.67185,
             "cny_per_gram": 755.01,
             "as_of": "2026-11-21T02:30:00+08:00"
@@ -61,6 +62,7 @@ struct GoldWidgetSnapshotTests {
             "high": 3636.63,
             "low": 3502.73,
             "prev_close": 3625.01,
+            "display":{"session":{"change":-19.37,"percent":-2.49295}},
             "usd_cny": 6.67185,
             "cny_per_gram": 758.1978,
             "as_of": "2026-11-21T05:55:00+08:00"
@@ -132,6 +134,13 @@ struct GoldWidgetSnapshotTests {
     }
 
     // MARK: - 3. 黄金温度计解码与纯客观文案校验
+
+    @Test func widgetDoesNotInferMissingServerLevels() {
+        let json = #"{"code":0,"data":{"as_of":"2026-12-18","score":27.3}}"#
+        #expect(throws: GoldWidgetAPIClient.ClientError.emptyData) {
+            _ = try GoldWidgetAPIClient.decodeTemperature(from: Data(json.utf8))
+        }
+    }
 
     @Test func decodeTemperatureUsesPureObjectiveClientCopy() throws {
         let json = """
@@ -337,7 +346,8 @@ struct GoldWidgetSnapshotTests {
             prevClose: 764.55,
             usdCNY: 6.67,
             cnyPerGram: 768.20,
-            asOf: asOf.addingTimeInterval(60)
+            asOf: asOf.addingTimeInterval(60),
+            display: QuoteDisplay(session: .init(close: 764.55, change: 3.65, percent: 0.4774))
         )
         let merged = try #require(
             WidgetSnapshotBridge.publishQuote(

@@ -314,3 +314,29 @@ func TestRealtimeRoutesWindowQueryParamContract(t *testing.T) {
 		}
 	}
 }
+
+func TestNightQuoteSuppliesBothClosesAndSpread(t *testing.T) {
+	bj := time.FixedZone("CST", 8*3600)
+	now := time.Date(2026, 12, 19, 1, 10, 0, 0, bj)
+	d := closedMarketFixture{quote: domain.GoldQuote{Currency: "CNY", Symbol: "AU9999", Price: 779, PrevClose: 784, AsOf: now},
+		bars: []domain.DailyBar{{Date: now.AddDate(0, 0, -2), Close: 764.5}, {Date: now.AddDate(0, 0, -1), Close: 784}}}
+	i := closedMarketFixture{quote: domain.GoldQuote{Currency: "USD", Symbol: "XAUUSD", Price: domain.GramsPerTroyOunce * 110, USDCNY: 7, AsOf: now}}
+	router := gin.New()
+	svc := application.NewInstruments([]application.InstrumentMarket{
+		{Instrument: domain.Instrument{ID: "au9999"}, Service: application.NewNativeGoldQuery(d)},
+		{Instrument: domain.Instrument{ID: "xauusd"}, Service: application.NewNativeGoldQuery(i)},
+	})
+	NewInstrumentsHandler(svc).RegisterPublicRoutes(router.Group("/api/v1/app"))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/app/market/gold/instruments/au9999/quote", nil))
+	var env struct {
+		Data GoldQuoteResponse `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	m := env.Data.Display
+	if env.Data.PrevClose != 784 || m.Session.Change == nil || *m.Session.Change != -5 || m.Day.Change == nil || *m.Day.Change != 14.5 || m.Spread == nil || *m.Spread < 8.999 || *m.Spread > 9.001 {
+		t.Fatal(rec.Body.String())
+	}
+}

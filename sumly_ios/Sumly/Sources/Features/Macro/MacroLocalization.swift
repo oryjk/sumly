@@ -117,8 +117,8 @@ enum MacroLocalization {
         }
         let clamped = MacroPresentation.clampedTemperatureScore(dim.score)
         let scoreText = String(format: "%.1f", clamped)
-        let level = MacroTemperatureLevel(rawValue: dim.status.lowercased()) ?? MacroTemperatureLevel.from(score: clamped)
-        let levelText = level.defaultLabel
+        let level = MacroTemperatureLevel(rawValue: dim.status.lowercased())
+        let levelText = level?.defaultLabel ?? L10n.tr("待同步")
 
         switch dim.key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "trend_momentum":
@@ -205,17 +205,17 @@ enum MacroLocalization {
         }
         if let real = summary.yield10yRealPct, real.isFinite {
             let realText = MacroPresentation.formatPercent(real)
-            if real >= 1.8 {
+            if summary.realYieldLevel == "high" {
                 parts.append(L10n.fmt("10Y 实际利率 %@ 处于偏高水平，持有无息黄金的利率成本偏高", realText))
-            } else if real <= 0.8 {
+            } else if summary.realYieldLevel == "low" {
                 parts.append(L10n.fmt("10Y 实际利率 %@ 处于偏低水平，持有无息黄金的利率成本较低", realText))
-            } else {
+            } else if summary.realYieldLevel == "moderate" {
                 parts.append(L10n.fmt("10Y 实际利率 %@ 处于温和区间", realText))
             }
         }
         if let stress = summary.fiscalStressScore, stress.isFinite {
             let stressText = String(format: "%.1f", stress)
-            if stress >= 65 {
+            if summary.fiscalLevel == "high" || summary.fiscalLevel == "extreme" {
                 parts.append(L10n.fmt("财政压力指数 %@ 处于偏高区间", stressText))
             } else {
                 parts.append(L10n.fmt("财政压力指数 %@", stressText))
