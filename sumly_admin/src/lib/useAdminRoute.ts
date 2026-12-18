@@ -1,0 +1,36 @@
+import { useMemo, useSyncExternalStore } from "react";
+
+import { parseAdminRoute, type AdminRoute } from "./routes.ts";
+
+const SERVER_SNAPSHOT = "";
+const SERVER_ROUTE: AdminRoute = { name: "users" };
+
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+
+function getSnapshot(): string {
+  return window.location.pathname;
+}
+
+// 服务端没有 window：先用空路径占位，hydration 后再读真实路径。
+function getServerSnapshot(): string {
+  return SERVER_SNAPSHOT;
+}
+
+/**
+ * 项目没有路由库：pushState 本身不会通知任何人，所以压栈后手动派发 popstate，
+ * 让 useAdminRoute 的订阅者重新读取路径。
+ */
+export function navigate(path: string): void {
+  window.history.pushState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+export function useAdminRoute(): { route: AdminRoute; navigate: typeof navigate } {
+  const pathname = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  // 路径不变时保持同一个 route 对象，依赖 route 关闭抽屉之类的 effect 才不会每次渲染都触发。
+  const route = useMemo(() => (pathname ? parseAdminRoute(pathname) : SERVER_ROUTE), [pathname]);
+  return { route, navigate };
+}
