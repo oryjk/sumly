@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft, KeyRound, Loader2, LogOut, Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ interface AdminShellProps {
   busy?: boolean;
   // 有值时在菜单按钮之后显示返回按钮，例如从用户详情回到列表。
   onBack?: () => void;
+  // 「修改密码」按钮的 ref：改密对话框关闭后把焦点还给这个按钮。
+  changePasswordButtonRef?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 
@@ -30,6 +32,7 @@ export function AdminShell({
   onLogout,
   busy = false,
   onBack,
+  changePasswordButtonRef,
   children,
 }: AdminShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -134,7 +137,13 @@ export function AdminShell({
             {accountLabel}
           </span>
           <div className="admin-topbar-actions">
-            <Button variant="ghost" size="icon" aria-label="修改密码" onClick={onChangePassword}>
+            <Button
+              ref={changePasswordButtonRef}
+              variant="ghost"
+              size="icon"
+              aria-label="修改密码"
+              onClick={onChangePassword}
+            >
               <KeyRound />
             </Button>
             <Button

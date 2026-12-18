@@ -90,6 +90,8 @@ export default function App() {
 
   const [showChangePasswordDialog, setShowChangePasswordDialog] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  // 改密对话框关闭后把焦点还给顶栏的「修改密码」按钮。
+  const changePasswordButtonRef = useRef<HTMLButtonElement>(null);
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeqRef = useRef(1);
@@ -328,6 +330,7 @@ export default function App() {
           // 返回按钮只在用户详情页出现。
           onBack={route.name === "user" ? handleBackToUsers : undefined}
           busy={loggingOut}
+          changePasswordButtonRef={changePasswordButtonRef}
           onChangePassword={() => setShowChangePasswordDialog(true)}
           onLogout={() => void handleLogout()}
         >
@@ -343,7 +346,9 @@ export default function App() {
               onToast={pushToast}
             />
           ) : (
+            // 按用户 ID 重新挂载：从一个详情直接切到另一个详情时，请求状态与写操作都从干净的状态开始。
             <UserDetailPage
+              key={route.id}
               apiBase={session.apiBase}
               token={session.token}
               userId={route.id}
@@ -359,6 +364,7 @@ export default function App() {
           session={session}
           onClose={() => setShowChangePasswordDialog(false)}
           onSuccess={handleModalPasswordChanged}
+          returnFocusTo={changePasswordButtonRef}
         />
       </>
     );

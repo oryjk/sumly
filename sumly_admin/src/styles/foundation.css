@@ -175,6 +175,14 @@ textarea {
   background: var(--overlay-backdrop);
 }
 
+/* 任何视口下弹层都不超出屏幕，内容过高时在弹层内滚动
+   （横屏手机按断点属于桌面，可用高度很小，居中的弹层会把底部按钮裁掉）。 */
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  max-height: calc(100% - var(--space-4) * 2);
+  overflow-y: auto;
+}
+
 /* 输入 */
 [data-slot="input"],
 [data-slot="textarea"],
@@ -535,8 +543,14 @@ textarea {
   background: var(--surface-panel-raised);
   color: var(--foreground);
   box-shadow: var(--shadow-raised);
-  pointer-events: auto;
+  /* 提示条只是通知，主体不拦截点击：它盖在按钮上时点击会穿透到按钮，
+     不会被当成「点击弹层外部」而关闭弹层。只有关闭按钮可点。 */
+  pointer-events: none;
   animation: toast-in 220ms ease-out;
+}
+
+[data-slot="toast-close"] {
+  pointer-events: auto;
 }
 
 [data-slot="toast-body"] {

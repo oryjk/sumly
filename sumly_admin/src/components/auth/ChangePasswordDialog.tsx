@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type RefObject } from "react";
 import { CheckCircle2, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
 
 import { changeAdminPassword } from "@/api/auth";
@@ -28,6 +28,8 @@ interface ChangePasswordDialogProps {
   session: AdminSession;
   onClose: () => void;
   onSuccess: (username: string) => void;
+  // 顶栏「修改密码」按钮：对话框不是由 DialogTrigger 打开的，Radix 关闭时不会自己把焦点还回去。
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }
 
 function changePasswordErrorTitle(status: number | null): string {
@@ -45,6 +47,7 @@ export function ChangePasswordDialog({
   session,
   onClose,
   onSuccess,
+  returnFocusTo,
 }: ChangePasswordDialogProps) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -118,7 +121,14 @@ export function ChangePasswordDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* 不用 DialogContent 自带的关闭按钮：它提交中仍可点击；换成下面自己的那一个 */}
-      <DialogContent className="change-password-content" showCloseButton={false}>
+      <DialogContent
+        className="change-password-content"
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusTo?.current?.focus();
+        }}
+      >
         <div className="change-password-heading">
           <div className="change-password-title-row">
             <span className="change-password-mark" aria-hidden="true">
