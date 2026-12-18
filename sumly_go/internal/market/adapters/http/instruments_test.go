@@ -340,3 +340,34 @@ func TestNightQuoteSuppliesBothClosesAndSpread(t *testing.T) {
 		t.Fatal(rec.Body.String())
 	}
 }
+
+func TestTechnicalSeriesTrimsAfterWarmup(t *testing.T) {
+	fixture := closedMarketFixture{}
+	for i := range 60 {
+		fixture.bars = append(fixture.bars, domain.DailyBar{Date: time.Date(2024, 1, i+1, 0, 0, 0, 0, time.UTC), Close: float64(10 + i)})
+	}
+	router := gin.New()
+	NewInstrumentsHandler(application.NewInstruments([]application.InstrumentMarket{{Instrument: domain.Instrument{ID: "au9999", Unit: "CNY/g"}, Service: application.NewNativeGoldQuery(fixture)}})).RegisterPublicRoutes(router.Group("/api"))
+	for suffix, status := range map[string]int{"au9999/technicals?limit=1": 200, "bad/technicals": 404, "au9999/technicals?limit=0": 422, "au9999/technicals?limit=10001": 422} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest("GET", "/api/market/gold/instruments/"+suffix, nil))
+		if rec.Code != status {
+			t.Fatal(rec.Body.String())
+		}
+		if status != 200 {
+			continue
+		}
+		var response struct {
+			Data struct {
+				Points []technicalPoint `json:"points"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		p := response.Data.Points
+		if len(p) != 1 || p[0].MACD == nil || p[0].KDJ != nil || p[0].MA20 == nil || *p[0].MA20 != 59.5 {
+			t.Fatal(rec.Body.String())
+		}
+	}
+}

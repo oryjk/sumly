@@ -48,6 +48,7 @@ func (h *InstrumentsHandler) RegisterPublicRoutes(group *gin.RouterGroup) {
 	})
 	group.GET("/market/gold/instruments/:instrument/quote", h.Quote)
 	group.GET("/market/gold/instruments/:instrument/daily", h.Daily)
+	group.GET("/market/gold/instruments/:instrument/technicals", h.Technicals)
 	group.GET("/market/gold/instruments/:instrument/realtime", h.Realtime)
 }
 func (h *InstrumentsHandler) Quote(c *gin.Context) {

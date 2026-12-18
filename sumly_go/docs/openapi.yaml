@@ -1059,6 +1059,47 @@ paths:
           description: 未知行情品种
         "500":
           description: 上游不可用且没有可用缓存
+  /api/v1/app/market/gold/instruments/{instrument}/technicals:
+    get:
+      operationId: getInstrumentTechnicals
+      tags: [App Market]
+      summary: 已收盘日线技术指标
+      description: 按全部交易日升序计算后截取末尾 limit 条，样本不足为 null。原生价格单位。MA5/10/20，BOLL20 上中下轨（2 倍总体标准差），MACD12/26/9 的 DIF、DEA、双倍差柱，KDJ9/3/3 的 K、D、J，Wilder RSI14。EMA 首收盘价初始化，K/D 初始 50。无有效高低价时 KDJ 为空。
+      security: []
+      parameters:
+        - {in: path, name: instrument, required: true, schema: {type: string, enum: [au9999, xauusd, comex-gold]}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 10000, default: 365}}
+      responses:
+        "200":
+          description: 日线序列
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data:
+                    type: object
+                    properties:
+                      instrument: {type: string}
+                      unit: {type: string}
+                      points:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date: {type: string, format: date}
+                            ma5: {type: number, nullable: true}
+                            ma10: {type: number, nullable: true}
+                            ma20: {type: number, nullable: true}
+                            boll: {type: array, minItems: 3, maxItems: 3, nullable: true, items: {type: number}}
+                            macd: {type: array, minItems: 3, maxItems: 3, nullable: true, items: {type: number}}
+                            kdj: {type: array, minItems: 3, maxItems: 3, nullable: true, items: {type: number}}
+                            rsi: {type: number, nullable: true}
+        "404": {description: 未知品种}
+        "422": {description: 条数无效}
+        "500": {description: 行情暂不可用}
   /api/v1/app/market/gold/instruments/{instrument}/daily:
     get:
       operationId: getInstrumentGoldDaily
