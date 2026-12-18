@@ -105,7 +105,7 @@ g.user_id IS NOT NULL AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.ex
 
 | 类型 | 规则 | 示例 |
 | --- | --- | --- |
-| 手机号 | 只取数字；7 位及以上保留前 3 位和后 4 位，中间 `****`；不足 7 位全部打码 | `13812345678` → `138****5678` |
+| 手机号 | 只取数字；8 位及以上保留前 3 位和后 4 位，中间 `****`；不足 8 位全部打码（7 位时保留 3+4 会露出全部数字） | `13812345678` → `138****5678`；`1234567` → `****` |
 | 邮箱 | 本地部分保留首字符加 `***`，域名原样；本地部分只有 1 个字符时整个打码 | `alice@example.com` → `a***@example.com` |
 | 其余标识（wechat、apple、google） | 保留末 4 位，前面 `****`；不足 5 个字符时只输出 `****` | `oX7abcd1234` → `****1234` |
 
@@ -533,7 +533,7 @@ func (s *AdminService) GetAdmin(ctx context.Context, userID int64) (domain.Admin
 | 测试 | 断言 |
 | --- | --- |
 | `TestNormalizeAdminListFilter` | 空筛选：三个枚举都变成 `all`，`Limit == 20`，`Offset == 0`；`" GRANTED "` 被转成 `granted`；`member=maybe`、`status=deleted`、`provider=twitter` 各自返回 `KindValidation`；65 个字符的 `Query` 返回 `KindValidation`；`Limit` 为 101 或 -1 返回 `KindValidation`；`Offset` 为 -1 返回 `KindValidation`；`Query` 被去首尾空白 |
-| `TestMaskPhone` | `13812345678` → `138****5678`；`+86 138 1234 5678` → `861****5678`；`123` → `****`；空串 → 空串 |
+| `TestMaskPhone` | `13812345678` → `138****5678`；`+86 138 1234 5678` → `861****5678`；`12345678` → `123****5678`；`1234567` → `****`；`123` → `****`；空串 → 空串 |
 | `TestMaskEmail` | `alice@example.com` → `a***@example.com`；`a@example.com` → `***@example.com`；`not-an-email` → `****mail` |
 | `TestMaskOpaque` | 长度不超过 4 → `****`；`oX7abcd1234` → `****1234`；空串 → 空串 |
 | `TestMaskIdentity` | phone 走手机号规则；email 走邮箱规则；wechat、apple、google 走其余标识规则 |
