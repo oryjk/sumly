@@ -21,9 +21,9 @@ function ToastStack({ toasts, onDismiss }: ToastStackProps) {
     <div data-slot="toast-stack">
       {toasts.map((toast) => (
         <div key={toast.id} data-slot="toast" data-type={toast.type} role="status">
-          <div>
-            <p>{toast.title}</p>
-            {toast.description ? <p>{toast.description}</p> : null}
+          <div data-slot="toast-body">
+            <p data-slot="toast-title">{toast.title}</p>
+            {toast.description ? <p data-slot="toast-description">{toast.description}</p> : null}
           </div>
           <Button variant="ghost" size="icon-sm" aria-label="关闭提示" onClick={() => onDismiss(toast.id)}>
             <XIcon />

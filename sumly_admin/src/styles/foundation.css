@@ -224,12 +224,10 @@ textarea {
   color: var(--muted);
 }
 
-.select-trigger:focus {
-  border-color: var(--ring);
-  box-shadow: var(--shadow-focus);
-}
-
 .select-content {
+  /* 面板在 Radix 的 popper 包裹层里，包裹层自成层叠上下文。Radix 会读取面板的 computed z-index
+     并设到包裹层上；面板定位后这个值在各浏览器都确定是 70，层级才能在页面级盖过吸顶顶栏 */
+  position: relative;
   z-index: 70;
   min-width: var(--space-8);
   overflow: hidden;
@@ -454,6 +452,16 @@ textarea {
   background: var(--border-strong);
 }
 
+[data-slot="separator"][data-orientation="horizontal"] {
+  height: var(--space-px);
+  width: 100%;
+}
+
+[data-slot="separator"][data-orientation="vertical"] {
+  width: var(--space-px);
+  height: 100%;
+}
+
 [data-slot="skeleton"] {
   background: var(--surface-panel-raised);
   border-radius: var(--radius-control);
@@ -529,6 +537,19 @@ textarea {
   box-shadow: var(--shadow-raised);
   pointer-events: auto;
   animation: toast-in 220ms ease-out;
+}
+
+[data-slot="toast-body"] {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-slot="toast-title"] {
+  font-weight: 600;
+}
+
+[data-slot="toast-description"] {
+  color: var(--muted);
 }
 
 [data-slot="toast"][data-type="success"] {
