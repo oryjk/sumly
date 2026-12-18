@@ -5,6 +5,17 @@ import Foundation
 /// - 非中文语言（`en`/`es`/`fr`/`pt`/`ja`）下，基于稳定的 `seriesID`、板块 ID、维度键及枚举等级返回 `L10n.tr` / `L10n.fmt` 本地化文案，避免中英混杂。
 /// - 全部端侧兜底文案严格遵守零投资建议合规红线，仅做客观宏观统计与历史分位描述。
 enum MacroLocalization {
+    static func pillarName(_ pillar: MacroRegimePillar) -> String {
+        switch pillar.key {
+        case "debt_to_gdp": L10n.tr("联邦债务 / GDP")
+        case "fiscal_burden": L10n.tr("财政负担")
+        case "cb_gold_net": L10n.tr("全球央行净购金")
+        case "usd_reserve_share": L10n.tr("美元全球外储占比")
+        case "real_yield_10y": L10n.tr("10Y TIPS 实际收益率")
+        default: isChinese ? pillar.name ?? pillar.key : pillar.key
+        }
+    }
+
     static var isChinese: Bool {
         AppLanguage.resolvedLanguageCode == AppLanguage.zhHans.rawValue
     }

@@ -87,7 +87,7 @@ struct MacroIndicatorDetailView: View {
                 Spacer(minLength: 4)
 
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(L10n.fmt("近3年分位 %@", MacroPresentation.formatPercentile(model.percentile3y)))
+                    Text(model.percentileText)
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
@@ -322,11 +322,16 @@ struct MacroIndicatorDetailView: View {
             Text(L10n.tr("近期变化"))
                 .font(.subheadline.bold())
                 .foregroundStyle(GoldTheme.text)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                deltaTile(L10n.tr("近5日"), model.change5d)
-                deltaTile(L10n.tr("近20日"), model.change20d)
-                deltaTile(L10n.tr("近3月"), model.change3m)
-                deltaTile(L10n.tr("同比"), model.changeYoY)
+            let periods = model.changePeriods
+            if periods.isEmpty {
+                Text("—").foregroundStyle(GoldTheme.textSecondary)
+            } else {
+                let columns = Array(repeating: GridItem(.flexible()), count: min(4, periods.count))
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(periods, id: \.window) { period in
+                        deltaTile(MacroPresentation.changeLabel(period.window), period.value)
+                    }
+                }
             }
         }
         .goldCard(padding: 16)

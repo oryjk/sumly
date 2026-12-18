@@ -60,11 +60,13 @@ final class MacroIndicatorDetailViewModel {
         detail?.latestDate ?? initialSummary?.latestDate
     }
 
-    var change5d: Double? { detail?.change5d ?? initialSummary?.change5d }
-    var change20d: Double? { detail?.change20d ?? initialSummary?.change20d }
-    var change3m: Double? { detail?.change3m ?? initialSummary?.change3m }
-    var changeYoY: Double? { detail?.changeYoY ?? initialSummary?.changeYoY }
-    var percentile3y: Double? { detail?.percentile3y ?? initialSummary?.percentile3y }
+    var changePeriods: [MacroChangePeriod] {
+        detail?.displayedChanges ?? initialSummary?.displayedChanges ?? []
+    }
+
+    var percentileText: String {
+        detail?.percentileText ?? initialSummary?.percentileText ?? "—"
+    }
 
     var observations: [MacroTimePoint] {
         detail?.observations ?? []

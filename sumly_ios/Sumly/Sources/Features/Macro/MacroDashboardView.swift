@@ -121,7 +121,7 @@ struct MacroDashboardView: View {
                 if report.volatilityAlert {
                     volatilityAlertCard(MacroPresentation.objectiveVolatilityNote(for: report))
                 }
-                macroRegimeCard(dual)
+                macroRegimeCard(dual, regime: report.macroRegime)
                 dualHorizonComparisonCard(report, dual: dual)
                 temperatureHistoryCard
                 dimensionsCard(report.dimensions)
@@ -271,7 +271,7 @@ struct MacroDashboardView: View {
         .overlay(GoldTheme.cardShape.strokeBorder(GoldTheme.up.opacity(0.32), lineWidth: 1))
     }
 
-    private func macroRegimeCard(_ dual: MacroDualHorizonSummary) -> some View {
+    private func macroRegimeCard(_ dual: MacroDualHorizonSummary, regime: MacroRegime) -> some View {
         let tint = MacroPresentation.regimeColor(for: dual.longTermRegime)
         let clamped = dual.longTermScore
         return VStack(alignment: .leading, spacing: 10) {
@@ -313,6 +313,10 @@ struct MacroDashboardView: View {
                 }
             }
             .frame(height: 7)
+
+            if regime.degraded || !regime.stalePillars.isEmpty || !regime.pillars.isEmpty {
+                MacroRegimeBreakdown(regime: regime)
+            }
 
             Text(dual.longTermDetailNote)
                 .font(.footnote)
@@ -1505,15 +1509,9 @@ struct MacroIndicatorRowCard: View {
     let summary: MacroIndicatorSummary
     let onTap: () -> Void
 
-    private var primaryChange: (label: String, value: Double?) {
-        if let d5 = summary.change5d { return (L10n.tr("5日"), d5) }
-        if let d20 = summary.change20d { return (L10n.tr("20日"), d20) }
-        if let d3m = summary.change3m { return (L10n.tr("3月"), d3m) }
-        return (L10n.tr("同比"), summary.changeYoY)
-    }
-
     var body: some View {
         let noteText = summary.localizedPlainNote
+        let primaryChange = summary.primaryChange ?? summary.displayedChanges.first
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
@@ -1539,9 +1537,9 @@ struct MacroIndicatorRowCard: View {
 
                     MacroSparklineView(
                         values: summary.sparkline,
-                        tint: MacroPresentation.changeColor(for: primaryChange.value) == GoldTheme.textSecondary
+                        tint: MacroPresentation.changeColor(for: primaryChange?.value) == GoldTheme.textSecondary
                             ? GoldTheme.gold
-                            : MacroPresentation.changeColor(for: primaryChange.value)
+                            : MacroPresentation.changeColor(for: primaryChange?.value)
                     )
                     .frame(width: 62, height: 26)
                 }
@@ -1552,9 +1550,8 @@ struct MacroIndicatorRowCard: View {
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
 
-                    let change = primaryChange
-                    if change.value != nil {
-                        Text("\(change.label) \(MacroPresentation.formatDelta(change.value, unit: summary.unit))")
+                    if let change = primaryChange {
+                        Text("\(MacroPresentation.changeLabel(change.window, short: true)) \(MacroPresentation.formatDelta(change.value, unit: summary.unit))")
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(MacroPresentation.changeColor(for: change.value))
@@ -1562,9 +1559,9 @@ struct MacroIndicatorRowCard: View {
 
                     Spacer(minLength: 4)
 
-                    if let pct = summary.percentile3y {
+                    if let pct = summary.displayedPercentile {
                         let tint = MacroPresentation.temperatureColor(forScore: pct)
-                        Text(L10n.fmt("3年分位 %@", MacroPresentation.formatPercentile(pct)))
+                        Text(summary.percentileText)
                             .font(.caption2.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(tint)

@@ -1720,19 +1720,23 @@ struct MacroSupplementaryGaugesTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sumly-supplementary-gauges-review")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        let pressureHigh = MacroTreasuryPressureModel.make(
-            summary: Self.makeSummary(debtToGDP: 122.8, interestToRevenue: 18.4, totalDebt: 36.21, fiscalStress: 78.5)
-        )
-        let pressureLow = MacroTreasuryPressureModel.make(
-            summary: Self.makeSummary(debtToGDP: 62.5, interestToRevenue: 7.2, totalDebt: 18.40, fiscalStress: 19.5)
-        )
+        var high = Self.makeSummary(debtToGDP: 122.8, interestToRevenue: 18.4, totalDebt: 36.21, fiscalStress: 78.5)
+        high.fiscalStressAsOf = "2025-09-30"
+        high.debtToGDPAsOf = "2026-07-01"
+        high.interestRatioAsOf = "2026-09-30"
+        high.deficitToGDPPct = -5.75
+        high.deficitToGDPAsOf = "2025-01-01"
+        let pressureHigh = MacroTreasuryPressureModel.make(summary: high)
+        var low = Self.makeSummary(debtToGDP: 62.5, interestToRevenue: 7.2, totalDebt: 18.40, fiscalStress: 19.5)
+        low.fiscalLevel = "low"
+        let pressureLow = MacroTreasuryPressureModel.make(summary: low)
         let pressureUnavailable = MacroTreasuryPressureModel.make(
             summary: Self.makeSummary(debtToGDP: nil, interestToRevenue: nil, totalDebt: 36.21, fiscalStress: nil)
         )
 
         let response = """
         {"sections":[
-            {"id":"treasury_fiscal","name_zh":"美债与财政信用","kind":"percentile","score":92,"level":"hot","scored_count":10},
+            {"id":"treasury_fiscal","name_zh":"美债与财政信用","kind":"percentile","score_basis":"gold_tailwind_percentile","score":92,"level":"hot","scored_count":10},
             {"id":"opportunity_cost","name_zh":"利率与机会成本","kind":"percentile","score":35,"level":"cool","scored_count":8},
             {"id":"dollar_liquidity","name_zh":"美元与流动性","kind":"percentile","score":48,"level":"neutral","scored_count":3},
             {"id":"inflation_growth","name_zh":"通胀与增长","kind":"percentile","score":64,"level":"warm","scored_count":5},
@@ -1741,9 +1745,9 @@ struct MacroSupplementaryGaugesTests {
         ]}
         """
         let sixCatalog = try JSONDecoder().decode(MacroIndicatorsCatalog.self, from: Data(response.utf8))
-        let panoramaModel = MacroPanoramaThermometerModel.make(
-            temperature: MacroFixtureData.sampleTemperature,
-            catalog: sixCatalog
+        let regime = try MacroTests.sampleRegime()
+        let panoramaModel = MacroPanoramaThermometerModel(
+            regime: regime, pillars: sixCatalog.sections.map(MacroPanoramaPillar.init)
         )
 
         let pressureShowcase = ScrollView {
@@ -1770,7 +1774,17 @@ struct MacroSupplementaryGaugesTests {
         }
         .background(GoldTheme.background)
 
+        let annual = try JSONDecoder().decode(MacroIndicatorSummary.self, from: Data("""
+        {"series_id":"CB_GOLD_NET","name_zh":"全球央行净购金","frequency":"annual","unit":"tonnes",
+         "latest_value":863,"latest_date":"2025-01-01","change_5d":99,
+         "primary_change":{"window":"yoy","label_zh":"同比","value":-182},
+         "percentile_window":"10y","percentile_value":75}
+        """.utf8))
         let fixtures: [(String, CGSize?, AnyView)] = [
+            ("annual-indicator", CGSize(width: 393, height: 260),
+             AnyView(MacroIndicatorRowCard(summary: annual, onTap: {}).padding().background(GoldTheme.background))),
+            ("regime-pillars", CGSize(width: 393, height: 340),
+             AnyView(MacroRegimeBreakdown(regime: regime).padding().background(GoldTheme.background))),
             ("treasury-pressure-cards", CGSize(width: 393, height: 1120), AnyView(pressureShowcase)),
             ("panorama-thermometer-card", CGSize(width: 393, height: 520), AnyView(panoramaShowcase)),
             ("treasury-pressure-guide-sheet", nil, AnyView(MacroTreasuryPressureGuideSheet(currentLevel: .high))),
@@ -1800,5 +1814,122 @@ struct MacroSupplementaryGaugesTests {
             window.isHidden = true
         }
         previous?.makeKey()
+    }
+}
+
+struct MacroTests {
+    @Test func incrementalReadingsPreferBackendPeriodsAndWindows() throws {
+        let data = Data("""
+        {"series_id":"Q","name_zh":"季频","frequency":"quarterly","change_5d":99,
+         "primary_change":{"window":"1q","label_zh":"环比上季","value":0.3381,"base_date":"2026-04-01"},
+         "change_periods":[{"window":"1q","label_zh":"环比上季","value":0.3381,"base_date":"2026-04-01"},
+                           {"window":"yoy","label_zh":"同比","value":0}],
+         "percentile_window":"10y","percentile_value":80,"percentile_obs_count":10,"sync_status":"degraded"}
+        """.utf8)
+        let summary = try JSONDecoder().decode(MacroIndicatorSummary.self, from: data)
+        let detail = try JSONDecoder().decode(MacroIndicatorDetail.self, from: data)
+        #expect(summary.primaryChange == detail.primaryChange)
+        #expect(summary.primaryChange?.baseDate == "2026-04-01")
+        #expect(summary.primaryChange?.value == 0.3381)
+        #expect(summary.changePeriods == detail.changePeriods)
+        #expect(detail.displayedChanges.map(\.window) == ["1q", "yoy"])
+        #expect(detail.displayedChanges.last?.value == 0)
+        #expect(summary.percentileObsCount == 10 && detail.percentileObsCount == 10)
+        #expect(summary.percentileText == L10n.fmt("10年分位 %@", "80%"))
+        #expect(detail.percentileText == summary.percentileText)
+        #expect(MacroPresentation.syncStatusLabel(detail.syncStatus) == L10n.tr("降级回退"))
+        #expect(MacroPresentation.syncStatusColor(for: detail.syncStatus) == GoldTheme.tempWarm)
+    }
+
+    @Test func frequencyWindowsAndLegacyReadings() throws {
+        let windows = [
+            "daily": ["5d", "20d", "3m", "yoy"], "weekly": ["1w", "4w", "3m", "yoy"],
+            "monthly": ["1m", "3m", "yoy"], "quarterly": ["1q", "yoy"], "annual": ["yoy"]
+        ]
+        for (frequency, expected) in windows {
+            let data = Data("""
+            {"series_id":"A","name_zh":"A","frequency":"\(frequency)",
+             "change_5d":1,"change_20d":1,"change_3m":1,"change_yoy":1,"percentile_3y":32}
+            """.utf8)
+            var summary = try JSONDecoder().decode(MacroIndicatorSummary.self, from: data)
+            let detail = try JSONDecoder().decode(MacroIndicatorDetail.self, from: data)
+            #expect(summary.primaryChange == nil && detail.changePeriods == nil)
+            #expect(summary.displayedChanges.map(\.window) == expected)
+            #expect(detail.displayedChanges == summary.displayedChanges)
+            #expect(detail.percentileText == L10n.fmt("3年分位 %@", "32%"))
+            summary.primaryChange = MacroChangePeriod(window: expected[0], labelZh: "原文", value: 7, baseDate: nil)
+            #expect(summary.displayedChanges.first?.value == 7)
+            summary.percentileWindow = "all"
+            summary.percentileValue = 0
+            #expect(summary.percentileText == L10n.fmt("历史分位 %@", "0%"))
+        }
+        let empty = try JSONDecoder().decode(MacroIndicatorDetail.self, from: Data(#"{"series_id":"A","name_zh":"A"}"#.utf8))
+        #expect(empty.displayedChanges.isEmpty && empty.percentileText == "—")
+        #expect(MacroPresentation.changeLabel("1q", short: true) == L10n.tr("季环比"))
+        #expect(MacroPresentation.changeLabel("1m") == L10n.tr("较上月"))
+        #expect(MacroPresentation.changeLabel("1w", short: true) == L10n.tr("周环比"))
+    }
+
+    @Test func fiscalDatesAndSignedDeficitFallbacks() throws {
+        let summary = try JSONDecoder().decode(MacroTreasurySummary.self, from: Data("""
+        {"fiscal_stress_score":78,"fiscal_stress_as_of":"2025-09-30",
+         "interest_ratio_as_of":"2026-09-30","interest_to_revenue_pct":25.17,
+         "debt_to_gdp_as_of":"2026-07-01","debt_to_gdp_pct":121.53,
+         "deficit_to_gdp_pct":-5.75,"deficit_to_gdp_as_of":"2025-01-01"}
+        """.utf8))
+        let card = try JSONDecoder().decode(MacroIndicatorSummary.self, from: Data("""
+        {"series_id":"FYFSGDA188S","name_zh":"赤字","latest_value":2.3,"latest_date":"2000-01-01"}
+        """.utf8))
+        let model = MacroTreasuryPressureModel.make(summary: summary, cards: [card])
+        #expect(model.fiscalStressAsOf == "2025-09-30")
+        #expect(model.drivers.map(\.asOf) == ["2026-07-01", "2026-09-30", "2025-01-01"])
+        #expect(model.drivers.map(\.valueText) == ["121.53%", "25.17%", "-5.75%"])
+        let old = try JSONDecoder().decode(MacroTreasurySummary.self, from: Data(#"{"total_debt_trillion_usd":40}"#.utf8))
+        #expect(old.fiscalStressAsOf == nil && old.deficitToGDPPct == nil)
+        let fallback = MacroTreasuryPressureModel.make(summary: old, cards: [card])
+        #expect(fallback.drivers.last?.valueText == "2.30%")
+        #expect(fallback.drivers.last?.asOf == "2000-01-01")
+        #expect(MacroTreasuryPressureModel.make(summary: old).drivers.last?.id == "total_debt")
+    }
+
+    static func sampleRegime() throws -> MacroRegime {
+        try JSONDecoder().decode(MacroRegime.self, from: Data("""
+        {"score":68,"regime":"tailwind","label":"暖","summary":"摘要","degraded":true,
+         "missing_pillars":["real_yield_10y"],"stale_pillars":["cb_gold_net"],"pillars":[
+          {"key":"debt_to_gdp","name":"债务","weight":0.15,"available":true,"score":78.6,"stale":false,
+           "value":121.53,"unit":"percent","as_of":"2026-07-01","note":"说明"},
+          {"key":"fiscal_burden","weight":0.20,"available":true,"score":60,"as_of":"2025-09-30"},
+          {"key":"cb_gold_net","weight":0.25,"available":true,"score":70,"stale":true,"as_of":"2024-01-01"},
+          {"key":"usd_reserve_share","weight":0.15,"available":true,"score":82,"as_of":"2026-04-01"},
+          {"key":"real_yield_10y","weight":0.25,"available":false,"score":null}]}
+        """.utf8))
+    }
+
+    @Test func regimePillarsAndLegacyDefaults() throws {
+        let regime = try Self.sampleRegime()
+        #expect(regime.degraded && regime.missingPillars == ["real_yield_10y"])
+        #expect(regime.stalePillars == ["cb_gold_net"])
+        #expect(regime.pillars.count == 5)
+        #expect(regime.pillars[2].stale == true)
+        #expect(regime.pillars[0].asOf == "2026-07-01")
+        #expect(regime.pillars[0].weight == 0.15 && regime.pillars[0].value == 121.53)
+        #expect(regime.pillars[4].score == nil && regime.pillars[4].available == false)
+        for pillar in regime.pillars {
+            #expect(MacroLocalization.pillarName(pillar) != pillar.key)
+        }
+        let old = try JSONDecoder().decode(MacroRegime.self, from: Data(#"{"score":68,"regime":"tailwind","label":"","summary":""}"#.utf8))
+        #expect(!old.degraded && old.missingPillars.isEmpty && old.stalePillars.isEmpty && old.pillars.isEmpty)
+    }
+
+    @Test func panoramaBasisLabels() throws {
+        let catalog = try JSONDecoder().decode(MacroIndicatorsCatalog.self, from: Data("""
+        {"sections":[
+          {"id":"a","name_zh":"A","kind":"percentile","score_basis":"gold_tailwind_percentile","score":0},
+          {"id":"b","name_zh":"B","kind":"percentile","score_basis":"momentum","score":42},
+          {"id":"c","name_zh":"C","kind":"percentile","score":55}]}
+        """.utf8))
+        let pillars = catalog.sections.map(MacroPanoramaPillar.init)
+        #expect(pillars.map(\.shortStatusLabel) == [L10n.tr("顺风分位"), L10n.tr("短期热度"), L10n.tr("3年分位")])
+        #expect(pillars[1].scoreText == "42.0°")
     }
 }

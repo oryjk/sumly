@@ -182,11 +182,52 @@ struct MacroDualHorizonSummary: Sendable, Equatable {
 
 // MARK: - 1. 黄金温度与市场状态解读
 
+struct MacroRegimePillar: Codable, Sendable, Equatable {
+    let key: String
+    let name: String?
+    let weight: Double?
+    let score: Double?
+    let available: Bool?
+    let stale: Bool?
+    let value: Double?
+    let unit: String?
+    let asOf: String?
+    let note: String?
+
+    enum CodingKeys: String, CodingKey {
+        case key, name, weight, score, available, stale, value, unit, note
+        case asOf = "as_of"
+    }
+}
+
 struct MacroRegime: Codable, Sendable, Equatable {
     let score: Double
     let regime: MacroRegimeKind
     let label: String
     let summary: String
+
+    var degraded = false
+    var missingPillars: [String] = []
+    var stalePillars: [String] = []
+    var pillars: [MacroRegimePillar] = []
+
+    enum CodingKeys: String, CodingKey {
+        case score, regime, label, summary, degraded, pillars
+        case missingPillars = "missing_pillars"
+        case stalePillars = "stale_pillars"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        score = try c.decode(Double.self, forKey: .score)
+        regime = try c.decode(MacroRegimeKind.self, forKey: .regime)
+        label = try c.decode(String.self, forKey: .label)
+        summary = try c.decode(String.self, forKey: .summary)
+        degraded = try c.decodeIfPresent(Bool.self, forKey: .degraded) ?? false
+        missingPillars = try c.decodeIfPresent([String].self, forKey: .missingPillars) ?? []
+        stalePillars = try c.decodeIfPresent([String].self, forKey: .stalePillars) ?? []
+        pillars = try c.decodeIfPresent([MacroRegimePillar].self, forKey: .pillars) ?? []
+    }
 
     init(score: Double, regime: MacroRegimeKind, label: String, summary: String) {
         self.score = score
@@ -711,6 +752,70 @@ private func parseTimeSeries(_ raw: [RawTimePoint]?) -> [MacroTimePoint] {
 
 // MARK: - 3. 宏观指标摘要与分组目录
 
+struct MacroChangePeriod: Codable, Sendable, Hashable {
+    let window: String
+    let labelZh: String
+    let value: Double
+    let baseDate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case window, value
+        case labelZh = "label_zh"
+        case baseDate = "base_date"
+    }
+}
+
+protocol MacroIndicatorReadings {
+    var frequency: String { get }
+    var primaryChange: MacroChangePeriod? { get }
+    var changePeriods: [MacroChangePeriod]? { get }
+    var change5d: Double? { get }
+    var change20d: Double? { get }
+    var change3m: Double? { get }
+    var changeYoY: Double? { get }
+    var percentileWindow: String? { get }
+    var percentileValue: Double? { get }
+    var percentile3y: Double? { get }
+}
+
+extension MacroIndicatorSummary: MacroIndicatorReadings {}
+extension MacroIndicatorDetail: MacroIndicatorReadings {}
+
+// 列表与详情、财政驱动项及全景标签的旧字段回退在 1.0.11 复查。
+// 受支持的 iOS 客户端所用入口及缓存均已切换增量契约后移除，保留缺数占位。
+extension MacroIndicatorReadings {
+    var displayedChanges: [MacroChangePeriod] {
+        if let changePeriods, !changePeriods.isEmpty { return changePeriods }
+        if let primaryChange { return [primaryChange] }
+        // 旧版固定窗口可能指向同一期，只保留对应频率的一个环比。
+        var entries: [(String, Double?)]
+        switch frequency {
+        case "annual": entries = []
+        case "quarterly": entries = [("1q", change5d ?? change20d ?? change3m)]
+        case "monthly": entries = [("1m", change5d ?? change20d), ("3m", change3m)]
+        case "weekly": entries = [("1w", change5d), ("4w", change20d), ("3m", change3m)]
+        default: entries = [("5d", change5d), ("20d", change20d), ("3m", change3m)]
+        }
+        entries.append(("yoy", changeYoY))
+        return entries.compactMap { window, value in
+            value.map { MacroChangePeriod(window: window, labelZh: "", value: $0, baseDate: nil) }
+        }
+    }
+
+    var displayedPercentile: Double? { percentileValue ?? percentile3y }
+
+    var percentileText: String {
+        guard let value = displayedPercentile else { return "—" }
+        let text = MacroPresentation.formatPercentile(value)
+        switch percentileValue == nil ? "3y" : percentileWindow {
+        case "10y": return L10n.fmt("10年分位 %@", text)
+        case "all": return L10n.fmt("历史分位 %@", text)
+        case "3y": return L10n.fmt("3年分位 %@", text)
+        default: return "—"
+        }
+    }
+}
+
 struct MacroIndicatorSummary: Codable, Sendable, Equatable, Hashable, Identifiable {
     let seriesID: String
     let nameZh: String
@@ -727,6 +832,11 @@ struct MacroIndicatorSummary: Codable, Sendable, Equatable, Hashable, Identifiab
     let change3m: Double?
     let changeYoY: Double?
     let percentile3y: Double?
+    var primaryChange: MacroChangePeriod?
+    var changePeriods: [MacroChangePeriod]?
+    var percentileWindow: String?
+    var percentileValue: Double?
+    var percentileObsCount: Int?
     let sparkline: [Double]
 
     var id: String { seriesID }
@@ -752,6 +862,11 @@ struct MacroIndicatorSummary: Codable, Sendable, Equatable, Hashable, Identifiab
         case change3m = "change_3m"
         case changeYoY = "change_yoy"
         case percentile3y = "percentile_3y"
+        case primaryChange = "primary_change"
+        case changePeriods = "change_periods"
+        case percentileWindow = "percentile_window"
+        case percentileValue = "percentile_value"
+        case percentileObsCount = "percentile_obs_count"
     }
 
     init(
@@ -807,6 +922,11 @@ struct MacroIndicatorSummary: Codable, Sendable, Equatable, Hashable, Identifiab
         change3m = try c.decodeIfPresent(Double.self, forKey: .change3m)
         changeYoY = try c.decodeIfPresent(Double.self, forKey: .changeYoY)
         percentile3y = try c.decodeIfPresent(Double.self, forKey: .percentile3y)
+        primaryChange = try c.decodeIfPresent(MacroChangePeriod.self, forKey: .primaryChange)
+        changePeriods = try c.decodeIfPresent([MacroChangePeriod].self, forKey: .changePeriods)
+        percentileWindow = try c.decodeIfPresent(String.self, forKey: .percentileWindow)
+        percentileValue = try c.decodeIfPresent(Double.self, forKey: .percentileValue)
+        percentileObsCount = try c.decodeIfPresent(Int.self, forKey: .percentileObsCount)
         sparkline = (try c.decodeIfPresent([Double].self, forKey: .sparkline) ?? []).filter(\.isFinite)
     }
 }
@@ -820,6 +940,7 @@ struct MacroIndicatorSection: Codable, Sendable, Equatable, Identifiable {
     let score: Double?
     let level: MacroTemperatureLevel?
     let scoredCount: Int?
+    var scoreBasis: String?
 
     var localizedName: String {
         if kind == "momentum" { return L10n.tr("贵金属热度") }
@@ -834,6 +955,7 @@ struct MacroIndicatorSection: Codable, Sendable, Equatable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, description, indicators, kind, score, level
         case scoredCount = "scored_count"
+        case scoreBasis = "score_basis"
         case nameZh = "name_zh"
     }
 
@@ -857,6 +979,7 @@ struct MacroIndicatorSection: Codable, Sendable, Equatable, Identifiable {
         score = try c.decodeIfPresent(Double.self, forKey: .score)
         level = try c.decodeIfPresent(MacroTemperatureLevel.self, forKey: .level)
         scoredCount = try c.decodeIfPresent(Int.self, forKey: .scoredCount)
+        scoreBasis = try c.decodeIfPresent(String.self, forKey: .scoreBasis)
         indicators = try c.decodeIfPresent([MacroIndicatorSummary].self, forKey: .indicators) ?? []
     }
 }
@@ -887,6 +1010,11 @@ struct MacroTreasurySummary: Codable, Sendable, Equatable {
     let interestToRevenuePct: Double?
     let fiscalStressScore: Double?
     var fiscalLevel: String?
+    var fiscalStressAsOf: String?
+    var interestRatioAsOf: String?
+    var debtToGDPAsOf: String?
+    var deficitToGDPPct: Double?
+    var deficitToGDPAsOf: String?
     var realYieldLevel: String?
     let yield10yNominalPct: Double?
     let yield2yNominalPct: Double?
@@ -907,6 +1035,11 @@ struct MacroTreasurySummary: Codable, Sendable, Equatable {
         case interestToRevenuePct = "interest_to_revenue_pct"
         case fiscalStressScore = "fiscal_stress_score"
         case fiscalLevel = "fiscal_level"
+        case fiscalStressAsOf = "fiscal_stress_as_of"
+        case interestRatioAsOf = "interest_ratio_as_of"
+        case debtToGDPAsOf = "debt_to_gdp_as_of"
+        case deficitToGDPPct = "deficit_to_gdp_pct"
+        case deficitToGDPAsOf = "deficit_to_gdp_as_of"
         case realYieldLevel = "real_yield_level"
         case yield10yNominalPct = "yield_10y_nominal_pct"
         case yield2yNominalPct = "yield_2y_nominal_pct"
@@ -952,6 +1085,11 @@ struct MacroTreasurySummary: Codable, Sendable, Equatable {
         debtToGDPPct = try c.decodeIfPresent(Double.self, forKey: .debtToGDPPct)
         interestToRevenuePct = try c.decodeIfPresent(Double.self, forKey: .interestToRevenuePct)
         fiscalLevel = try c.decodeIfPresent(String.self, forKey: .fiscalLevel)
+        fiscalStressAsOf = try c.decodeIfPresent(String.self, forKey: .fiscalStressAsOf)
+        interestRatioAsOf = try c.decodeIfPresent(String.self, forKey: .interestRatioAsOf)
+        debtToGDPAsOf = try c.decodeIfPresent(String.self, forKey: .debtToGDPAsOf)
+        deficitToGDPPct = try c.decodeIfPresent(Double.self, forKey: .deficitToGDPPct)
+        deficitToGDPAsOf = try c.decodeIfPresent(String.self, forKey: .deficitToGDPAsOf)
         realYieldLevel = try c.decodeIfPresent(String.self, forKey: .realYieldLevel)
         fiscalStressScore = try c.decodeIfPresent(Double.self, forKey: .fiscalStressScore)
         yield10yNominalPct = try c.decodeIfPresent(Double.self, forKey: .yield10yNominalPct)
@@ -1065,6 +1203,11 @@ struct MacroIndicatorDetail: Codable, Sendable, Equatable {
     let change3m: Double?
     let changeYoY: Double?
     let percentile3y: Double?
+    var primaryChange: MacroChangePeriod?
+    var changePeriods: [MacroChangePeriod]?
+    var percentileWindow: String?
+    var percentileValue: Double?
+    var percentileObsCount: Int?
     let range: String
     let percentiles: [MacroPercentileWindow]
     let lastSyncedAt: String?
@@ -1092,6 +1235,11 @@ struct MacroIndicatorDetail: Codable, Sendable, Equatable {
         case change3m = "change_3m"
         case changeYoY = "change_yoy"
         case percentile3y = "percentile_3y"
+        case primaryChange = "primary_change"
+        case changePeriods = "change_periods"
+        case percentileWindow = "percentile_window"
+        case percentileValue = "percentile_value"
+        case percentileObsCount = "percentile_obs_count"
         case lastSyncedAt = "last_synced_at"
         case syncStatus = "sync_status"
     }
@@ -1157,6 +1305,11 @@ struct MacroIndicatorDetail: Codable, Sendable, Equatable {
         change3m = try c.decodeIfPresent(Double.self, forKey: .change3m)
         changeYoY = try c.decodeIfPresent(Double.self, forKey: .changeYoY)
         percentile3y = try c.decodeIfPresent(Double.self, forKey: .percentile3y)
+        primaryChange = try c.decodeIfPresent(MacroChangePeriod.self, forKey: .primaryChange)
+        changePeriods = try c.decodeIfPresent([MacroChangePeriod].self, forKey: .changePeriods)
+        percentileWindow = try c.decodeIfPresent(String.self, forKey: .percentileWindow)
+        percentileValue = try c.decodeIfPresent(Double.self, forKey: .percentileValue)
+        percentileObsCount = try c.decodeIfPresent(Int.self, forKey: .percentileObsCount)
         range = try c.decodeIfPresent(String.self, forKey: .range) ?? MacroExtendedRange.fiveYears.rawValue
         percentiles = try c.decodeIfPresent([MacroPercentileWindow].self, forKey: .percentiles) ?? []
         lastSyncedAt = try c.decodeIfPresent(String.self, forKey: .lastSyncedAt)
@@ -1324,6 +1477,20 @@ struct MacroCotReport: Codable, Sendable, Equatable {
 // MARK: - 展示、格式化与颜色映射纯逻辑
 
 enum MacroPresentation {
+    static func changeLabel(_ window: String, short: Bool = false) -> String {
+        switch window {
+        case "5d": short ? L10n.tr("5日") : L10n.tr("近5日")
+        case "20d": short ? L10n.tr("20日") : L10n.tr("近20日")
+        case "1w": short ? L10n.tr("周环比") : L10n.tr("较上周")
+        case "4w": short ? L10n.tr("4周") : L10n.tr("近4周")
+        case "1m": short ? L10n.tr("月环比") : L10n.tr("较上月")
+        case "3m": short ? L10n.tr("3月") : L10n.tr("近3月")
+        case "1q": short ? L10n.tr("季环比") : L10n.tr("较上季")
+        case "yoy": L10n.tr("同比")
+        default: window
+        }
+    }
+
     static func clampedTemperatureScore(_ score: Double) -> Double {
         guard score.isFinite else { return 0 }
         return min(max(score, 0), 100)
@@ -1361,6 +1528,7 @@ enum MacroPresentation {
         switch status.lowercased() {
         case "ok", "success", "synced": GoldTheme.down
         case "error", "failed": GoldTheme.up
+        case "degraded": GoldTheme.tempWarm
         case "skipped", "pending": GoldTheme.goldSoft
         default: GoldTheme.textSecondary
         }
@@ -1370,6 +1538,7 @@ enum MacroPresentation {
         switch raw.lowercased() {
         case "ok", "success", "synced": L10n.tr("数据正常")
         case "error", "failed": L10n.tr("同步异常")
+        case "degraded": L10n.tr("降级回退")
         case "skipped": L10n.tr("已跳过（未配置数据源）")
         case "pending", "": L10n.tr("待同步")
         default: raw

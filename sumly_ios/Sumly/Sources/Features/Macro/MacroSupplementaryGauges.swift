@@ -62,6 +62,7 @@ struct MacroTreasuryPressureDriver: Sendable, Equatable, Identifiable {
     let id: String
     let title: String
     let valueText: String
+    let asOf: String?
     let hasValue: Bool
 }
 
@@ -75,6 +76,7 @@ struct MacroTreasuryPressureModel: Sendable, Equatable {
     let score: Double?
     let scoreSource: ScoreSource
     let level: MacroTreasuryPressureLevel?
+    let fiscalStressAsOf: String?
     let drivers: [MacroTreasuryPressureDriver]
     let plainNote: String
 
@@ -103,7 +105,7 @@ struct MacroTreasuryPressureModel: Sendable, Equatable {
         if let s = summary.fiscalStressScore, s.isFinite {
             resolvedScore = MacroPresentation.clampedTemperatureScore(s)
             source = .summary
-        } else if let fallback = cardLatestValue(in: cards, matching: ["FISCAL_STRESS"]) {
+        } else if let fallback = latestCard(in: cards, matching: ["FISCAL_STRESS"])?.latestValue {
             resolvedScore = MacroPresentation.clampedTemperatureScore(fallback)
             source = .cardFallback
         } else {
@@ -113,38 +115,43 @@ struct MacroTreasuryPressureModel: Sendable, Equatable {
 
         let level = resolvedScore == nil ? nil : summary.fiscalLevel.flatMap(MacroTreasuryPressureLevel.init(rawValue:))
 
-        let debtToGDP = finiteOrNil(summary.debtToGDPPct)
-            ?? cardLatestValue(in: cards, matching: ["GFDEGDQ188S"])
-        let interestToRevenue = finiteOrNil(summary.interestToRevenuePct)
-            ?? cardLatestValue(in: cards, matching: ["INTEREST_RATIO"])
-        let totalDebt = finiteOrNil(summary.totalDebtTrillionUSD)
-            ?? cardLatestValue(in: cards, matching: ["US_DEBT_DAILY", "GFDEBTN"])
+        func reading(_ value: Double?, _ date: String?, _ ids: [String]) -> (value: Double?, date: String?) {
+            let card = latestCard(in: cards, matching: ids)
+            if let value = finiteOrNil(value) {
+                return (value, date ?? card?.latestDate)
+            }
+            return (card?.latestValue, card?.latestDate)
+        }
 
-        let drivers: [MacroTreasuryPressureDriver] = [
+        let debt = reading(summary.debtToGDPPct, summary.debtToGDPAsOf, ["GFDEGDQ188S"])
+        let interest = reading(summary.interestToRevenuePct, summary.interestRatioAsOf, ["INTEREST_RATIO"])
+        let deficit = reading(summary.deficitToGDPPct, summary.deficitToGDPAsOf, ["FYFSGDA188S"])
+        let total = reading(summary.totalDebtTrillionUSD, nil, ["US_DEBT_DAILY", "GFDEBTN"])
+
+        func ratio(_ id: String, _ title: String, _ item: (value: Double?, date: String?)) -> MacroTreasuryPressureDriver {
             MacroTreasuryPressureDriver(
-                id: "debt_to_gdp",
-                title: L10n.tr("债务 / GDP"),
-                valueText: MacroPresentation.formatPercent(debtToGDP),
-                hasValue: debtToGDP != nil
-            ),
-            MacroTreasuryPressureDriver(
-                id: "interest_to_revenue",
-                title: L10n.tr("付息 / 财政收入"),
-                valueText: MacroPresentation.formatPercent(interestToRevenue),
-                hasValue: interestToRevenue != nil
-            ),
-            MacroTreasuryPressureDriver(
-                id: "total_debt",
-                title: L10n.tr("国债总规模"),
-                valueText: MacroPresentation.formatTrillionUSD(totalDebt),
-                hasValue: totalDebt != nil
+                id: id, title: title, valueText: MacroPresentation.formatPercent(item.value),
+                asOf: item.date, hasValue: item.value != nil
             )
+        }
+
+        let drivers = [
+            ratio("debt_to_gdp", L10n.tr("债务 / GDP"), debt),
+            ratio("interest_to_revenue", L10n.tr("付息 / 财政收入"), interest),
+            deficit.value != nil
+                ? ratio("deficit_to_gdp", L10n.tr("财政赤字 / GDP"), deficit)
+                : MacroTreasuryPressureDriver(
+                    id: "total_debt", title: L10n.tr("国债总规模"),
+                    valueText: MacroPresentation.formatTrillionUSD(total.value),
+                    asOf: total.date, hasValue: total.value != nil
+                )
         ]
 
         return MacroTreasuryPressureModel(
             score: resolvedScore,
             scoreSource: source,
             level: level,
+            fiscalStressAsOf: summary.fiscalStressAsOf.flatMap { $0.isEmpty ? nil : $0 },
             drivers: drivers,
             plainNote: objectivePlainNote(for: level)
         )
@@ -173,15 +180,15 @@ struct MacroTreasuryPressureModel: Sendable, Equatable {
         return value
     }
 
-    private static func cardLatestValue(
+    private static func latestCard(
         in cards: [MacroIndicatorSummary],
         matching seriesIDs: [String]
-    ) -> Double? {
+    ) -> MacroIndicatorSummary? {
         for target in seriesIDs {
             if let card = cards.first(where: { $0.seriesID.caseInsensitiveCompare(target) == .orderedSame }),
                let value = card.latestValue,
                value.isFinite {
-                return value
+                return card
             }
         }
         return nil
@@ -311,13 +318,16 @@ struct MacroPanoramaPillar: Sendable, Equatable, Identifiable {
     var level: MacroTemperatureLevel? { section.level }
     var score: Double? { section.score }
     var validIndicatorCount: Int { section.scoredCount ?? 0 }
+    var isMomentum: Bool { section.kind == "momentum" || section.scoreBasis == "momentum" }
     var shortStatusLabel: String {
         guard score != nil else { return L10n.tr("待同步") }
-        return section.kind == "momentum" ? L10n.tr("短期热度") : L10n.tr("3年分位")
+        if isMomentum { return L10n.tr("短期热度") }
+        if section.scoreBasis == "gold_tailwind_percentile" { return L10n.tr("顺风分位") }
+        return L10n.tr("3年分位")
     }
     var scoreText: String {
         guard let score else { return "—" }
-        return String(format: "%.1f", score) + (section.kind == "momentum" ? "°" : "%")
+        return String(format: "%.1f", score) + (isMomentum ? "°" : "%")
     }
 }
 
@@ -351,7 +361,7 @@ enum MacroPanoramaThermometerGuideContent {
     static var badgeText: String { L10n.tr("长期宏观") }
     static var methodology: String { L10n.tr("长期支撑综合美债、财政压力、央行购金、美元储备占比与实际利率，独立于下方板块。") }
     static var pillarRuleTitle: String { L10n.tr("板块读数") }
-    static var pillarRuleNote: String { L10n.tr("短期热度衡量黄金、白银和金矿股的动量。其余板块展示有效指标近三年分位的平均值，只表示历史相对位置。金银比与金油比仅供比较。") }
+    static var pillarRuleNote: String { L10n.tr("短期热度衡量黄金、白银和金矿股的动量。顺风分位按黄金方向对齐，正向指标取原分位，负向指标取 100 减原分位，剔除中性指标、绝对物价指数和重复口径。金银比与金油比仅供比较。") }
 }
 
 // MARK: - 4. 美债财政压力表半圆弧视图与卡片
@@ -539,7 +549,7 @@ struct MacroTreasuryPressureCard: View {
                             .fixedSize(horizontal: true, vertical: false)
                     }
 
-                    Text(L10n.fmt("截至 %@ · 综合付息 / 赤字 / 债务率", MacroDateParser.displayDay(asOf)))
+                    Text(L10n.fmt("截至 %@ · 综合付息 / 赤字 / 债务率", MacroDateParser.displayDay(model.fiscalStressAsOf ?? asOf)))
                         .font(.caption2)
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
@@ -568,7 +578,7 @@ struct MacroTreasuryPressureCard: View {
                         Text(driver.title)
                             .font(.system(size: 10.5))
                             .foregroundStyle(GoldTheme.textSecondary)
-                            .lineLimit(1)
+                            .lineLimit(2)
                             .minimumScaleFactor(0.82)
                         Text(driver.valueText)
                             .font(.system(size: 12.5, weight: .semibold, design: .rounded))
@@ -576,6 +586,11 @@ struct MacroTreasuryPressureCard: View {
                             .foregroundStyle(driver.hasValue ? GoldTheme.text : GoldTheme.textFaint)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
+                        if let date = driver.asOf {
+                            Text(String(date.prefix(7)))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(GoldTheme.textSecondary)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10)
@@ -624,6 +639,7 @@ struct MacroPanoramaThermometerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerRow
+            if let regime = model.regime { MacroRegimeWarnings(regime: regime) }
             summaryRow
 
             if !model.pillars.isEmpty {
@@ -1037,4 +1053,56 @@ private func disclaimerFooter(_ text: String) -> some View {
     }
     .padding(.horizontal, 4)
     .padding(.top, 2)
+}
+
+struct MacroRegimeWarnings: View {
+    let regime: MacroRegime
+
+    var body: some View {
+        if regime.degraded || !regime.stalePillars.isEmpty {
+            HStack(spacing: 8) {
+                if regime.degraded { Text(L10n.tr("部分降级")) }
+                if !regime.stalePillars.isEmpty { Text(L10n.tr("含陈旧指标")) }
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(GoldTheme.tempWarm)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(GoldTheme.tempWarm.opacity(0.12), in: GoldTheme.capsuleShape)
+        }
+    }
+}
+
+struct MacroRegimeBreakdown: View {
+    let regime: MacroRegime
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            MacroRegimeWarnings(regime: regime)
+            ForEach(regime.pillars, id: \.key) { pillar in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MacroLocalization.pillarName(pillar))
+                            .foregroundStyle(GoldTheme.text)
+                        HStack {
+                            Text(MacroDateParser.displayDay(pillar.asOf))
+                            if pillar.stale == true || regime.stalePillars.contains(pillar.key) {
+                                Text(L10n.tr("陈旧")).foregroundStyle(GoldTheme.tempWarm)
+                            }
+                        }
+                        .font(.caption2)
+                    }
+                    Spacer()
+                    Text(pillar.weight.map { $0.formatted(.percent) } ?? "—")
+                    Text(pillar.available == true ? pillar.score.map { String(format: "%.1f", $0) } ?? "—" : "—")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(GoldTheme.text)
+                        .frame(minWidth: 40, alignment: .trailing)
+                }
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(GoldTheme.textSecondary)
+            }
+        }
+    }
 }
