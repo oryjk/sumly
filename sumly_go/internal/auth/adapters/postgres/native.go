@@ -94,12 +94,26 @@ func user(id int64, provider, subject, nickname, avatar, status string) domain.U
 	}
 	return u
 }
+func membershipGrant(active bool, expiry pgtype.Timestamptz) *domain.MembershipGrant {
+	if !active {
+		return nil
+	}
+	grant := &domain.MembershipGrant{}
+	if expiry.Valid {
+		unix := expiry.Time.Unix()
+		grant.ExpiresAt = &unix
+	}
+	return grant
+}
+
 func identity(ctx context.Context, db *q.Queries, provider, subject string) (domain.Identity, error) {
 	r, e := db.NativeIdentity(ctx, q.NativeIdentityParams{Provider: provider, Subject: subject})
 	if errors.Is(e, pgx.ErrNoRows) {
 		return domain.Identity{}, domain.ErrCredentials
 	}
-	return domain.Identity{User: user(r.UserID, r.Provider, r.Subject, r.Nickname, r.AvatarUrl, r.Status), Subject: r.Subject, PasswordHash: r.PasswordHash, AppleRefresh: r.AppleRefresh}, e
+	u := user(r.UserID, r.Provider, r.Subject, r.Nickname, r.AvatarUrl, r.Status)
+	u.Membership = membershipGrant(r.HasGrant, r.GrantExpiry)
+	return domain.Identity{User: u, Subject: r.Subject, PasswordHash: r.PasswordHash, AppleRefresh: r.AppleRefresh}, e
 }
 func (s *NativeStore) FindIdentity(ctx context.Context, p, sub string) (domain.Identity, error) {
 	return identity(ctx, q.New(s.pool), p, sub)
@@ -243,6 +257,7 @@ func session(ctx context.Context, db *q.Queries, id string) (domain.Session, dom
 		e = domain.ErrCredentials
 	}
 	u := user(r.UserID, r.Provider, r.Subject, r.Nickname, r.AvatarUrl, r.Status)
+	u.Membership = membershipGrant(r.HasGrant, r.GrantExpiry)
 	if r.LinkedEmail != "" {
 		u.Email = &r.LinkedEmail
 	}

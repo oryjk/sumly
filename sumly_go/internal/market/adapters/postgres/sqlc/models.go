@@ -8,6 +8,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminSession struct {
+	TokenHash   string
+	AdminUserID int64
+	ExpiresAt   pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+}
+
+type AdminUser struct {
+	ID                 int64
+	Username           string
+	PasswordHash       string
+	MustChangePassword bool
+	PasswordChangedAt  pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type AppConfig struct {
+	Key         string
+	ValueJson   []byte
+	Description string
+	UpdatedBy   string
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type AppConfigAuditLog struct {
+	ID           int64
+	ConfigKey    string
+	OldValueJson []byte
+	NewValueJson []byte
+	Operator     string
+	Note         string
+	CreatedAt    pgtype.Timestamptz
+}
+
 type AuthAppleNotification struct {
 	ID          string
 	Subject     string
@@ -203,6 +238,14 @@ type MarketLatestQuote struct {
 	SourceDelaySeconds int32
 }
 
+type MembershipGrant struct {
+	UserID    int64
+	GrantedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	RevokedAt pgtype.Timestamptz
+	Reason    string
+}
+
 type NotificationDeviceBaseline struct {
 	DeviceID        pgtype.UUID
 	Workspace       string
@@ -235,6 +278,17 @@ type NotificationGrant struct {
 	ExpiresAt  pgtype.Timestamptz
 }
 
+type ProductEvent struct {
+	ID         int64
+	InstallID  pgtype.UUID
+	EventName  string
+	Platform   string
+	AppVersion string
+	Language   string
+	Props      []byte
+	CreatedAt  pgtype.Timestamptz
+}
+
 type User struct {
 	ID          int64
 	Openid      string
@@ -245,4 +299,27 @@ type User struct {
 	Status      string
 	CreatedAt   pgtype.Timestamp
 	UpdatedAt   pgtype.Timestamp
+}
+
+type UserFeedback struct {
+	ID               int64
+	UserID           pgtype.Int8
+	DeviceHash       string
+	Category         string
+	Content          string
+	Contact          string
+	AttachmentsJson  []byte
+	AppVersion       string
+	BuildNumber      string
+	IosVersion       string
+	DeviceModel      string
+	MarketMode       string
+	CloudSyncEnabled bool
+	Status           string
+	AdminNote        string
+	AdminReply       string
+	RepliedAt        pgtype.Timestamptz
+	UpdatedBy        string
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
 }

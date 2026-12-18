@@ -47,14 +47,19 @@ func ValidatePassword(s string) error {
 	return nil
 }
 
+// A present grant with no expiry is valid for the life of this account.
+type MembershipGrant struct {
+	ExpiresAt *int64 `json:"expires_at"`
+}
 type User struct {
-	ID          int64   `json:"id"`
-	Nickname    string  `json:"nickname"`
-	AvatarURL   string  `json:"avatar_url"`
-	Email       *string `json:"email"`
-	PhoneNumber *string `json:"phone_number"`
-	Status      string  `json:"status"`
-	Provider    string  `json:"provider"`
+	Membership  *MembershipGrant `json:"membership,omitempty"`
+	ID          int64            `json:"id"`
+	Nickname    string           `json:"nickname"`
+	AvatarURL   string           `json:"avatar_url"`
+	Email       *string          `json:"email"`
+	PhoneNumber *string          `json:"phone_number"`
+	Status      string           `json:"status"`
+	Provider    string           `json:"provider"`
 }
 type Identity struct {
 	User                  User

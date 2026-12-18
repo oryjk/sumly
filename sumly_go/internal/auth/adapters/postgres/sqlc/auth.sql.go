@@ -220,7 +220,12 @@ func (q *Queries) NativeDeleteUser(ctx context.Context, id int64) error {
 }
 
 const nativeIdentity = `-- name: NativeIdentity :one
-SELECT i.user_id, i.provider, i.subject, i.password_hash, i.apple_refresh, i.apple_authenticated_at, i.migrated_from,u.nickname,COALESCE(u.avatar_url,'')::text AS avatar_url,u.status FROM auth_identities i JOIN users u ON u.id=i.user_id WHERE provider=$1 AND subject=$2
+SELECT i.user_id, i.provider, i.subject, i.password_hash, i.apple_refresh, i.apple_authenticated_at, i.migrated_from,u.nickname,COALESCE(u.avatar_url,'')::text AS avatar_url,u.status,
+  (g.user_id IS NOT NULL)::boolean AS has_grant, g.expires_at AS grant_expiry
+FROM auth_identities i JOIN users u ON u.id=i.user_id
+LEFT JOIN membership_grants g ON g.user_id = u.id AND g.revoked_at IS NULL
+  AND (g.expires_at IS NULL OR g.expires_at > now())
+WHERE provider=$1 AND subject=$2
 `
 
 type NativeIdentityParams struct {
@@ -239,6 +244,8 @@ type NativeIdentityRow struct {
 	Nickname             string             `json:"nickname"`
 	AvatarUrl            string             `json:"avatar_url"`
 	Status               string             `json:"status"`
+	HasGrant             bool               `json:"has_grant"`
+	GrantExpiry          pgtype.Timestamptz `json:"grant_expiry"`
 }
 
 func (q *Queries) NativeIdentity(ctx context.Context, arg NativeIdentityParams) (NativeIdentityRow, error) {
@@ -255,6 +262,8 @@ func (q *Queries) NativeIdentity(ctx context.Context, arg NativeIdentityParams) 
 		&i.Nickname,
 		&i.AvatarUrl,
 		&i.Status,
+		&i.HasGrant,
+		&i.GrantExpiry,
 	)
 	return i, err
 }
@@ -509,10 +518,13 @@ func (q *Queries) NativeRevokeUser(ctx context.Context, userID int64) error {
 }
 
 const nativeSession = `-- name: NativeSession :one
-SELECT s.id, s.user_id, s.provider, s.family_id, s.refresh_hash, s.authenticated_at, s.expires_at,u.nickname,COALESCE(u.avatar_url,'')::text AS avatar_url,u.status,i.subject,
+SELECT s.id, s.user_id, s.provider, s.family_id, s.refresh_hash, s.authenticated_at, s.expires_at,u.nickname,COALESCE(u.avatar_url,'')::text AS avatar_url,u.status,
+  (g.user_id IS NOT NULL)::boolean AS has_grant, g.expires_at AS grant_expiry,i.subject,
   COALESCE((SELECT e.subject FROM auth_identities e
     WHERE s.provider IN ('apple','google') AND e.user_id=s.user_id AND e.provider='email'),'')::text AS linked_email
 FROM auth_sessions s JOIN users u ON u.id=s.user_id JOIN auth_identities i ON i.user_id=s.user_id AND i.provider=s.provider
+LEFT JOIN membership_grants g ON g.user_id = u.id AND g.revoked_at IS NULL
+  AND (g.expires_at IS NULL OR g.expires_at > now())
 WHERE s.id=$1 AND s.expires_at>now() AND u.status='active'
 `
 
@@ -527,6 +539,8 @@ type NativeSessionRow struct {
 	Nickname        string             `json:"nickname"`
 	AvatarUrl       string             `json:"avatar_url"`
 	Status          string             `json:"status"`
+	HasGrant        bool               `json:"has_grant"`
+	GrantExpiry     pgtype.Timestamptz `json:"grant_expiry"`
 	Subject         string             `json:"subject"`
 	LinkedEmail     string             `json:"linked_email"`
 }
@@ -545,6 +559,8 @@ func (q *Queries) NativeSession(ctx context.Context, id string) (NativeSessionRo
 		&i.Nickname,
 		&i.AvatarUrl,
 		&i.Status,
+		&i.HasGrant,
+		&i.GrantExpiry,
 		&i.Subject,
 		&i.LinkedEmail,
 	)

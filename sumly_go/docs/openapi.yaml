@@ -1626,6 +1626,16 @@ components:
     NativeUser:
       type: "object"
       properties:
+        membership:
+          type: object
+          description: 当前账号的有效赠送权益。未赠送、已过期或已撤销时省略。独立于 Apple 内购。
+          required: [expires_at]
+          properties:
+            expires_at:
+              type: integer
+              format: int64
+              nullable: true
+              description: 到期 Unix 秒，null 表示账号永久有效。
         id:
           type: "integer"
           format: "int64"

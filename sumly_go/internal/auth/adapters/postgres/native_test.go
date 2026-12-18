@@ -366,3 +366,54 @@ func TestAppleServerNotificationRevokesOrDeletesAccountIdempotently(t *testing.T
 		t.Fatalf("recreated identity lost: %+v %v", got, err)
 	}
 }
+
+func TestAccountMembershipGrant(t *testing.T) {
+	p := testsupport.OpenTestPostgres(t)
+	s := postgres.NewNativeStore(p)
+	ctx := context.Background()
+	login := func(subject, sid string) domain.User {
+		ss := domain.Session{ID: sid, RefreshHash: "r" + sid, AuthenticatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}
+		u, err := s.Login(ctx, ports.LoginMutation{Provider: "apple", Subject: subject, OpenID: "native-" + subject, Session: ss})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	u := login("owner", "first")
+	if u.Membership != nil {
+		t.Fatal("unexpected grant")
+	}
+	exec := func(query string) {
+		if _, err := p.Exec(ctx, query, u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO membership_grants(user_id,reason) VALUES($1,'test')")
+	if login("other", "second").Membership != nil {
+		t.Fatal("cross-account grant")
+	}
+	if g := login("owner", "third").Membership; g == nil || g.ExpiresAt != nil {
+		t.Fatal("lifetime login")
+	}
+	_, got, err := s.Session(ctx, "first")
+	if err != nil || got.Membership == nil || got.Membership.ExpiresAt != nil {
+		t.Fatal("existing session", err)
+	}
+	exec("UPDATE membership_grants SET expires_at=now()+interval '1 year' WHERE user_id=$1")
+	_, got, err = s.Rotate(ctx, "rfirst", "rnew", "new")
+	if err != nil || got.Membership == nil || got.Membership.ExpiresAt == nil {
+		t.Fatal("timed refresh", err)
+	}
+	exec("UPDATE membership_grants SET expires_at=now()-interval '1 day' WHERE user_id=$1")
+	if _, got, err = s.Session(ctx, "new"); err != nil || got.Membership != nil {
+		t.Fatal("expired", err)
+	}
+	exec("UPDATE membership_grants SET expires_at=NULL, revoked_at=now() WHERE user_id=$1")
+	if login("owner", "fourth").Membership != nil {
+		t.Fatal("revoked")
+	}
+	exec("DELETE FROM users WHERE id=$1")
+	if login("owner", "fifth").Membership != nil {
+		t.Fatal("deleted account")
+	}
+}

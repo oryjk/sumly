@@ -8,6 +8,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminSession struct {
+	TokenHash   string             `json:"token_hash"`
+	AdminUserID int64              `json:"admin_user_id"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type AdminUser struct {
+	ID                 int64              `json:"id"`
+	Username           string             `json:"username"`
+	PasswordHash       string             `json:"password_hash"`
+	MustChangePassword bool               `json:"must_change_password"`
+	PasswordChangedAt  pgtype.Timestamptz `json:"password_changed_at"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AppConfig struct {
+	Key         string             `json:"key"`
+	ValueJson   []byte             `json:"value_json"`
+	Description string             `json:"description"`
+	UpdatedBy   string             `json:"updated_by"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AppConfigAuditLog struct {
+	ID           int64              `json:"id"`
+	ConfigKey    string             `json:"config_key"`
+	OldValueJson []byte             `json:"old_value_json"`
+	NewValueJson []byte             `json:"new_value_json"`
+	Operator     string             `json:"operator"`
+	Note         string             `json:"note"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type AuthAppleNotification struct {
 	ID          string             `json:"id"`
 	Subject     string             `json:"subject"`
@@ -203,6 +238,14 @@ type MarketLatestQuote struct {
 	SourceDelaySeconds int32              `json:"source_delay_seconds"`
 }
 
+type MembershipGrant struct {
+	UserID    int64              `json:"user_id"`
+	GrantedAt pgtype.Timestamptz `json:"granted_at"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+	Reason    string             `json:"reason"`
+}
+
 type NotificationDeviceBaseline struct {
 	DeviceID        pgtype.UUID        `json:"device_id"`
 	Workspace       string             `json:"workspace"`
@@ -235,6 +278,17 @@ type NotificationGrant struct {
 	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
 }
 
+type ProductEvent struct {
+	ID         int64              `json:"id"`
+	InstallID  pgtype.UUID        `json:"install_id"`
+	EventName  string             `json:"event_name"`
+	Platform   string             `json:"platform"`
+	AppVersion string             `json:"app_version"`
+	Language   string             `json:"language"`
+	Props      []byte             `json:"props"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type User struct {
 	ID          int64            `json:"id"`
 	Openid      string           `json:"openid"`
@@ -245,4 +299,27 @@ type User struct {
 	Status      string           `json:"status"`
 	CreatedAt   pgtype.Timestamp `json:"created_at"`
 	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
+}
+
+type UserFeedback struct {
+	ID               int64              `json:"id"`
+	UserID           *int64             `json:"user_id"`
+	DeviceHash       string             `json:"device_hash"`
+	Category         string             `json:"category"`
+	Content          string             `json:"content"`
+	Contact          string             `json:"contact"`
+	AttachmentsJson  []byte             `json:"attachments_json"`
+	AppVersion       string             `json:"app_version"`
+	BuildNumber      string             `json:"build_number"`
+	IosVersion       string             `json:"ios_version"`
+	DeviceModel      string             `json:"device_model"`
+	MarketMode       string             `json:"market_mode"`
+	CloudSyncEnabled bool               `json:"cloud_sync_enabled"`
+	Status           string             `json:"status"`
+	AdminNote        string             `json:"admin_note"`
+	AdminReply       string             `json:"admin_reply"`
+	RepliedAt        pgtype.Timestamptz `json:"replied_at"`
+	UpdatedBy        string             `json:"updated_by"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
