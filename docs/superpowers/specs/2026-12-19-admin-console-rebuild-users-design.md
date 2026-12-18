@@ -144,7 +144,7 @@ sumly_admin/src/
     apiClient.ts           fetch、JSON、超时、错误归一（来自现有 api/client.ts）
     authSession.ts         会话存取（来自现有 utils/storage.ts）
     utils.ts               cn() 等通用工具
-    format.ts              日期、脱敏等纯函数
+    format.ts              日期与剩余天数等纯函数
     password.ts            密码强度与校验（来自现有 utils/password.ts）
     routes.ts              pathname 解析与路径生成
     sidebarNav.ts          侧边栏导航模型
@@ -160,12 +160,12 @@ sumly_admin/src/
 分层规则：
 
 - Token 层：全部设计变量在 `tokens.css` 与 `foundation.css` 定义，包括颜色、字号、行高、间距、圆角、控件高度、侧边栏宽度、阴影。控件高度手机为 44px、桌面为 36px，登录主操作为 48px。其他文件不得出现色值和像素字面量，需要新档位先加变量。
-- 组件层：`components/ui` 是通用控件的唯一来源，基于 radix 无头组件，`className` 用 `cn()` 合并。一期包含 button、badge、card、input、textarea、label、select、dialog、alert-dialog、separator、skeleton、toast、表单字段。页面不得重复手写这些控件。
+- 组件层：`components/ui` 是通用控件的唯一来源，基于 radix 无头组件，`className` 用 `cn()` 合并。一期包含 button、badge、card、input、textarea、label、select、dialog、alert-dialog、separator、skeleton、toast、表单字段。页面不得重复手写这些控件。Button、Badge、Input、Dialog 的外观由 `foundation.css` 中按 `data-slot` 的规则统一负责，与参考项目一致。
 - 页面层：页面与布局样式写在 `styles/` 对应文件中，使用语义化类名并引用 token。Tailwind 工具类只在 `components/ui` 内部使用，页面代码不堆工具类。
-- 禁止渐变：整个 `src/` 不得出现 `linear-gradient`、`radial-gradient`、`conic-gradient`。现有的 `.sumly-backdrop` 光斑和 `.gold-btn`、`.gold-card` 渐变一并移除。
+- 禁止渐变：整个 `src/` 不得出现 `linear-gradient`、`radial-gradient`、`conic-gradient` 及 Tailwind 的渐变工具类（`bg-gradient-to-*`、`bg-linear-*` 等）。现有的 `.sumly-backdrop` 光斑和 `.gold-btn`、`.gold-card` 渐变一并移除。
 - 新增依赖仅限 `radix-ui`、`@radix-ui/react-slot`、`class-variance-authority`、`clsx`、`tailwind-merge`。需要的 ui 组件从 betalpha-admin 的 new-york 风格实现移植，并改用记金 token。
 
-规则用测试锁住（`src/styleRules.test.ts`，Node 内置测试运行器，脚本为 `npm test`）：色值只允许出现在两个 token 文件；全仓无渐变；全仓无 Tailwind 任意值写法（如 `bg-[#141416]`、`p-[13px]`）；非 token 样式文件不出现 px 字面量，`@media` 断点行除外。
+规则用测试锁住（`src/styleRules.test.ts`，Node 内置测试运行器，脚本为 `npm test`）：色值只允许出现在两个 token 文件；全仓无渐变；颜色和像素不得写成 Tailwind 任意值（如 `bg-[#141416]`、`p-[13px]`、`ring-[3px]`），结构性的任意值（如 `data-[state=open]`、`top-[50%]`、`z-[70]`）只允许出现在 `components/ui`；非 token 样式文件不出现 px 字面量，`@media` 断点行除外。
 
 ## 7. 后端设计
 
@@ -174,7 +174,8 @@ sumly_admin/src/
 - `internal/user`：新增管理用例（用户列表、用户详情）与管理路由。列表和详情对 `membership_grants` 只做只读关联，与 `auth` 模块现有的查询方式一致。
 - 新增 `internal/membership`：负责赠送会员的领域规则、赠送与撤销用例、管理路由，是 `membership_grants` 写操作的唯一归属。后续内购同步在这个模块内扩展。
 - 两个模块的 HTTP 适配器都按现有模式提供 `RegisterAdminRoutes`，由 `internal/bootstrap/router.go` 挂到 `/api/v1/admin`，使用现有的管理员会话中间件；写接口额外经过「必须已改密」中间件。
-- SQL 按模块拆分：新增 `db/queries/users.sql` 与 `db/queries/membership.sql`，并在 `sqlc.yaml` 各加一项。
+- SQL 以 pgx 参数化语句写在各模块的 `adapters/postgres` 中，与 feedback、appconfig、analytics 模块的做法一致。用户列表的筛选条件需要动态拼接，用 sqlc 表达不便，两个模块都不引入 sqlc 生成代码。
+- 赠送与撤销通过一个事务化的存储端口完成：适配器在一个事务内锁定账户的赠送行，把当前状态交给应用层决定下一状态，再持久化并写入操作记录。业务规则留在领域层，并发安全由行锁保证。
 
 ### 7.2 接口
 
@@ -255,7 +256,7 @@ CREATE TABLE admin_operation_logs (
 
 前端：
 
-- `npm test`（Node 内置测试运行器）覆盖路由解析与生成、导航模型、列表筛选到查询参数的映射、脱敏与日期格式化、样式规则锁。
+- `npm test`（Node 内置测试运行器）覆盖路由解析与生成、导航模型、列表筛选到查询参数的映射、日期格式化、赠送表单校验、样式规则锁。
 - `npm run typecheck` 与 `npm run build` 通过。
 
 目视检查：在 390px 与 1280px 两种视口下检查登录页、用户列表、筛选、用户详情、赠送表单、撤销对话框、抽屉菜单。
