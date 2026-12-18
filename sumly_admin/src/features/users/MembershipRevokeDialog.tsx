@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type RefObject } from "react";
 
 import { AuthError } from "@/components/auth/AuthFormParts";
 import {
@@ -13,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import type { ToastType } from "@/components/ui/toast";
-import { MAX_REASON_LENGTH, fieldErrorMessage, validateReason } from "./grantForm";
+import {
+  MAX_REASON_LENGTH,
+  fieldErrorMessage,
+  locateServerError,
+  validateReason,
+} from "./grantForm";
 
 export type MembershipRevokeDialogProps = {
   open: boolean;
@@ -22,10 +27,12 @@ export type MembershipRevokeDialogProps = {
   // 返回 true 表示成功：提示、刷新详情和关闭对话框都由调用方负责；失败时返回 false 并自行提示。
   onConfirm: (reason: string) => Promise<boolean>;
   onToast: (type: ToastType, title: string, description?: string) => void;
-  // 服务端 422 返回的文案，显示在原因字段下方；调用方在重新打开对话框时清空。
+  // 服务端 422 返回的文案，按内容显示在原因下方或操作按钮上方；调用方在重新打开对话框时清空。
   serverError?: string;
   // 没有字段可挂的失败（网络错误、服务端异常）：显示在操作按钮上方；调用方在重新打开与再次提交时清空。
   formError?: string;
+  // 关闭后把焦点还给它指向的元素。不传时 Radix 会去聚焦触发按钮，而这里没有触发按钮，焦点落到 body。
+  returnFocusTo?: RefObject<HTMLElement | null>;
 };
 
 export function MembershipRevokeDialog({
@@ -36,6 +43,7 @@ export function MembershipRevokeDialog({
   onToast,
   serverError,
   formError,
+  returnFocusTo,
 }: MembershipRevokeDialogProps) {
   const [reason, setReason] = useState("");
 
@@ -46,11 +54,23 @@ export function MembershipRevokeDialog({
     }
   }, [open]);
 
-  // 只输入空白也算没填：确认按钮保持禁用。还没输入时不显示本地提示。空字符串的服务端文案视为没有。
+  // 只输入空白也算没填：确认按钮保持禁用。还没输入时不显示本地提示。空字符串视为没有错误文案。
   const reasonError = validateReason(reason);
-  const fieldError = fieldErrorMessage(reason ? reasonError : null, serverError?.trim() || undefined);
-  // 空字符串视为没有弹层级的错误说明。
+  const serverMessage = serverError?.trim() || undefined;
   const formMessage = formError?.trim() || undefined;
+  // 撤销只有一个字段：文案点了原因才挂在它下面，其余按 locateServerError 落到弹层级，不硬挂。
+  // 落点只取决于文案本身，不随输入变化，所以不用记状态。
+  const serverTarget = serverMessage
+    ? locateServerError(serverMessage, { kind: "permanent", expiresLocal: "", reason })
+    : undefined;
+  const fieldError = fieldErrorMessage(
+    reason ? reasonError : null,
+    serverTarget === "reason" ? serverMessage : undefined,
+  );
+  const formMessages = [
+    formMessage,
+    serverTarget === "form" ? fieldErrorMessage(null, serverMessage) : undefined,
+  ].filter((message): message is string => message !== undefined);
 
   // Escape 与取消按钮都会走到这里（AlertDialog 点遮罩不关闭）；提交中不关闭，请求结束后由调用方关闭。
   function handleOpenChange(nextOpen: boolean) {
@@ -58,6 +78,16 @@ export function MembershipRevokeDialog({
       return;
     }
     onOpenChange(nextOpen);
+  }
+
+  // 关闭后把焦点还给调用方指定的元素。不处理的话 Radix 会去聚焦触发按钮，而这里没有触发按钮，焦点落到 body。
+  function handleCloseAutoFocus(event: Event) {
+    const target = returnFocusTo?.current;
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    target.focus();
   }
 
   async function handleConfirm(event: FormEvent<HTMLFormElement>) {
@@ -75,7 +105,7 @@ export function MembershipRevokeDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={handleCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>撤销赠送</AlertDialogTitle>
           <AlertDialogDescription>
@@ -97,7 +127,9 @@ export function MembershipRevokeDialog({
             />
           </FormField>
 
-          {formMessage ? <AuthError title="撤销失败" message={formMessage} /> : null}
+          {formMessages.map((message) => (
+            <AuthError key={message} title="撤销失败" message={message} />
+          ))}
 
           <div className="users-form-actions">
             <AlertDialogCancel disabled={revoking}>取消</AlertDialogCancel>

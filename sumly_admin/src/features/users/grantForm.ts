@@ -10,6 +10,10 @@ export type GrantFormValues = {
   // datetime-local 输入框的原值：不带时区的本地时间，形如 2026-12-31T18:00。
   expiresLocal: string;
   reason: string;
+  // 只在预填限时赠送时有：输入框的初始原值，以及接口返回的原始 expires_at。
+  // 输入框只到分钟；没被改动时原样回传原始值，不会把带秒的到期时间提前。
+  expiresLocalInitial?: string;
+  expiresOriginal?: string;
 };
 
 export type GrantFormErrors = {
@@ -17,7 +21,31 @@ export type GrantFormErrors = {
   expires_at?: string;
 };
 
-// 一个字段只显示一条文案：本地校验文案在前，服务端 422 文案放在括号里，两者都没有时返回 undefined。
+// 一条服务端文案该显示在哪里：某个字段下方，或者弹层级（操作按钮上方）。
+export type ServerErrorTarget = "reason" | "expires_at" | "form";
+
+// 判断服务端 422 文案该落在哪一级：
+// 1. 文案里点了字段名（后端的字段级文案都带 expires_at 或 reason），就放那个字段下方；
+// 2. 没点字段名时，用当前时间重跑本地校验，能定位到到期时间就放那里；
+// 3. 还不行就落到弹层级，不硬挂到某个字段。
+export function locateServerError(
+  message: string,
+  values: GrantFormValues,
+  now: number = Date.now(),
+): ServerErrorTarget {
+  const expiryAt = message.search(/\bexpires_at\b/i);
+  const reasonAt = message.search(/\breason\b/i);
+  if (expiryAt !== -1 && (reasonAt === -1 || expiryAt <= reasonAt)) {
+    return "expires_at";
+  }
+  if (reasonAt !== -1) {
+    return "reason";
+  }
+  return validateGrantForm(values, now).expires_at !== undefined ? "expires_at" : "form";
+}
+
+// 一个字段只显示一条文案：本地校验文案在前，服务端 422 文案放在括号里；
+// 只有服务端文案时加「服务端：」前缀，让管理员知道这是服务端的回复。
 export function fieldErrorMessage(
   local: string | null | undefined,
   server: string | undefined,
@@ -25,7 +53,10 @@ export function fieldErrorMessage(
   if (local && server) {
     return `${local}（服务端：${server}）`;
   }
-  return local || server || undefined;
+  if (server) {
+    return `服务端：${server}`;
+  }
+  return local || undefined;
 }
 
 export function validateReason(reason: string): string | null {
@@ -72,6 +103,10 @@ export function buildGrantPayload(
   if (values.kind === "permanent") {
     return { expires_at: null, reason };
   }
+  // 到期时间输入框没被改动：原样回传接口给的 expires_at（可能带秒，输入框显示不了）。
+  if (values.expiresOriginal && values.expiresLocal === values.expiresLocalInitial) {
+    return { expires_at: values.expiresOriginal, reason };
+  }
   return { expires_at: new Date(values.expiresLocal).toISOString(), reason };
 }
 
@@ -87,10 +122,17 @@ export function initialGrantFormValues(membership: AdminMembership | null): Gran
   if (!membership || membership.state !== "timed") {
     return { ...EMPTY_VALUES };
   }
+  const expiresLocal = toLocalDatetimeInput(Date.parse(membership.expires_at ?? ""));
+  // 没有可用的到期时间时不记原始值：必须重新选择，提交时用输入框的值。
+  if (!expiresLocal) {
+    return { kind: "timed", expiresLocal: "", reason: "" };
+  }
   return {
     kind: "timed",
-    expiresLocal: toLocalDatetimeInput(Date.parse(membership.expires_at ?? "")),
+    expiresLocal,
     reason: "",
+    expiresLocalInitial: expiresLocal,
+    expiresOriginal: membership.expires_at ?? "",
   };
 }
 

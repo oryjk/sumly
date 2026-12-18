@@ -8,6 +8,7 @@ import {
   fieldErrorMessage,
   hasActiveGrant,
   initialGrantFormValues,
+  locateServerError,
   validateGrantForm,
   validateReason,
 } from "./grantForm.ts";
@@ -25,6 +26,15 @@ test("reason is trimmed and bounded", () => {
   assert.equal(validateReason("  活动赠送  "), null);
   assert.equal(validateReason("   "), "请填写原因");
   assert.equal(validateReason("字".repeat(MAX_REASON_LENGTH + 1)), `原因最多 ${MAX_REASON_LENGTH} 个字`);
+});
+
+test("a reason of exactly the maximum length passes", () => {
+  const reason = "字".repeat(MAX_REASON_LENGTH);
+  assert.equal(validateReason(reason), null);
+  assert.deepEqual(buildGrantPayload({ kind: "permanent", expiresLocal: "", reason }, NOW), {
+    expires_at: null,
+    reason,
+  });
 });
 
 test("permanent grant only needs a reason", () => {
@@ -95,13 +105,36 @@ test("buildGrantPayload refuses values that fail validation", () => {
 
 test("a field shows the local message first and the server message in brackets", () => {
   assert.equal(fieldErrorMessage("请填写原因", undefined), "请填写原因");
-  assert.equal(fieldErrorMessage(null, "reason is required"), "reason is required");
+  // 单独显示的服务端文案带前缀，管理员才知道这是服务端的回复。
+  assert.equal(fieldErrorMessage(null, "reason is required"), "服务端：reason is required");
   assert.equal(
     fieldErrorMessage("到期时间必须晚于当前时间", "expires_at must be later than now"),
     "到期时间必须晚于当前时间（服务端：expires_at must be later than now）",
   );
   assert.equal(fieldErrorMessage(null, undefined), undefined);
-  assert.equal(fieldErrorMessage("", "reason is required"), "reason is required");
+  assert.equal(fieldErrorMessage("", "reason is required"), "服务端：reason is required");
+});
+
+// 服务端 422 文案的落点。后端的文案是英文：字段级的都点了字段名，请求体级别的没有字段名。
+const VALID_TIMED = { kind: "timed" as const, expiresLocal: toLocalInput(NOW + 86_400_000), reason: "活动赠送" };
+
+test("a server message that names a field is placed on that field", () => {
+  // 服务端时钟快于浏览器时本地校验通过，仍然按文案里的字段名落到到期时间，不会挂到原因下面。
+  assert.equal(locateServerError("expires_at must be later than now", VALID_TIMED, NOW), "expires_at");
+  assert.equal(locateServerError("expires_at must be an RFC 3339 timestamp: parsing time failed", VALID_TIMED, NOW), "expires_at");
+  assert.equal(locateServerError("reason is required", VALID_TIMED, NOW), "reason");
+  assert.equal(locateServerError("reason must not exceed 200 characters", VALID_TIMED, NOW), "reason");
+});
+
+test("a server message without a field name falls back to local validation, then to the form", () => {
+  const body = "invalid JSON request body";
+  assert.equal(locateServerError(body, VALID_TIMED, NOW), "form");
+  assert.equal(locateServerError("request body too large", VALID_TIMED, NOW), "form");
+  // 本地校验能定位到到期时间时放那里
+  const past = { kind: "timed" as const, expiresLocal: toLocalInput(NOW - 60_000), reason: "活动赠送" };
+  assert.equal(locateServerError(body, past, NOW), "expires_at");
+  // 只有原因不合法时不硬挂到原因上
+  assert.equal(locateServerError(body, { kind: "permanent", expiresLocal: "", reason: "" }, NOW), "form");
 });
 
 test("only permanent and timed states count as an active grant", () => {
@@ -126,9 +159,37 @@ test("the form opens with the current grant prefilled and an empty reason", () =
     expires_at: new Date(expiresAt).toISOString(),
     reason: "上一轮填写的原因",
   });
-  assert.deepEqual(prefilled, { kind: "timed", expiresLocal: toLocalInput(expiresAt), reason: "" });
-  // 预填值不改直接提交时，发出的到期时间与当前到期时间是同一时刻。
+  // 预填值同时记下输入框的初始原值与接口给的原始 expires_at，提交时据此判断输入框有没有被改动。
+  assert.deepEqual(prefilled, {
+    kind: "timed",
+    expiresLocal: toLocalInput(expiresAt),
+    reason: "",
+    expiresLocalInitial: toLocalInput(expiresAt),
+    expiresOriginal: new Date(expiresAt).toISOString(),
+  });
+  // 预填值不改直接提交时，发出的到期时间与当前到期时间逐字相同。
   assert.equal(buildGrantPayload({ ...prefilled, reason: "续期" }, NOW).expires_at, new Date(expiresAt).toISOString());
+});
+
+test("an untouched expiry is sent back verbatim even when it carries seconds", () => {
+  // 接口以外的途径写入的记录带秒；输入框只到分钟，预填值已经把秒截掉了。
+  const expiresAt = "2027-01-18T08:00:30.500Z";
+  const prefilled = initialGrantFormValues({ ...MEMBERSHIP, state: "timed", expires_at: expiresAt });
+  // 输入框只到分钟：仅凭预填值再转回 ISO 会丢掉秒，与原来的不再相同。
+  assert.equal(prefilled.expiresLocal, toLocalInput(Date.parse(expiresAt)));
+  assert.notEqual(new Date(prefilled.expiresLocal).toISOString(), expiresAt);
+  // 只改原因：回传的到期时间与原来的逐字相同，不会被提前。
+  const payload = buildGrantPayload({ ...prefilled, reason: "只改原因" }, NOW);
+  assert.equal(payload.expires_at, expiresAt);
+  assert.equal(payload.reason, "只改原因");
+  // 先切到永久再切回限时，输入框没动，仍然原样回传。
+  const switchedToPermanent = { ...prefilled, kind: "permanent" as const };
+  const backToTimed = { ...switchedToPermanent, kind: "timed" as const, reason: "只改原因" };
+  assert.equal(buildGrantPayload(backToTimed, NOW).expires_at, expiresAt);
+  // 改过到期时间才用输入框的值。
+  const changedLocal = toLocalInput(NOW + 5 * 86_400_000);
+  const changed = buildGrantPayload({ ...prefilled, expiresLocal: changedLocal, reason: "改到期" }, NOW);
+  assert.equal(changed.expires_at, new Date(changedLocal).toISOString());
 });
 
 test("a timed grant without a usable expiry opens with an empty datetime", () => {

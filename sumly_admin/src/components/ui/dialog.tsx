@@ -51,9 +51,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeButtonDisabled = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  closeButtonDisabled?: boolean
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -69,7 +71,12 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close asChild>
-            <Button variant="ghost" size="icon" className="absolute top-4 right-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-4 right-4"
+              disabled={closeButtonDisabled}
+            >
               <XIcon />
               <span className="sr-only">关闭</span>
             </Button>

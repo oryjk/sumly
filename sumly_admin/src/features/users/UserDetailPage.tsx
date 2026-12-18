@@ -6,6 +6,7 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { AlertCircle, Copy, RefreshCw, UserX } from "lucide-react";
 
@@ -153,6 +154,9 @@ export function UserDetailPage({
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   // 没有字段可挂的失败（网络错误、服务端异常）的说明，交给弹层显示在操作按钮上方。
   const [formError, setFormError] = useState<string | undefined>(undefined);
+  // 两个弹层关闭后把焦点还到会员权益卡片的标题。不能用操作按钮：成功后它会被替换或禁用，
+  // 聚焦一个即将消失的元素等于没有归还。
+  const membershipTitleRef = useRef<HTMLHeadingElement | null>(null);
 
   // 请求详情并写入 state。每次请求一个序号：userId 变化或再次请求后，先发出的请求才返回时序号已经过期，直接丢弃。
   // showLoading 为 false 时不清空当前内容，用于写操作之后的刷新。
@@ -251,9 +255,10 @@ export function UserDetailPage({
     setRevokeOpen(true);
   }
 
-  // 赠送与修改共用：成功后提示并刷新详情，刷新完才关闭弹层。
-  // 提交中标志在 finally 里复位，而且要等到详情刷新之后：这之前卡片上的按钮保持禁用，
-  // 不会拿旧的赠送记录再次打开弹层（弹层在提交中不允许关闭）。
+  // 赠送与修改共用。成功时先关弹层、在同一次更新里弹提示，再去刷新详情：提示条出现时弹层已经不在了，
+  // 手机上不会先出现在顶部、等弹层关闭再跳回底部。
+  // 提交中标志保持到详情刷新完成，在 finally 里复位（刷新失败也不例外）：这期间卡片上的按钮禁用，
+  // 不会拿旧的赠送记录再次打开弹层（弹层在提交中也不允许关闭）。
   // 每个 await 之后都先看页面是否仍然挂载：卸载后（例如提交中退出登录）返回的请求不再提示、
   // 不再交给 App、不再设置状态。
   async function handleSubmitGrant(payload: SetMembershipGrantPayload): Promise<boolean> {
@@ -264,11 +269,9 @@ export function UserDetailPage({
       if (!mountedRef.current) {
         return true;
       }
+      setGrantOpen(false);
       onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
       await requestDetail(false);
-      if (mountedRef.current) {
-        setGrantOpen(false);
-      }
       return true;
     } catch (error) {
       if (!mountedRef.current) {
@@ -281,7 +284,7 @@ export function UserDetailPage({
         setServerError(error.message);
       } else {
         // 没有字段可挂的失败：弹层保持打开，在弹层内说明原因，提示条只是补充。
-        reportFormFailure("保存失败", error);
+        reportFormFailure("提交失败", error);
       }
       return false;
     } finally {
@@ -307,11 +310,10 @@ export function UserDetailPage({
       if (!mountedRef.current) {
         return true;
       }
+      // 成功时与赠送一样：先关对话框、在同一次更新里弹提示，再刷新详情。
+      setRevokeOpen(false);
       onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
       await requestDetail(false);
-      if (mountedRef.current) {
-        setRevokeOpen(false);
-      }
       return true;
     } catch (error) {
       if (!mountedRef.current) {
@@ -397,6 +399,7 @@ export function UserDetailPage({
         onGrant={openGrantSheet}
         onRevoke={openRevokeDialog}
         actionsDisabled={saving || revoking}
+        membershipTitleRef={membershipTitleRef}
       />
       <MembershipGrantSheet
         open={grantOpen}
@@ -407,6 +410,7 @@ export function UserDetailPage({
         onToast={onToast}
         serverError={serverError}
         formError={formError}
+        returnFocusTo={membershipTitleRef}
       />
       <MembershipRevokeDialog
         open={revokeOpen}
@@ -416,6 +420,7 @@ export function UserDetailPage({
         onToast={onToast}
         serverError={serverError}
         formError={formError}
+        returnFocusTo={membershipTitleRef}
       />
     </>
   );
@@ -427,6 +432,7 @@ function UserDetail({
   onGrant,
   onRevoke,
   actionsDisabled,
+  membershipTitleRef,
 }: {
   user: AdminUserDetail;
   onToast: UserDetailPageProps["onToast"];
@@ -434,6 +440,8 @@ function UserDetail({
   onRevoke: () => void;
   // 有请求在进行（含其后的详情刷新）时禁用，避免拿旧的赠送记录再次打开弹层。
   actionsDisabled: boolean;
+  // 会员权益卡片的标题：弹层关闭后焦点还到这里。
+  membershipTitleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   // 剩余天数按渲染时的当前时间算，与列表页一致。
   const now = Date.now();
@@ -510,7 +518,8 @@ function UserDetail({
 
         <Card>
           <div className="user-card-title">
-            <h2>会员权益</h2>
+            {/* tabIndex={-1}：可以用脚本把焦点移到标题上，但不进 Tab 键的顺序。 */}
+            <h2 ref={membershipTitleRef} tabIndex={-1}>会员权益</h2>
             {/* 有有效赠送时可以修改或撤销；没有记录、已到期、已撤销时只有「赠送会员」，提交后视为新的赠送。 */}
             <div className="user-card-actions">
               {hasActiveGrant(membership) ? (
