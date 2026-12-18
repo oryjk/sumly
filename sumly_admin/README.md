@@ -12,7 +12,7 @@
 
 | 页面 | 路径 | 内容 |
 | --- | --- | --- |
-| 登录页 | 未登录时 | 管理员账号密码登录。令牌只保存在当前标签页的 `sessionStorage`，刷新后自动校验会话；「高级设置 · API 地址」可以改接口前缀 |
+| 登录页 | 未登录时 | 管理员账号密码登录。令牌只保存在当前标签页的 `sessionStorage`，刷新后自动校验会话；「高级设置 · API 地址」可以改接口前缀（只接受 `/path` 或 `http(s)://` 地址） |
 | 首次登录强制改密 | — | 服务端返回 `must_change_password` 时先设置永久密码，改完才能进入后台 |
 | 用户列表 | `/sumly/admin/`、`/sumly/admin/users` | 汇总（用户总数、赠送会员、其中限时赠送）；按用户 ID、昵称、手机号或邮箱搜索；按会员状态、账号状态、登录方式筛选；每页 20 条的分页。筛选与页码放在地址栏查询参数 `member`、`status`、`provider`、`q`、`page` 里，刷新和返回都能恢复 |
 | 用户详情 | `/sumly/admin/users/:id` | 基本信息、会员权益、登录方式、登录会话四张卡片。手机号与邮箱只显示服务端脱敏后的值 |
@@ -31,7 +31,7 @@
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
 | Token 层 | `src/styles/tokens.css`、`src/styles/foundation.css` | 全部设计变量（颜色、字号、间距、圆角、控件高度、阴影）与按 `data-slot` 的控件外观 |
-| 组件层 | `src/components/ui/` | 共享控件：按钮、徽标、卡片、输入框、文本域、标签、下拉、对话框、确认框、分隔线、骨架屏、空状态、表单字段、提示。唯一使用 Tailwind 工具类的目录 |
+| 组件层 | `src/components/ui/` | 共享控件：按钮、徽标、卡片、输入框、文本域、标签、下拉、对话框、确认框、分隔线、骨架屏、空状态、表单字段、提示。唯一使用 Tailwind 工具类的目录，也是 Tailwind 唯一扫描的目录 |
 | 页面层 | `src/features/`、`src/layout/`、`src/components/auth/`、`src/styles/shell.css`、`src/styles/users.css` | 页面与布局，用语义化类名引用 token |
 
 色值与像素只出现在两个 token 文件，全仓不用渐变，页面不手写通用控件。这些规则由 `src/styleRules.test.ts`

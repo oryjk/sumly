@@ -62,7 +62,7 @@ import {
 export interface UserListPageProps {
   apiBase: string;
   token: string;
-  /** window.location.search：筛选与页码放在地址栏里，刷新和返回都能恢复。 */
+  /** 查询串（useAdminRoute().search）：筛选与页码放在地址栏里，刷新和返回都能恢复。 */
   routeSearch: string;
   /** 页面跳转入口。replace 为 true 时替换当前这条历史记录而不是压栈，本页只在越界回末页时用。 */
   onNavigate: (path: string, options?: { replace?: boolean }) => void;
@@ -136,8 +136,9 @@ export function UserListPage({
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
 
-  // onNavigate 经 ref 读取：它是 App 传下来的函数，引用会随 App 的重渲染变化，而它只决定「往哪跳」，
-  // 不是重新请求的理由。本页一律读 ref，它就不进下面加载 effect 的依赖，App 的重渲染不会再触发重新请求。
+  // onNavigate 经 ref 读取：它是 App 传下来的函数，只决定「往哪跳」，不是重新请求的理由。
+  // App 一侧已经用 useCallback 让它保持稳定，这里是第二道保险：本页一律读 ref，它就不进下面加载 effect 的
+  // 依赖，App 的重渲染不会触发重新请求。
   // 这个 effect 声明在加载 effect 之前：同一次提交里先更新 ref，加载 effect 再读到的是新值。
   const onNavigateRef = useRef(onNavigate);
   useEffect(() => {
