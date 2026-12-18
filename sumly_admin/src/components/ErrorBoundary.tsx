@@ -1,11 +1,12 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, LogOut, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 // 出错卡片：样式与会话校验页共用 shell.css 里的 session-check-* 类名。
-function ErrorCard() {
+// onLogout 有值时卡片上多一个「退出登录」，给外面没有顶栏的那一层用。
+function ErrorCard({ onLogout }: { onLogout?: () => void }) {
   return (
     <div className="auth-page session-check-page" role="alert">
       <div className="auth-panel">
@@ -20,6 +21,12 @@ function ErrorCard() {
               <RefreshCw />
               重新加载
             </Button>
+            {onLogout ? (
+              <Button variant="secondary" onClick={onLogout}>
+                <LogOut />
+                退出登录
+              </Button>
+            ) : null}
           </div>
         </Card>
       </div>
@@ -28,9 +35,12 @@ function ErrorCard() {
 }
 
 // 渲染出错时的兜底：子树里任何组件抛错，都换成出错卡片而不是白屏。用在两处：壳子的内容区
-// （顶栏还在，可以返回或退出登录）与 main.tsx 的最外层。换页面后要让内容区恢复时，
-// 由调用方给边界换一个 key，它就从初始状态重新挂载。
-export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+// （顶栏还在，可以返回或退出登录）与 main.tsx 的最外层（没有顶栏，调用方传 onLogout，卡片上才有「退出登录」）。
+// 换页面后要让内容区恢复时，由调用方给边界换一个 key，它就从初始状态重新挂载。
+export class ErrorBoundary extends Component<
+  { children: ReactNode; onLogout?: () => void },
+  { hasError: boolean }
+> {
   state = { hasError: false };
 
   static getDerivedStateFromError() {
@@ -46,6 +56,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError
   }
 
   render() {
-    return this.state.hasError ? <ErrorCard /> : this.props.children;
+    return this.state.hasError ? (
+      <ErrorCard onLogout={this.props.onLogout} />
+    ) : (
+      this.props.children
+    );
   }
 }
