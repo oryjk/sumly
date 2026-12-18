@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft, KeyRound, Loader2, LogOut, Menu } from "lucide-react";
 
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { activeNavKey } from "@/lib/sidebarNav";
 import type { AdminRoute } from "@/lib/routes";
@@ -49,6 +50,12 @@ export function AdminShell({
   useEffect(() => {
     setSidebarOpen(false);
   }, [pageKey]);
+
+  // 壳子挂载时回到页面顶部：登录页或强制改密页可能停在滚动位置，登录后进入后台不能沿用那个位置。
+  // 只在挂载时执行一次，之后换页面不经过这里，浏览器后退恢复的滚动位置不受影响。
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   // 抽屉打开时在 body 上做标记并监听 Escape，关闭或卸载时移除标记。
   // 滚动锁本身写在 shell.css 里，只在手机断点内认这个标记，所以跨到桌面宽度后自动失效。
@@ -160,7 +167,11 @@ export function AdminShell({
             </Button>
           </div>
         </header>
-        <main className="admin-content">{children}</main>
+        <main className="admin-content">
+          {/* 内容区出错时只换掉这一块，顶栏还在：用户仍然可以返回、退出登录或重新加载。
+              key 跟着页面走：从出错的页面返回或跳到别的页面时，边界重新挂载，内容区自动恢复。 */}
+          <ErrorBoundary key={pageKey}>{children}</ErrorBoundary>
+        </main>
       </div>
     </div>
   );

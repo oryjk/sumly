@@ -1,7 +1,8 @@
-import { normalizeApiBase } from '../lib/authSession';
+import { normalizeApiBase } from '../lib/authSession.ts';
 
 const REQUEST_TIMEOUT_MS = 12_000;
-export const MUST_CHANGE_PASSWORD_ERROR_CODE = 40301;
+// 「需先改密」：HTTP 403 且信封 code 为这个值。页面通过 AdminApiError.isMustChangePassword 判断。
+const MUST_CHANGE_PASSWORD_ERROR_CODE = 40301;
 
 interface ApiEnvelope<T> {
   code: number;
@@ -18,12 +19,10 @@ export class AdminApiError extends Error {
   readonly status: number;
   readonly code?: number;
   readonly isUnauthorized: boolean;
-  readonly isForbidden: boolean;
   readonly isNotFound: boolean;
   readonly isConflict: boolean;
   readonly isMustChangePassword: boolean;
   readonly isUnprocessableEntity: boolean;
-  readonly isServiceUnavailable: boolean;
 
   constructor(
     message: string,
@@ -37,13 +36,11 @@ export class AdminApiError extends Error {
     this.status = options.status;
     this.code = options.code;
     this.isUnauthorized = options.status === 401;
-    this.isForbidden = options.status === 403;
     this.isNotFound = options.status === 404;
     this.isConflict = options.status === 409;
     this.isMustChangePassword =
       options.status === 403 && options.code === MUST_CHANGE_PASSWORD_ERROR_CODE;
     this.isUnprocessableEntity = options.status === 422;
-    this.isServiceUnavailable = options.status === 503;
   }
 }
 
@@ -58,9 +55,11 @@ export async function adminRequest<T>(
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  // 令牌去掉首尾空白后还有内容才算「带了令牌」；下面 401 与 503 的文案也按它区分。
+  const bearer = token?.trim() ?? '';
   const headers = new Headers(init.headers);
-  if (token && token.trim()) {
-    headers.set('Authorization', `Bearer ${token.trim()}`);
+  if (bearer) {
+    headers.set('Authorization', `Bearer ${bearer}`);
   }
   headers.set('Accept', 'application/json');
   if (init.body && !headers.has('Content-Type')) {
@@ -103,17 +102,18 @@ export async function adminRequest<T>(
     if (!response.ok) {
       let friendly = serverMessage;
       if (response.status === 401) {
-        friendly =
-          serverMessage ||
-          (token
-            ? '登录会话无效或已过期，请重新登录'
-            : '管理员账号或密码错误，请核对后重试');
+        // 不带令牌的请求只会出现在登录时，而密码错误也回 401：服务端给的是英文说明，
+        // 不能让它盖过界面上固定的中文文案。带了令牌则沿用服务端的说明。
+        friendly = bearer
+          ? serverMessage || '登录会话无效或已过期，请重新登录'
+          : '管理员账号或密码错误，请核对后重试';
       } else if (response.status === 403 && serverCode === MUST_CHANGE_PASSWORD_ERROR_CODE) {
         friendly = serverMessage || '请先修改初始密码后再进行管理操作';
       } else if (response.status === 422) {
         friendly = serverMessage || '输入内容不符合校验要求，请检查后重试';
       } else if (response.status === 503) {
-        friendly = serverMessage || '服务端管理员认证暂不可用，请检查服务端配置（503）';
+        // 同理：登录时遇到 503 固定用中文说明。
+        friendly = bearer && serverMessage ? serverMessage : '服务端管理员认证暂不可用，请检查服务端配置（503）';
       } else if (!friendly) {
         friendly = `请求失败（HTTP ${response.status}）`;
       }

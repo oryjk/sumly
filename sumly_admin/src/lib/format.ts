@@ -1,3 +1,5 @@
+// 小时用 hourCycle 明确指定成 00–23，各浏览器一致：hour12: false 的小时制由浏览器按地区偏好决定，
+// 有的实现把午夜写成 24 点。日期部分按 zh-CN 的习惯用 / 分隔，输出前统一换成 -。
 const BEIJING_DATETIME_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
   year: 'numeric',
@@ -6,7 +8,7 @@ const BEIJING_DATETIME_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
-  hour12: false,
+  hourCycle: 'h23',
 });
 
 const BEIJING_DATE_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
@@ -38,36 +40,6 @@ export function formatDate(isoString: string | null | undefined): string {
     return isoString;
   }
   return BEIJING_DATE_FORMATTER.format(date).replace(/\//g, '-');
-}
-
-export function formatRelativeTime(isoString: string | null | undefined): string {
-  if (!isoString) {
-    return '';
-  }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (diffSeconds < 10) {
-    return '刚刚';
-  }
-  if (diffSeconds < 60) {
-    return `${diffSeconds} 秒前`;
-  }
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) {
-    return `${diffMinutes} 分钟前`;
-  }
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) {
-    return `${diffHours} 小时前`;
-  }
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) {
-    return `${diffDays} 天前`;
-  }
-  return `${Math.floor(diffDays / 30)} 个月前`;
 }
 
 export function remainingDays(isoString: string | null | undefined, now: number = Date.now()): number | null {

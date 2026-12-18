@@ -1,5 +1,5 @@
-import { AdminApiError, adminRequest } from '../lib/apiClient';
-import { isAdminUserDetail } from './adminUserShape.ts';
+import { AdminApiError, adminRequest } from '../lib/apiClient.ts';
+import { isAdminUserDetail, isAdminUserListResponse } from './adminUserShape.ts';
 
 export type MembershipState = 'permanent' | 'timed' | 'expired' | 'revoked';
 export type Provider = 'apple' | 'phone' | 'email' | 'wechat' | 'google';
@@ -73,14 +73,13 @@ export async function fetchAdminUsers(apiBase: string, token: string, query: Adm
   params.set('q', (query.q ?? '').trim());
   params.set('limit', String(query.limit ?? 20));
   params.set('offset', String(query.offset ?? 0));
-  const data = await adminRequest<AdminUserListResponse>(apiBase, token, `/admin/users?${params.toString()}`, { method: 'GET' });
-  return {
-    items: Array.isArray(data?.items) ? data.items : [],
-    total: typeof data?.total === 'number' ? data.total : 0,
-    summary: data?.summary ?? { total_users: 0, granted_members: 0, granted_timed: 0 },
-    limit: data?.limit ?? 20,
-    offset: data?.offset ?? 0,
-  };
+  const data: unknown = await adminRequest<unknown>(apiBase, token, `/admin/users?${params.toString()}`, { method: 'GET' });
+  if (!isAdminUserListResponse(data)) {
+    // 与详情同理：服务端回了 200，但 data 不是用户列表的形状。状态码取 502，页面按可重试的加载失败
+    // 显示这句文案，而不是把缺了汇总、少了总数的响应显示成「0 个用户」与空列表。
+    throw new AdminApiError('用户列表数据格式异常，请稍后重试', { status: 502 });
+  }
+  return data;
 }
 
 export async function fetchAdminUser(apiBase: string, token: string, id: number): Promise<AdminUserDetail> {

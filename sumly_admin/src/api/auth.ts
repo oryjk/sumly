@@ -1,6 +1,4 @@
-import { AdminApiError, adminRequest } from '../lib/apiClient';
-
-export type { AdminSession } from '../lib/authSession';
+import { AdminApiError, adminRequest } from '../lib/apiClient.ts';
 
 export interface AuthLoginPayload {
   username: string;

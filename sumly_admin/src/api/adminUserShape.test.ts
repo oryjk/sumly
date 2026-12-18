@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { inspect } from "node:util";
 
-import { isAdminUserDetail } from "./adminUserShape.ts";
+import { isAdminUserDetail, isAdminUserListResponse, isAdminUserSummary } from "./adminUserShape.ts";
 
 const GRANTED_AT = "2026-12-01T03:00:00Z";
 
@@ -211,5 +211,123 @@ test("sessions with a missing or mistyped field are rejected", () => {
   ];
   for (const sessions of samples) {
     assert.equal(isAdminUserDetail({ ...validDetail(), sessions }), false, shown(sessions));
+  }
+});
+
+// ---- 用户列表 ----
+// 与 docs/openapi.yaml 里 AdminUserListResponse 的示例同形：服务端正常时的最小完整样本。
+
+function validSummary(): Record<string, unknown> {
+  return {
+    id: 123,
+    nickname: "小明",
+    avatar_url: null,
+    status: "active",
+    created_at: "2026-11-02T08:12:33Z",
+    providers: ["apple", "phone"],
+    contact_masked: "138****5678",
+    membership: null,
+  };
+}
+
+function validList(): Record<string, unknown> {
+  return {
+    items: [validSummary()],
+    total: 1,
+    summary: { total_users: 132, granted_members: 4, granted_timed: 1 },
+    limit: 20,
+    offset: 0,
+  };
+}
+
+test("a complete list is accepted", () => {
+  assert.equal(isAdminUserListResponse(validList()), true);
+  // 空列表、没有登录方式、没有联系方式都是正常值。
+  assert.equal(isAdminUserListResponse({ ...validList(), items: [], total: 0 }), true);
+  assert.equal(
+    isAdminUserListResponse({
+      ...validList(),
+      items: [{ ...validSummary(), providers: [], contact_masked: "" }],
+    }),
+    true,
+  );
+});
+
+test("data that is not a list object is rejected", () => {
+  for (const data of [null, undefined, [], [validList()], "users", 123, {}]) {
+    assert.equal(isAdminUserListResponse(data), false, shown(data));
+  }
+});
+
+test("a list missing any field is rejected", () => {
+  for (const field of Object.keys(validList())) {
+    const list = validList();
+    delete list[field];
+    assert.equal(isAdminUserListResponse(list), false, field);
+  }
+});
+
+test("the numbers of a list must be non-negative integers", () => {
+  for (const field of ["total", "limit", "offset"]) {
+    for (const value of [undefined, null, "1", 1.5, -1, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.equal(isAdminUserListResponse({ ...validList(), [field]: value }), false, `${field} ${shown(value)}`);
+    }
+  }
+  // limit 至少是 1：它表示生效的每页条数。
+  assert.equal(isAdminUserListResponse({ ...validList(), limit: 0 }), false);
+  assert.equal(isAdminUserListResponse({ ...validList(), offset: 0 }), true);
+  for (const field of ["total_users", "granted_members", "granted_timed"]) {
+    const summary: Record<string, unknown> = { total_users: 132, granted_members: 4, granted_timed: 1 };
+    delete summary[field];
+    assert.equal(isAdminUserListResponse({ ...validList(), summary }), false, field);
+    for (const value of [undefined, null, "1", 1.5, -1, NaN]) {
+      const mistyped: Record<string, unknown> = { total_users: 132, granted_members: 4, granted_timed: 1 };
+      mistyped[field] = value;
+      assert.equal(isAdminUserListResponse({ ...validList(), summary: mistyped }), false, `${field} ${shown(value)}`);
+    }
+  }
+});
+
+test("a summary missing any field is rejected", () => {
+  assert.equal(isAdminUserSummary(validSummary()), true);
+  for (const field of Object.keys(validSummary())) {
+    const summary = validSummary();
+    delete summary[field];
+    assert.equal(isAdminUserSummary(summary), false, field);
+    assert.equal(isAdminUserListResponse({ ...validList(), items: [summary] }), false, field);
+  }
+});
+
+test("a list whose item is malformed is rejected", () => {
+  const bad = [
+    null,
+    "user",
+    {},
+    { ...validSummary(), id: 0 },
+    { ...validSummary(), nickname: 42 },
+    { ...validSummary(), avatar_url: undefined },
+    { ...validSummary(), status: "disabled" },
+    { ...validSummary(), created_at: 1793962800000 },
+    { ...validSummary(), providers: "apple" },
+    { ...validSummary(), providers: ["apple", "github"] },
+    { ...validSummary(), contact_masked: undefined },
+    { ...validSummary(), membership: "permanent" },
+  ];
+  for (const item of bad) {
+    // 坏项排在正常项后面：每一项都要检查，不能只看第一项。
+    assert.equal(isAdminUserListResponse({ ...validList(), items: [validSummary(), item] }), false, shown(item));
+  }
+});
+
+test("list items carry the same membership records as a detail", () => {
+  const records = [
+    membership({ expires_at: null }),
+    membership({ state: "timed", expires_at: "2027-01-31T15:59:59Z" }),
+    membership({ state: "expired", expires_at: "2026-12-18T15:59:59Z" }),
+    membership({ state: "revoked", expires_at: null, revoked_at: GRANTED_AT }),
+  ];
+  for (const record of records) {
+    const item = { ...validSummary(), membership: record };
+    assert.equal(isAdminUserListResponse({ ...validList(), items: [item] }), true, shown(record));
   }
 });

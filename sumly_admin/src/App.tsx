@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 
 import { logoutAdmin, verifyAdminSession } from "@/api/auth";
@@ -19,7 +19,7 @@ import {
 } from "@/lib/authSession";
 import { usersPath } from "@/lib/routes";
 import { pageTitle } from "@/lib/sidebarNav";
-import { useAdminRoute } from "@/lib/useAdminRoute";
+import { useAdminRoute, type NavigateOptions } from "@/lib/useAdminRoute";
 
 import { AdminShell } from "@/layout/AdminShell";
 
@@ -30,6 +30,19 @@ const TOAST_DURATION_MS = 4200;
 
 // 从用户列表进入详情时写在历史记录上的标记，返回按钮据此判断前一条是不是列表页。
 const FROM_USERS_LIST = "users-list";
+
+// 「当前仍是发起退出时的那个会话」：凭据相同（接口地址与令牌）。改密成功、切到强制改密只会复制出
+// 新的会话对象，令牌不变，仍算同一个；被 401 弹回登录页后会话已清空，或者用户已经重新登录
+// （服务端每次登录都发新令牌），就不算。
+function isSameSession(left: AdminSession | null, right: AdminSession | null): boolean {
+  return (
+    left === right ||
+    (left !== null &&
+      right !== null &&
+      left.token === right.token &&
+      left.apiBase === right.apiBase)
+  );
+}
 
 interface SessionCheckCardProps {
   state: "verifying" | "error";
@@ -76,7 +89,8 @@ function SessionCheckCard({ state, message, onRetry, onBackToLogin }: SessionChe
 export default function App() {
   // 只在首次渲染时读一次本地会话，决定是先校验还是直接进登录页。
   const [initialSession] = useState(() => loadAdminSession());
-  const { route, navigate } = useAdminRoute();
+  // search 来自 useAdminRoute 的快照：筛选或页码一变 App 就会重渲染，列表页跟着拿到新的查询串。
+  const { route, search: routeSearch, navigate } = useAdminRoute();
 
   const [session, setSession] = useState<AdminSession | null>(null);
   const [pendingVerifySession, setPendingVerifySession] = useState<AdminSession | null>(
@@ -90,6 +104,16 @@ export default function App() {
 
   const [showChangePasswordDialog, setShowChangePasswordDialog] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  // 同一帧里的重复点击读不到还没提交的 loggingOut 状态，守卫放在 ref 里。
+  const loggingOutRef = useRef(false);
+  // 当前会话（已登录的那一个，或正在校验的那一个）在每次提交后同步到这里：
+  // 退出登录的请求返回时，用它确认期间会话没有被清空或换过。用 layout effect 是为了和提交同步，
+  // 不给异步的请求回调留下读到旧值的空档。
+  const activeSession = session ?? pendingVerifySession;
+  const activeSessionRef = useRef(activeSession);
+  useLayoutEffect(() => {
+    activeSessionRef.current = activeSession;
+  });
   // 改密对话框关闭后把焦点还给顶栏的「修改密码」按钮。
   const changePasswordButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -165,7 +189,6 @@ export default function App() {
           ...pendingVerifySession,
           username: result.username || pendingVerifySession.username || "admin",
           mustChangePassword: result.must_change_password,
-          operator: pendingVerifySession.operator || result.username || "admin",
         };
         setSession(restored);
         setPendingVerifySession(null);
@@ -216,7 +239,6 @@ export default function App() {
         ...previous,
         username: normalizedUsername,
         mustChangePassword: false,
-        operator: previous.operator.trim() || normalizedUsername,
       };
     });
     pushToast("success", "永久密码设置成功", "密码已更新，正在进入管理后台");
@@ -239,9 +261,10 @@ export default function App() {
 
   // 先吊销服务端会话，再清本地凭据；远端失败或会话已过期时照常清理。
   async function handleLogout() {
-    if (loggingOut) {
+    if (loggingOutRef.current) {
       return;
     }
+    loggingOutRef.current = true;
     setLoggingOut(true);
     const active = session ?? pendingVerifySession;
     try {
@@ -251,8 +274,14 @@ export default function App() {
     } catch {
       // 远端退出失败不阻断本地清理。
     } finally {
-      resetLocalSessionState();
+      loggingOutRef.current = false;
       setLoggingOut(false);
+      // 这个请求最长要等 12 秒。期间如果被 401 弹回登录页（本地已清、提示也发过了），甚至已经
+      // 重新登录（当前会话是新的那一个），这次退出就不再动本地状态，否则会把新会话清掉。
+      if (!isSameSession(activeSessionRef.current, active)) {
+        return;
+      }
+      resetLocalSessionState();
       pushToast("info", "已安全退出登录", "当前会话与标签页凭据已清除");
     }
   }
@@ -266,25 +295,32 @@ export default function App() {
   // 它的前一条就是用户刚才看的列表（含筛选与页码），返回按钮直接后退一步即可，
   // 筛选条件不丢，回到列表后按浏览器后退也不会再进到这个详情。
   // 标记存在历史记录上，详情页刷新后仍然有效。
-  function handleNavigate(path: string) {
-    // 应用内跳转回到页面顶部：单页应用切换页面或筛选结果时不会自己重置滚动位置。
-    // 必须在压栈之后再滚：浏览器在离开一条历史记录时记下当时的滚动位置，
-    // 先滚再压栈会把要离开的那一页记成 0，返回时就回不到原来的位置。
-    // 目标与当前地址相同时 navigate 不会压栈，这时也不动滚动位置。
-    // 浏览器的前进后退不经过这里，由浏览器自己恢复那条历史记录的滚动位置。
-    const { pathname, search, hash } = window.location;
-    const changesPage = path !== pathname + search + hash;
-    if (route.name === "users") {
-      navigate(path, { from: FROM_USERS_LIST });
-    } else {
-      navigate(path);
-    }
-    if (changesPage) {
-      window.scrollTo(0, 0);
-    }
-  }
+  //
+  // 交给页面的回调必须保持引用稳定：页面把 onNavigate 列在加载 effect 的依赖里，
+  // 这里每次渲染都换成新函数的话，App 一重渲染（提示条出现或消失、打开改密对话框）列表就会重新请求。
+  // navigate 是模块级函数，引用不变；route.name 只在列表与详情之间切换时才变，那时列表页已经卸载。
+  const handleNavigate = useCallback(
+    (path: string, options?: NavigateOptions) => {
+      // 应用内跳转回到页面顶部：单页应用切换页面或筛选结果时不会自己重置滚动位置。
+      // 必须在压栈之后再滚：浏览器在离开一条历史记录时记下当时的滚动位置，
+      // 先滚再压栈会把要离开的那一页记成 0，返回时就回不到原来的位置。
+      // 目标与当前地址相同时 navigate 不会压栈，这时也不动滚动位置。
+      // 浏览器的前进后退不经过这里，由浏览器自己恢复那条历史记录的滚动位置。
+      const { pathname, search, hash } = window.location;
+      const changesPage = path !== pathname + search + hash;
+      if (route.name === "users") {
+        navigate(path, { from: FROM_USERS_LIST }, options);
+      } else {
+        navigate(path, null, options);
+      }
+      if (changesPage) {
+        window.scrollTo(0, 0);
+      }
+    },
+    [route.name, navigate],
+  );
 
-  function handleBackToUsers() {
+  const handleBackToUsers = useCallback(() => {
     const state = window.history.state as { from?: unknown } | null;
     if (state?.from === FROM_USERS_LIST) {
       window.history.back();
@@ -292,16 +328,19 @@ export default function App() {
     }
     // 直接打开或分享进来的详情：前一条不是列表，回到不带筛选的列表。
     navigate(usersPath());
-  }
+  }, [navigate]);
 
   // 详情页里唯一的导航是「用户不存在」卡片上的返回列表，目标与顶栏返回按钮一致。
-  function handleDetailNavigate(path: string) {
-    if (path === usersPath()) {
-      handleBackToUsers();
-      return;
-    }
-    navigate(path);
-  }
+  const handleDetailNavigate = useCallback(
+    (path: string) => {
+      if (path === usersPath()) {
+        handleBackToUsers();
+        return;
+      }
+      navigate(path);
+    },
+    [handleBackToUsers, navigate],
+  );
 
   let content: ReactNode;
 
@@ -348,12 +387,10 @@ export default function App() {
             <UserListPage
               apiBase={session.apiBase}
               token={session.token}
-              // 查询串在渲染时现读：useAdminRoute 的快照包含查询串，筛选或页码一变 App 就会重渲染。
-              routeSearch={window.location.search}
+              routeSearch={routeSearch}
               onNavigate={handleNavigate}
               onUnauthorized={handleUnauthorized}
               onMustChangePassword={handleMustChangePasswordRequired}
-              onToast={pushToast}
             />
           ) : (
             // 按用户 ID 重新挂载：从一个详情直接切到另一个详情时，请求状态与写操作都从干净的状态开始。

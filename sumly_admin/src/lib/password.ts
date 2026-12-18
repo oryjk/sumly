@@ -22,6 +22,12 @@ export interface PasswordValidationState {
   blockingMessage: string | null;
 }
 
+// 密码的位数按码点数，与后端一致（Go 的 utf8.RuneCountInString）。增补平面的字符（如 emoji）
+// 在 JS 字符串里占两个码元，用 .length 会把一位密码算成两位。
+function passwordLength(password: string): number {
+  return [...password].length;
+}
+
 export function evaluatePasswordStrength(password: string): PasswordStrengthInfo {
   if (!password) {
     return {
@@ -31,9 +37,10 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthInfo
     };
   }
 
+  const length = passwordLength(password);
   let score = 0;
-  if (password.length >= PASSWORD_MIN_LENGTH) score += 1;
-  if (password.length >= 12) score += 1;
+  if (length >= PASSWORD_MIN_LENGTH) score += 1;
+  if (length >= 12) score += 1;
 
   let categories = 0;
   if (/[a-z]/.test(password)) categories += 1;
@@ -44,11 +51,11 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthInfo
   if (categories >= 2) score += 1;
   if (categories >= 3) score += 1;
 
-  if (password.length < PASSWORD_MIN_LENGTH) {
+  if (length < PASSWORD_MIN_LENGTH) {
     return {
       level: 1,
       label: '长度不足',
-      hint: `还差 ${PASSWORD_MIN_LENGTH - password.length} 位即可达到最低安全长度`,
+      hint: `还差 ${PASSWORD_MIN_LENGTH - length} 位即可达到最低安全长度`,
     };
   }
 
@@ -89,11 +96,12 @@ export function validatePasswordChange(
   confirmPassword: string,
 ): PasswordValidationState {
   const byteLength = getUtf8ByteLength(newPassword);
-  const lengthOk = newPassword.length >= PASSWORD_MIN_LENGTH;
+  const lengthOk = passwordLength(newPassword) >= PASSWORD_MIN_LENGTH;
   const maxBytesOk = byteLength <= PASSWORD_MAX_BYTES;
+  // 只判断是否为空：空串既没有码点，也没有码元。
   const differentFromCurrent =
-    newPassword.length > 0 && currentPassword.length > 0 && newPassword !== currentPassword;
-  const confirmMatches = confirmPassword.length > 0 && newPassword === confirmPassword;
+    newPassword !== '' && currentPassword !== '' && newPassword !== currentPassword;
+  const confirmMatches = confirmPassword !== '' && newPassword === confirmPassword;
   const strength = evaluatePasswordStrength(newPassword);
 
   let blockingMessage: string | null = null;

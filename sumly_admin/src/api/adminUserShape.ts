@@ -2,9 +2,13 @@ import type {
   AdminMembership,
   AdminUserDetail,
   AdminUserIdentity,
+  AdminUserListResponse,
+  AdminUserSummary,
   MembershipState,
   Provider,
 } from './adminUsers.ts';
+
+// adminUsers.ts 的两个读接口（详情与列表）用这里判断服务端的 data 是不是约定的形状。
 
 // 枚举与后端一致，改动前先核对：status 见 sumly_go/internal/user/domain/user.go，provider 见同目录的
 // admin.go，source 与 state 见 internal/membership/domain/grant.go；docs/openapi.yaml 的 AdminUserDetail
@@ -102,5 +106,57 @@ export function isAdminUserDetail(value: unknown): value is AdminUserDetail {
     value.identities.every(isIdentity) &&
     (value.membership === null || isMembership(value.membership)) &&
     isSessions(value.sessions)
+  );
+}
+
+// ---- 用户列表 ----
+
+// providers 是登录方式的数组，空时为 []；每一项都要是前端认识的登录方式。
+function isProviders(value: unknown): value is Provider[] {
+  return Array.isArray(value) && value.every((provider) => isKnown(provider, PROVIDERS));
+}
+
+// 列表里的一行。列表页直接渲染昵称、会员徽标与登录方式，并按 membership 算剩余天数，
+// 所以与详情一样逐个字段核对，不让一行坏数据把整页渲染带崩。
+export function isAdminUserSummary(value: unknown): value is AdminUserSummary {
+  return (
+    isRecord(value) &&
+    isInt64(value.id, 1) &&
+    typeof value.nickname === 'string' &&
+    isNullableString(value.avatar_url) &&
+    isKnown(value.status, USER_STATUSES) &&
+    typeof value.created_at === 'string' &&
+    isProviders(value.providers) &&
+    typeof value.contact_masked === 'string' &&
+    (value.membership === null || isMembership(value.membership))
+  );
+}
+
+// 计数类的字段：后端的 int64，而且不会是负数。
+function isCount(value: unknown): value is number {
+  return isInt64(value, 0);
+}
+
+function isSummary(value: unknown): value is AdminUserListResponse['summary'] {
+  return (
+    isRecord(value) &&
+    isCount(value.total_users) &&
+    isCount(value.granted_members) &&
+    isCount(value.granted_timed)
+  );
+}
+
+// 服务端正常时 data 一定是完整的列表：缺了汇总或总数的响应不能被当成「0 个用户」，
+// 字段不全时由调用方按可重试的加载失败处理。limit 与 offset 是回显的生效分页条件，
+// 契约里必填（limit 至少为 1），一并核对。
+export function isAdminUserListResponse(value: unknown): value is AdminUserListResponse {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isAdminUserSummary) &&
+    isCount(value.total) &&
+    isSummary(value.summary) &&
+    isInt64(value.limit, 1) &&
+    isCount(value.offset)
   );
 }
