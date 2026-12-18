@@ -549,7 +549,8 @@ textarea {
   animation: toast-in 220ms ease-out;
 }
 
-[data-slot="toast-close"] {
+/* 提示条里唯一的按钮是关闭按钮 */
+[data-slot="toast"] button {
   pointer-events: auto;
 }
 
