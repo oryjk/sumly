@@ -29,38 +29,44 @@ FROM macro_series
 WHERE series_id = $1;
 
 -- name: UpsertMacroObservations :exec
-INSERT INTO macro_observations (series_id, obs_date, value, updated_at)
-SELECT sqlc.arg(series_id)::text, unnest(sqlc.arg(obs_dates)::date[]), unnest(sqlc.arg(obs_values)::float8[]), NOW()
+INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
+SELECT sqlc.arg(series_id)::text, unnest(sqlc.arg(obs_dates)::date[]),
+    unnest(sqlc.arg(period_ends)::date[]), unnest(sqlc.arg(release_dates)::date[]), unnest(sqlc.arg(obs_values)::float8[]), NOW()
 ON CONFLICT (series_id, obs_date) DO UPDATE SET
+    period_end = COALESCE(EXCLUDED.period_end, macro_observations.period_end),
+    release_date = COALESCE(EXCLUDED.release_date, macro_observations.release_date),
     value = EXCLUDED.value,
     updated_at = NOW()
-WHERE macro_observations.value IS DISTINCT FROM EXCLUDED.value;
+WHERE macro_observations.value IS DISTINCT FROM EXCLUDED.value
+   OR (EXCLUDED.period_end IS NOT NULL AND macro_observations.period_end IS DISTINCT FROM EXCLUDED.period_end)
+   OR (EXCLUDED.release_date IS NOT NULL AND macro_observations.release_date IS DISTINCT FROM EXCLUDED.release_date);
 
 -- name: LoadMacroObservations :many
-SELECT obs_date, value
+SELECT ingested_at, obs_date, period_end, release_date, value
 FROM macro_observations
 WHERE series_id = $1
 ORDER BY obs_date ASC;
 
 -- name: LoadMacroObservationsSince :many
-SELECT obs_date, value
+SELECT ingested_at, obs_date, period_end, release_date, value
 FROM macro_observations
 WHERE series_id = $1 AND obs_date >= $2
 ORDER BY obs_date ASC;
 
 -- name: LoadMacroObservationsBySeriesIDs :many
-SELECT series_id, obs_date, value
+SELECT series_id, ingested_at, obs_date, period_end, release_date, value
 FROM macro_observations
 WHERE series_id = ANY(sqlc.arg(series_ids)::text[])
 ORDER BY series_id ASC, obs_date ASC;
 
 -- name: UpsertMacroCotObservations :exec
 INSERT INTO macro_cot_observations (
-    series_id, obs_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest, updated_at
+    series_id, obs_date, period_end, release_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest, updated_at
 )
 SELECT
     sqlc.arg(series_id)::text,
     unnest(sqlc.arg(obs_dates)::date[]),
+    unnest(sqlc.arg(period_ends)::date[]), unnest(sqlc.arg(release_dates)::date[]),
     unnest(sqlc.arg(mm_longs)::float8[]),
     unnest(sqlc.arg(mm_shorts)::float8[]),
     unnest(sqlc.arg(mm_nets)::float8[]),
@@ -70,6 +76,8 @@ SELECT
     unnest(sqlc.arg(open_interests)::float8[]),
     NOW()
 ON CONFLICT (series_id, obs_date) DO UPDATE SET
+    period_end = COALESCE(EXCLUDED.period_end, macro_cot_observations.period_end),
+    release_date = COALESCE(EXCLUDED.release_date, macro_cot_observations.release_date),
     mm_long = EXCLUDED.mm_long,
     mm_short = EXCLUDED.mm_short,
     mm_net = EXCLUDED.mm_net,
@@ -80,7 +88,7 @@ ON CONFLICT (series_id, obs_date) DO UPDATE SET
     updated_at = NOW();
 
 -- name: LoadMacroCotObservations :many
-SELECT obs_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest
+SELECT ingested_at, obs_date, period_end, release_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest
 FROM macro_cot_observations
 WHERE series_id = $1
 ORDER BY obs_date ASC;

@@ -31,13 +31,16 @@ func (s stubReadStore) ListSeries(_ context.Context, section string) ([]domain.S
 	}
 	return out, nil
 }
+
 func (s stubReadStore) GetSeries(_ context.Context, id string) (domain.SeriesMeta, bool, error) {
 	m, ok := domain.FindSeries(id)
 	return m, ok, nil
 }
+
 func (s stubReadStore) LoadObservations(_ context.Context, id string) ([]domain.Observation, error) {
 	return s.obs[id], nil
 }
+
 func (s stubReadStore) LoadObservationsBySeries(_ context.Context, ids []string) (map[string][]domain.Observation, error) {
 	out := make(map[string][]domain.Observation, len(ids))
 	for _, id := range ids {
@@ -45,18 +48,22 @@ func (s stubReadStore) LoadObservationsBySeries(_ context.Context, ids []string)
 	}
 	return out, nil
 }
+
 func (s stubReadStore) LoadCotObservations(_ context.Context, _ string) ([]domain.CotObservation, error) {
 	return s.cot, nil
 }
+
 func (s stubReadStore) LoadTemperatureHistory(_ context.Context, _ string) ([]domain.TemperatureDailyPoint, error) {
 	return s.temp, nil
 }
+
 func (s stubReadStore) GetLatestTemperature(_ context.Context, _ string) (domain.TemperatureDailyPoint, bool, error) {
 	if len(s.temp) == 0 {
 		return domain.TemperatureDailyPoint{}, false, nil
 	}
 	return s.temp[len(s.temp)-1], true, nil
 }
+
 func (s stubReadStore) ListSyncStates(_ context.Context) ([]domain.SyncState, error) {
 	out := make([]domain.SyncState, 0, len(s.states))
 	for _, st := range s.states {
@@ -64,10 +71,12 @@ func (s stubReadStore) ListSyncStates(_ context.Context) ([]domain.SyncState, er
 	}
 	return out, nil
 }
+
 func (s stubReadStore) GetSyncState(_ context.Context, id string) (domain.SyncState, bool, error) {
 	st, ok := s.states[id]
 	return st, ok, nil
 }
+
 func (s stubReadStore) LoadSGEAU9999Daily(_ context.Context) ([]domain.Observation, error) {
 	return nil, nil
 }
@@ -122,7 +131,7 @@ func TestMacroHTTPHandlersContract(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET %s status=%d body=%s", ep, rec.Code, rec.Body.String())
 		}
-		if strings.Contains(ep, "view=panorama") && (!strings.Contains(rec.Body.String(), `"kind":"momentum"`) || !strings.Contains(rec.Body.String(), `"id":"cross_asset"`)) {
+		if strings.Contains(ep, "view=panorama") && (!strings.Contains(rec.Body.String(), `"score_basis":"gold_tailwind_percentile"`) || !strings.Contains(rec.Body.String(), `"score_basis":"momentum"`) || !strings.Contains(rec.Body.String(), `"score_basis":"comparison"`) || !strings.Contains(rec.Body.String(), `"kind":"momentum"`) || !strings.Contains(rec.Body.String(), `"id":"cross_asset"`)) {
 			t.Fatal("missing panorama fields")
 		}
 		if strings.HasSuffix(ep, "/indicators") && strings.Contains(rec.Body.String(), `"kind":`) {
@@ -409,4 +418,22 @@ func TestInternalStrategyBriefAuthAndPayload(t *testing.T) {
 			t.Fatalf("valid bearer token: expected 200, got %d body=%s", bearerRec.Code, bearerRec.Body.String())
 		}
 	})
+}
+
+func TestOptionalMacroFields(t *testing.T) {
+	rows := []domain.Observation{}
+	for i := range 13 {
+		rows = append(rows, domain.Observation{Date: time.Date(2023, 1+3*time.Month(i), 1, 0, 0, 0, 0, time.UTC), Value: float64(i)})
+	}
+	dto := toIndicatorSummaryDTO(domain.BuildIndicatorSummary(domain.SeriesMeta{Frequency: "quarterly"}, rows))
+	b, _ := json.Marshal(dto)
+	for _, key := range []string{`"change_5d":null`, `"primary_change":{"window":"1q","label_zh":"较上季","value":1,"base_date":"2025-10-01"}`, `"percentile_obs_count":12`, `"change_periods":[`} {
+		if !strings.Contains(string(b), key) {
+			t.Fatal(key, string(b))
+		}
+	}
+	r := regimeDTO(domain.SanitizePublicTemperatureSnapshot(domain.EmptyTemperatureSnapshot()).MacroRegime)
+	if r.Degraded == nil || !*r.Degraded || len(r.Pillars) != 5 || len(*r.MissingPillars) != 5 {
+		t.Fatal(r)
+	}
 }

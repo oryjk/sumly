@@ -24,16 +24,33 @@ func BuildPanorama(sections []SectionWithIndicators, series map[string][]Observa
 			b.Section.NameZh = "贵金属热度"
 			b.Section.Description = "黄金、白银与金矿股动量。人民币金价和上海金溢价仅供参考。"
 			b.Kind = "momentum"
+			b.ScoreBasis = b.Kind
 			b.Score, b.Count = metalsMomentum(series)
 		} else {
 			if b.Section.ID == SectionInflationGrowth {
 				b.Section.Description = "通胀、原油、制造业与就业"
 			}
 			b.Kind = "percentile"
+			b.ScoreBasis = "gold_tailwind_percentile"
 			sum := 0.
 			for _, item := range b.Indicators {
-				if p := item.Percentile3Y; p != nil && IsFinite(*p) {
-					sum += *p
+				switch item.Meta.SeriesID {
+				case SeriesPCEPILFE, SeriesCPIAUCSL, SeriesGFDEBTN, SeriesGLDPrice:
+					continue
+				}
+				p := item.PercentileValue
+				if p == nil {
+					p = item.Percentile3Y
+				}
+				if p != nil && IsFinite(*p) {
+					switch item.Meta.GoldRelation {
+					case "positive":
+						sum += *p
+					case "negative":
+						sum += 100 - *p
+					default:
+						continue
+					}
 					b.Count++
 				}
 			}
@@ -47,7 +64,7 @@ func BuildPanorama(sections []SectionWithIndicators, series map[string][]Observa
 		}
 		out = append(out, b)
 	}
-	return append(out, SectionWithIndicators{Section: SectionMeta{ID: "cross_asset", NameZh: "跨资产比较", Description: "金银比与金油比，仅供比较"}, Kind: "comparison", Indicators: groups["cross_asset"]})
+	return append(out, SectionWithIndicators{Section: SectionMeta{ID: "cross_asset", NameZh: "跨资产比较", Description: "金银比与金油比，仅供比较"}, ScoreBasis: "comparison", Kind: "comparison", Indicators: groups["cross_asset"]})
 }
 
 // Require a complete basket. Allow for non-overlapping market holidays,

@@ -9,6 +9,10 @@ import (
 
 func TestBitcoinPriceAndMarketCap(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("timespan") == "all" {
+			w.Write([]byte(`{"values":[{"x":1735776000,"y":1},{"x":1235776000,"y":1}]}`))
+			return
+		}
 		if r.URL.Path == "/market-price" {
 			_, _ = w.Write([]byte(`{"values":[{"x":1735776000,"y":95000.5}]}`))
 			return
@@ -20,11 +24,11 @@ func TestBitcoinPriceAndMarketCap(t *testing.T) {
 	c := New(srv.Client())
 	c.BaseURL = srv.URL
 	price, err := c.FetchBTCPrice(context.Background())
-	if err != nil || len(price) != 1 || price[0].Value != 95000.5 {
+	if err != nil || len(price) != 2 || price[1].Value != 95000.5 {
 		t.Fatalf("unexpected price: %+v, err=%v", price, err)
 	}
 	mcap, err := c.FetchBTCMarketCap(context.Background())
-	if err != nil || len(mcap) != 1 || mcap[0].Value != 1880.0 {
+	if err != nil || len(mcap) != 2 || mcap[1].Value != 1880.0 {
 		t.Fatalf("unexpected mcap: %+v, err=%v", mcap, err)
 	}
 }

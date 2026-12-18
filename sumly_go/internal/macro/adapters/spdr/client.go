@@ -36,6 +36,20 @@ func New(httpClient *http.Client) *Client {
 }
 
 func (c *Client) FetchGLDTonnes(ctx context.Context) ([]domain.Observation, error) {
+	for attempt := 0; ; attempt++ {
+		obs, err := c.fetch(ctx)
+		if err == nil || attempt >= 3 {
+			return obs, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond << attempt):
+		}
+	}
+}
+
+func (c *Client) fetch(ctx context.Context) ([]domain.Observation, error) {
 	endpoint := strings.TrimSpace(c.Endpoint)
 	if endpoint == "" {
 		endpoint = DefaultEndpoint

@@ -256,14 +256,17 @@ func (q *Queries) ListMacroSyncStates(ctx context.Context) ([]ListMacroSyncState
 }
 
 const loadMacroCotObservations = `-- name: LoadMacroCotObservations :many
-SELECT obs_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest
+SELECT ingested_at, obs_date, period_end, release_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest
 FROM macro_cot_observations
 WHERE series_id = $1
 ORDER BY obs_date ASC
 `
 
 type LoadMacroCotObservationsRow struct {
+	IngestedAt   pgtype.Timestamptz
 	ObsDate      pgtype.Date
+	PeriodEnd    pgtype.Date
+	ReleaseDate  pgtype.Date
 	MmLong       float64
 	MmShort      float64
 	MmNet        float64
@@ -283,7 +286,10 @@ func (q *Queries) LoadMacroCotObservations(ctx context.Context, seriesID string)
 	for rows.Next() {
 		var i LoadMacroCotObservationsRow
 		if err := rows.Scan(
+			&i.IngestedAt,
 			&i.ObsDate,
+			&i.PeriodEnd,
+			&i.ReleaseDate,
 			&i.MmLong,
 			&i.MmShort,
 			&i.MmNet,
@@ -303,15 +309,18 @@ func (q *Queries) LoadMacroCotObservations(ctx context.Context, seriesID string)
 }
 
 const loadMacroObservations = `-- name: LoadMacroObservations :many
-SELECT obs_date, value
+SELECT ingested_at, obs_date, period_end, release_date, value
 FROM macro_observations
 WHERE series_id = $1
 ORDER BY obs_date ASC
 `
 
 type LoadMacroObservationsRow struct {
-	ObsDate pgtype.Date
-	Value   float64
+	IngestedAt  pgtype.Timestamptz
+	ObsDate     pgtype.Date
+	PeriodEnd   pgtype.Date
+	ReleaseDate pgtype.Date
+	Value       float64
 }
 
 func (q *Queries) LoadMacroObservations(ctx context.Context, seriesID string) ([]LoadMacroObservationsRow, error) {
@@ -323,7 +332,13 @@ func (q *Queries) LoadMacroObservations(ctx context.Context, seriesID string) ([
 	var items []LoadMacroObservationsRow
 	for rows.Next() {
 		var i LoadMacroObservationsRow
-		if err := rows.Scan(&i.ObsDate, &i.Value); err != nil {
+		if err := rows.Scan(
+			&i.IngestedAt,
+			&i.ObsDate,
+			&i.PeriodEnd,
+			&i.ReleaseDate,
+			&i.Value,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -335,16 +350,19 @@ func (q *Queries) LoadMacroObservations(ctx context.Context, seriesID string) ([
 }
 
 const loadMacroObservationsBySeriesIDs = `-- name: LoadMacroObservationsBySeriesIDs :many
-SELECT series_id, obs_date, value
+SELECT series_id, ingested_at, obs_date, period_end, release_date, value
 FROM macro_observations
 WHERE series_id = ANY($1::text[])
 ORDER BY series_id ASC, obs_date ASC
 `
 
 type LoadMacroObservationsBySeriesIDsRow struct {
-	SeriesID string
-	ObsDate  pgtype.Date
-	Value    float64
+	SeriesID    string
+	IngestedAt  pgtype.Timestamptz
+	ObsDate     pgtype.Date
+	PeriodEnd   pgtype.Date
+	ReleaseDate pgtype.Date
+	Value       float64
 }
 
 func (q *Queries) LoadMacroObservationsBySeriesIDs(ctx context.Context, seriesIds []string) ([]LoadMacroObservationsBySeriesIDsRow, error) {
@@ -356,7 +374,14 @@ func (q *Queries) LoadMacroObservationsBySeriesIDs(ctx context.Context, seriesId
 	var items []LoadMacroObservationsBySeriesIDsRow
 	for rows.Next() {
 		var i LoadMacroObservationsBySeriesIDsRow
-		if err := rows.Scan(&i.SeriesID, &i.ObsDate, &i.Value); err != nil {
+		if err := rows.Scan(
+			&i.SeriesID,
+			&i.IngestedAt,
+			&i.ObsDate,
+			&i.PeriodEnd,
+			&i.ReleaseDate,
+			&i.Value,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -368,7 +393,7 @@ func (q *Queries) LoadMacroObservationsBySeriesIDs(ctx context.Context, seriesId
 }
 
 const loadMacroObservationsSince = `-- name: LoadMacroObservationsSince :many
-SELECT obs_date, value
+SELECT ingested_at, obs_date, period_end, release_date, value
 FROM macro_observations
 WHERE series_id = $1 AND obs_date >= $2
 ORDER BY obs_date ASC
@@ -380,8 +405,11 @@ type LoadMacroObservationsSinceParams struct {
 }
 
 type LoadMacroObservationsSinceRow struct {
-	ObsDate pgtype.Date
-	Value   float64
+	IngestedAt  pgtype.Timestamptz
+	ObsDate     pgtype.Date
+	PeriodEnd   pgtype.Date
+	ReleaseDate pgtype.Date
+	Value       float64
 }
 
 func (q *Queries) LoadMacroObservationsSince(ctx context.Context, arg LoadMacroObservationsSinceParams) ([]LoadMacroObservationsSinceRow, error) {
@@ -393,7 +421,13 @@ func (q *Queries) LoadMacroObservationsSince(ctx context.Context, arg LoadMacroO
 	var items []LoadMacroObservationsSinceRow
 	for rows.Next() {
 		var i LoadMacroObservationsSinceRow
-		if err := rows.Scan(&i.ObsDate, &i.Value); err != nil {
+		if err := rows.Scan(
+			&i.IngestedAt,
+			&i.ObsDate,
+			&i.PeriodEnd,
+			&i.ReleaseDate,
+			&i.Value,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -483,20 +517,23 @@ func (q *Queries) LoadSGEAU9999DailyCloses(ctx context.Context) ([]LoadSGEAU9999
 
 const upsertMacroCotObservations = `-- name: UpsertMacroCotObservations :exec
 INSERT INTO macro_cot_observations (
-    series_id, obs_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest, updated_at
+    series_id, obs_date, period_end, release_date, mm_long, mm_short, mm_net, swap_long, swap_short, swap_net, open_interest, updated_at
 )
 SELECT
     $1::text,
     unnest($2::date[]),
-    unnest($3::float8[]),
-    unnest($4::float8[]),
+    unnest($3::date[]), unnest($4::date[]),
     unnest($5::float8[]),
     unnest($6::float8[]),
     unnest($7::float8[]),
     unnest($8::float8[]),
     unnest($9::float8[]),
+    unnest($10::float8[]),
+    unnest($11::float8[]),
     NOW()
 ON CONFLICT (series_id, obs_date) DO UPDATE SET
+    period_end = COALESCE(EXCLUDED.period_end, macro_cot_observations.period_end),
+    release_date = COALESCE(EXCLUDED.release_date, macro_cot_observations.release_date),
     mm_long = EXCLUDED.mm_long,
     mm_short = EXCLUDED.mm_short,
     mm_net = EXCLUDED.mm_net,
@@ -510,6 +547,8 @@ ON CONFLICT (series_id, obs_date) DO UPDATE SET
 type UpsertMacroCotObservationsParams struct {
 	SeriesID      string
 	ObsDates      []pgtype.Date
+	PeriodEnds    []pgtype.Date
+	ReleaseDates  []pgtype.Date
 	MmLongs       []float64
 	MmShorts      []float64
 	MmNets        []float64
@@ -523,6 +562,8 @@ func (q *Queries) UpsertMacroCotObservations(ctx context.Context, arg UpsertMacr
 	_, err := q.db.Exec(ctx, upsertMacroCotObservations,
 		arg.SeriesID,
 		arg.ObsDates,
+		arg.PeriodEnds,
+		arg.ReleaseDates,
 		arg.MmLongs,
 		arg.MmShorts,
 		arg.MmNets,
@@ -535,22 +576,35 @@ func (q *Queries) UpsertMacroCotObservations(ctx context.Context, arg UpsertMacr
 }
 
 const upsertMacroObservations = `-- name: UpsertMacroObservations :exec
-INSERT INTO macro_observations (series_id, obs_date, value, updated_at)
-SELECT $1::text, unnest($2::date[]), unnest($3::float8[]), NOW()
+INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
+SELECT $1::text, unnest($2::date[]),
+    unnest($3::date[]), unnest($4::date[]), unnest($5::float8[]), NOW()
 ON CONFLICT (series_id, obs_date) DO UPDATE SET
+    period_end = COALESCE(EXCLUDED.period_end, macro_observations.period_end),
+    release_date = COALESCE(EXCLUDED.release_date, macro_observations.release_date),
     value = EXCLUDED.value,
     updated_at = NOW()
 WHERE macro_observations.value IS DISTINCT FROM EXCLUDED.value
+   OR (EXCLUDED.period_end IS NOT NULL AND macro_observations.period_end IS DISTINCT FROM EXCLUDED.period_end)
+   OR (EXCLUDED.release_date IS NOT NULL AND macro_observations.release_date IS DISTINCT FROM EXCLUDED.release_date)
 `
 
 type UpsertMacroObservationsParams struct {
-	SeriesID  string
-	ObsDates  []pgtype.Date
-	ObsValues []float64
+	SeriesID     string
+	ObsDates     []pgtype.Date
+	PeriodEnds   []pgtype.Date
+	ReleaseDates []pgtype.Date
+	ObsValues    []float64
 }
 
 func (q *Queries) UpsertMacroObservations(ctx context.Context, arg UpsertMacroObservationsParams) error {
-	_, err := q.db.Exec(ctx, upsertMacroObservations, arg.SeriesID, arg.ObsDates, arg.ObsValues)
+	_, err := q.db.Exec(ctx, upsertMacroObservations,
+		arg.SeriesID,
+		arg.ObsDates,
+		arg.PeriodEnds,
+		arg.ReleaseDates,
+		arg.ObsValues,
+	)
 	return err
 }
 

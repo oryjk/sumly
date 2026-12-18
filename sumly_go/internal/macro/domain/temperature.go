@@ -103,11 +103,21 @@ type TemperatureDimension struct {
 	Metrics   map[string]float64
 }
 
+type MacroPillar struct {
+	Key, Name        string
+	Weight, Score    float64
+	Available, Stale bool
+	Value            *float64
+	Unit, AsOf, Note string
+}
 type MacroRegime struct {
-	Score   float64
-	Regime  string
-	Label   string
-	Summary string
+	Degraded                     bool
+	MissingPillars, StalePillars []string
+	Pillars                      []MacroPillar
+	Score                        float64
+	Regime                       string
+	Label                        string
+	Summary                      string
 }
 
 type ActionGuide struct {
@@ -151,20 +161,20 @@ type TemperatureDailyPoint struct {
 }
 
 type TemperatureInputs struct {
-	Gold            []Observation
-	Silver          []Observation
-	GoldSilverRatio []Observation
-	Cot             []CotObservation
-	ShanghaiPremium []Observation
-	GLDTonnes       []Observation
-	GLDPrice        []Observation
-	DFII10          []Observation
-	DTWEXBGS        []Observation
-	GVZCLS          []Observation
-	DebtToGDP       []Observation
-	FiscalStress    []Observation
-	CBGoldNet       []Observation
-	USDReserveShare []Observation
+	Gold                          []Observation
+	Silver                        []Observation
+	GoldSilverRatio               []Observation
+	Cot                           []CotObservation
+	ShanghaiPremium               []Observation
+	GLDTonnes                     []Observation
+	GLDPrice                      []Observation
+	DFII10                        []Observation
+	DTWEXBGS                      []Observation
+	GVZCLS                        []Observation
+	DebtToGDP                     []Observation
+	FiscalBurden, CBGoldQuarterly []Observation
+	CBGoldNet                     []Observation
+	USDReserveShare               []Observation
 }
 
 type dimensionSpec struct {
@@ -213,6 +223,13 @@ func LabelForLevel(level string) string {
 	}
 }
 
+func emptyRegime() MacroRegime {
+	r := computeMacroRegime(time.Time{}, nil, nil, nil, nil, nil)
+	r.Label = "宏观中性"
+	r.Summary = "长期宏观指标尚未同步完成，暂按中性区间统计。"
+	return r
+}
+
 func EmptyTemperatureSnapshot() TemperatureSnapshot {
 	dims := make([]TemperatureDimension, 0, len(temperatureDimensions))
 	missing := make([]string, 0, len(temperatureDimensions))
@@ -229,12 +246,7 @@ func EmptyTemperatureSnapshot() TemperatureSnapshot {
 			Metrics:   map[string]float64{},
 		})
 	}
-	regime := MacroRegime{
-		Score:   50,
-		Regime:  RegimeNeutral,
-		Label:   "宏观中性",
-		Summary: "长期宏观指标尚未同步完成，暂按中性区间统计。",
-	}
+	regime := emptyRegime()
 	guide := BuildActionGuide(regime, LevelNeutral, 50, nil, nil, false)
 	return TemperatureSnapshot{
 		AsOf:            "",
@@ -279,14 +291,11 @@ func SanitizePublicTemperatureSnapshot(snap TemperatureSnapshot) TemperatureSnap
 	snap.LevelLabel = LabelForLevel(level)
 
 	if snap.AsOf == "" {
-		snap.MacroRegime = MacroRegime{
-			Score:   50,
-			Regime:  RegimeNeutral,
-			Label:   "宏观中性",
-			Summary: "长期宏观指标尚未同步完成，暂按中性区间统计。",
-		}
+		snap.MacroRegime = emptyRegime()
 	} else {
-		snap.MacroRegime = DescribeMacroRegime(snap.MacroRegime.Regime, snap.MacroRegime.Score)
+		desc := DescribeMacroRegime(snap.MacroRegime.Regime, snap.MacroRegime.Score)
+		snap.MacroRegime.Label = desc.Label
+		snap.MacroRegime.Summary = desc.Summary
 	}
 
 	snap.VolatilityNote = sanitizePublicVolatilityNote(snap.VolatilityNote, snap.VolatilityAlert, snap.AsOf == "")
@@ -347,7 +356,7 @@ func ComputeTemperature(inputs TemperatureInputs) (TemperatureSnapshot, []Temper
 	dtwex := SanitizeObservations(inputs.DTWEXBGS)
 	gvz := SanitizeObservations(inputs.GVZCLS)
 	debtGDP := SanitizeObservations(inputs.DebtToGDP)
-	fiscalStress := SanitizeObservations(inputs.FiscalStress)
+	burden := SanitizeObservations(inputs.FiscalBurden)
 	cbGoldNet := SanitizeObservations(inputs.CBGoldNet)
 	usdReserve := SanitizeObservations(inputs.USDReserveShare)
 
@@ -398,7 +407,7 @@ func ComputeTemperature(inputs TemperatureInputs) (TemperatureSnapshot, []Temper
 	cotPct := rollingPercentilesSparse(cotAlignedVal, cotAlignedOK, RollingWindow3Y, MinRollingPoints)
 
 	// Precompute Shanghai Premium rolling percentile aligned to gold dates (forward fill up to 10 days).
-	shVal, shOK := alignSeries(gold, shPremium, 10)
+	shVal, shOK := alignSeries(gold, CalcSMA(shPremium, 3), 10)
 	shPct := rollingPercentilesSparse(shVal, shOK, RollingWindow3Y, MinRollingPoints)
 
 	// Precompute Flow (GLD tonnes preferred, fallback to GLD_PRICE) 20-trading-day pct change.
@@ -423,6 +432,9 @@ func ComputeTemperature(inputs TemperatureInputs) (TemperatureSnapshot, []Temper
 	dfiiChgVal, dfiiChgOK := alignSeries(gold, dfiiChg20Series, 10)
 	dfiiChgPct := rollingPercentilesSparse(dfiiChgVal, dfiiChgOK, RollingWindow3Y, MinRollingPoints)
 
+	for i, o := range dtwex {
+		dtwex[i].ReleaseDate = availableDate(SeriesDTWEXBGS, o)
+	}
 	dtwexChg20Series := computeDiff(dtwex, 20)
 	dtwexChgVal, dtwexChgOK := alignSeries(gold, dtwexChg20Series, 10)
 	dtwexChgPct := rollingPercentilesSparse(dtwexChgVal, dtwexChgOK, RollingWindow3Y, MinRollingPoints)
@@ -587,7 +599,7 @@ func ComputeTemperature(inputs TemperatureInputs) (TemperatureSnapshot, []Temper
 				volNote = "暂缺黄金隐含波动率（GVZ）观测数据，暂无法统计波动分位。"
 			}
 
-			regime := computeMacroRegime(g.Date, debtGDP, fiscalStress, cbGoldNet, usdReserve, dfii10)
+			regime := computeMacroRegime(g.Date, debtGDP, burden, cbGoldNet, usdReserve, dfii10, inputs.CBGoldQuarterly)
 			var devPtr *float64
 			if hasDev200[i] {
 				v := RoundTo(dev200[i], 2)
@@ -632,7 +644,7 @@ func ComputeTemperature(inputs TemperatureInputs) (TemperatureSnapshot, []Temper
 		// Gold exists but too short to compute even RSI(14); return degraded latest snapshot on latest gold date.
 		empty := EmptyTemperatureSnapshot()
 		empty.AsOf = FormatDate(gold[n-1].Date)
-		empty.MacroRegime = computeMacroRegime(gold[n-1].Date, debtGDP, fiscalStress, cbGoldNet, usdReserve, dfii10)
+		empty.MacroRegime = computeMacroRegime(gold[n-1].Date, debtGDP, burden, cbGoldNet, usdReserve, dfii10, inputs.CBGoldQuarterly)
 		empty.ActionGuide = BuildActionGuide(empty.MacroRegime, empty.Level, empty.Score, nil, nil, false)
 		return empty, []TemperatureDailyPoint{}
 	}
@@ -741,75 +753,88 @@ func combineDimensions(dims []TemperatureDimension) (float64, []string, bool) {
 	return score, missing, len(missing) > 0
 }
 
-func computeMacroRegime(
-	asOf time.Time,
-	debtGDP, fiscalStress, cbGoldNet, usdReserve, dfii10 []Observation,
-) MacroRegime {
-	type pillar struct {
-		weight float64
-		score  float64
-		ok     bool
-	}
-	pillars := make([]pillar, 0, 5)
-
-	// 1. Debt/GDP (higher => stronger gold tailwind)
-	if v, ok := ValueOnOrBefore(debtGDP, asOf); ok {
-		s := linearClamp(v, 50, 140, 15, 95)
-		pillars = append(pillars, pillar{weight: 0.20, score: s, ok: true})
-	}
-	// 2. Fiscal stress (already 0-100)
-	if v, ok := ValueOnOrBefore(fiscalStress, asOf); ok {
-		s := math.Max(0, math.Min(100, v))
-		pillars = append(pillars, pillar{weight: 0.25, score: s, ok: true})
-	}
-	// 3. Central bank net gold buying (tons/year)
-	if v, ok := ValueOnOrBefore(cbGoldNet, asOf); ok {
-		s := linearClamp(v, 100, 1100, 15, 95)
-		pillars = append(pillars, pillar{weight: 0.20, score: s, ok: true})
-	}
-	// 4. USD reserve share level + 3y trend (lower & falling => stronger gold tailwind)
-	if v, ok := ValueOnOrBefore(usdReserve, asOf); ok {
-		levelScore := linearClamp(72-v, 0, 18, 15, 85)
-		trendAdj := 0.0
-		if prev, okPrev := ValueOnOrBefore(usdReserve, asOf.AddDate(-3, 0, 0)); okPrev {
-			// Dropping 2 percentage points over 3y adds +10
-			trendAdj = math.Max(-15, math.Min(15, (prev-v)*5.0))
+func computeMacroRegime(asOf time.Time, debt, burden, annual, usd, rates []Observation, quarterly ...[]Observation) MacroRegime {
+	r := MacroRegime{MissingPillars: []string{}, StalePillars: []string{}}
+	total := 0.
+	add := func(key, name, unit, note string, weight float64, o Observation, score float64, maxDays int) {
+		p := MacroPillar{Key: key, Name: name, Unit: unit, Note: note, Weight: weight, Score: 50, Available: !o.Date.IsZero()}
+		if p.Available {
+			p.AsOf = FormatDate(o.Date)
+			p.Value = &o.Value
+			p.Score = RoundTo(score, 4)
+			if asOf.After(o.Date.AddDate(0, 0, maxDays)) {
+				p.Stale = true
+				r.StalePillars = append(r.StalePillars, key)
+			}
+		} else {
+			r.Degraded = true
+			r.MissingPillars = append(r.MissingPillars, key)
+			p.Note = "数据不足，按中性 50 分计入"
 		}
-		s := math.Max(0, math.Min(100, levelScore+trendAdj))
-		pillars = append(pillars, pillar{weight: 0.15, score: s, ok: true})
+		total += weight * p.Score
+		r.Pillars = append(r.Pillars, p)
 	}
-	// 5. 10Y real yield level (lower => stronger gold tailwind)
-	if v, ok := ValueOnOrBefore(dfii10, asOf); ok {
-		// -1% -> 95, 0% -> 80, 1% -> 62, 2% -> 42, 3% -> 20
-		s := linearClamp(3.2-v, 0, 4.2, 15, 95)
-		pillars = append(pillars, pillar{weight: 0.20, score: s, ok: true})
-	}
-
-	if len(pillars) == 0 {
-		return MacroRegime{
-			Score:   50,
-			Regime:  RegimeNeutral,
-			Label:   "宏观中性",
-			Summary: "长期宏观指标数据不足，暂按中性区间统计。",
+	d, _ := ValueAvailableOnOrBefore(debt, asOf, SeriesGFDEGDQ188S)
+	add("debt_to_gdp", "联邦债务 / GDP", "percent", "债务率越高，长期支撑越强", .15, d, linearClamp(d.Value, 50, 140, 15, 95), 270)
+	b, _ := ValueAvailableOnOrBefore(burden, asOf, SeriesFiscalStress)
+	add("fiscal_burden", "财政负担", "score", "同财年付息比与赤字率综合得分", .20, b, b.Value, 550)
+	cb, _ := ValueAvailableOnOrBefore(annual, asOf, SeriesCBGoldNet)
+	note, limit := "年度净购金量", 460
+	if len(quarterly) > 0 {
+		if t, ok := rollingGold(quarterly[0], asOf); ok && !t.Date.Before(cb.Date) {
+			cb = t
+			note = "最近连续四季净购金量"
+			limit = 180
 		}
 	}
-
-	wSum := 0.0
-	sSum := 0.0
-	for _, p := range pillars {
-		wSum += p.weight
-		sSum += p.weight * p.score
+	add("cb_gold_net", "央行净购金", "tons", note, .25, cb, linearClamp(cb.Value, 100, 1100, 15, 95), limit)
+	u, _ := ValueAvailableOnOrBefore(usd, asOf, SeriesUSDReserveShare)
+	adj := 0.
+	target := u.Date.AddDate(-3, 0, 0)
+	for i := len(usd) - 1; i >= 0; i-- {
+		prev := usd[i]
+		if prev.Date.After(target) || availableDate(SeriesUSDReserveShare, prev).After(asOf) {
+			continue
+		}
+		if !prev.Date.Before(u.Date.AddDate(-3, -6, 0)) && !prev.Date.After(u.Date.AddDate(-2, -6, 0)) {
+			adj = math.Max(-15, math.Min(15, (prev.Value-u.Value)*5))
+		}
+		break
 	}
-	score := RoundTo(sSum/wSum, 1)
-
-	switch {
-	case score >= 60:
-		return DescribeMacroRegime(RegimeTailwind, score)
-	case score >= 40:
-		return DescribeMacroRegime(RegimeNeutral, score)
-	default:
-		return DescribeMacroRegime(RegimeHeadwind, score)
+	add("usd_reserve_share", "美元外储占比", "percent", "占比水平与近三年变化", .15, u, math.Max(0, math.Min(100, linearClamp(72-u.Value, 0, 18, 15, 85)+adj)), 300)
+	var ma Observation
+	sum, n := 0., 0
+	for i := len(rates) - 1; i >= 0 && n < 60; i-- {
+		o := rates[i]
+		if availableDate(SeriesDFII10, o).After(asOf) {
+			continue
+		}
+		if n == 0 {
+			ma = o
+		}
+		sum += o.Value
+		n++
 	}
+	if n == 60 {
+		ma.Value = sum / 60
+	} else {
+		ma = Observation{}
+	}
+	// MA60 maps linearly from -1% (95) to 3.2% (15), clamped at both ends.
+	add("real_yield_10y", "10 年期实际利率", "percent", "最近 60 个交易日均值", .25, ma, linearClamp(3.2-ma.Value, 0, 4.2, 15, 95), 14)
+	score := RoundTo(total, 1)
+	regime := RegimeNeutral
+	if score >= 60 {
+		regime = RegimeTailwind
+	} else if score < 40 {
+		regime = RegimeHeadwind
+	}
+	desc := DescribeMacroRegime(regime, score)
+	desc.Degraded = r.Degraded
+	desc.MissingPillars = r.MissingPillars
+	desc.StalePillars = r.StalePillars
+	desc.Pillars = r.Pillars
+	return desc
 }
 
 func DescribeMacroRegime(regime string, score float64) MacroRegime {
@@ -1173,9 +1198,13 @@ func alignSeries(anchor []Observation, series []Observation, maxStaleDays int) (
 		for j+1 < len(series) && !series[j+1].Date.After(a.Date) {
 			j++
 		}
-		if !series[j].Date.After(a.Date) && a.Date.Sub(series[j].Date) <= maxAge {
-			vals[i] = series[j].Value
+		for k := j; k >= 0 && a.Date.Sub(series[k].Date) <= maxAge; k-- {
+			if series[k].Date.After(a.Date) || series[k].ReleaseDate.After(a.Date) {
+				continue
+			}
+			vals[i] = series[k].Value
 			ok[i] = true
+			break
 		}
 	}
 	return vals, ok
@@ -1188,6 +1217,9 @@ func searchLastOnOrBeforeCot(cot []CotObservation, target time.Time) int {
 	idx := sort.Search(len(cot), func(i int) bool {
 		return cot[i].Date.After(target)
 	})
+	for idx > 0 && effectiveReleaseDate(cot[idx-1]).After(target) {
+		idx--
+	}
 	return idx - 1
 }
 
@@ -1203,7 +1235,7 @@ func computePctChange(obs []Observation, lookback int) []Observation {
 		}
 		chg := (obs[i].Value/prev - 1.0) * 100.0
 		if IsFinite(chg) {
-			out = append(out, Observation{Date: obs[i].Date, Value: chg})
+			out = append(out, Observation{Date: obs[i].Date, ReleaseDate: later(obs[i].ReleaseDate, obs[i-lookback].ReleaseDate), Value: chg})
 		}
 	}
 	return out
@@ -1217,7 +1249,7 @@ func computeDiff(obs []Observation, lookback int) []Observation {
 	for i := lookback; i < len(obs); i++ {
 		diff := obs[i].Value - obs[i-lookback].Value
 		if IsFinite(diff) {
-			out = append(out, Observation{Date: obs[i].Date, Value: diff})
+			out = append(out, Observation{Date: obs[i].Date, ReleaseDate: later(obs[i].ReleaseDate, obs[i-lookback].ReleaseDate), Value: diff})
 		}
 	}
 	return out

@@ -79,6 +79,7 @@ func (q *MacroQuery) loadTreasurySummary(ctx context.Context) (domain.TreasurySu
 	seriesIDs := []string{
 		domain.SeriesUSDebtDaily,
 		domain.SeriesGFDEBTN,
+		domain.SeriesFYFSGDA188S,
 		domain.SeriesGFDEGDQ188S,
 		domain.SeriesInterestRatio,
 		domain.SeriesFiscalStress,
@@ -93,13 +94,25 @@ func (q *MacroQuery) loadTreasurySummary(ctx context.Context) (domain.TreasurySu
 	if err != nil {
 		return domain.TreasurySummary{}, err
 	}
+	summary, _ := treasurySummary(obsMap)
+	return summary, nil
+}
+
+func treasurySummary(obsMap map[string][]domain.Observation) (domain.TreasurySummary, []domain.Observation) {
+	debtFrequency := "daily"
 	debtRaw := domain.SanitizeObservations(obsMap[domain.SeriesUSDebtDaily])
 	if len(debtRaw) == 0 {
+		debtFrequency = "quarterly"
 		debtRaw = domain.SanitizeObservations(obsMap[domain.SeriesGFDEBTN])
 	}
 	summary := domain.TreasurySummary{
+		DeficitToGDPPct:       latestValuePtr(obsMap[domain.SeriesFYFSGDA188S], 2),
+		FiscalStressAsOf:      latestDatePtr(obsMap[domain.SeriesFiscalStress]),
+		InterestRatioAsOf:     latestDatePtr(obsMap[domain.SeriesInterestRatio]),
+		DebtToGDPAsOf:         latestDatePtr(obsMap[domain.SeriesGFDEGDQ188S]),
+		DeficitToGDPAsOf:      latestDatePtr(obsMap[domain.SeriesFYFSGDA188S]),
 		TotalDebtTrillionUSD:  latestValuePtr(debtRaw, 4),
-		DebtChangeYoYTrillion: domain.CalculateChanges(debtRaw).ChangeYoY,
+		DebtChangeYoYTrillion: domain.CalculateChanges(debtRaw, debtFrequency).ChangeYoY,
 		DebtToGDPPct:          latestValuePtr(obsMap[domain.SeriesGFDEGDQ188S], 2),
 		InterestToRevenuePct:  latestValuePtr(obsMap[domain.SeriesInterestRatio], 2),
 		FiscalStressScore:     latestValuePtr(obsMap[domain.SeriesFiscalStress], 1),
@@ -111,7 +124,7 @@ func (q *MacroQuery) loadTreasurySummary(ctx context.Context) (domain.TreasurySu
 		TLTPrice:              latestValuePtr(obsMap[domain.SeriesTLT], 2),
 	}
 	summary.GoldImpactNote = buildTreasuryGoldImpactNote(summary)
-	return summary, nil
+	return summary, debtRaw
 }
 
 func (q *MacroQuery) GetTemperatureHistory(ctx context.Context, rawRange string) (domain.Range, []domain.TemperatureDailyPoint, error) {
@@ -180,28 +193,9 @@ func (q *MacroQuery) GetTreasuryDashboard(ctx context.Context, rawRange string) 
 		}
 	}
 
-	debtRaw := domain.SanitizeObservations(obsMap[domain.SeriesUSDebtDaily])
-	if len(debtRaw) == 0 {
-		debtRaw = domain.SanitizeObservations(obsMap[domain.SeriesGFDEBTN])
-	}
+	summary, debtRaw := treasurySummary(obsMap)
 	realYieldRaw := domain.SanitizeObservations(obsMap[domain.SeriesDFII10])
 	nominalYieldRaw := domain.SanitizeObservations(obsMap[domain.SeriesDGS10])
-
-	summary := domain.TreasurySummary{
-		TotalDebtTrillionUSD:  latestValuePtr(debtRaw, 4),
-		DebtChangeYoYTrillion: domain.CalculateChanges(debtRaw).ChangeYoY,
-		DebtToGDPPct:          latestValuePtr(obsMap[domain.SeriesGFDEGDQ188S], 2),
-		InterestToRevenuePct:  latestValuePtr(obsMap[domain.SeriesInterestRatio], 2),
-		FiscalStressScore:     latestValuePtr(obsMap[domain.SeriesFiscalStress], 1),
-		Yield10YNominalPct:    latestValuePtr(nominalYieldRaw, 2),
-		Yield2YNominalPct:     latestValuePtr(obsMap[domain.SeriesDGS2], 2),
-		Spread10Y2YPct:        latestValuePtr(obsMap[domain.SeriesTreasury10Y2YSpread], 2),
-		Yield10YRealPct:       latestValuePtr(realYieldRaw, 2),
-		Breakeven10YPct:       latestValuePtr(obsMap[domain.SeriesT10YIE], 2),
-		TLTPrice:              latestValuePtr(obsMap[domain.SeriesTLT], 2),
-	}
-	summary.GoldImpactNote = buildTreasuryGoldImpactNote(summary)
-
 	cards := make([]domain.IndicatorSummary, 0, len(cardSeriesIDs))
 	var latestAsOf time.Time
 	for _, id := range cardSeriesIDs {
@@ -381,6 +375,8 @@ func (q *MacroQuery) GetSyncStatus(ctx context.Context) (domain.SyncStatusOvervi
 		switch st.Status {
 		case "ok":
 			overview.OKCount++
+		case "degraded":
+			overview.DegradedCount++
 		case "error":
 			overview.ErrorCount++
 		case "skipped":
@@ -397,6 +393,14 @@ func (q *MacroQuery) GetSyncStatus(ctx context.Context) (domain.SyncStatusOvervi
 		overview.States = append(overview.States, st)
 	}
 	return overview, nil
+}
+
+func latestDatePtr(rows []domain.Observation) *time.Time {
+	r := domain.SanitizeObservations(rows)
+	if len(r) == 0 {
+		return nil
+	}
+	return &r[len(r)-1].Date
 }
 
 func latestValuePtr(obs []domain.Observation, decimals int) *float64 {

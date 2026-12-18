@@ -47,6 +47,20 @@ func (c *Client) FetchBTCMarketCap(ctx context.Context) ([]domain.Observation, e
 }
 
 func (c *Client) fetchChart(ctx context.Context, chartName string, scaleDiv float64, decimals int) ([]domain.Observation, error) {
+	var merged []domain.Observation
+	for _, span := range []string{"all", "1year"} {
+		rows, err := c.fetchSpan(ctx, chartName, span, scaleDiv, decimals)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) == 0 {
+			return nil, fmt.Errorf("empty %s chart for %s", chartName, span)
+		}
+		merged = append(merged, rows...)
+	}
+	return domain.SanitizeObservations(merged), nil
+}
+func (c *Client) fetchSpan(ctx context.Context, chartName, span string, scaleDiv float64, decimals int) ([]domain.Observation, error) {
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	if base == "" {
 		base = DefaultBaseURL
@@ -56,7 +70,7 @@ func (c *Client) fetchChart(ctx context.Context, chartName string, scaleDiv floa
 		httpClient = httpclient.New(30 * time.Second)
 	}
 
-	reqURL := fmt.Sprintf("%s/%s?timespan=all&format=json", base, chartName)
+	reqURL := fmt.Sprintf("%s/%s?timespan=%s&format=json", base, chartName, span)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create blockchain.com request: %w", err)

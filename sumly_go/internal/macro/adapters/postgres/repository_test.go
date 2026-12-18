@@ -39,13 +39,24 @@ func TestMacroPostgresRoundtrip(t *testing.T) {
 		t.Fatalf("LoadObservations unexpected: obs=%+v err=%v", obs, err)
 	}
 
+	first := obs[0].IngestedAt
+	if first.IsZero() {
+		t.Fatal("missing first ingestion time")
+	}
+	if err := writer.UpsertObservations(ctx, domain.SeriesUSDebtDaily, []domain.Observation{{Date: d1, Value: 36.2146, PeriodEnd: d1, ReleaseDate: d2}}); err != nil {
+		t.Fatal(err)
+	}
+	obs, err = reader.LoadObservations(ctx, domain.SeriesUSDebtDaily)
+	if err != nil || !first.Equal(obs[0].IngestedAt) || !obs[0].ReleaseDate.Equal(d2) || !obs[0].PeriodEnd.Equal(d1) {
+		t.Fatal(obs, err)
+	}
 	if err := writer.UpsertCotObservations(ctx, domain.SeriesGoldCOT, []domain.CotObservation{
-		{Date: d1, MMLong: 200000, MMShort: 50000, MMNet: 150000, SwapLong: 40000, SwapShort: 190000, SwapNet: -150000, OpenInterest: 500000},
+		{Date: d1, ReleaseDate: d2, PeriodEnd: d1, MMLong: 200000, MMShort: 50000, MMNet: 150000, SwapLong: 40000, SwapShort: 190000, SwapNet: -150000, OpenInterest: 500000},
 	}); err != nil {
 		t.Fatalf("UpsertCotObservations failed: %v", err)
 	}
 	cot, err := reader.LoadCotObservations(ctx, domain.SeriesGoldCOT)
-	if err != nil || len(cot) != 1 || cot[0].MMNet != 150000 {
+	if err != nil || len(cot) != 1 || cot[0].MMNet != 150000 || !cot[0].ReleaseDate.Equal(d2) || cot[0].IngestedAt.IsZero() {
 		t.Fatalf("LoadCotObservations unexpected: cot=%+v err=%v", cot, err)
 	}
 
@@ -60,7 +71,7 @@ func TestMacroPostgresRoundtrip(t *testing.T) {
 		t.Fatalf("UpsertTemperatureDaily failed: %v", err)
 	}
 	latest, ok, err := reader.GetLatestTemperature(ctx, domain.ModelVersionV1)
-	if err != nil || !ok || latest.Snapshot == nil || latest.Score != 62.5 {
+	if err != nil || !ok || latest.Snapshot == nil || latest.Score != 62.5 || len(latest.Snapshot.MacroRegime.Pillars) != 5 {
 		t.Fatalf("GetLatestTemperature unexpected: latest=%+v ok=%v err=%v", latest, ok, err)
 	}
 

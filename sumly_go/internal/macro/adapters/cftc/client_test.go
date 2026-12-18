@@ -34,7 +34,7 @@ func TestCFTCFetchGoldCot(t *testing.T) {
 		t.Fatalf("expected 1 cot obs, got %d", len(obs))
 	}
 	got := obs[0]
-	if domain.FormatDate(got.Date) != "2026-01-06" || got.MMNet != 180000 || got.SwapNet != -180000 || got.OpenInterest != 500000 {
+	if domain.FormatDate(got.Date) != "2026-01-06" || domain.FormatDate(got.ReleaseDate) != "2026-01-09" || got.MMNet != 180000 || got.SwapNet != -180000 || got.OpenInterest != 500000 {
 		t.Fatalf("unexpected cot obs: %+v", got)
 	}
 	ratio := got.MMNetRatioPct()

@@ -60,6 +60,7 @@ const (
 	SeriesBTCUSD              = "BTC_USD"
 	SeriesBTCMCap             = "BTC_MCAP"
 	SeriesUSDReserveShare     = "USD_RESERVE_SHARE"
+	SeriesCBGoldQuarterly     = "CB_GOLD_NET_QUARTERLY"
 	SeriesCBGoldNet           = "CB_GOLD_NET"
 	SeriesPCEYoY              = "PCE_YOY"
 	SeriesInterestRatio       = "INTEREST_RATIO"
@@ -152,8 +153,8 @@ var defaultCatalog = []SeriesMeta{
 		Unit:         "percent",
 		Frequency:    "annual",
 		Source:       SourceFRED,
-		GoldRelation: "positive",
-		PlainNote:    "美国联邦财政盈余/赤字占 GDP 比例（负值代表赤字）；长期大额赤字是金价结构性顺风。",
+		GoldRelation: "negative",
+		PlainNote:    "美国联邦预算余额占 GDP 比例。正值为盈余，负值为赤字，数值越低代表赤字越大，对黄金的长期支撑越强。",
 		DisplayOrder: 4,
 	},
 	{
@@ -219,7 +220,7 @@ var defaultCatalog = []SeriesMeta{
 		Frequency:    "annual",
 		Source:       SourceSeedCSV,
 		GoldRelation: "positive",
-		PlainNote:    "世界黄金协会统计的全球央行年度净购金量；央行持续大手笔买金为金价提供坚实底部买盘。",
+		PlainNote:    "世界黄金协会统计的全球央行年度净购金量。长期支撑优先采用最近连续四季合计，季度不足时使用年度值。",
 		DisplayOrder: 10,
 	},
 	{
@@ -230,7 +231,7 @@ var defaultCatalog = []SeriesMeta{
 		Frequency:    "quarterly",
 		Source:       SourceIMF,
 		GoldRelation: "negative",
-		PlainNote:    "IMF COFER 美元在全球已分配外汇储备中的份额；占比趋势性下行利好黄金替代储备需求。",
+		PlainNote:    "IMF COFER 美元在全球外汇储备中的份额；占比趋势性下行利好黄金替代储备需求。",
 		DisplayOrder: 11,
 	},
 

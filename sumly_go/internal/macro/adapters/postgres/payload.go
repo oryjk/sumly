@@ -23,11 +23,44 @@ type temperaturePayloadDTO struct {
 	Dimensions      []dimensionPayloadDTO `json:"dimensions"`
 }
 
+type pillarPayload struct {
+	Key       string   `json:"key"`
+	Name      string   `json:"name"`
+	Weight    float64  `json:"weight"`
+	Score     float64  `json:"score"`
+	Available bool     `json:"available"`
+	Stale     bool     `json:"stale"`
+	Value     *float64 `json:"value,omitempty"`
+	Unit      string   `json:"unit"`
+	AsOf      string   `json:"as_of,omitempty"`
+	Note      string   `json:"note"`
+}
+
+func encodePillars(in []domain.MacroPillar) []pillarPayload {
+	var out []pillarPayload
+	for _, p := range in {
+		out = append(out, pillarPayload(p))
+	}
+	return out
+}
+
+func decodePillars(in []pillarPayload) []domain.MacroPillar {
+	var out []domain.MacroPillar
+	for _, p := range in {
+		out = append(out, domain.MacroPillar(p))
+	}
+	return out
+}
+
 type macroRegimePayloadDTO struct {
-	Score   float64 `json:"score"`
-	Regime  string  `json:"regime"`
-	Label   string  `json:"label"`
-	Summary string  `json:"summary"`
+	Degraded       bool            `json:"degraded,omitempty"`
+	MissingPillars []string        `json:"missing_pillars,omitempty"`
+	StalePillars   []string        `json:"stale_pillars,omitempty"`
+	Pillars        []pillarPayload `json:"pillars,omitempty"`
+	Score          float64         `json:"score"`
+	Regime         string          `json:"regime"`
+	Label          string          `json:"label"`
+	Summary        string          `json:"summary"`
 }
 
 type actionGuidePayloadDTO struct {
@@ -92,10 +125,13 @@ func marshalSnapshotPayload(snap *domain.TemperatureSnapshot) ([]byte, error) {
 		VolatilityAlert: snap.VolatilityAlert,
 		VolatilityNote:  snap.VolatilityNote,
 		MacroRegime: macroRegimePayloadDTO{
-			Score:   snap.MacroRegime.Score,
-			Regime:  snap.MacroRegime.Regime,
-			Label:   snap.MacroRegime.Label,
-			Summary: snap.MacroRegime.Summary,
+			Score: snap.MacroRegime.Score, Degraded: snap.MacroRegime.Degraded,
+			MissingPillars: snap.MacroRegime.MissingPillars,
+			StalePillars:   snap.MacroRegime.StalePillars,
+			Pillars:        encodePillars(snap.MacroRegime.Pillars),
+			Regime:         snap.MacroRegime.Regime,
+			Label:          snap.MacroRegime.Label,
+			Summary:        snap.MacroRegime.Summary,
 		},
 		ActionGuide: actionGuidePayloadDTO{
 			Signal:              snap.ActionGuide.Signal,
@@ -159,10 +195,13 @@ func unmarshalSnapshotPayload(raw []byte) *domain.TemperatureSnapshot {
 		VolatilityAlert: dto.VolatilityAlert,
 		VolatilityNote:  dto.VolatilityNote,
 		MacroRegime: domain.MacroRegime{
-			Score:   dto.MacroRegime.Score,
-			Regime:  dto.MacroRegime.Regime,
-			Label:   dto.MacroRegime.Label,
-			Summary: dto.MacroRegime.Summary,
+			Score: dto.MacroRegime.Score, Degraded: dto.MacroRegime.Degraded,
+			MissingPillars: dto.MacroRegime.MissingPillars,
+			StalePillars:   dto.MacroRegime.StalePillars,
+			Pillars:        decodePillars(dto.MacroRegime.Pillars),
+			Regime:         dto.MacroRegime.Regime,
+			Label:          dto.MacroRegime.Label,
+			Summary:        dto.MacroRegime.Summary,
 		},
 		ActionGuide: domain.ActionGuide{
 			Signal:              dto.ActionGuide.Signal,

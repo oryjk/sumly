@@ -43,25 +43,10 @@ func (s *MacroSyncer) Seed(ctx context.Context) error {
 	if err := s.writer.SeedSeries(ctx, domain.Catalog()); err != nil {
 		return err
 	}
+	// COFER seed data is only written on a confirmed upstream failure.
 	if s.sources.SeedCSV != nil {
-		for _, id := range []string{domain.SeriesCBGoldNet, domain.SeriesUSDReserveShare} {
-			obs, err := s.sources.SeedCSV.LoadSeries(id)
-			if err != nil {
-				slog.Warn("macro seed csv load failed", "series_id", id, "err", err)
-				continue
-			}
-			if len(obs) > 0 {
-				if err := s.writer.UpsertObservations(ctx, id, obs); err != nil {
-					slog.Warn("macro seed csv upsert failed", "series_id", id, "err", err)
-					continue
-				}
-				source := domain.SourceSeedCSV
-				if id == domain.SeriesUSDReserveShare {
-					source = domain.SourceIMF
-				}
-				s.recordSuccess(ctx, id, source, obs)
-			}
-		}
+		obs, err := s.sources.SeedCSV.LoadSeries(domain.SeriesCBGoldNet)
+		s.saveSeriesOutcome(ctx, domain.SeriesCBGoldNet, domain.SourceSeedCSV, obs, err)
 	}
 	return nil
 }
@@ -151,7 +136,8 @@ func (s *MacroSyncer) SyncAll(ctx context.Context) {
 			} else {
 				mirrored := make([]domain.Observation, 0, len(cotObs))
 				for _, c := range cotObs {
-					mirrored = append(mirrored, domain.Observation{Date: c.Date, Value: c.MMNet})
+					mirrored = append(mirrored, domain.Observation{Date: c.Date,
+						PeriodEnd: c.PeriodEnd, ReleaseDate: c.ReleaseDate, Value: c.MMNet})
 				}
 				if err := s.writer.UpsertObservations(ctx, domain.SeriesGoldCOT, mirrored); err != nil {
 					s.recordError(ctx, domain.SeriesGoldCOT, domain.SourceCFTC, err)
@@ -229,6 +215,13 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 	goldMA := domain.CalcGoldMA(obsMap[domain.SeriesGoldUSD])
 	s.saveDerived(ctx, domain.SeriesGoldMA, goldMA)
 
+	if s.sources.Yahoo != nil && ctx.Err() == nil {
+		if fx, err := s.sources.Yahoo.FetchTicker(ctx, "CNY=X"); err == nil {
+			obsMap[domain.SeriesDEXCHUS] = supplementFX(obsMap[domain.SeriesDEXCHUS], fx)
+		} else {
+			slog.Warn("macro Yahoo FX supplement unavailable", "err", err)
+		}
+	}
 	goldCNY := domain.CalcGoldCNY(obsMap[domain.SeriesGoldUSD], obsMap[domain.SeriesDEXCHUS])
 	s.saveDerived(ctx, domain.SeriesGoldCNY, goldCNY)
 
@@ -246,6 +239,14 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 	goldOilRatio := domain.CalcRatio(obsMap[domain.SeriesGoldUSD], obsMap[domain.SeriesOil])
 	s.saveDerived(ctx, domain.SeriesGoldOilRatio, goldOilRatio)
 
+	var quarterly []domain.Observation
+	if s.sources.SeedCSV != nil {
+		quarterly, err = s.sources.SeedCSV.LoadSeries(domain.SeriesCBGoldQuarterly)
+		if err != nil {
+			slog.Warn("macro quarterly gold unavailable", "err", err)
+			quarterly = nil
+		}
+	}
 	cotObs, err := s.reader.LoadCotObservations(ctx, domain.SeriesGoldCOT)
 	if err != nil {
 		slog.Warn("macro load cot observations failed", "err", err)
@@ -263,7 +264,8 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 		DTWEXBGS:        obsMap[domain.SeriesDTWEXBGS],
 		GVZCLS:          obsMap[domain.SeriesGVZCLS],
 		DebtToGDP:       obsMap[domain.SeriesGFDEGDQ188S],
-		FiscalStress:    fiscalStress,
+		FiscalBurden:    domain.CalcFiscalBurden(interestRatio, obsMap[domain.SeriesFYFSGDA188S]),
+		CBGoldQuarterly: quarterly,
 		CBGoldNet:       obsMap[domain.SeriesCBGoldNet],
 		USDReserveShare: obsMap[domain.SeriesUSDReserveShare],
 	})
@@ -328,13 +330,14 @@ func scaleObservations(obs []domain.Observation, scaleDiv float64, decimals int)
 		if decimals >= 0 {
 			v = domain.RoundTo(v, decimals)
 		}
-		out = append(out, domain.Observation{Date: o.Date, Value: v})
+		o.Value = v
+		out = append(out, o)
 	}
 	return out
 }
 
 func (s *MacroSyncer) saveSeriesOutcome(ctx context.Context, seriesID, source string, obs []domain.Observation, fetchErr error) {
-	if fetchErr != nil {
+	if fetchErr != nil && (seriesID != domain.SeriesUSDReserveShare || len(obs) == 0) {
 		s.recordError(ctx, seriesID, source, fetchErr)
 		return
 	}
@@ -343,6 +346,14 @@ func (s *MacroSyncer) saveSeriesOutcome(ctx context.Context, seriesID, source st
 	}
 	if err := s.writer.UpsertObservations(ctx, seriesID, obs); err != nil {
 		s.recordError(ctx, seriesID, source, err)
+		return
+	}
+	if fetchErr != nil {
+		now := s.now().UTC()
+		latest := obs[len(obs)-1].Date
+		if err := s.writer.UpsertSyncState(ctx, domain.SyncState{SeriesID: seriesID, Source: source, Status: "degraded", LastSyncedAt: &now, LastError: fetchErr.Error(), RowCount: len(obs), LatestObsDate: &latest}); err != nil {
+			slog.Warn("macro degraded state write failed", "err", err)
+		}
 		return
 	}
 	s.recordSuccess(ctx, seriesID, source, obs)
@@ -388,4 +399,22 @@ func (s *MacroSyncer) recordError(ctx context.Context, seriesID, source string, 
 		LastSyncedAt: &now,
 		LastError:    err.Error(),
 	})
+}
+
+// Temporary tail is used by both derived series, never written over FRED history.
+func supplementFX(fred, yahoo []domain.Observation) []domain.Observation {
+	out := domain.SanitizeObservations(fred)
+	if len(out) == 0 {
+		return out
+	}
+	end := out[len(out)-1].Date
+	for _, o := range domain.SanitizeObservations(yahoo) {
+		if o.Date.After(end) && o.Value > 0 {
+			if o.ReleaseDate.IsZero() {
+				o.ReleaseDate = o.Date
+			}
+			out = append(out, o)
+		}
+	}
+	return out
 }

@@ -3,6 +3,7 @@ package imf
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,7 +16,7 @@ import (
 	"gitee.com/oryjk/sumly/sumly_go/internal/macro/ports"
 )
 
-const DefaultBaseURL = "https://dataservices.imf.org/REST/SDMX_JSON.svc"
+const DefaultBaseURL = "https://api.imf.org/external/sdmx"
 
 type Client struct {
 	HTTP     *http.Client
@@ -50,31 +51,31 @@ type sdmxObs struct {
 }
 
 func (c *Client) FetchUSDReserveShare(ctx context.Context) ([]domain.Observation, error) {
-	candidates := [][4]string{
-		{"COFER", "Q", "W00", "RA_USD"},
-		{"COFER", "Q", "W00", "USD_SHARE"},
-		{"COFER", "Q", "1C_998", "RA_USD"},
-	}
+	const key = "G001.AFXRA.CI_USD.SHRO_PT.Q"
 	var lastErr error
-	for _, cand := range candidates {
-		obs, err := c.fetchSeries(ctx, cand[0], cand[1], cand[2], cand[3])
+	for _, path := range []string{"/3.0/data/dataflow/IMF.STA/COFER/~/" + key, "/2.1/data/IMF.STA,COFER,latest/" + key} {
+		obs, err := c.fetchSeries(ctx, path)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if err == nil && len(obs) > 0 {
 			return obs, nil
 		}
-		lastErr = err
+		if err == nil {
+			err = fmt.Errorf("empty IMF COFER share series")
+		}
+		lastErr = errors.Join(lastErr, err)
 	}
 	if c.Fallback != nil {
-		if obs, err := c.Fallback.LoadSeries(domain.SeriesUSDReserveShare); err == nil && len(obs) > 0 {
-			return obs, nil
+		obs, err := c.Fallback.LoadSeries(domain.SeriesUSDReserveShare)
+		if err == nil && len(obs) > 0 {
+			return obs, fmt.Errorf("IMF COFER CSV fallback: %w", lastErr)
 		}
 	}
-	if lastErr != nil {
-		return nil, lastErr
-	}
-	return nil, fmt.Errorf("IMF COFER returned empty observations and no fallback available")
+	return nil, lastErr
 }
 
-func (c *Client) fetchSeries(ctx context.Context, database, freq, area, indicator string) ([]domain.Observation, error) {
+func (c *Client) fetchSeries(ctx context.Context, path string) ([]domain.Observation, error) {
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	if base == "" {
 		base = DefaultBaseURL
@@ -84,13 +85,17 @@ func (c *Client) fetchSeries(ctx context.Context, database, freq, area, indicato
 		httpClient = httpclient.New(30 * time.Second)
 	}
 
-	reqURL := fmt.Sprintf("%s/CompactData/%s/%s.%s.%s", base, database, freq, area, indicator)
+	reqURL := base + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Sumly Macro IMF Fetcher)")
-	req.Header.Set("Accept", "application/json")
+	if strings.HasPrefix(path, "/2.1/") {
+		req.Header.Set("Accept", "application/vnd.sdmx.data+json;version=1.0.0")
+	} else {
+		req.Header.Set("Accept", "application/vnd.sdmx.data+json;version=2.0.0")
+	}
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
@@ -108,6 +113,19 @@ func (c *Client) fetchSeries(ctx context.Context, database, freq, area, indicato
 }
 
 func ParseSDMXJSON(data []byte) ([]domain.Observation, error) {
+	var doc struct {
+		Data indexedData
+		indexedData
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	if len(doc.Data.DataSets) > 0 {
+		return doc.Data.parse()
+	}
+	if len(doc.DataSets) > 0 {
+		return doc.indexedData.parse()
+	}
 	var parsed sdmxResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, fmt.Errorf("decode IMF SDMX response: %w", err)
@@ -154,7 +172,7 @@ func ParseSDMXJSON(data []byte) ([]domain.Observation, error) {
 				continue
 			}
 			val, err := strconv.ParseFloat(strings.TrimSpace(item.ObsValue), 64)
-			if err != nil || !domain.IsFinite(val) {
+			if err != nil || !domain.IsFinite(val) || val <= 0 || val > 100 {
 				continue
 			}
 			out = append(out, domain.Observation{Date: dt, Value: domain.RoundTo(val, 2)})
@@ -186,4 +204,62 @@ func ParseIMFDate(period string) (time.Time, error) {
 
 func bytesTrimSpace(b []byte) []byte {
 	return []byte(strings.TrimSpace(string(b)))
+}
+
+type dimensions struct {
+	Dimensions struct {
+		Observation []struct {
+			ID     string
+			Values []struct{ ID, Value string }
+		}
+	}
+}
+type indexedSeries struct{ Observations map[string][]json.RawMessage }
+type indexedData struct {
+	Structure  dimensions
+	Structures []dimensions
+	DataSets   []struct {
+		indexedSeries
+		Series map[string]indexedSeries
+	}
+}
+
+func (d indexedData) parse() ([]domain.Observation, error) {
+	structure := d.Structure
+	if len(d.Structures) > 0 {
+		structure = d.Structures[0]
+	}
+	axes := structure.Dimensions.Observation
+	if len(axes) != 1 || axes[0].ID != "TIME_PERIOD" || len(d.DataSets) != 1 {
+		return nil, fmt.Errorf("unexpected COFER dimensions")
+	}
+	set := d.DataSets[0]
+	if len(set.Series) > 1 {
+		return nil, fmt.Errorf("ambiguous COFER series")
+	}
+	rows := set.Observations
+	for _, s := range set.Series {
+		rows = s.Observations
+	}
+	var out []domain.Observation
+	for key, cells := range rows {
+		i, err := strconv.Atoi(key)
+		if err != nil || i < 0 || i >= len(axes[0].Values) || len(cells) == 0 {
+			continue
+		}
+		label := axes[0].Values[i]
+		period := label.Value
+		if period == "" {
+			period = label.ID
+		}
+		t, err := ParseIMFDate(period)
+		if err != nil {
+			continue
+		}
+		v, err := strconv.ParseFloat(strings.Trim(string(cells[0]), "\""), 64)
+		if err == nil && v > 0 && v <= 100 {
+			out = append(out, domain.Observation{Date: t, Value: domain.RoundTo(v, 2)})
+		}
+	}
+	return domain.SanitizeObservations(out), nil
 }

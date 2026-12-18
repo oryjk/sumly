@@ -26,6 +26,8 @@ func New() *Loader {
 func (l *Loader) LoadSeries(seriesID string) ([]domain.Observation, error) {
 	var filename string
 	switch seriesID {
+	case domain.SeriesCBGoldQuarterly:
+		filename = "data/cb_gold_net_quarterly.csv"
 	case domain.SeriesCBGoldNet:
 		filename = "data/cb_gold_net.csv"
 	case domain.SeriesUSDReserveShare:

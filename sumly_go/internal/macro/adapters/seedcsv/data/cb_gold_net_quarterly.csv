@@ -1,0 +1,12 @@
+# WGC Gold Demand Trends, tonnes, snapshot 2026-12-18
+# FY2025 release 2026-01-29: 863.3 total, Q4 230.3, Q3 rounded 218.
+# Q1 from Q1 2026 comparison table. Q2 residual reconciles to FY2025 (estimate).
+# 2026 per audit inputs. Default visibility lag 45 days from quarter end.
+date,value
+2025-03-31,237
+2025-06-30,178
+2025-09-30,218
+2025-12-31,230.3
+2026-03-31,57
+2026-06-30,288.9
+2026-09-30,321

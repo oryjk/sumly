@@ -3,6 +3,8 @@ package spdr
 import (
 	"archive/zip"
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/macro/domain"
@@ -74,5 +76,23 @@ func TestParseSPDRXLSXExtractsTonnesAndDates(t *testing.T) {
 	// Excel serial 46025 => 2026-01-03
 	if domain.FormatDate(obs[1].Date) != "2026-01-03" || obs[1].Value != 915.80 {
 		t.Fatalf("unexpected obs[1]: %+v", obs[1])
+	}
+}
+func TestRetry(t *testing.T) {
+	data := buildTestSPDRXLSX(t)
+	n := 0
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		if n < 3 {
+			w.WriteHeader(503)
+			return
+		}
+		w.Write(data)
+	}))
+	defer s.Close()
+	c := New(s.Client())
+	c.Endpoint = s.URL
+	if _, e := c.FetchGLDTonnes(t.Context()); e != nil || n != 3 {
+		t.Fatal(n, e)
 	}
 }

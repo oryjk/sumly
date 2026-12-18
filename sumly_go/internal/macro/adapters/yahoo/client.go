@@ -65,7 +65,7 @@ func (c *Client) FetchTicker(ctx context.Context, ticker string) ([]domain.Obser
 
 	nowUTC := nowFn().UTC()
 	todayMidnight := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day(), 0, 0, 0, 0, time.UTC)
-	period2 := todayMidnight.Unix()
+	period2 := nowUTC.Unix()
 	period1 := todayMidnight.AddDate(-20, 0, 0).Unix()
 
 	reqURL := fmt.Sprintf("%s/%s?period1=%d&period2=%d&interval=1d", base, url.PathEscape(ticker), period1, period2)
@@ -90,10 +90,12 @@ func (c *Client) FetchTicker(ctx context.Context, ticker string) ([]domain.Obser
 		return nil, fmt.Errorf("yahoo API status %d for %s", resp.StatusCode, ticker)
 	}
 
-	return ParseChartJSON(body)
+	return parseChart(body, ticker == "SHV" || ticker == "TLT" || ticker == "IEF")
 }
 
-func ParseChartJSON(data []byte) ([]domain.Observation, error) {
+func ParseChartJSON(data []byte) ([]domain.Observation, error) { return parseChart(data, false) }
+
+func parseChart(data []byte, raw bool) ([]domain.Observation, error) {
 	var parsed chartResponse
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil, fmt.Errorf("decode yahoo chart response: %w", err)
@@ -103,7 +105,12 @@ func ParseChartJSON(data []byte) ([]domain.Observation, error) {
 	}
 	res := parsed.Chart.Result[0]
 	var prices []*float64
-	if len(res.Indicators.AdjClose) > 0 && len(res.Indicators.AdjClose[0].AdjClose) > 0 {
+	if raw {
+		if len(res.Indicators.Quote) == 0 {
+			return nil, fmt.Errorf("missing raw quotes")
+		}
+		prices = res.Indicators.Quote[0].Close
+	} else if len(res.Indicators.AdjClose) > 0 && len(res.Indicators.AdjClose[0].AdjClose) > 0 {
 		prices = res.Indicators.AdjClose[0].AdjClose
 	} else if len(res.Indicators.Quote) > 0 {
 		if len(res.Indicators.Quote[0].AdjClose) > 0 {

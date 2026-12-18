@@ -70,6 +70,8 @@ func (w *Writer) UpsertObservations(ctx context.Context, seriesID string, observ
 			ObsValues: make([]float64, 0, len(chunk)),
 		}
 		for _, o := range chunk {
+			params.PeriodEnds = append(params.PeriodEnds, timeToPGDate(o.PeriodEnd))
+			params.ReleaseDates = append(params.ReleaseDates, timeToPGDate(o.ReleaseDate))
 			params.ObsDates = append(params.ObsDates, timeToPGDate(o.Date))
 			params.ObsValues = append(params.ObsValues, o.Value)
 		}
@@ -104,6 +106,8 @@ func (w *Writer) UpsertCotObservations(ctx context.Context, seriesID string, obs
 			OpenInterests: make([]float64, 0, len(chunk)),
 		}
 		for _, o := range chunk {
+			params.PeriodEnds = append(params.PeriodEnds, timeToPGDate(o.PeriodEnd))
+			params.ReleaseDates = append(params.ReleaseDates, timeToPGDate(o.ReleaseDate))
 			params.ObsDates = append(params.ObsDates, timeToPGDate(o.Date))
 			params.MmLongs = append(params.MmLongs, o.MMLong)
 			params.MmShorts = append(params.MmShorts, o.MMShort)
@@ -181,6 +185,9 @@ func (w *Writer) UpsertSyncState(ctx context.Context, state domain.SyncState) er
 }
 
 func timeToPGDate(t time.Time) pgtype.Date {
+	if t.IsZero() {
+		return pgtype.Date{}
+	}
 	y, m, d := t.UTC().Date()
 	return pgtype.Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), Valid: true}
 }

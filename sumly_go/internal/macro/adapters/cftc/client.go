@@ -89,7 +89,7 @@ func ParseCotJSON(data []byte) ([]domain.CotObservation, error) {
 	out := make([]domain.CotObservation, 0, len(records))
 	for _, rec := range records {
 		dt, err := domain.ParseDate(rec.ReportDate)
-		if err != nil {
+		if err != nil || dt.Weekday() == time.Saturday || dt.Weekday() == time.Sunday {
 			continue
 		}
 		mmLong := parseFloatOrZero(rec.MMLong)
@@ -98,7 +98,7 @@ func ParseCotJSON(data []byte) ([]domain.CotObservation, error) {
 		swapShort := parseFloatOrZero(rec.SwapShort)
 		oi := parseFloatOrZero(rec.OpenInterest)
 		out = append(out, domain.CotObservation{
-			Date:         dt,
+			Date: dt, PeriodEnd: dt, ReleaseDate: domain.CotFriday(dt),
 			MMLong:       mmLong,
 			MMShort:      mmShort,
 			MMNet:        mmLong - mmShort,

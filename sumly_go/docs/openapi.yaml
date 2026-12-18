@@ -1359,12 +1359,12 @@ paths:
       operationId: listMacroIndicators
       tags: [App Macro]
       summary: 全量宏观指标看板（6 大板块）
-      description: 按 6 大板块（treasury_fiscal, opportunity_cost, dollar_liquidity, inflation_growth, official_market, risk_temperature）返回所有强关联宏观指标的最新值、涨跌幅、3 年分位、迷你 sparkline 与白话解读。公开只读接口。
+      description: 按 6 大板块（treasury_fiscal, opportunity_cost, dollar_liquidity, inflation_growth, official_market, risk_temperature）返回所有强关联宏观指标的最新值、分频变化、带窗口的历史分位、迷你 sparkline 与白话解读。公开只读接口。
       security: []
       parameters:
         - name: view
           in: query
-          description: 省略时保留原六板块。panorama 仅适用于全量请求，返回五组原始三年分位均值、贵金属动量和不计分的跨资产比较。贵金属按黄金、白银、XAU、HUI 各 50%、30%、10%、10% 加权，每项为 70% 的 MA200 偏离分位加 30% 的 RSI14。历史不足或日期相差超过 7 天时不返回动量分。
+          description: 省略时保留原六板块。panorama 仅适用于全量请求，返回五组黄金顺风分位（正向取 p，负向取 100−p，剔除中性、PCEPILFE、CPIAUCSL、GFDEBTN、GLD_PRICE）、贵金属动量和不计分的跨资产比较。贵金属按黄金、白银、XAU、HUI 各 50%、30%、10%、10% 加权，每项为 70% 的 MA200 偏离分位加 30% 的 RSI14。历史不足或日期相差超过 7 天时不返回动量分。
           schema: {type: string, enum: [panorama]}
         - name: section
           in: query
@@ -2025,6 +2025,32 @@ components:
         value:
           type: number
 
+    MacroChangePeriod:
+      type: object
+      required: [window, label_zh, value, base_date]
+      description: 变化为最新值减基准值。日频按 5/20/90/365 天回看，基准最大间隔分别为 14/35/120/400 天。周频 4w 对应 change_20d，季频 1q 对应 change_3m。不适用或缺基准的旧字段为 null。
+      properties:
+        window: {type: string, enum: [5d, 20d, 1w, 4w, 1m, 3m, 1q, yoy]}
+        label_zh: {type: string, enum: [近5日, 近20日, 较上周, 近4周, 较上月, 近3月, 较上季, 同比]}
+        value: {type: number}
+        base_date: {type: string, format: date}
+    MacroPillarKey:
+      type: string
+      enum: [debt_to_gdp, fiscal_burden, cb_gold_net, usd_reserve_share, real_yield_10y]
+    MacroPillar:
+      type: object
+      description: 按枚举顺序权重为 15%、20%、25%、15%、25%。缺失按 50 分计入，陈旧值保留并标记。财政负担仅含付息比和赤字率，购金优先连续四季合计，实际利率采用 MA60。
+      properties:
+        key: {$ref: "#/components/schemas/MacroPillarKey"}
+        name: {type: string}
+        weight: {type: number}
+        score: {type: number}
+        available: {type: boolean}
+        stale: {type: boolean}
+        value: {type: number, nullable: true}
+        unit: {type: string}
+        as_of: {type: string, format: date}
+        note: {type: string}
     MacroIndicatorSummary:
       type: object
       required: [series_id, name_zh, section, unit, frequency, source, gold_relation, plain_note, sparkline]
@@ -2043,7 +2069,15 @@ components:
         change_20d: {type: number, nullable: true}
         change_3m: {type: number, nullable: true}
         change_yoy: {type: number, nullable: true}
-        percentile_3y: {type: number, nullable: true}
+        percentile_3y: {type: number, nullable: true, description: 严格最近三年左开右闭且至少六期}
+        primary_change: {$ref: "#/components/schemas/MacroChangePeriod"}
+        change_periods:
+          type: array
+          description: 仅含有基准的窗口，首项为 primary_change。日频 5d/20d/3m/yoy，周频 1w/4w/3m/yoy，月频 1m/3m/yoy，季频 1q/yoy，年频 yoy。
+          items: {$ref: "#/components/schemas/MacroChangePeriod"}
+        percentile_window: {type: string, enum: [3y, 10y, all], description: 依次取首个至少六期的窗口}
+        percentile_value: {type: number, nullable: true}
+        percentile_obs_count: {type: integer, minimum: 6}
         sparkline:
           type: array
           items: {type: number}
@@ -2092,6 +2126,10 @@ components:
               properties:
                 score: {type: number}
                 regime: {type: string, enum: [tailwind, neutral, headwind]}
+                degraded: {type: boolean}
+                missing_pillars: {type: array, items: {$ref: "#/components/schemas/MacroPillarKey"}}
+                stale_pillars: {type: array, items: {$ref: "#/components/schemas/MacroPillarKey"}}
+                pillars: {type: array, items: {$ref: "#/components/schemas/MacroPillar"}}
                 label: {type: string}
                 summary: {type: string}
             action_guide:
@@ -2177,6 +2215,11 @@ components:
                 debt_to_gdp_pct: {type: number, nullable: true}
                 interest_to_revenue_pct: {type: number, nullable: true}
                 fiscal_stress_score: {type: number, nullable: true}
+                fiscal_stress_as_of: {type: string, format: date}
+                interest_ratio_as_of: {type: string, format: date}
+                debt_to_gdp_as_of: {type: string, format: date}
+                deficit_to_gdp_pct: {type: number, description: 负值表示赤字，保留两位小数}
+                deficit_to_gdp_as_of: {type: string, format: date}
                 fiscal_level: {type: string, enum: [low, moderate, elevated, high, extreme]}
                 real_yield_level: {type: string, enum: [low, moderate, high]}
                 yield_10y_nominal_pct: {type: number, nullable: true}
@@ -2223,6 +2266,7 @@ components:
                   kind: {type: string, enum: [percentile, momentum, comparison]}
                   score: {type: number, minimum: 0, maximum: 100}
                   level: {type: string, enum: [freezing, cool, neutral, warm, hot]}
+                  score_basis: {type: string, enum: [momentum, gold_tailwind_percentile, comparison]}
                   scored_count: {type: integer, minimum: 0}
                   name_zh: {type: string}
                   description: {type: string}
@@ -2255,7 +2299,16 @@ components:
             change_20d: {type: number, nullable: true}
             change_3m: {type: number, nullable: true}
             change_yoy: {type: number, nullable: true}
-            percentile_3y: {type: number, nullable: true}
+            percentile_3y: {type: number, nullable: true, description: 严格最近三年左开右闭且至少六期}
+            primary_change: {$ref: "#/components/schemas/MacroChangePeriod"}
+            change_periods:
+              type: array
+              description: 仅含有基准的窗口，首项为 primary_change。日频 5d/20d/3m/yoy，周频 1w/4w/3m/yoy，月频 1m/3m/yoy，季频 1q/yoy，年频 yoy。
+              items: {$ref: "#/components/schemas/MacroChangePeriod"}
+            percentile_window: {type: string, enum: [3y, 10y, all], description: 依次取首个至少六期的窗口}
+            percentile_value: {type: number, nullable: true}
+            percentile_obs_count: {type: integer, minimum: 6}
+            sparkline: {type: array, items: {type: number}}
             range: {type: string}
             percentiles:
               type: array
@@ -2265,9 +2318,9 @@ components:
                 properties:
                   window: {type: string}
                   percentile: {type: number}
-                  observation_count: {type: integer}
+                  observation_count: {type: integer, minimum: 3}
             last_synced_at: {type: string, format: date-time, nullable: true}
-            sync_status: {type: string}
+            sync_status: {type: string, enum: [ok, error, skipped, pending, degraded]}
             observations:
               type: array
               items:
@@ -2322,6 +2375,7 @@ components:
             ok_count: {type: integer}
             error_count: {type: integer}
             skipped_count: {type: integer}
+            degraded_count: {type: integer}
             pending_count: {type: integer}
             last_synced_at: {type: string, format: date-time, nullable: true}
             states:
@@ -2332,7 +2386,7 @@ components:
                 properties:
                   series_id: {type: string}
                   source: {type: string}
-                  status: {type: string}
+                  status: {type: string, enum: [ok, error, skipped, pending, degraded]}
                   last_synced_at: {type: string, format: date-time, nullable: true}
                   last_success_at: {type: string, format: date-time, nullable: true}
                   last_error: {type: string}
@@ -2378,6 +2432,10 @@ components:
               properties:
                 score: {type: number}
                 regime: {type: string, enum: [tailwind, neutral, headwind]}
+                degraded: {type: boolean}
+                missing_pillars: {type: array, items: {$ref: "#/components/schemas/MacroPillarKey"}}
+                stale_pillars: {type: array, items: {$ref: "#/components/schemas/MacroPillarKey"}}
+                pillars: {type: array, items: {$ref: "#/components/schemas/MacroPillar"}}
                 label: {type: string}
                 summary: {type: string}
             framework:

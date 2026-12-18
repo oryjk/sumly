@@ -27,19 +27,21 @@ const (
 )
 
 type Observation struct {
-	Date  time.Time
-	Value float64
+	PeriodEnd, ReleaseDate, IngestedAt time.Time
+	Date                               time.Time
+	Value                              float64
 }
 
 type CotObservation struct {
-	Date         time.Time
-	MMLong       float64
-	MMShort      float64
-	MMNet        float64
-	SwapLong     float64
-	SwapShort    float64
-	SwapNet      float64
-	OpenInterest float64
+	PeriodEnd, ReleaseDate, IngestedAt time.Time
+	Date                               time.Time
+	MMLong                             float64
+	MMShort                            float64
+	MMNet                              float64
+	SwapLong                           float64
+	SwapShort                          float64
+	SwapNet                            float64
+	OpenInterest                       float64
 }
 
 func (c CotObservation) MMNetRatioPct() *float64 {
@@ -80,7 +82,13 @@ type SyncState struct {
 	LatestObsDate *time.Time
 }
 
+type ChangePeriod struct {
+	Window, LabelZh string
+	Value           float64
+	BaseDate        time.Time
+}
 type ChangeMetrics struct {
+	Periods   []ChangePeriod
 	Change5D  *float64
 	Change20D *float64
 	Change3M  *float64
@@ -94,12 +102,15 @@ type PercentilePoint struct {
 }
 
 type IndicatorSummary struct {
-	Meta         SeriesMeta
-	LatestDate   *time.Time
-	LatestValue  *float64
-	Changes      ChangeMetrics
-	Percentile3Y *float64
-	Sparkline    []float64
+	Meta               SeriesMeta
+	LatestDate         *time.Time
+	LatestValue        *float64
+	Changes            ChangeMetrics
+	PercentileWindow   string
+	PercentileValue    *float64
+	PercentileObsCount int
+	Percentile3Y       *float64
+	Sparkline          []float64
 }
 
 type IndicatorDetail struct {
@@ -112,6 +123,7 @@ type IndicatorDetail struct {
 }
 
 type SectionWithIndicators struct {
+	ScoreBasis string
 	Kind       string
 	Score      *float64
 	Level      string
@@ -121,18 +133,20 @@ type SectionWithIndicators struct {
 }
 
 type TreasurySummary struct {
-	TotalDebtTrillionUSD  *float64
-	DebtChangeYoYTrillion *float64
-	DebtToGDPPct          *float64
-	InterestToRevenuePct  *float64
-	FiscalStressScore     *float64
-	Yield10YNominalPct    *float64
-	Yield2YNominalPct     *float64
-	Spread10Y2YPct        *float64
-	Yield10YRealPct       *float64
-	Breakeven10YPct       *float64
-	TLTPrice              *float64
-	GoldImpactNote        string
+	FiscalStressAsOf, InterestRatioAsOf, DebtToGDPAsOf, DeficitToGDPAsOf *time.Time
+	DeficitToGDPPct                                                      *float64
+	TotalDebtTrillionUSD                                                 *float64
+	DebtChangeYoYTrillion                                                *float64
+	DebtToGDPPct                                                         *float64
+	InterestToRevenuePct                                                 *float64
+	FiscalStressScore                                                    *float64
+	Yield10YNominalPct                                                   *float64
+	Yield2YNominalPct                                                    *float64
+	Spread10Y2YPct                                                       *float64
+	Yield10YRealPct                                                      *float64
+	Breakeven10YPct                                                      *float64
+	TLTPrice                                                             *float64
+	GoldImpactNote                                                       string
 }
 
 type TreasuryDashboard struct {
@@ -152,13 +166,14 @@ type CotDashboard struct {
 }
 
 type SyncStatusOverview struct {
-	TotalSeries  int
-	OKCount      int
-	ErrorCount   int
-	SkippedCount int
-	PendingCount int
-	LastSyncedAt *time.Time
-	States       []SyncState
+	DegradedCount int
+	TotalSeries   int
+	OKCount       int
+	ErrorCount    int
+	SkippedCount  int
+	PendingCount  int
+	LastSyncedAt  *time.Time
+	States        []SyncState
 }
 
 func NormalizeDate(t time.Time) time.Time {
@@ -245,7 +260,7 @@ func FilterObservationsByRange(obs []Observation, r Range) []Observation {
 	}
 	out := make([]Observation, 0, len(clean))
 	for _, item := range clean {
-		if !item.Date.Before(*start) {
+		if item.Date.After(*start) {
 			out = append(out, item)
 		}
 	}
@@ -263,7 +278,7 @@ func FilterCotByRange(obs []CotObservation, r Range) []CotObservation {
 	}
 	out := make([]CotObservation, 0, len(clean))
 	for _, item := range clean {
-		if !item.Date.Before(*start) {
+		if item.Date.After(*start) {
 			out = append(out, item)
 		}
 	}
@@ -281,7 +296,8 @@ func SanitizeObservations(in []Observation) []Observation {
 			continue
 		}
 		d := NormalizeDate(o.Date)
-		byDate[d.Format("2006-01-02")] = Observation{Date: d, Value: o.Value}
+		o.Date = d
+		byDate[d.Format("2006-01-02")] = o
 	}
 	out := make([]Observation, 0, len(byDate))
 	for _, o := range byDate {
@@ -329,27 +345,67 @@ func ValueOnOrBefore(sorted []Observation, target time.Time) (float64, bool) {
 	return sorted[idx-1].Value, true
 }
 
-func CalculateChanges(obs []Observation) ChangeMetrics {
-	sorted := SanitizeObservations(obs)
-	if len(sorted) < 2 {
-		return ChangeMetrics{}
+func CalculateChanges(obs []Observation, frequency string) ChangeMetrics {
+	var c ChangeMetrics
+	rows := SanitizeObservations(obs)
+	if len(rows) < 2 {
+		return c
 	}
-	latest := sorted[len(sorted)-1]
-	diffAt := func(days int) *float64 {
-		target := latest.Date.AddDate(0, 0, -days)
-		base, ok := ValueOnOrBefore(sorted, target)
-		if !ok {
-			return nil
+	last := rows[len(rows)-1]
+	add := func(key, label string, base Observation, legacy **float64) {
+		diff := RoundTo(last.Value-base.Value, 4)
+		c.Periods = append(c.Periods, ChangePeriod{key, label, diff, base.Date})
+		if legacy != nil {
+			*legacy = &diff
 		}
-		diff := RoundTo(latest.Value-base, 4)
-		return &diff
 	}
-	return ChangeMetrics{
-		Change5D:  diffAt(5),
-		Change20D: diffAt(20),
-		Change3M:  diffAt(90),
-		ChangeYoY: diffAt(365),
+	days := func(key, label string, n, limit int, legacy **float64) {
+		target := last.Date.AddDate(0, 0, -n)
+		i := sort.Search(len(rows), func(i int) bool { return rows[i].Date.After(target) })
+		if i > 0 && !rows[i-1].Date.Before(last.Date.AddDate(0, 0, -limit)) {
+			add(key, label, rows[i-1], legacy)
+		}
 	}
+	// Match calendar periods, including February and fiscal year-end changes.
+	period := func(key, label string, months int, legacy **float64) {
+		index := func(t time.Time) int { return 12*t.Year() + int(t.Month()) - 1 }
+		for i := len(rows) - 2; i >= 0; i-- {
+			gap := index(last.Date) - index(rows[i].Date)
+			if frequency == "annual" {
+				gap = (last.Date.Year() - rows[i].Date.Year()) * 12
+			}
+			if gap == months {
+				add(key, label, rows[i], legacy)
+			}
+			if gap >= months {
+				return
+			}
+		}
+	}
+	switch frequency {
+	case "weekly":
+		days("1w", "较上周", 6, 9, nil)
+		days("4w", "近4周", 27, 33, &c.Change20D)
+	case "monthly":
+		period("1m", "较上月", 1, nil)
+	case "quarterly":
+		period("1q", "较上季", 3, &c.Change3M)
+	case "annual":
+	default:
+		days("5d", "近5日", 5, 14, &c.Change5D)
+		days("20d", "近20日", 20, 35, &c.Change20D)
+	}
+	switch frequency {
+	case "annual", "quarterly", "monthly":
+		if frequency == "monthly" {
+			period("3m", "近3月", 3, &c.Change3M)
+		}
+		period("yoy", "同比", 12, &c.ChangeYoY)
+	default:
+		days("3m", "近3月", 90, 120, &c.Change3M)
+		days("yoy", "同比", 365, 400, &c.ChangeYoY)
+	}
+	return c
 }
 
 // MidrankPercentile computes the midrank percentile (0-100) of current inside window.
@@ -403,7 +459,7 @@ func CalculatePercentiles(obs []Observation) []PercentilePoint {
 	out := make([]PercentilePoint, 0, len(windows))
 	for _, w := range windows {
 		slice := FilterObservationsByRange(sorted, w.rng)
-		if len(slice) < 2 && w.rng != RangeAll {
+		if len(slice) < 3 {
 			continue
 		}
 		vals := make([]float64, 0, len(slice))
@@ -420,20 +476,37 @@ func CalculatePercentiles(obs []Observation) []PercentilePoint {
 }
 
 func Percentile3Y(obs []Observation) *float64 {
-	sorted := SanitizeObservations(obs)
-	if len(sorted) < 2 {
-		return nil
+	return preferredPercentile(SanitizeObservations(obs)).Percentile3Y
+}
+
+func preferredPercentile(sorted []Observation) IndicatorSummary {
+	var result IndicatorSummary
+	if len(sorted) < 6 {
+		return result
 	}
-	slice := FilterObservationsByRange(sorted, Range3Y)
-	if len(slice) < 2 {
-		slice = sorted
+	last := sorted[len(sorted)-1]
+	for _, r := range []Range{Range3Y, Range10Y, RangeAll} {
+		rows := sorted
+		if start := RangeStartDate(last.Date, r); start != nil {
+			rows = sorted[sort.Search(len(sorted), func(i int) bool { return sorted[i].Date.After(*start) }):]
+		}
+		if len(rows) < 6 {
+			continue
+		}
+		vals := make([]float64, len(rows))
+		for i, o := range rows {
+			vals[i] = o.Value
+		}
+		p := MidrankPercentile(vals, last.Value)
+		result.PercentileWindow = string(r)
+		result.PercentileObsCount = len(rows)
+		result.PercentileValue = &p
+		if r == Range3Y {
+			result.Percentile3Y = &p
+		}
+		break
 	}
-	vals := make([]float64, 0, len(slice))
-	for _, item := range slice {
-		vals = append(vals, item.Value)
-	}
-	p := MidrankPercentile(vals, sorted[len(sorted)-1].Value)
-	return &p
+	return result
 }
 
 func Sparkline(obs []Observation, maxPoints int) []float64 {
@@ -454,10 +527,9 @@ func Sparkline(obs []Observation, maxPoints int) []float64 {
 
 func BuildIndicatorSummary(meta SeriesMeta, obs []Observation) IndicatorSummary {
 	sorted := SanitizeObservations(obs)
-	summary := IndicatorSummary{
-		Meta:      meta,
-		Sparkline: Sparkline(sorted, 30),
-	}
+	summary := preferredPercentile(sorted)
+	summary.Meta = meta
+	summary.Sparkline = Sparkline(sorted, 30)
 	if len(sorted) == 0 {
 		return summary
 	}
@@ -466,7 +538,7 @@ func BuildIndicatorSummary(meta SeriesMeta, obs []Observation) IndicatorSummary 
 	v := RoundTo(latest.Value, 4)
 	summary.LatestDate = &d
 	summary.LatestValue = &v
-	summary.Changes = CalculateChanges(sorted)
-	summary.Percentile3Y = Percentile3Y(sorted)
+	summary.Changes = CalculateChanges(sorted, meta.Frequency)
+
 	return summary
 }

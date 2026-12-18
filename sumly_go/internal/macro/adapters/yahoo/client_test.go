@@ -5,10 +5,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestYahooFetchTickerParsesAdjCloseAndClose(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("period2") != "1735776123" {
+			t.Error("period2")
+		}
 		_, _ = w.Write([]byte(`{
 			"chart":{
 				"result":[{
@@ -25,6 +29,13 @@ func TestYahooFetchTickerParsesAdjCloseAndClose(t *testing.T) {
 
 	c := New(srv.Client())
 	c.BaseURL = srv.URL
+	c.Now = func() time.Time { return time.Unix(1735776123, 0) }
+	for _, ticker := range []string{"SHV", "TLT", "IEF"} {
+		v, e := c.FetchTicker(t.Context(), ticker)
+		if e != nil || v[0].Value != 2650 {
+			t.Fatal(v, e)
+		}
+	}
 	obs, err := c.FetchTicker(context.Background(), "GC=F")
 	if err != nil {
 		t.Fatalf("FetchTicker failed: %v", err)

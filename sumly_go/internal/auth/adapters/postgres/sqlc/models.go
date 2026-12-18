@@ -143,13 +143,19 @@ type MacroCotObservation struct {
 	SwapNet      float64            `json:"swap_net"`
 	OpenInterest float64            `json:"open_interest"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	PeriodEnd    pgtype.Date        `json:"period_end"`
+	ReleaseDate  pgtype.Date        `json:"release_date"`
+	IngestedAt   pgtype.Timestamptz `json:"ingested_at"`
 }
 
 type MacroObservation struct {
-	SeriesID  string             `json:"series_id"`
-	ObsDate   pgtype.Date        `json:"obs_date"`
-	Value     float64            `json:"value"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	SeriesID    string             `json:"series_id"`
+	ObsDate     pgtype.Date        `json:"obs_date"`
+	Value       float64            `json:"value"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	PeriodEnd   pgtype.Date        `json:"period_end"`
+	ReleaseDate pgtype.Date        `json:"release_date"`
+	IngestedAt  pgtype.Timestamptz `json:"ingested_at"`
 }
 
 type MacroSeries struct {

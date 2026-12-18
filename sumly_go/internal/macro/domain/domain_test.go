@@ -142,8 +142,8 @@ func TestTemperatureEmptyAndDegradedAndFull(t *testing.T) {
 				}
 				return out
 			}(),
-			FiscalStress: []Observation{{Date: d(2024, 1, 1), Value: 80}},
-			CBGoldNet:    []Observation{{Date: d(2024, 1, 1), Value: 1045}},
+			FiscalBurden: []Observation{{Date: d(2023, 9, 30), Value: 80}},
+			CBGoldNet:    []Observation{{Date: d(2023, 12, 31), Value: 1045}},
 			DebtToGDP:    []Observation{{Date: d(2024, 1, 1), Value: 125}},
 		})
 		if !snap.Degraded {
@@ -216,7 +216,7 @@ func TestTemperatureEmptyAndDegradedAndFull(t *testing.T) {
 			DTWEXBGS:        dtwex,
 			// Headwind macro inputs: low debt, low fiscal stress, low CB buying, high USD reserve, high real yield
 			DebtToGDP:       []Observation{{Date: start, Value: 55}},
-			FiscalStress:    []Observation{{Date: start, Value: 20}},
+			FiscalBurden:    []Observation{{Date: start, Value: 20}},
 			CBGoldNet:       []Observation{{Date: start, Value: 120}},
 			USDReserveShare: []Observation{{Date: start, Value: 70}},
 		})

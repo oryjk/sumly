@@ -145,7 +145,40 @@ type StrategyBriefResponse struct {
 	CommunityBrief       string                     `json:"community_brief"`
 }
 
+type PillarResponse struct {
+	Key       string   `json:"key"`
+	Name      string   `json:"name"`
+	Weight    float64  `json:"weight"`
+	Score     float64  `json:"score"`
+	Available bool     `json:"available"`
+	Stale     bool     `json:"stale"`
+	Value     *float64 `json:"value,omitempty"`
+	Unit      string   `json:"unit"`
+	AsOf      string   `json:"as_of,omitempty"`
+	Note      string   `json:"note"`
+}
+
+func regimeDTO(r domain.MacroRegime) MacroRegimeResponse {
+	out := MacroRegimeResponse{Score: r.Score, Regime: r.Regime, Label: r.Label, Summary: r.Summary}
+	if len(r.Pillars) > 0 {
+		missing := append([]string{}, r.MissingPillars...)
+		stale := append([]string{}, r.StalePillars...)
+		out.Degraded = &r.Degraded
+		out.MissingPillars = &missing
+		out.StalePillars = &stale
+		for _, p := range r.Pillars {
+			out.Pillars = append(out.Pillars, PillarResponse(p))
+		}
+	}
+	return out
+}
+
 type MacroRegimeResponse struct {
+	Degraded       *bool            `json:"degraded,omitempty"`
+	MissingPillars *[]string        `json:"missing_pillars,omitempty"`
+	StalePillars   *[]string        `json:"stale_pillars,omitempty"`
+	Pillars        []PillarResponse `json:"pillars,omitempty"`
+
 	Score   float64 `json:"score"`
 	Regime  string  `json:"regime"`
 	Label   string  `json:"label"`
@@ -194,7 +227,21 @@ type DateValuePointResponse struct {
 	Value float64 `json:"value"`
 }
 
+type ChangePeriodResponse struct {
+	Window   string  `json:"window"`
+	LabelZh  string  `json:"label_zh"`
+	Value    float64 `json:"value"`
+	BaseDate string  `json:"base_date"`
+}
+type IndicatorMetricsResponse struct {
+	PrimaryChange      *ChangePeriodResponse  `json:"primary_change,omitempty"`
+	ChangePeriods      []ChangePeriodResponse `json:"change_periods,omitempty"`
+	PercentileWindow   string                 `json:"percentile_window,omitempty"`
+	PercentileValue    *float64               `json:"percentile_value,omitempty"`
+	PercentileObsCount int                    `json:"percentile_obs_count,omitempty"`
+}
 type IndicatorSummaryResponse struct {
+	IndicatorMetricsResponse
 	SeriesID     string    `json:"series_id"`
 	NameZh       string    `json:"name_zh"`
 	Section      string    `json:"section"`
@@ -214,6 +261,12 @@ type IndicatorSummaryResponse struct {
 }
 
 type TreasurySummaryResponse struct {
+	DeficitToGDPPct   *float64 `json:"deficit_to_gdp_pct,omitempty"`
+	FiscalStressAsOf  *string  `json:"fiscal_stress_as_of,omitempty"`
+	InterestRatioAsOf *string  `json:"interest_ratio_as_of,omitempty"`
+	DebtToGDPAsOf     *string  `json:"debt_to_gdp_as_of,omitempty"`
+	DeficitToGDPAsOf  *string  `json:"deficit_to_gdp_as_of,omitempty"`
+
 	FiscalLevel           string   `json:"fiscal_level,omitempty"`
 	RealYieldLevel        string   `json:"real_yield_level,omitempty"`
 	TotalDebtTrillionUSD  *float64 `json:"total_debt_trillion_usd"`
@@ -240,6 +293,7 @@ type TreasuryResponse struct {
 }
 
 type SectionIndicatorsResponse struct {
+	ScoreBasis  string                     `json:"score_basis,omitempty"`
 	Kind        string                     `json:"kind,omitempty"`
 	Score       *float64                   `json:"score,omitempty"`
 	Level       string                     `json:"level,omitempty"`
@@ -261,6 +315,8 @@ type PercentileResponse struct {
 }
 
 type IndicatorDetailResponse struct {
+	IndicatorMetricsResponse
+	Sparkline    []float64                `json:"sparkline"`
 	SeriesID     string                   `json:"series_id"`
 	NameZh       string                   `json:"name_zh"`
 	Section      string                   `json:"section"`
@@ -314,13 +370,14 @@ type SyncStateResponse struct {
 }
 
 type SyncStatusResponse struct {
-	TotalSeries  int                 `json:"total_series"`
-	OKCount      int                 `json:"ok_count"`
-	ErrorCount   int                 `json:"error_count"`
-	SkippedCount int                 `json:"skipped_count"`
-	PendingCount int                 `json:"pending_count"`
-	LastSyncedAt *string             `json:"last_synced_at"`
-	States       []SyncStateResponse `json:"states"`
+	DegradedCount int                 `json:"degraded_count,omitempty"`
+	TotalSeries   int                 `json:"total_series"`
+	OKCount       int                 `json:"ok_count"`
+	ErrorCount    int                 `json:"error_count"`
+	SkippedCount  int                 `json:"skipped_count"`
+	PendingCount  int                 `json:"pending_count"`
+	LastSyncedAt  *string             `json:"last_synced_at"`
+	States        []SyncStateResponse `json:"states"`
 }
 
 func (h *Handler) Temperature(c *gin.Context) {
@@ -372,12 +429,7 @@ func (h *Handler) Temperature(c *gin.Context) {
 		Change5D:        snap.Change5D,
 		VolatilityAlert: snap.VolatilityAlert,
 		VolatilityNote:  snap.VolatilityNote,
-		MacroRegime: MacroRegimeResponse{
-			Score:   snap.MacroRegime.Score,
-			Regime:  snap.MacroRegime.Regime,
-			Label:   snap.MacroRegime.Label,
-			Summary: snap.MacroRegime.Summary,
-		},
+		MacroRegime:     regimeDTO(snap.MacroRegime),
 		ActionGuide: ActionGuideResponse{
 			Signal:              snap.ActionGuide.Signal,
 			Title:               snap.ActionGuide.Title,
@@ -428,12 +480,7 @@ func (h *Handler) StrategyBrief(c *gin.Context) {
 		Change5D:        brief.Change5D,
 		VolatilityAlert: brief.VolatilityAlert,
 		VolatilityNote:  brief.VolatilityNote,
-		MacroRegime: MacroRegimeResponse{
-			Score:   brief.MacroRegime.Score,
-			Regime:  brief.MacroRegime.Regime,
-			Label:   brief.MacroRegime.Label,
-			Summary: brief.MacroRegime.Summary,
-		},
+		MacroRegime:     regimeDTO(brief.MacroRegime),
 		Framework: StrategyFrameworkResponse{
 			Signal:                  brief.Framework.Signal,
 			Level:                   brief.Framework.Level,
@@ -515,6 +562,11 @@ func (h *Handler) Treasury(c *gin.Context) {
 			DebtChangeYoYTrillion: dash.Summary.DebtChangeYoYTrillion,
 			DebtToGDPPct:          dash.Summary.DebtToGDPPct,
 			InterestToRevenuePct:  dash.Summary.InterestToRevenuePct,
+			DeficitToGDPPct:       dash.Summary.DeficitToGDPPct,
+			FiscalStressAsOf:      formatDatePtr(dash.Summary.FiscalStressAsOf),
+			InterestRatioAsOf:     formatDatePtr(dash.Summary.InterestRatioAsOf),
+			DebtToGDPAsOf:         formatDatePtr(dash.Summary.DebtToGDPAsOf),
+			DeficitToGDPAsOf:      formatDatePtr(dash.Summary.DeficitToGDPAsOf),
 			FiscalLevel:           domain.FiscalLevel(dash.Summary.FiscalStressScore),
 			RealYieldLevel:        domain.RealYieldLevel(dash.Summary.Yield10YRealPct),
 			FiscalStressScore:     dash.Summary.FiscalStressScore,
@@ -546,7 +598,7 @@ func (h *Handler) Indicators(c *gin.Context) {
 			cards = append(cards, toIndicatorSummaryDTO(item))
 		}
 		out = append(out, SectionIndicatorsResponse{
-			Kind: sec.Kind, Score: sec.Score, Level: sec.Level, Count: sec.Count,
+			ScoreBasis: sec.ScoreBasis, Kind: sec.Kind, Score: sec.Score, Level: sec.Level, Count: sec.Count,
 			ID:          sec.Section.ID,
 			NameZh:      sec.Section.NameZh,
 			Description: sec.Section.Description,
@@ -572,21 +624,22 @@ func (h *Handler) IndicatorDetail(c *gin.Context) {
 		})
 	}
 	sharedhttpapi.WriteSuccess(c, IndicatorDetailResponse{
-		SeriesID:     summary.SeriesID,
-		NameZh:       summary.NameZh,
-		Section:      summary.Section,
-		Unit:         summary.Unit,
-		Frequency:    summary.Frequency,
-		Source:       summary.Source,
-		GoldRelation: summary.GoldRelation,
-		PlainNote:    summary.PlainNote,
-		LatestDate:   summary.LatestDate,
-		LatestValue:  summary.LatestValue,
-		Change5D:     summary.Change5D,
-		Change20D:    summary.Change20D,
-		Change3M:     summary.Change3M,
-		ChangeYoY:    summary.ChangeYoY,
-		Percentile3Y: summary.Percentile3Y,
+		SeriesID:                 summary.SeriesID,
+		NameZh:                   summary.NameZh,
+		Section:                  summary.Section,
+		Unit:                     summary.Unit,
+		Frequency:                summary.Frequency,
+		Source:                   summary.Source,
+		GoldRelation:             summary.GoldRelation,
+		PlainNote:                summary.PlainNote,
+		LatestDate:               summary.LatestDate,
+		LatestValue:              summary.LatestValue,
+		Change5D:                 summary.Change5D,
+		Change20D:                summary.Change20D,
+		Change3M:                 summary.Change3M,
+		ChangeYoY:                summary.ChangeYoY,
+		Percentile3Y:             summary.Percentile3Y,
+		IndicatorMetricsResponse: summary.IndicatorMetricsResponse, Sparkline: summary.Sparkline,
 		Range:        string(detail.Range),
 		Percentiles:  percentiles,
 		LastSyncedAt: formatRFC3339Ptr(detail.LastSyncedAt),
@@ -638,8 +691,8 @@ func (h *Handler) SyncStatus(c *gin.Context) {
 		})
 	}
 	sharedhttpapi.WriteSuccess(c, SyncStatusResponse{
-		TotalSeries:  status.TotalSeries,
-		OKCount:      status.OKCount,
+		TotalSeries:   status.TotalSeries,
+		DegradedCount: status.DegradedCount, OKCount: status.OKCount,
 		ErrorCount:   status.ErrorCount,
 		SkippedCount: status.SkippedCount,
 		PendingCount: status.PendingCount,
@@ -653,7 +706,14 @@ func toIndicatorSummaryDTO(s domain.IndicatorSummary) IndicatorSummaryResponse {
 	if spark == nil {
 		spark = []float64{}
 	}
-	return IndicatorSummaryResponse{
+	metrics := IndicatorMetricsResponse{PercentileWindow: s.PercentileWindow, PercentileValue: s.PercentileValue, PercentileObsCount: s.PercentileObsCount}
+	for _, p := range s.Changes.Periods {
+		metrics.ChangePeriods = append(metrics.ChangePeriods, ChangePeriodResponse{p.Window, p.LabelZh, p.Value, domain.FormatDate(p.BaseDate)})
+	}
+	if len(metrics.ChangePeriods) > 0 {
+		metrics.PrimaryChange = &metrics.ChangePeriods[0]
+	}
+	return IndicatorSummaryResponse{IndicatorMetricsResponse: metrics,
 		SeriesID:     s.Meta.SeriesID,
 		NameZh:       s.Meta.NameZh,
 		Section:      s.Meta.Section,

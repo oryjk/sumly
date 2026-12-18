@@ -21,8 +21,8 @@ func TestPanorama(t *testing.T) {
 	if len(got) != 7 || got[4].Score != nil || got[4].Kind != "momentum" || got[6].Kind != "comparison" || got[6].Score != nil {
 		t.Fatalf("unexpected grouping or fabricated score")
 	}
-	if *got[1].Score != 80 {
-		t.Fatal("historical levels must not invert negative correlations")
+	if *got[1].Score >= 80 || got[1].ScoreBasis != "gold_tailwind_percentile" {
+		t.Fatal("historical levels must invert negative correlations")
 	}
 	seen := map[string]string{}
 	for _, b := range got {

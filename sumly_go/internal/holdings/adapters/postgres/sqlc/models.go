@@ -143,13 +143,19 @@ type MacroCotObservation struct {
 	SwapNet      float64
 	OpenInterest float64
 	UpdatedAt    pgtype.Timestamptz
+	PeriodEnd    pgtype.Date
+	ReleaseDate  pgtype.Date
+	IngestedAt   pgtype.Timestamptz
 }
 
 type MacroObservation struct {
-	SeriesID  string
-	ObsDate   pgtype.Date
-	Value     float64
-	UpdatedAt pgtype.Timestamptz
+	SeriesID    string
+	ObsDate     pgtype.Date
+	Value       float64
+	UpdatedAt   pgtype.Timestamptz
+	PeriodEnd   pgtype.Date
+	ReleaseDate pgtype.Date
+	IngestedAt  pgtype.Timestamptz
 }
 
 type MacroSeries struct {

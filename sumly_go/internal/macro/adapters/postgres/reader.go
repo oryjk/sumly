@@ -99,8 +99,10 @@ func (r *Reader) LoadObservations(ctx context.Context, seriesID string) ([]domai
 			continue
 		}
 		out = append(out, domain.Observation{
-			Date:  pgDateToTime(row.ObsDate),
-			Value: row.Value,
+			Date:      pgDateToTime(row.ObsDate),
+			PeriodEnd: row.PeriodEnd.Time, ReleaseDate: row.ReleaseDate.Time,
+			IngestedAt: row.IngestedAt.Time,
+			Value:      row.Value,
 		})
 	}
 	return out, nil
@@ -120,8 +122,10 @@ func (r *Reader) LoadObservationsBySeries(ctx context.Context, seriesIDs []strin
 			continue
 		}
 		result[row.SeriesID] = append(result[row.SeriesID], domain.Observation{
-			Date:  pgDateToTime(row.ObsDate),
-			Value: row.Value,
+			Date:      pgDateToTime(row.ObsDate),
+			PeriodEnd: row.PeriodEnd.Time, ReleaseDate: row.ReleaseDate.Time,
+			IngestedAt: row.IngestedAt.Time,
+			Value:      row.Value,
 		})
 	}
 	return result, nil
@@ -138,7 +142,9 @@ func (r *Reader) LoadCotObservations(ctx context.Context, seriesID string) ([]do
 			continue
 		}
 		out = append(out, domain.CotObservation{
-			Date:         pgDateToTime(row.ObsDate),
+			Date:      pgDateToTime(row.ObsDate),
+			PeriodEnd: row.PeriodEnd.Time, ReleaseDate: row.ReleaseDate.Time,
+			IngestedAt:   row.IngestedAt.Time,
 			MMLong:       row.MmLong,
 			MMShort:      row.MmShort,
 			MMNet:        row.MmNet,

@@ -2,7 +2,7 @@ package domain
 
 import (
 	"math"
-	"sort"
+
 	"time"
 )
 
@@ -38,10 +38,10 @@ func CalcInterestRatio(interestSeries, revenueSeries []Observation) []Observatio
 	if len(ints) == 0 || len(revs) == 0 {
 		return []Observation{}
 	}
-	revByDate := make(map[string]float64, len(revs))
+	revByDate := make(map[string]Observation, len(revs))
 	for _, r := range revs {
 		if r.Value > 0 {
-			revByDate[FormatDate(r.Date)] = r.Value
+			revByDate[FormatDate(r.Date)] = r
 		}
 	}
 	out := make([]Observation, 0, len(ints))
@@ -50,12 +50,12 @@ func CalcInterestRatio(interestSeries, revenueSeries []Observation) []Observatio
 			continue
 		}
 		rev, ok := revByDate[FormatDate(in.Date)]
-		if !ok || rev <= 0 {
+		if !ok || rev.Value <= 0 {
 			continue
 		}
-		ratio := in.Value / rev * 100.0
+		ratio := in.Value / rev.Value * 100.0
 		if IsFinite(ratio) {
-			out = append(out, Observation{Date: in.Date, Value: RoundTo(ratio, 2)})
+			out = append(out, Observation{Date: in.Date, ReleaseDate: later(in.ReleaseDate, rev.ReleaseDate), Value: RoundTo(ratio, 2)})
 		}
 	}
 	return out
@@ -135,44 +135,67 @@ func fiscalStressWeights(irVal float64) (float64, float64, float64) {
 	return eff / total, 30.0 / total, 20.0 / total
 }
 
-// CalcFiscalStress replicates gold-board-backend's non-linear weighted US fiscal stress index (0-100).
-func CalcFiscalStress(interestRatioSeries, deficitGDPSeries, debtGDPSeries []Observation) []Observation {
-	irByYear := make(map[int]float64)
-	for _, obs := range SanitizeObservations(interestRatioSeries) {
-		irByYear[obs.Date.Year()] = obs.Value
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
 	}
-	defByYear := make(map[int]float64)
-	for _, obs := range SanitizeObservations(deficitGDPSeries) {
-		defByYear[obs.Date.Year()] = math.Abs(obs.Value)
-	}
-	debtByYear := make(map[int]float64)
-	for _, obs := range SanitizeObservations(debtGDPSeries) {
-		debtByYear[obs.Date.Year()] = obs.Value
-	}
+	return b
+}
 
-	years := make([]int, 0, len(irByYear))
-	for y := range irByYear {
-		if _, okDef := defByYear[y]; okDef {
-			if _, okDebt := debtByYear[y]; okDebt {
-				years = append(years, y)
+func fiscalEnd(y int) time.Time {
+	if y <= 1976 {
+		return time.Date(y, 6, 30, 0, 0, 0, 0, time.UTC)
+	}
+	return time.Date(y, 9, 30, 0, 0, 0, 0, time.UTC)
+}
+
+func CalcFiscalStress(interest, deficit, debt []Observation) []Observation {
+	return fiscalScores(interest, deficit, debt, true)
+}
+
+// CalcFiscalBurden renormalizes the two non-debt weights within a common fiscal year.
+func CalcFiscalBurden(interest, deficit []Observation) []Observation {
+	return fiscalScores(interest, deficit, nil, false)
+}
+
+func fiscalScores(interest, deficit, debt []Observation, includeDebt bool) []Observation {
+	balances := map[int]Observation{}
+	for _, obs := range SanitizeObservations(deficit) {
+		obs.Value = math.Max(0, -obs.Value)
+		balances[obs.Date.Year()] = obs
+	}
+	quarters := SanitizeObservations(debt)
+	out := []Observation{}
+	for _, ir := range SanitizeObservations(interest) {
+		y := ir.Date.Year()
+		end := fiscalEnd(y)
+		def, ok := balances[y]
+		if !ok {
+			continue
+		}
+		a, b, c := fiscalStressWeights(ir.Value)
+		score := scoreIR(ir.Value)*a + scoreDef(def.Value)*b
+		release := later(availableDate(SeriesInterestRatio, ir), availableDate(SeriesFYFSGDA188S, def))
+		if includeDebt {
+			var q Observation
+			for _, o := range quarters {
+				if o.Date.After(end) {
+					break
+				}
+				q = o
+				if o.Date.Year() == y && o.Date.Month() == end.Month()-2 {
+					break
+				}
 			}
+			if q.Date.IsZero() {
+				continue
+			}
+			score += scoreDebt(q.Value) * c
+			release = later(release, availableDate(SeriesGFDEGDQ188S, q))
+		} else {
+			score /= a + b
 		}
-	}
-	sort.Ints(years)
-
-	out := make([]Observation, 0, len(years))
-	for _, y := range years {
-		ir := irByYear[y]
-		def := defByYear[y]
-		debt := debtByYear[y]
-		wIR, wDef, wDebt := fiscalStressWeights(ir)
-		score := scoreIR(ir)*wIR + scoreDef(def)*wDef + scoreDebt(debt)*wDebt
-		if IsFinite(score) {
-			out = append(out, Observation{
-				Date:  time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC),
-				Value: RoundTo(score, 1),
-			})
-		}
+		out = append(out, Observation{Date: end, PeriodEnd: end, ReleaseDate: release, Value: RoundTo(score, 1)})
 	}
 	return out
 }
@@ -193,7 +216,11 @@ func CalcSMA(series []Observation, window int) []Observation {
 		if i >= window-1 {
 			avg := sum / float64(window)
 			if IsFinite(avg) {
-				out = append(out, Observation{Date: clean[i].Date, Value: RoundTo(avg, 2)})
+				var release time.Time
+				for _, o := range clean[i-window+1 : i+1] {
+					release = later(release, o.ReleaseDate)
+				}
+				out = append(out, Observation{Date: clean[i].Date, ReleaseDate: release, Value: RoundTo(avg, 2)})
 			}
 		}
 	}
@@ -244,6 +271,7 @@ func CalcShanghaiPremium(sgeSeries, goldSeries, fxSeries []Observation) []Observ
 		}
 	}
 	out := make([]Observation, 0, len(sge))
+	fxIndex := -1
 	for _, s := range sge {
 		if s.Value <= 0 {
 			continue
@@ -252,8 +280,14 @@ func CalcShanghaiPremium(sgeSeries, goldSeries, fxSeries []Observation) []Observ
 		if !ok {
 			continue
 		}
-		fxRate, ok := ValueOnOrBefore(fx, s.Date)
-		if !ok || fxRate <= 0 {
+		for fxIndex+1 < len(fx) && !fx[fxIndex+1].Date.After(s.Date) {
+			fxIndex++
+		}
+		if fxIndex < 0 {
+			continue
+		}
+		fxRate := fx[fxIndex].Value
+		if fxRate <= 0 {
 			continue
 		}
 		intlCNY := goldUSD * fxRate / GramsPerTroyOz
@@ -262,7 +296,7 @@ func CalcShanghaiPremium(sgeSeries, goldSeries, fxSeries []Observation) []Observ
 		}
 		premium := (s.Value - intlCNY) / intlCNY * 100.0
 		if IsFinite(premium) {
-			out = append(out, Observation{Date: s.Date, Value: RoundTo(premium, 2)})
+			out = append(out, Observation{Date: s.Date, ReleaseDate: later(s.ReleaseDate, availableDate(SeriesDEXCHUS, fx[fxIndex])), Value: RoundTo(premium, 2)})
 		}
 	}
 	return out

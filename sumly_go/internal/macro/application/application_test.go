@@ -133,6 +133,7 @@ type stubFRED struct {
 }
 
 func (s stubFRED) Configured() bool { return s.configured }
+
 func (s stubFRED) FetchSeries(_ context.Context, id string) ([]domain.Observation, error) {
 	return s.data[id], nil
 }
@@ -249,5 +250,31 @@ func TestMacroQueryColdStartAndValidation(t *testing.T) {
 	}
 	if !brief.Degraded || brief.OfficialAccountReply == "" || brief.CommunityBrief == "" {
 		t.Fatalf("unexpected cold start strategy brief: %+v", brief)
+	}
+}
+
+func TestFallbackAndFX(t *testing.T) {
+	m := newMemMacroStore()
+	s := NewMacroSyncer(m, m, SyncSources{})
+	ctx := t.Context()
+	day := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	rows := []domain.Observation{{Date: day, Value: 56}}
+	s.saveSeriesOutcome(ctx, domain.SeriesUSDReserveShare, domain.SourceIMF, rows, errors.New("503"))
+	st := m.states[domain.SeriesUSDReserveShare]
+	if st.Status != "degraded" || st.LastError != "503" || len(m.obs[st.SeriesID]) != 1 {
+		t.Fatal(st)
+	}
+	overview, err := NewMacroQuery(m).GetSyncStatus(ctx)
+	if err != nil || overview.DegradedCount != 1 || overview.PendingCount != overview.TotalSeries-1 {
+		t.Fatal(overview, err)
+	}
+	got := supplementFX(rows, []domain.Observation{{Date: day, Value: 1}, {Date: day.AddDate(0, 0, 1), Value: 7}})
+	if len(got) != 2 || got[0].Value != 56 || got[1].Value != 7 {
+		t.Fatal(got)
+	}
+	m.obs[domain.SeriesFYFSGDA188S] = []domain.Observation{{Date: day, Value: -5.752}}
+	dash, e := NewMacroQuery(m).GetTreasuryDashboard(ctx, "")
+	if e != nil || *dash.Summary.DeficitToGDPPct != -5.75 || *dash.Summary.DeficitToGDPAsOf != day {
+		t.Fatal(dash, e)
 	}
 }
