@@ -160,7 +160,8 @@ textarea {
 /* 弹层 */
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"],
-[data-slot="popover-content"] {
+[data-slot="popover-content"],
+[data-slot="select-content"] {
   border: var(--space-px) solid var(--border-strong);
   border-radius: var(--radius-overlay);
   background: var(--surface-panel-raised);

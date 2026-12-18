@@ -11,7 +11,7 @@ export const SelectTrigger = forwardRef<
   ElementRef<typeof SelectPrimitive.Trigger>,
   ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
 >(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Trigger ref={ref} className={cn("select-trigger", className)} {...props}>
+  <SelectPrimitive.Trigger ref={ref} data-slot="select-trigger" className={cn("select-trigger", className)} {...props}>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown size={15} />
@@ -29,6 +29,7 @@ export const SelectContent = forwardRef<
   <SelectPrimitive.Portal container={portalContainer ?? undefined}>
     <SelectPrimitive.Content
       ref={ref}
+      data-slot="select-content"
       className={cn("select-content", className)}
       position={position}
       {...props}

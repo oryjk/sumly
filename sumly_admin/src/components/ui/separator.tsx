@@ -8,6 +8,7 @@ export const Separator = forwardRef<
 >(({ className, orientation = "horizontal", decorative = true, ...props }, ref) => (
   <SeparatorPrimitive.Root
     ref={ref}
+    data-slot="separator"
     className={cn("separator", className)}
     decorative={decorative}
     orientation={orientation}
