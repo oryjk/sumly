@@ -213,7 +213,7 @@ CREATE TABLE admin_operation_logs (
 );
 ```
 
-建立两个索引：`(target_type, target_id, created_at DESC)` 与 `(created_at DESC)`。这是通用的管理员操作记录表，后续冻结账号等写操作沿用。一期只写入，不提供查询接口和页面。每次操作写入一行，记录该次操作前后的赠送状态，所以同一账户的多次赠送与撤销都能回溯。
+建立三个索引：`(target_type, target_id, created_at DESC)`、`(created_at DESC)` 与 `(admin_user_id, created_at DESC)`（按目标对象回溯、按时间浏览、按操作人查历史）。这是通用的管理员操作记录表，后续冻结账号等写操作沿用。一期只写入，不提供查询接口和页面。每次操作写入一行，记录该次操作前后的赠送状态，所以同一账户的多次赠送与撤销都能回溯。
 
 `membership_grants` 表结构不变。有效赠送的判定沿用现有口径：`revoked_at IS NULL` 且 `expires_at` 为空或晚于当前时间。
 

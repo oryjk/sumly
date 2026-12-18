@@ -738,7 +738,7 @@ Expected: PASS。
 
 - [ ] **Step 4: 写失败的 router 测试并接线**
 
-`router_test.go` 新增 `routerAdminUsersUseCase` 与 `TestAdminUserRoutesWiringAuthAndPasswordGate`：
+`router_test.go` 新增 `routerAdminUsersUseCase` 与 `TestAdminUserRoutesRequireAuthButSkipPasswordGate`（原名 `TestAdminUserRoutesWiringAuthAndPasswordGate`，收尾时按它实际验证的内容改名）：
 
 | 请求 | 断言 |
 | --- | --- |
