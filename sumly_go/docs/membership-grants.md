@@ -1,8 +1,17 @@
 # 账号赠送权益
 
-先执行迁移 00017，再升级 API。仅授权的数据库运维人员可写入 membership_grants。按已核实的 users.id 操作，每个账号一行。reason 只记授权原因，不填个人资料。没有公开写接口。
+先执行迁移 00017，再升级 API；管理接口的操作记录依赖迁移 00019。写入通过管理后台接口完成，没有面向用户端的公开写接口。按已核实的 users.id 操作，每个账号一行。reason 只记授权原因，不填个人资料。契约见 `docs/openapi.yaml` 的 `Admin Users`。
 
-- 新赠送使用 INSERT，提供 user_id 和 reason，永久有效时 expires_at 留空，限时则显式写入带时区的截止时间。已有行冲突时先核对现有权益，避免覆盖永久授权。
-- 撤销时针对该 user_id 把 revoked_at 设为 now()。重新授权需明确更新 granted_at、expires_at、reason 并清空 revoked_at。注销账号会级联移除，不按昵称或 Apple 登录标识继承。
+- 管理接口要求管理员会话并且已修改初始密码，仍在使用初始密码时返回 403、信封 code 为 `40301`。
+  - `PUT /api/v1/admin/users/:id/membership-grant` 赠送或修改赠送，请求体 `{"expires_at": "2027-01-31T15:59:59+08:00", "reason": "活动赠送"}`。
+    - `reason` 必填：去掉首尾空白后不能为空，最多 200 个字符。
+    - `expires_at` 省略或为 null 表示永久；提供时必须是 RFC 3339 时间并且晚于当前时间，否则返回 422。
+    - 该账号当前有有效赠送（未撤销且未到期）时为修改：只更新到期时间与原因，保留首次赠送时间。没有记录、已到期或已撤销时为新赠送：赠送时间取当前时间，并清空撤销时间。
+  - `POST /api/v1/admin/users/:id/membership-grant/revoke` 撤销赠送，请求体 `{"reason": "误操作"}`，`reason` 同样必填。只撤销当前有效的赠送；没有有效赠送（无记录、已到期或已撤销）时返回 409，数据不变。
+  - 每次成功写入都在同一事务内记录到 `admin_operation_logs`，包括操作人、变更前后的赠送状态与原因；业务写入或操作记录任一失败时整体回滚。用户不存在时返回 404。两个接口都返回写入后的赠送状态。
+  - 管理端的修改或撤销在用户端下次登录或回到前台联网刷新时生效。
+- 手工 SQL 仅作为管理接口不可用时的应急方式，由授权的数据库运维人员执行；直接写库不会产生 `admin_operation_logs` 记录。
+  - 新赠送使用 INSERT，提供 user_id 和 reason，永久有效时 expires_at 留空，限时则显式写入带时区的截止时间。已有行冲突时先核对现有权益，避免覆盖永久授权。
+  - 撤销时针对该 user_id 把 revoked_at 设为 now()。重新授权需明确更新 granted_at、expires_at、reason 并清空 revoked_at。注销账号会级联移除，不按昵称或 Apple 登录标识继承。
 - 登录、令牌刷新及 GET /api/v1/app/auth/me 只返回当前账号的有效赠送。membership.expires_at 为 Unix 秒或 null，未授权时省略 membership。iOS 83 起支持，应用回到前台联网刷新，离线沿用当前账号缓存并检查截止时间。退出后只保留 StoreKit 有效权益。
 - 此操作不产生 Apple 交易，不会取消用户已有的自动续费。若后台需要限制付费资源，必须在服务端另行校验权限，不能依赖客户端展示状态。

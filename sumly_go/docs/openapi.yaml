@@ -14,6 +14,7 @@ tags:
   - name: App Market
   - name: App Macro
   - name: Internal Macro
+  - name: Admin Users
 
 x-bearer-security: &bearerSecurity
   - bearerAuth: []
@@ -1485,6 +1486,257 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/v1/admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [Admin Users]
+      summary: 管理端用户列表
+      description: |
+        需要 Bearer 管理员会话，不要求已修改初始密码。所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
+        limit 默认 20、最大 100。limit 不是整数或小于 1、offset 不是整数或为负数时返回 400。
+        筛选值不在枚举内、q 超过 64 个字符、limit 超过 100 时返回 422。
+        member、status、provider 去掉首尾空白并转小写后匹配，省略或为空串等同 all。
+        total 是筛选后的用户总数；summary 是全站数字，不随筛选变化。结果按注册时间倒序排列。
+        q 去掉首尾空白后匹配：用户 id 需完全相等，昵称、openid、手机号与各登录标识按包含匹配、不区分大小写，
+        可以用完整的手机号、邮箱或 openid 检索。返回的联系方式一律由服务端脱敏，不返回原值。
+      security: *bearerSecurity
+      parameters:
+        - name: member
+          in: query
+          description: 按会员赠送筛选：granted 为当前有有效赠送，none 为没有有效赠送
+          schema: {type: string, enum: [all, granted, none], default: all}
+        - name: status
+          in: query
+          schema: {type: string, enum: [all, active, frozen], default: all}
+        - name: provider
+          in: query
+          description: 按登录方式筛选。wechat 同时包含有 wechat 身份行的用户与只有 openid、没有身份行的老微信用户
+          schema: {type: string, enum: [all, apple, phone, email, wechat, google], default: all}
+        - name: q
+          in: query
+          description: 搜索关键词，最多 64 个字符
+          schema: {type: string, maxLength: 64}
+        - name: limit
+          in: query
+          description: 每页条数，默认 20，最大 100
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          description: 偏移量，默认 0
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        "200":
+          description: 一页用户、筛选后的总数与全站汇总
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUserListResponse"}
+              example:
+                code: 0
+                message: ok
+                data:
+                  items:
+                    - id: 123
+                      nickname: 小明
+                      avatar_url: null
+                      status: active
+                      created_at: "2026-11-02T08:12:33Z"
+                      providers: [apple, email]
+                      contact_masked: "a***@x.com"
+                      membership:
+                        source: grant
+                        state: timed
+                        granted_at: "2026-12-01T03:00:00Z"
+                        expires_at: "2027-01-31T15:59:59Z"
+                        revoked_at: null
+                        reason: 活动赠送
+                    - id: 122
+                      nickname: 小红
+                      avatar_url: null
+                      status: active
+                      created_at: "2026-11-01T08:12:33Z"
+                      providers: [phone]
+                      contact_masked: "138****5678"
+                      membership: null
+                  total: 132
+                  summary: {total_users: 132, granted_members: 4, granted_timed: 1}
+                  limit: 20
+                  offset: 0
+        <<: *standardErrors
+        "400":
+          description: limit 不是整数或小于 1，或者 offset 不是整数或为负数
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/users/{id}:
+    get:
+      operationId: getAdminUser
+      tags: [Admin Users]
+      summary: 管理端用户详情
+      description: |
+        需要 Bearer 管理员会话，不要求已修改初始密码。所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
+        没有任何赠送记录时 membership 为 null；有记录时任何状态都返回，包括 expired、revoked（列表只在赠送有效时返回 membership）。
+        手机号、邮箱、openid 与第三方标识一律由服务端脱敏，不返回原值。用户不存在时返回 404。
+      security: *bearerSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户 id，正整数；不是正整数时返回 400
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        "200":
+          description: 用户详情
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUserDetailResponse"}
+              example:
+                code: 0
+                message: ok
+                data:
+                  id: 123
+                  nickname: 小明
+                  avatar_url: null
+                  real_name: null
+                  status: active
+                  created_at: "2026-11-02T08:12:33Z"
+                  updated_at: "2026-11-03T01:00:00Z"
+                  identities:
+                    - provider: apple
+                      masked: "****ab12"
+                      linked_email_masked: "a***@x.com"
+                    - provider: email
+                      masked: "a***@x.com"
+                      linked_email_masked: null
+                  membership:
+                    source: grant
+                    state: timed
+                    granted_at: "2026-12-01T03:00:00Z"
+                    expires_at: "2027-01-31T15:59:59Z"
+                    revoked_at: null
+                    reason: 活动赠送
+                  sessions:
+                    active_count: 2
+                    last_authenticated_at: "2026-12-18T12:00:00Z"
+        <<: *standardErrors
+        "400":
+          description: 路径参数 id 不是正整数
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/users/{id}/membership-grant:
+    put:
+      operationId: setAdminMembershipGrant
+      tags: [Admin Users]
+      summary: 赠送或修改会员赠送
+      description: |
+        需要 Bearer 管理员会话，并且已修改初始密码：仍在使用初始密码时返回 403，信封 code 为 40301。
+        该用户当前有有效赠送（未撤销且未到期）时为修改，只更新到期时间与原因，保留本轮赠送的开始时间；
+        没有记录、已到期或已撤销时为新赠送，赠送时间取当前时间。
+        expires_at 省略或为 null 表示永久，提供时必须是 RFC 3339 时间并且晚于当前时间。
+        reason 必填，去掉首尾空白后不能为空，最多 200 个字符。
+        请求体不是 JSON、超过 64 KiB 或参数不合法时返回 422；用户不存在时返回 404。
+        每次成功写入都与业务数据在同一事务内记录到 admin_operation_logs。
+      security: *bearerSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户 id，正整数；不是正整数时返回 400
+          schema: {type: integer, format: int64, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AdminSetGrantRequest"}
+      responses:
+        "200":
+          description: 写入后的赠送状态，state 为 permanent 或 timed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminMembershipResponse"}
+        <<: *standardErrors
+        "400":
+          description: 路径参数 id 不是正整数
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "403":
+          description: 仍在使用初始密码，需先修改密码；信封 code 为 40301
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/users/{id}/membership-grant/revoke:
+    post:
+      operationId: revokeAdminMembershipGrant
+      tags: [Admin Users]
+      summary: 撤销会员赠送
+      description: |
+        需要 Bearer 管理员会话，并且已修改初始密码：仍在使用初始密码时返回 403，信封 code 为 40301。
+        只撤销当前有效的赠送；没有有效赠送（无记录、已到期或已撤销）时返回 409，数据不变。
+        reason 必填，去掉首尾空白后不能为空，最多 200 个字符。
+        请求体不是 JSON、超过 64 KiB 或参数不合法时返回 422；用户不存在时返回 404。
+        每次成功写入都与业务数据在同一事务内记录到 admin_operation_logs。
+      security: *bearerSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户 id，正整数；不是正整数时返回 400
+          schema: {type: integer, format: int64, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AdminRevokeRequest"}
+      responses:
+        "200":
+          description: 撤销后的赠送状态，state 为 revoked
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminMembershipResponse"}
+        <<: *standardErrors
+        "400":
+          description: 路径参数 id 不是正整数
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "403":
+          description: 仍在使用初始密码，需先修改密码；信封 code 为 40301
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2478,3 +2730,174 @@ components:
                 cot_mm_net_ratio_pct: {type: number, nullable: true}
             official_account_reply: {type: string}
             community_brief: {type: string}
+
+    AdminMembership:
+      type: object
+      description: 一个账号的赠送状态。用户列表与详情里的 membership 对象、赠送与撤销接口的 data 都是这个结构。
+      required: [source, state, granted_at, expires_at, revoked_at, reason]
+      properties:
+        source: {type: string, enum: [grant]}
+        state:
+          type: string
+          enum: [permanent, timed, expired, revoked]
+          description: permanent 永久有效，timed 限时且未到期，expired 已到期，revoked 已撤销。
+        granted_at:
+          type: string
+          format: date-time
+          description: 本轮赠送的开始时间，UTC 的 RFC 3339。赠送有效期间修改不会改变它；已到期或已撤销后重新赠送时取当时的时间。
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 到期时间，UTC 的 RFC 3339；永久有效时为 null。
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 撤销时间，UTC 的 RFC 3339；未撤销时为 null。
+        reason:
+          type: string
+          description: 最近一次赠送或修改赠送时填写的原因；撤销不改变这个字段。
+    AdminMembershipResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data: {$ref: "#/components/schemas/AdminMembership"}
+
+    AdminUserSummary:
+      type: object
+      description: 用户列表中的一行。不返回 openid、手机号原值与真实姓名。
+      required: [id, nickname, avatar_url, status, created_at, providers, contact_masked, membership]
+      properties:
+        id: {type: integer, format: int64}
+        nickname: {type: string}
+        avatar_url: {type: string, nullable: true, description: 头像地址，没有时为 null}
+        status: {type: string, enum: [active, frozen]}
+        created_at: {type: string, format: date-time, description: 注册时间，UTC 的 RFC 3339}
+        providers:
+          type: array
+          description: |
+            登录方式，按字母序，空时为 []。有 wechat 身份行的用户，以及没有任何身份行、只有 openid 的老微信用户
+            都带 wechat；通过手机、邮箱、Apple、Google 注册的用户不带。
+          items: {type: string, enum: [apple, phone, email, wechat, google]}
+        contact_masked:
+          type: string
+          description: |
+            脱敏后的联系方式，手机号优先，其次邮箱，都没有时为空串。
+            手机号只取数字，8 位及以上保留前 3 位和后 4 位（如 138****5678），不足 8 位全部打码为 ****。
+            邮箱的本地部分保留首字符并接 ***（如 a***@example.com），本地部分只有 1 个字符时整个打码（如 ***@example.com）。
+        membership:
+          description: 仅在用户当前有有效赠送（state 为 permanent 或 timed）时存在，否则为 null。
+          allOf:
+            - $ref: "#/components/schemas/AdminMembership"
+          nullable: true
+    AdminUserListResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data:
+          type: object
+          required: [items, total, summary, limit, offset]
+          properties:
+            items:
+              type: array
+              description: 当前页的用户，空时为 []
+              items: {$ref: "#/components/schemas/AdminUserSummary"}
+            total: {type: integer, format: int64, description: 筛选后的用户总数}
+            summary:
+              type: object
+              description: 全站数字，不随筛选变化
+              required: [total_users, granted_members, granted_timed]
+              properties:
+                total_users: {type: integer, format: int64}
+                granted_members: {type: integer, format: int64, description: 当前有有效赠送（永久或限时）的用户数}
+                granted_timed: {type: integer, format: int64, description: 其中限时有效的用户数}
+            limit: {type: integer, minimum: 1, maximum: 100, description: 生效的每页条数，省略时回显默认值 20}
+            offset: {type: integer, minimum: 0, description: 生效的偏移量，省略时回显 0}
+
+    AdminUserIdentity:
+      type: object
+      required: [provider, masked, linked_email_masked]
+      properties:
+        provider: {type: string, enum: [apple, phone, email, wechat, google]}
+        masked:
+          type: string
+          description: |
+            脱敏后的登录标识。phone 按手机号规则、email 按邮箱规则（都与 contact_masked 相同）；
+            wechat、apple、google 保留末 4 位并在前面加 ****（如 ****ab12），不足 5 个字符时只输出 ****。
+        linked_email_masked:
+          type: string
+          nullable: true
+          description: apple、google 身份关联的邮箱，已脱敏（规则同邮箱）；其余身份为 null。
+    AdminUserDetail:
+      type: object
+      description: 管理端用户详情。不返回 openid 与手机号原值。
+      required: [id, nickname, avatar_url, real_name, status, created_at, updated_at, identities, membership, sessions]
+      properties:
+        id: {type: integer, format: int64}
+        nickname: {type: string}
+        avatar_url: {type: string, nullable: true, description: 头像地址，没有时为 null}
+        real_name: {type: string, nullable: true, description: 真实姓名，没有时为 null}
+        status: {type: string, enum: [active, frozen]}
+        created_at: {type: string, format: date-time, description: 注册时间，UTC 的 RFC 3339}
+        updated_at: {type: string, format: date-time, description: 更新时间，UTC 的 RFC 3339}
+        identities:
+          type: array
+          description: |
+            登录身份，按 provider 排序，空时为 []。只有 openid、没有任何身份行的老微信用户带一条 provider 为 wechat 的记录。
+          items: {$ref: "#/components/schemas/AdminUserIdentity"}
+        membership:
+          description: 没有任何赠送记录时为 null；有记录时任何状态都返回，包括 expired、revoked。
+          allOf:
+            - $ref: "#/components/schemas/AdminMembership"
+          nullable: true
+        sessions:
+          type: object
+          required: [active_count, last_authenticated_at]
+          properties:
+            active_count: {type: integer, format: int64, description: 当前未过期的会话数}
+            last_authenticated_at:
+              type: string
+              format: date-time
+              nullable: true
+              description: 这些会话里最近一次认证的时间，UTC 的 RFC 3339；没有有效会话时为 null。
+    AdminUserDetailResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data: {$ref: "#/components/schemas/AdminUserDetail"}
+
+    AdminSetGrantRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 到期时间，RFC 3339，必须晚于当前时间；省略或为 null 表示永久。
+          example: "2027-01-31T15:59:59+08:00"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 赠送或修改的原因，去掉首尾空白后不能为空，最多 200 个字符。
+          example: 活动赠送
+    AdminRevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 撤销原因，去掉首尾空白后不能为空，最多 200 个字符。
+          example: 误操作
