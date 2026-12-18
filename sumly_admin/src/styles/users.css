@@ -94,9 +94,11 @@
   gap: var(--space-2);
 }
 
+/* 手机上三枚筛选按钮等分一行；小号按钮在这里拉到统一的触控高度（桌面在媒体查询里恢复） */
 .users-chip-group [data-slot="button"] {
   flex: 1 1 0;
   min-width: 0;
+  min-height: var(--control-height);
 }
 
 /* 选中项沿用 foundation 的按钮规则，只把背景与文字色换成按下态 */
@@ -119,8 +121,12 @@
   min-width: 0;
 }
 
-/* 列表：卡片面容器，行之间用分隔线 */
+/* 列表：卡片面容器，行之间用分隔线。纵向弹性容器：加载中的骨架（见 .users-skeleton）吃掉多出来的高度。
+   加载期间页面会把上一次显示完成时的高度写进 --users-list-min-height，容器不塌，分页条留在原位 */
 .users-list {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--users-list-min-height, 0);
   overflow: hidden;
   border: var(--space-px) solid var(--border-subtle);
   border-radius: var(--radius-panel);
@@ -128,13 +134,15 @@
   box-shadow: var(--shadow-hairline);
 }
 
-/* 整行是一个按钮：手机上是两行网格，桌面是五列（见文件末尾的媒体查询） */
+/* 整行是一个按钮：手机上是两行网格，第一行是用户与会员，第二行是登录方式、冻结状态与注册时间；
+   桌面是五列（见后面的媒体查询）。
+   冻结状态只有冻结账号才渲染这个单元格：正常账号的中间那一列宽度为 0 */
 .users-row {
   display: grid;
   grid-template-areas:
-    "user membership"
-    "providers created";
-  grid-template-columns: minmax(0, 1fr) auto;
+    "user user membership"
+    "providers status created";
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-2);
   align-items: center;
   width: 100%;
@@ -244,8 +252,11 @@
   gap: var(--space-1-5);
 }
 
+/* 冻结状态：手机与桌面都显示，单元格只在账号冻结时渲染 */
 .users-cell-status {
-  display: none;
+  grid-area: status;
+  display: flex;
+  align-items: center;
 }
 
 .users-cell-created {
@@ -260,9 +271,16 @@
   white-space: nowrap;
 }
 
-/* 加载中的骨架行 */
+/* 加载中的骨架：容器保留了上一次的高度时，骨架整体撑满它，每一行跟着拉到与真实行差不多高 */
+.users-skeleton {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
 .users-skeleton-row {
   display: flex;
+  flex: 1 0 auto;
   align-items: center;
   gap: var(--space-2-5);
   padding: var(--space-3);
@@ -382,8 +400,10 @@
     flex: 0 0 auto;
   }
 
+  /* 桌面恢复小号按钮的高度 */
   .users-chip-group [data-slot="button"] {
     flex: 0 0 auto;
+    min-height: 0;
   }
 
   .users-filter-selects {
@@ -394,11 +414,12 @@
     flex: 1 1 calc(var(--sidebar-width) * 0.6);
   }
 
-  /* 表头与行共用同一组五列：用户、会员、登录方式、状态、注册时间 */
+  /* 表头与行共用同一组五列：用户、会员、登录方式、状态、注册时间。
+     状态列至少放得下「已冻结」徽标，徽标不会挤进列间空隙 */
   .users-list-header,
   .users-row {
     grid-template-areas: "user membership providers status created";
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.6fr) minmax(max-content, 0.8fr) minmax(0, 1fr);
     column-gap: var(--space-3);
   }
 
@@ -419,10 +440,6 @@
   .users-cell-membership,
   .users-cell-created {
     justify-self: start;
-  }
-
-  .users-cell-status {
-    display: flex;
   }
 
   .users-cell-id-compact {

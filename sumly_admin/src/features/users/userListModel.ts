@@ -51,6 +51,17 @@ export function normalizeQuery(text: string): string {
   return capQuery(text.trim());
 }
 
+/**
+ * 搜索框提交后要写进地址的搜索词。输入有内容但只有空白时返回 null：这次提交什么都不做，
+ * 地址栏不动（哪怕当前不在第 1 页），输入框里的内容也原样保留。
+ */
+export function submittedQuery(draft: string): string | null {
+  if (draft !== "" && draft.trim() === "") {
+    return null;
+  }
+  return normalizeQuery(draft);
+}
+
 export function filtersToQuery(filters: UserListFilters, page: number): AdminUserListQuery {
   return {
     member: filters.member,

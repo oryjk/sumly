@@ -14,6 +14,7 @@ import {
   parseListSearchParams,
   providerLabel,
   statusLabel,
+  submittedQuery,
   toListSearchParams,
   totalPages,
 } from "./userListModel.ts";
@@ -78,11 +79,23 @@ test("search text is trimmed before it is capped", () => {
   assert.equal(normalizeQuery("   "), "");
   assert.equal(normalizeQuery("  阿甲  "), "阿甲");
   assert.equal(normalizeQuery("字".repeat(QUERY_MAX_LENGTH + 6)), "字".repeat(QUERY_MAX_LENGTH));
-  // 全空白的搜索词等于没有搜索词：地址与默认地址相同，不会多压一条历史记录。
+  // 全空白的输入规范化后等于没有搜索词（提交时直接不动，见下面 submittedQuery 的测试）。
   assert.equal(
     toListSearchParams({ ...DEFAULT_FILTERS, q: normalizeQuery("   ") }, 1),
     toListSearchParams(DEFAULT_FILTERS, 1),
   );
+});
+
+test("submitting whitespace-only search text does nothing", () => {
+  // null 表示这次提交不改地址、不翻页，输入框内容保留；当前在不在第 1 页都一样。
+  assert.equal(submittedQuery("   "), null);
+  assert.equal(submittedQuery(" \n\t"), null);
+  assert.equal(submittedQuery("\u3000"), null); // 全角空格也算空白
+  // 空输入是一次正常提交：等于清空搜索词。
+  assert.equal(submittedQuery(""), "");
+  // 有内容的输入照常去掉首尾空白再截到上限。
+  assert.equal(submittedQuery("  阿甲  "), "阿甲");
+  assert.equal(submittedQuery("字".repeat(QUERY_MAX_LENGTH + 6)), "字".repeat(QUERY_MAX_LENGTH));
 });
 
 test("a page past the last one falls back to the last page", () => {

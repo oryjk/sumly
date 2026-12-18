@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
   ChevronLeft,
@@ -39,10 +48,10 @@ import {
   fallbackPage,
   filtersToQuery,
   membershipBadge,
-  normalizeQuery,
   parseListSearchParams,
   providerLabel,
   statusLabel,
+  submittedQuery,
   toListSearchParams,
   totalPages,
   type MemberFilter,
@@ -71,7 +80,11 @@ type UserListState =
   | { status: "success"; data: AdminUserListResponse }
   | { status: "error"; message: string };
 
+/** 首次加载还没有上一次的行数，先画这么多行骨架。 */
 const SKELETON_ROWS = 6;
+
+/** React 的 CSSProperties 不含自定义属性，这里只声明本页会写入的那一个。 */
+type ListStyle = CSSProperties & { "--users-list-min-height"?: string };
 
 const MEMBER_CHIPS: ReadonlyArray<{ value: MemberFilter; label: string }> = [
   { value: "all", label: "全部" },
@@ -113,6 +126,11 @@ export function UserListPage({
   const [summary, setSummary] = useState<AdminUserListResponse["summary"] | null>(null);
   // 上一次成功响应里的用户总数：加载中和出错时保留，分页条不会随加载态消失、让按钮跳位置。
   const [total, setTotal] = useState<number | null>(null);
+  // 上一次加载成功时的行数与列表容器高度：再次加载时骨架画同样的行数、容器保持同样的高度，
+  // 分页条留在原位，不会随列表塌成骨架再弹回去。
+  const [lastRowCount, setLastRowCount] = useState(SKELETON_ROWS);
+  const [settledListHeight, setSettledListHeight] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<UserListState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
@@ -130,6 +148,7 @@ export function UserListPage({
         }
         setSummary(data.summary);
         setTotal(data.total);
+        setLastRowCount(data.items.length);
         setList({ status: "success", data });
         // 页码越界（例如地址里留着已经不存在的页码）时回到末页；末页有数据，不会再来一次。
         const lastPage = fallbackPage(data.items.length, data.total, page);
@@ -162,6 +181,20 @@ export function UserListPage({
     };
   }, [apiBase, token, filters, page, retryCount, onNavigate, onUnauthorized, onMustChangePassword]);
 
+  // 列表显示出来后记下容器高度，窗口尺寸变化、行内折行变化时跟着更新；
+  // 下一次加载期间把它当作容器的最小高度，列表不会先塌成骨架再撑开。
+  useLayoutEffect(() => {
+    const element = listRef.current;
+    if (list.status !== "success" || element === null) {
+      return;
+    }
+    const record = () => setSettledListHeight(element.getBoundingClientRect().height);
+    record();
+    const observer = new ResizeObserver(record);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [list.status]);
+
   // 筛选与页码都写进地址栏；目标与当前地址相同时由 App 的 navigate 负责不压栈。
   function navigateToList(next: UserListFilters, nextPage: number) {
     onNavigate(`${usersPath()}${toListSearchParams(next, nextPage)}`);
@@ -169,7 +202,11 @@ export function UserListPage({
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const q = normalizeQuery(queryDraft);
+    const q = submittedQuery(queryDraft);
+    // 只有空白的输入：什么都不做。地址不动（哪怕当前不在第 1 页），输入框内容也保留。
+    if (q === null) {
+      return;
+    }
     setQueryDraft(q);
     navigateToList({ ...filters, q }, 1);
   }
@@ -186,10 +223,16 @@ export function UserListPage({
 
   const pages = total === null ? 1 : totalPages(total);
   const now = Date.now();
+  // 只在加载期间给容器最小高度；显示成功后不再写入，量到的是内容的自然高度。
+  const listStyle: ListStyle | undefined =
+    list.status === "loading" && settledListHeight > 0
+      ? { "--users-list-min-height": `${settledListHeight}px` }
+      : undefined;
 
   let listBody: ReactNode;
   if (list.status === "loading") {
-    listBody = <ListSkeleton />;
+    // 上一次是空列表时没有行数可参照，回到默认行数。
+    listBody = <ListSkeleton rows={lastRowCount > 0 ? lastRowCount : SKELETON_ROWS} />;
   } else if (list.status === "error") {
     listBody = (
       <div className="users-error" role="alert">
@@ -334,7 +377,7 @@ export function UserListPage({
         </div>
       </div>
 
-      <div className="users-list">
+      <div className="users-list" ref={listRef} style={listStyle}>
         {/* 表头与行共用同一组列，类名也共用，两边的列才始终对齐。 */}
         <div className="users-list-header" aria-hidden="true">
           <span className="users-cell-user">用户</span>
@@ -402,11 +445,11 @@ function UserRow({ user, now, onOpen }: { user: AdminUserSummary; now: number; o
         ))}
       </span>
 
-      <span className="users-cell-status">
-        {user.status === "frozen" ? (
+      {user.status === "frozen" ? (
+        <span className="users-cell-status">
           <Badge variant="destructive">{statusLabel("frozen")}</Badge>
-        ) : null}
-      </span>
+        </span>
+      ) : null}
 
       <span className="users-cell-created">
         <span className="users-cell-id users-cell-id-compact">#{user.id}</span>
@@ -416,10 +459,11 @@ function UserRow({ user, now, onOpen }: { user: AdminUserSummary; now: number; o
   );
 }
 
-function ListSkeleton() {
+/** 加载中的骨架：行数与上一次加载的行数相同，列表高度不会先缩成几行。 */
+function ListSkeleton({ rows }: { rows: number }) {
   return (
-    <div role="status" aria-label="正在加载用户列表">
-      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+    <div className="users-skeleton" role="status" aria-label="正在加载用户列表">
+      {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="users-skeleton-row" aria-hidden="true">
           <Skeleton className="users-skeleton-avatar" />
           <div className="users-skeleton-lines">
