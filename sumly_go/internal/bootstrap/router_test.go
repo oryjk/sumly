@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -605,6 +606,129 @@ func TestFeedbackRoutesWiringAuthAndPasswordGate(t *testing.T) {
 	failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/feedbacks", nil))
 	if fcRec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("fail-closed admin feedback status=%d want 503", fcRec.Code)
+	}
+}
+
+type routerAdminUsersUseCase struct {
+	calls      int
+	lastFilter userdomain.AdminListFilter
+	lastID     int64
+}
+
+func (r *routerAdminUsersUseCase) ListAdmin(_ context.Context, filter userdomain.AdminListFilter) (userdomain.AdminListResult, error) {
+	r.calls++
+	r.lastFilter = filter
+	return userdomain.AdminListResult{Items: []userdomain.AdminUserSummary{}, Total: 0, Summary: userdomain.AdminSummary{}}, nil
+}
+
+func (r *routerAdminUsersUseCase) GetAdmin(_ context.Context, userID int64) (userdomain.AdminUserDetail, error) {
+	r.calls++
+	r.lastID = userID
+	return userdomain.AdminUserDetail{User: userdomain.User{ID: userID, Nickname: "路由用户", Status: userdomain.StatusActive}}, nil
+}
+
+// routerEnvelopeCode 解析 { code, message, data } 信封里的 code。
+func routerEnvelopeCode(t *testing.T, rec *httptest.ResponseRecorder) int {
+	t.Helper()
+	var env struct {
+		Code int `json:"code"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode response %q: %v", rec.Body.String(), err)
+	}
+	return env.Code
+}
+
+func TestAdminUserRoutesWiringAuthAndPasswordGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	usersUC := &routerAdminUsersUseCase{}
+	membershipUC := &routerMembershipUseCase{}
+	adminAuth := routerAdminAuth{
+		mustChangeByToken: map[string]appconfigdomain.AdminIdentity{
+			"initial-admin-token": {UserID: 1, Username: "admin", MustChangePassword: true},
+			"ready-admin-token":   {UserID: 2, Username: "ops-admin", MustChangePassword: false},
+		},
+	}
+	router := NewRouter(Dependencies{
+		AppConfig: appconfighttp.NewHandler(routerAppConfigUseCase{}, appconfighttp.HandlerOptions{
+			AdminAuth: adminAuth,
+		}),
+		AdminUsers: userhttp.NewAdminHandler(usersUC),
+		Membership: membershiphttp.NewHandler(membershipUC),
+	})
+	const listPath = "/api/v1/admin/users"
+	const detailPath = listPath + "/5"
+	serve := func(method, path, token, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Admin unauthenticated -> 401 on both read-only routes; nothing reaches the use case
+	for _, path := range []string{listPath, detailPath} {
+		rec := serve(http.MethodGet, path, "", "")
+		if rec.Code != http.StatusUnauthorized || routerEnvelopeCode(t, rec) != http.StatusUnauthorized {
+			t.Fatalf("unauth GET %s status=%d want 401 body=%s", path, rec.Code, rec.Body.String())
+		}
+	}
+	if usersUC.calls != 0 {
+		t.Fatalf("use case calls = %d, want 0 before authentication", usersUC.calls)
+	}
+
+	// Admin with MustChangePassword=true can read: the read-only routes do not require a changed password
+	detailRec := serve(http.MethodGet, detailPath, "initial-admin-token", "")
+	var detailEnv struct {
+		Code int `json:"code"`
+		Data struct {
+			ID int64 `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(detailRec.Body.Bytes(), &detailEnv); err != nil {
+		t.Fatalf("decode response %q: %v", detailRec.Body.String(), err)
+	}
+	if detailRec.Code != http.StatusOK || detailEnv.Code != 0 || detailEnv.Data.ID != 5 {
+		t.Fatalf("initial admin GET %s status=%d body=%s", detailPath, detailRec.Code, detailRec.Body.String())
+	}
+	if detailRec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("initial admin GET %s Cache-Control=%q, want no-store", detailPath, detailRec.Header().Get("Cache-Control"))
+	}
+	if usersUC.lastID != 5 {
+		t.Fatalf("detail use case received id = %d, want 5", usersUC.lastID)
+	}
+
+	// Ready admin can list, and the default paging reaches the use case normalized
+	listRec := serve(http.MethodGet, listPath, "ready-admin-token", "")
+	if listRec.Code != http.StatusOK || routerEnvelopeCode(t, listRec) != 0 {
+		t.Fatalf("ready admin GET %s status=%d body=%s", listPath, listRec.Code, listRec.Body.String())
+	}
+	if usersUC.lastFilter.Limit != userdomain.AdminDefaultListLimit || usersUC.lastFilter.Offset != 0 {
+		t.Fatalf("list use case received filter %+v, want default paging", usersUC.lastFilter)
+	}
+
+	// The membership write routes share the :id parameter and still reach their own use case
+	usersCallsBefore := usersUC.calls
+	grantRec := serve(http.MethodPut, detailPath+"/membership-grant", "ready-admin-token", `{"reason":"活动赠送"}`)
+	if grantRec.Code != http.StatusOK || membershipUC.calls != 1 || membershipUC.lastUserID != 5 || usersUC.calls != usersCallsBefore {
+		t.Fatalf("membership grant status=%d membership calls=%d user=%d user route calls=%d (want 200, 1, 5, %d) body=%s",
+			grantRec.Code, membershipUC.calls, membershipUC.lastUserID, usersUC.calls, usersCallsBefore, grantRec.Body.String())
+	}
+
+	// Without AppConfig, admin user routes fail closed with 503
+	failClosedRouter := NewRouter(Dependencies{AdminUsers: userhttp.NewAdminHandler(usersUC)})
+	for _, path := range []string{listPath, detailPath} {
+		fcRec := httptest.NewRecorder()
+		failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, path, nil))
+		if fcRec.Code != http.StatusServiceUnavailable || routerEnvelopeCode(t, fcRec) != http.StatusServiceUnavailable {
+			t.Fatalf("fail-closed GET %s status=%d want 503 body=%s", path, fcRec.Code, fcRec.Body.String())
+		}
+	}
+	if usersUC.calls != usersCallsBefore {
+		t.Fatalf("use case calls = %d, want %d: a fail-closed route must not reach the use case", usersUC.calls, usersCallsBefore)
 	}
 }
 

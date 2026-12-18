@@ -9,6 +9,7 @@ import (
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
 	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
+	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
 	"github.com/gin-gonic/gin"
 )
 
@@ -64,6 +65,13 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 			}
 		}
 		dependencies.Feedback.RegisterAdminRoutes(admin, adminCfg)
+	}
+	if dependencies.AdminUsers != nil {
+		usersCfg := userhttp.AdminRouteConfig{}
+		if dependencies.AppConfig != nil {
+			usersCfg.AuthMiddleware = dependencies.AppConfig.AdminAuthMiddleware()
+		}
+		dependencies.AdminUsers.RegisterAdminRoutes(admin, usersCfg)
 	}
 	if dependencies.Membership != nil {
 		grantCfg := membershiphttp.AdminRouteConfig{}

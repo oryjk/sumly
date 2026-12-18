@@ -86,6 +86,7 @@ type Dependencies struct {
 	Feedback        *feedbackhttp.Handler
 	Analytics       *analyticshttp.Handler
 	Membership      *membershiphttp.Handler
+	AdminUsers      *userhttp.AdminHandler
 	AdminStaticDir  string
 }
 
@@ -366,6 +367,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		Feedback:        feedbackHandler,
 		Analytics:       analyticsHandler,
 		Membership:      membershipHandler,
+		AdminUsers:      userhttp.NewAdminHandler(userapplication.NewAdminService(userpostgres.NewAdminRepository(pool))),
 		AdminStaticDir:  config.AdminStaticDir,
 	}, closeAll, nil
 }
