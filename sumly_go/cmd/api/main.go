@@ -32,6 +32,8 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
 	}
+	// 生产环境切到 gin release 模式，必须在构造路由之前设置。
+	bootstrap.ConfigureGinMode(config.AppEnvironment)
 	dependencies, closeDependencies, err := bootstrap.BuildDependencies(signalCtx, config)
 	if err != nil {
 		return fmt.Errorf("build dependencies: %w", err)

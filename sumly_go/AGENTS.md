@@ -75,7 +75,7 @@ Apple、+86 手机验证码、邮箱注册/密码登录/重置）、用户资料
 - macOS 打包部署文件时使用 `COPYFILE_DISABLE=1 tar ...`，并检查压缩包不含 `._*` 元数据文件；这些文件不是迁移脚本，会导致 goose 解析失败。
 - Go 模块下载使用 `GOPROXY=https://goproxy.cn,direct`，校验使用 `GOSUMDB=sum.golang.google.cn`；不要关闭公开依赖的 checksum 校验。
 - 不记录 JWT、微信 code、AppSecret、数据库连接串等敏感信息。
-- 访问日志只记录请求路径，不记录查询串（搜索条件可能带完整手机号、邮箱、openid 等标识）；该规则对所有路由生效，由 `bootstrap` 的访问日志中间件统一保证。
+- 访问日志只记录请求路径，不记录查询串（搜索条件可能带完整手机号、邮箱、openid 等标识）；该规则对所有路由生效，由 `bootstrap` 的访问日志中间件统一保证。生产环境按 `APP_ENV` 自动使用 gin release 模式（`bootstrap.ConfigureGinMode`，避免 debug 模式的 panic 恢复日志打印含查询串的整个请求），其他环境沿用已有设置。
 - PostgreSQL 集成测试通过 `internal/testsupport` 为每个用例创建独立随机 schema，任何测试都不得 TRUNCATE 共享业务表。
 - PostgreSQL 集成测试只使用显式 `TEST_DATABASE_URL`，不得回退连接 `DATABASE_URL` 或为测试启动 Docker。
 
