@@ -37,6 +37,26 @@ test("search params round trip and invalid values fall back to defaults", () => 
   assert.equal(fallback.page, 1);
 });
 
+test("a query with reserved characters and unicode round trips without loss", () => {
+  // 地址里的保留字符、空格、中文与 emoji 写进地址栏再读回来，必须还是同一串；发给接口的 q 也一样。
+  const q = "a+b#c&d?e%f 中文😀";
+  const filters = {
+    ...DEFAULT_FILTERS,
+    member: "granted" as const,
+    status: "frozen" as const,
+    provider: "phone" as const,
+    q,
+  };
+  const search = toListSearchParams(filters, 3);
+  // 写进地址时逐个转义：+、#、&、?、% 都不会被地址栏当成自己的语法，空格是 +。
+  assert.equal(
+    search,
+    "?member=granted&status=frozen&provider=phone&q=a%2Bb%23c%26d%3Fe%25f+%E4%B8%AD%E6%96%87%F0%9F%98%80&page=3",
+  );
+  assert.deepEqual(parseListSearchParams(search), { filters, page: 3 });
+  assert.equal(filtersToQuery(filters, 3).q, q);
+});
+
 test("total pages is at least one", () => {
   assert.equal(totalPages(0), 1);
   assert.equal(totalPages(PAGE_SIZE), 1);

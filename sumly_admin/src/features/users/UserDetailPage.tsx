@@ -75,7 +75,7 @@ const MEMBERSHIP_HEADLINES: Record<
 type FieldRow = { label: string; value: ReactNode; mono?: boolean };
 
 // navigator.clipboard 只在安全上下文（https 或 localhost）里存在，手机经局域网 http 访问时是 undefined。
-// 不可用或写入失败都返回 false，由调用方提示手动复制。
+// 不可用或写入失败都返回 false，由调用方提示手动复制（手机与桌面都会走到这里，提示要对触屏和鼠标都成立）。
 async function copyText(text: string): Promise<boolean> {
   if (!navigator.clipboard) {
     return false;
@@ -149,6 +149,10 @@ export function UserDetailPage({
   // 赠送、修改、撤销的状态放在这一层：详情刷新时页面内容可以整个换掉，弹层不受影响。
   const [grantOpen, setGrantOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
+  // 每打开一次递增，作为对应弹层的 key：每次打开都是一个新实例，标题与预填值在首帧就是这次的，
+  // 上一次的输入也不会留下来。弹层的重置如果放在 effect 里要到第二帧才生效，而弹层没有淡入动画，那一帧看得见。
+  const [grantSeq, setGrantSeq] = useState(0);
+  const [revokeSeq, setRevokeSeq] = useState(0);
   const [saving, setSaving] = useState(false);
   const [revoking, setRevoking] = useState(false);
   // 写接口返回 422 时的文案，交给弹层显示在字段下方。
@@ -248,11 +252,13 @@ export function UserDetailPage({
 
   function openGrantSheet() {
     clearDialogErrors();
+    setGrantSeq((seq) => seq + 1);
     setGrantOpen(true);
   }
 
   function openRevokeDialog() {
     clearDialogErrors();
+    setRevokeSeq((seq) => seq + 1);
     setRevokeOpen(true);
   }
 
@@ -326,12 +332,11 @@ export function UserDetailPage({
       if (error instanceof AdminApiError && error.isUnprocessableEntity) {
         setServerError(error.message);
       } else if (error instanceof AdminApiError && error.isConflict) {
-        // 赠送状态已经变了（例如刚刚到期，或在别处被撤销）：提示后关掉对话框并刷新详情。
+        // 赠送状态已经变了（例如刚刚到期，或在别处被撤销）：与成功时一样，先关对话框、在同一次更新里弹提示，
+        // 再刷新详情。不能等刷新完成才关：网络差时对话框会一直停在「提交中…」，直到刷新返回或超时。
+        setRevokeOpen(false);
         onToast("error", "当前没有有效赠送", "撤销未执行");
         await requestDetail(false);
-        if (mountedRef.current) {
-          setRevokeOpen(false);
-        }
       } else {
         reportFormFailure("撤销失败", error);
       }
@@ -403,22 +408,22 @@ export function UserDetailPage({
         membershipTitleRef={membershipTitleRef}
       />
       <MembershipGrantSheet
+        key={grantSeq}
         open={grantOpen}
         onOpenChange={handleGrantOpenChange}
         membership={detail.data.membership}
         saving={saving}
         onSubmit={handleSubmitGrant}
-        onToast={onToast}
         serverError={serverError}
         formError={formError}
         returnFocusTo={membershipTitleRef}
       />
       <MembershipRevokeDialog
+        key={revokeSeq}
         open={revokeOpen}
         onOpenChange={handleRevokeOpenChange}
         revoking={revoking}
         onConfirm={handleConfirmRevoke}
-        onToast={onToast}
         serverError={serverError}
         formError={formError}
         returnFocusTo={membershipTitleRef}
@@ -456,7 +461,7 @@ function UserDetail({
     if (await copyText(id)) {
       onToast("success", "已复制", `用户 ID：${id}`);
     } else {
-      onToast("error", "复制失败", "请长按用户 ID 手动复制");
+      onToast("error", "复制失败", "浏览器不允许自动复制，请选中用户 ID 手动复制");
     }
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type RefObject } from "react";
-import { CheckCircle2, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
+import { CheckCircle2, KeyRound, Loader2, ShieldCheck } from "lucide-react";
 
 import { changeAdminPassword } from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,17 @@ export function ChangePasswordDialog({
     onClose();
   }
 
+  // 关闭后把焦点还给打开它的按钮（App 传入的 returnFocusTo）。对话框不是由 DialogTrigger 打开的，
+  // Radix 找不到可聚焦的触发按钮时焦点会落到 body。没有指定归还目标就不拦截，走 Radix 的默认行为。
+  function handleCloseAutoFocus(event: Event) {
+    const target = returnFocusTo?.current;
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    target.focus();
+  }
+
   const validation = validatePasswordChange(currentPassword, newPassword, confirmPassword);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -120,14 +131,11 @@ export function ChangePasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      {/* 不用 DialogContent 自带的关闭按钮：它提交中仍可点击；换成下面自己的那一个 */}
+      {/* 右上角用 DialogContent 自带的关闭按钮，提交中禁用；它排在内容之后，打开时默认聚焦的仍是「当前密码」输入框 */}
       <DialogContent
         className="change-password-content"
-        showCloseButton={false}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          returnFocusTo?.current?.focus();
-        }}
+        closeButtonDisabled={submitting}
+        onCloseAutoFocus={handleCloseAutoFocus}
       >
         <div className="change-password-heading">
           <div className="change-password-title-row">
@@ -236,19 +244,6 @@ export function ChangePasswordDialog({
             </Button>
           </DialogFooter>
         </form>
-
-        {/* 放在内容之后，打开对话框时默认聚焦的仍是「当前密码」输入框 */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="change-password-close"
-          aria-label="关闭修改密码弹窗"
-          disabled={submitting}
-          onClick={() => handleOpenChange(false)}
-        >
-          <X />
-        </Button>
       </DialogContent>
     </Dialog>
   );

@@ -25,12 +25,13 @@ interface ForceChangePasswordViewProps {
   onLogout: () => Promise<void> | void;
 }
 
+// 401 与 422 的标题与改密对话框（ChangePasswordDialog）逐字相同，两个改密界面不要各说各的。
 function forcePasswordErrorTitle(status: number | null): string {
   if (status === 401) {
-    return "原密码验证失败或会话已过期（HTTP 401）";
+    return "当前密码错误或会话失效（HTTP 401）";
   }
   if (status === 422) {
-    return "新密码不符合安全规则（HTTP 422）";
+    return "密码校验未通过（HTTP 422）";
   }
   return "无法完成密码修改";
 }

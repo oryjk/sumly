@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type RefObject } from "react";
+import { useState, type FormEvent, type RefObject } from "react";
 
 import type { AdminMembership, SetMembershipGrantPayload } from "@/api/adminUsers";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ToastType } from "@/components/ui/toast";
 import {
   MAX_REASON_LENGTH,
   buildGrantPayload,
@@ -32,9 +31,9 @@ export type MembershipGrantSheetProps = {
   // 当前赠送记录，没有记录时为 null；已到期、已撤销按「没有有效赠送」处理。
   membership: AdminMembership | null;
   saving: boolean;
-  // 返回 true 表示成功：提示、刷新详情和关闭弹层都由调用方负责；失败时返回 false 并自行提示。
+  // 返回 true 表示成功：提示、刷新详情和关闭弹层都由调用方负责；失败时返回 false 并自行提示，
+  // 接口错误一律在调用方处理，不向这里抛出。
   onSubmit: (payload: SetMembershipGrantPayload) => Promise<boolean>;
-  onToast: (type: ToastType, title: string, description?: string) => void;
   // 服务端 422 返回的文案，按内容显示在字段下方或操作按钮上方；调用方在重新打开弹层时清空。
   serverError?: string;
   // 没有字段可挂的失败（网络错误、服务端异常）：显示在操作按钮上方；调用方在重新打开与再次提交时清空。
@@ -55,25 +54,18 @@ export function MembershipGrantSheet({
   membership,
   saving,
   onSubmit,
-  onToast,
   serverError,
   formError,
   returnFocusTo,
 }: MembershipGrantSheetProps) {
+  // 调用方每打开一次都换一个新实例（key 递增），所以初值只在打开那一刻读一次：标题与预填值首帧就是这次的，
+  // 上一次的输入随旧实例一起丢弃。弹层打开期间页面刷新详情，也不会覆盖正在编辑的内容。
   const [values, setValues] = useState<GrantFormValues>(() => initialGrantFormValues(membership));
-  // 打开时是否有有效赠送，决定标题与确认按钮的文案。
-  const [editing, setEditing] = useState(() => hasActiveGrant(membership));
+  // 打开时是否有有效赠送，决定标题与确认按钮的文案。实例只在打开时创建，之后不再变。
+  const [editing] = useState(() => hasActiveGrant(membership));
   // 提交过一次之后才显示全部错误；到期时间填了内容时会即时提示。
   const [attempted, setAttempted] = useState(false);
   const [locatedServerError, setLocatedServerError] = useState<LocatedServerError | null>(null);
-
-  // 每次打开都按当时的赠送记录重新预填，关闭后清空，下次打开不会闪现上一次的输入。
-  // 只在 open 变化时读取 membership：弹层打开期间页面刷新详情，不应覆盖正在编辑的内容。
-  useEffect(() => {
-    setValues(initialGrantFormValues(open ? membership : null));
-    setEditing(hasActiveGrant(membership));
-    setAttempted(false);
-  }, [open]);
 
   // 空字符串视为没有服务端文案，也没有弹层级的错误说明。
   const serverMessage = serverError?.trim() || undefined;
@@ -133,15 +125,13 @@ export function MembershipGrantSheet({
       return;
     }
     setAttempted(true);
-    if (Object.keys(validateGrantForm(values)).length > 0) {
+    // 校验与组装请求体用同一个时间：两者之间到期时刻不会「溜过去」，校验通过后 buildGrantPayload 就不会抛出。
+    const now = Date.now();
+    if (Object.keys(validateGrantForm(values, now)).length > 0) {
       return;
     }
-    try {
-      await onSubmit(buildGrantPayload(values));
-    } catch {
-      // 约定由调用方处理接口错误并返回 false；走到这里说明调用方抛出了未处理的异常。
-      onToast("error", "提交失败，请稍后重试");
-    }
+    // 接口错误（含网络错误、服务端异常）由调用方提示并返回 false，这里不再另提示。
+    await onSubmit(buildGrantPayload(values, now));
   }
 
   return (
@@ -209,6 +199,7 @@ export function MembershipGrantSheet({
             <Textarea
               id="membership-grant-reason"
               rows={3}
+              // maxLength 按 UTF-16 码元计、校验按码点计：含增补字符（emoji 等，一个占两个码元）时实际能输入的字数更少，只会比上限短，不会超。
               maxLength={MAX_REASON_LENGTH}
               required
               value={values.reason}

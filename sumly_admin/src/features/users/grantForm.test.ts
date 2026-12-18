@@ -137,6 +137,23 @@ test("a server message without a field name falls back to local validation, then
   assert.equal(locateServerError(body, { kind: "permanent", expiresLocal: "", reason: "" }, NOW), "form");
 });
 
+test("a server message that names both fields lands on the field named first", () => {
+  // 现有行为：两个字段名同时出现时，落在文案里先出现的那个字段下面，另一处不显示；
+  // 先后顺序反过来落点也反过来，与表单当前的值无关。后端的文案每次只点一个字段名，这里是假设场景。
+  assert.equal(
+    locateServerError("expires_at must be later than now; reason is required", VALID_TIMED, NOW),
+    "expires_at",
+  );
+  assert.equal(
+    locateServerError("reason must not exceed 200 characters; expires_at must be later than now", VALID_TIMED, NOW),
+    "reason",
+  );
+  // 大小写不影响判断；表单值换了也一样。
+  const empty = { kind: "timed" as const, expiresLocal: "", reason: "" };
+  assert.equal(locateServerError("Reason: required; Expires_at: invalid", empty, NOW), "reason");
+  assert.equal(locateServerError("expires_at: invalid; Reason: required", empty, NOW), "expires_at");
+});
+
 test("only permanent and timed states count as an active grant", () => {
   assert.equal(hasActiveGrant(null), false);
   assert.equal(hasActiveGrant({ ...MEMBERSHIP, state: "permanent" }), true);

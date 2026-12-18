@@ -38,7 +38,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ToastType } from "@/components/ui/toast";
 import { AdminApiError } from "@/lib/apiClient";
 import { formatDate } from "@/lib/format";
 import { userPath, usersPath } from "@/lib/routes";
@@ -65,14 +64,10 @@ export interface UserListPageProps {
   token: string;
   /** window.location.search：筛选与页码放在地址栏里，刷新和返回都能恢复。 */
   routeSearch: string;
-  onNavigate: (path: string) => void;
+  /** 页面跳转入口。replace 为 true 时替换当前这条历史记录而不是压栈，本页只在越界回末页时用。 */
+  onNavigate: (path: string, options?: { replace?: boolean }) => void;
   onUnauthorized: (message?: string) => void;
   onMustChangePassword: (message?: string) => void;
-  /**
-   * 页面通用的提示入口。本页的错误都在页面内展示，401 与 40301 的提示由 App 的处理函数发出，
-   * 所以这里不调用它。
-   */
-  onToast: (type: ToastType, title: string, description?: string) => void;
 }
 
 type UserListState =
@@ -141,6 +136,14 @@ export function UserListPage({
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
 
+  // onNavigate 经 ref 读取：它是 App 传下来的函数，引用会随 App 的重渲染变化，而它只决定「往哪跳」，
+  // 不是重新请求的理由。本页一律读 ref，它就不进下面加载 effect 的依赖，App 的重渲染不会再触发重新请求。
+  // 这个 effect 声明在加载 effect 之前：同一次提交里先更新 ref，加载 effect 再读到的是新值。
+  const onNavigateRef = useRef(onNavigate);
+  useEffect(() => {
+    onNavigateRef.current = onNavigate;
+  }, [onNavigate]);
+
   useEffect(() => {
     // 每次请求一个序号：先发出的请求后返回时序号已经过期，直接丢弃。
     const seq = requestSeq.current + 1;
@@ -156,10 +159,11 @@ export function UserListPage({
         setTotal(data.total);
         setLastRowCount(data.items.length);
         setList({ status: "success", data });
-        // 页码越界（例如地址里留着已经不存在的页码）时回到末页；末页有数据，不会再来一次。
+        // 页码越界（例如从书签进来，地址里留着已经不存在的页码）时回到末页；末页有数据，不会再来一次。
+        // 这里替换当前这条历史记录：越界的那条地址是用户刚打开的，压栈的话按浏览器后退又会被弹回末页。
         const lastPage = fallbackPage(data.items.length, data.total, page);
         if (lastPage !== null) {
-          navigateToList(filters, lastPage);
+          navigateToList(filters, lastPage, { replace: true });
         }
       })
       .catch((error: unknown) => {
@@ -185,7 +189,7 @@ export function UserListPage({
       // 依赖变化或卸载后，这次请求的响应一律丢弃：晚到的 401 不能再把已经退出登录的用户拉回登录页。
       requestSeq.current += 1;
     };
-  }, [apiBase, token, filters, page, retryCount, onNavigate, onUnauthorized, onMustChangePassword]);
+  }, [apiBase, token, filters, page, retryCount, onUnauthorized, onMustChangePassword]);
 
   // 列表显示出来后记下容器高度，窗口尺寸变化、行内折行变化时跟着更新；
   // 下一次加载期间把它当作容器的最小高度，列表不会先塌成骨架再撑开。
@@ -206,8 +210,9 @@ export function UserListPage({
   }, [list.status]);
 
   // 筛选与页码都写进地址栏；目标与当前地址相同时由 App 的 navigate 负责不压栈。
-  function navigateToList(next: UserListFilters, nextPage: number) {
-    onNavigate(`${usersPath()}${toListSearchParams(next, nextPage)}`);
+  // 用户操作（筛选、搜索、翻页）都是压栈，历史里留下每一步，后退能逐个撤销；只有越界回末页是替换。
+  function navigateToList(next: UserListFilters, nextPage: number, options?: { replace?: boolean }) {
+    onNavigateRef.current(`${usersPath()}${toListSearchParams(next, nextPage)}`, options);
   }
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
@@ -284,7 +289,7 @@ export function UserListPage({
         key={user.id}
         user={user}
         now={now}
-        onOpen={() => onNavigate(userPath(user.id))}
+        onOpen={() => onNavigateRef.current(userPath(user.id))}
       />
     ));
   }

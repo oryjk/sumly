@@ -71,9 +71,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         token: result.token,
         username: result.username,
         mustChangePassword: result.must_change_password,
-        expiresAt: result.expires_at,
         apiBase: normalizedBase,
-        operator: result.username,
       });
     } catch (error) {
       if (error instanceof AdminApiError) {
@@ -89,7 +87,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   }
 
   return (
-    <div className="auth-page login-page">
+    <div className="auth-page">
       <div className="auth-panel">
         <header className="auth-brand">
           <div className="auth-brand-mark" aria-hidden="true">
