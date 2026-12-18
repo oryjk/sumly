@@ -42,7 +42,8 @@ function DialogOverlay({
       {...props}
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        // 弹层没有开合动画：项目没有装 tw-animate-css，animate-in 一类的类名不会生成样式，所以不写。
+        "fixed inset-0 z-50",
         className
       )}
     />
@@ -66,7 +67,7 @@ function DialogContent({
         {...props}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 p-6 duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 md:max-w-lg",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 p-6 outline-none md:max-w-lg",
           className
         )}
       >
