@@ -52,6 +52,8 @@ func (r *Repository) Apply(ctx context.Context, userID int64, actor ports.Actor,
 	}
 
 	// 两个管理员同时操作同一账户时，在账户行锁上串行化。
+	// 这里依赖 READ COMMITTED（pgx.TxOptions{} 即数据库默认级别）：等到行锁后，
+	// 下一步读取赠送行会取新的快照，看得见前一个事务刚提交的赠送行。
 	var lockedUserID int64
 	err = tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&lockedUserID)
 	if errors.Is(err, pgx.ErrNoRows) {
