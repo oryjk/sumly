@@ -625,7 +625,7 @@ VALUES ($1, $2, 'email', 'family-1', $3, $4, $5);
 | `q=wx-openid-c-0001` | C |
 | `limit=2 offset=2` | 2 条，`Total` 仍为 4 |
 
-脱敏与会员字段：A 的 `ContactMasked == "138****0001"`，`Membership.State == permanent`；B 的 `ContactMasked == "b***@example.com"`，`Providers == ["apple", "email"]`，`Membership.State == timed` 且 `ExpiresAt` 为未来；C 的 `Providers == ["wechat"]`，`Membership == nil`；D 的 `Membership == nil`，`Providers` 非 nil。
+脱敏与会员字段：A 的 `ContactMasked == "138****0001"`，`Membership.State == permanent`；B 的 `ContactMasked == "***@example.com"`（本地部分只有 1 个字符时整个打码），`Providers == ["apple", "email"]`（原生用户的 `openid` 是 `native-` 占位串，不得因此补上 `wechat`），`Membership.State == timed` 且 `ExpiresAt` 为未来；C 的 `Providers == ["wechat"]`，`Membership == nil`；D 的 `Membership == nil`，`Providers` 非 nil。
 
 `TestAdminGetAggregatesIdentitiesMembershipSessions`：查 B 的详情。断言 `Identities` 按提供商排序为 apple、email；apple 的 `Masked == "****0001"`，`LinkedEmailMasked == "b***@example.com"`；email 的 `LinkedEmailMasked == nil`；`Membership.State == timed`；插入一条已过期和一条有效的会话（有效的 `authenticated_at` 取固定时间）后 `ActiveSessions == 1`，`LastAuthenticatedAt` 等于固定时间；查询不存在的 id 返回 `found == false` 且错误为 nil。
 
@@ -660,14 +660,14 @@ ORDER BY u.created_at DESC, u.id DESC
 LIMIT $n OFFSET $m
 ```
 
-行映射规则：`providers` 去重并按字母序；`u.openid` 非空且结果里没有 `wechat` 时补上 `wechat`；有赠送行时用 `membershipdomain.NewSnapshot` 生成快照，仅当状态为 `permanent` 或 `timed` 时填入 `Membership`，否则为 nil；`ContactMasked` 用 `domain.ContactMasked(phone, email)`；空数组保证为非 nil 切片。
+行映射规则：`providers` 去重并按字母序；用户没有任何身份行且 `u.openid` 非空时（只有 openid 的老微信用户；所有用户的 `openid` 都非空，原生用户的是 `native-` 占位串，所以不能只看 openid 是否为空）补上 `wechat`；有赠送行时用 `membershipdomain.NewSnapshot` 生成快照，仅当状态为 `permanent` 或 `timed` 时填入 `Membership`，否则为 nil；`ContactMasked` 用 `domain.ContactMasked(phone, email)`；空数组保证为非 nil 切片。
 
 - [ ] **Step 4: 实现详情查询**
 
 在一个只读的可重复读事务中执行（`pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}`）：
 
 1. `SELECT id, openid, nickname, avatar_url, real_name, phone_number, status, created_at, updated_at FROM users WHERE id = $1`。没有行时返回零值、`false`、`nil`。
-2. `SELECT i.provider, i.subject, COALESCE((SELECT e.subject FROM auth_identities e WHERE e.user_id = i.user_id AND e.provider = 'email' LIMIT 1), '') AS linked_email FROM auth_identities i WHERE i.user_id = $1 ORDER BY i.provider`。`openid` 非空且没有 wechat 行时补一条 wechat 身份，`masked` 取 `MaskOpaque(openid)`。
+2. `SELECT i.provider, i.subject, COALESCE((SELECT e.subject FROM auth_identities e WHERE e.user_id = i.user_id AND e.provider = 'email' LIMIT 1), '') AS linked_email FROM auth_identities i WHERE i.user_id = $1 ORDER BY i.provider`。`openid` 非空且该用户没有任何身份行时补一条 wechat 身份，`masked` 取 `MaskOpaque(openid)`（与列表的行映射规则同口径）。
 3. `SELECT granted_at, expires_at, revoked_at, reason FROM membership_grants WHERE user_id = $1`。有行时用 `NewSnapshot` 生成，任何状态都保留。
 4. `SELECT COUNT(*), MAX(authenticated_at) FROM auth_sessions WHERE user_id = $1 AND expires_at > now()`。
 
