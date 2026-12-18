@@ -33,8 +33,9 @@ const (
 	ProviderGoogle = "google"
 )
 
-// adminPhoneMinDigits 是手机号能同时保留前 3 位和后 4 位所需的最少位数。
-const adminPhoneMinDigits = 7
+// adminPhoneMinDigits 是手机号打码后仍保留前 3 位和后 4 位所需的最少位数；取 8 而不是 7，
+// 是为了保证至少遮住 1 位（7 位时保留 3+4 会露出全部数字）。
+const adminPhoneMinDigits = 8
 
 // AdminListFilter 是管理端用户列表的筛选条件。Member、Status、Provider 是各自的枚举字符串，
 // 交给查询之前必须先经过 NormalizeAdminListFilter 归一化。
@@ -139,8 +140,8 @@ func normalizeAdminEnum(value string) string {
 	return value
 }
 
-// MaskPhone 脱敏手机号：只保留数字，7 位及以上保留前 3 位和后 4 位，中间换成 ****；
-// 不足 7 位全部打码。没有数字时返回空串。
+// MaskPhone 脱敏手机号：只保留数字，8 位及以上保留前 3 位和后 4 位，中间换成 ****；
+// 不足 8 位全部打码。没有数字时返回空串。
 func MaskPhone(phone string) string {
 	var digits strings.Builder
 	for i := 0; i < len(phone); i++ {

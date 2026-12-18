@@ -98,7 +98,8 @@ func TestMaskPhone(t *testing.T) {
 	}{
 		{name: "mobile number", phone: "13812345678", want: "138****5678"},
 		{name: "country code and separators", phone: "+86 138 1234 5678", want: "861****5678"},
-		{name: "exactly 7 digits", phone: "1234567", want: "123****4567"},
+		{name: "exactly 8 digits", phone: "12345678", want: "123****5678"},
+		{name: "7 digits", phone: "1234567", want: "****"},
 		{name: "6 digits", phone: "123456", want: "****"},
 		{name: "too short", phone: "123", want: "****"},
 		{name: "empty", phone: "", want: ""},
