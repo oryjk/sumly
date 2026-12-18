@@ -55,23 +55,22 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 		return "$" + strconv.Itoa(len(args))
 	}
 
+	// 拼接 WHERE 时会统一为每个条件加一层括号，所以条件内部可以含 OR，不必自己加括号。
 	// LEFT JOIN 下没有赠送行的用户 g.* 全为 NULL，有效赠送判定对他们反而为真：granted 要先把他们
 	// 排除，none 则用 g.user_id IS NULL 把他们包含进来。
-	// 各条件之间用 AND 拼接，所以含 OR 的条件必须自带外层括号；否则 OR 会绕过其余条件
-	// （例如 none 若不加括号，所有没有赠送行的用户都会无视 status、provider、q 被选中）。
 	switch filter.Member {
 	case domain.AdminMemberGranted:
 		whereParts = append(whereParts, "g.user_id IS NOT NULL AND "+adminActiveGrantSQL)
 	case domain.AdminMemberNone:
-		whereParts = append(whereParts, "(g.user_id IS NULL OR NOT ("+adminActiveGrantSQL+"))")
+		whereParts = append(whereParts, "g.user_id IS NULL OR NOT ("+adminActiveGrantSQL+")")
 	}
 	if filter.Status != domain.AdminFilterAll {
 		whereParts = append(whereParts, "u.status = "+nextArg(filter.Status))
 	}
 	if filter.Provider == domain.ProviderWechat {
 		// 只有 openid、没有任何身份行的老微信用户也算微信。
-		whereParts = append(whereParts, "(EXISTS (SELECT 1 FROM auth_identities pi WHERE pi.user_id = u.id AND pi.provider = "+nextArg(filter.Provider)+")"+
-			" OR (u.openid <> '' AND NOT EXISTS (SELECT 1 FROM auth_identities pi WHERE pi.user_id = u.id)))")
+		whereParts = append(whereParts, "EXISTS (SELECT 1 FROM auth_identities pi WHERE pi.user_id = u.id AND pi.provider = "+nextArg(filter.Provider)+")"+
+			" OR (u.openid <> '' AND NOT EXISTS (SELECT 1 FROM auth_identities pi WHERE pi.user_id = u.id))")
 	} else if filter.Provider != domain.AdminFilterAll {
 		whereParts = append(whereParts, "EXISTS (SELECT 1 FROM auth_identities pi WHERE pi.user_id = u.id AND pi.provider = "+nextArg(filter.Provider)+")")
 	}
@@ -80,15 +79,12 @@ func (r *AdminRepository) ListAdmin(ctx context.Context, filter domain.AdminList
 		p := nextArg(likePattern)
 		exact := nextArg(filter.Query)
 		whereParts = append(whereParts, fmt.Sprintf(
-			`(CAST(u.id AS TEXT) = %[1]s OR u.nickname ILIKE %[2]s ESCAPE '\' OR u.openid ILIKE %[2]s ESCAPE '\' OR u.phone_number ILIKE %[2]s ESCAPE '\' OR EXISTS (SELECT 1 FROM auth_identities si WHERE si.user_id = u.id AND si.subject ILIKE %[2]s ESCAPE '\'))`,
+			`CAST(u.id AS TEXT) = %[1]s OR u.nickname ILIKE %[2]s ESCAPE '\' OR u.openid ILIKE %[2]s ESCAPE '\' OR u.phone_number ILIKE %[2]s ESCAPE '\' OR EXISTS (SELECT 1 FROM auth_identities si WHERE si.user_id = u.id AND si.subject ILIKE %[2]s ESCAPE '\')`,
 			exact, p,
 		))
 	}
 
-	whereSQL := ""
-	if len(whereParts) > 0 {
-		whereSQL = " WHERE " + strings.Join(whereParts, " AND ")
-	}
+	whereSQL := adminWhereSQL(whereParts)
 
 	// 三条语句——全站汇总（不带 WHERE）、筛选后的总数、当前页——在同一个只读的可重复读事务里执行：
 	// 三者看到同一个快照，并发赠送或撤销时不会对不上。
@@ -322,6 +318,19 @@ func loadAdminSessions(ctx context.Context, tx pgx.Tx, userID int64) (int64, *ti
 		return 0, nil, fmt.Errorf("count sessions of admin user %d: %w", userID, err)
 	}
 	return activeSessions, lastAuthenticatedAt, nil
+}
+
+// adminWhereSQL 用 AND 拼接筛选条件，并统一为每个条件加一层括号，所以条件内部可以含 OR。
+// 没有条件时返回空串。
+func adminWhereSQL(conditions []string) string {
+	if len(conditions) == 0 {
+		return ""
+	}
+	wrapped := make([]string, len(conditions))
+	for i, condition := range conditions {
+		wrapped[i] = "(" + condition + ")"
+	}
+	return " WHERE " + strings.Join(wrapped, " AND ")
 }
 
 // escapeILIKE 转义 LIKE / ILIKE 模式里的转义符与通配符，让关键词按字面匹配；SQL 里需配合 ESCAPE '\'。
