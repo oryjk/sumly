@@ -8,6 +8,7 @@ import { LoginPage } from "@/components/auth/LoginPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToastStack, type ToastItem, type ToastType } from "@/components/ui/toast";
+import { UserDetailPage } from "@/features/users/UserDetailPage";
 import { UserListPage } from "@/features/users/UserListPage";
 import { AdminApiError } from "@/lib/apiClient";
 import {
@@ -16,6 +17,7 @@ import {
   saveAdminSession,
   type AdminSession,
 } from "@/lib/authSession";
+import { usersPath } from "@/lib/routes";
 import { pageTitle } from "@/lib/sidebarNav";
 import { useAdminRoute } from "@/lib/useAdminRoute";
 
@@ -25,21 +27,6 @@ type SessionCheckState = "idle" | "verifying" | "ready" | "error";
 
 const TOAST_LIMIT = 4;
 const TOAST_DURATION_MS = 4200;
-
-/**
- * 页面都会拿到的两个处理函数：
- * - onUnauthorized：已登录请求返回 401 时调用，清本地会话并回登录页。
- * - onMustChangePasswordRequired：已登录请求返回 403 且业务码 40301 时调用，切回强制改密。
- */
-type PageProps = {
-  onUnauthorized: (message?: string) => void;
-  onMustChangePasswordRequired: (message?: string) => void;
-};
-
-// 用户详情页在后续任务实现；占位段落沿用与页面相同的两个处理函数。
-function RoutePlaceholder(_props: PageProps) {
-  return <p className="admin-placeholder">用户详情页面将在后续任务实现</p>;
-}
 
 interface SessionCheckCardProps {
   state: "verifying" | "error";
@@ -270,6 +257,22 @@ export default function App() {
     setVerifyAttempt((previous) => previous + 1);
   }
 
+  // 离开列表页时的地址（含筛选与页码）：详情页的返回按钮回到这里，筛选条件不丢。
+  // 直接打开或刷新进入详情时没有记录，回到不带筛选的列表。
+  const lastListLocationRef = useRef<string | null>(null);
+
+  // 壳子里的导航都经过这里：从列表页进入详情之前，先记下列表页当时的地址。
+  function handleNavigate(path: string) {
+    if (route.name === "users") {
+      lastListLocationRef.current = window.location.pathname + window.location.search;
+    }
+    navigate(path);
+  }
+
+  function handleBackToUsers() {
+    navigate(lastListLocationRef.current ?? usersPath());
+  }
+
   let content: ReactNode;
 
   // 1. 刷新后的会话校验：正在验证或恢复失败
@@ -303,7 +306,9 @@ export default function App() {
           title={pageTitle(route)}
           accountLabel={session.username}
           route={route}
-          onNavigate={navigate}
+          onNavigate={handleNavigate}
+          // 返回按钮只在用户详情页出现。
+          onBack={route.name === "user" ? handleBackToUsers : undefined}
           onChangePassword={() => setShowChangePasswordDialog(true)}
           onLogout={() => void handleLogout()}
         >
@@ -313,15 +318,20 @@ export default function App() {
               token={session.token}
               // 查询串在渲染时现读：useAdminRoute 的快照包含查询串，筛选或页码一变 App 就会重渲染。
               routeSearch={window.location.search}
-              onNavigate={navigate}
+              onNavigate={handleNavigate}
               onUnauthorized={handleUnauthorized}
               onMustChangePassword={handleMustChangePasswordRequired}
               onToast={pushToast}
             />
           ) : (
-            <RoutePlaceholder
+            <UserDetailPage
+              apiBase={session.apiBase}
+              token={session.token}
+              userId={route.id}
+              onNavigate={navigate}
               onUnauthorized={handleUnauthorized}
-              onMustChangePasswordRequired={handleMustChangePasswordRequired}
+              onMustChangePassword={handleMustChangePasswordRequired}
+              onToast={pushToast}
             />
           )}
         </AdminShell>

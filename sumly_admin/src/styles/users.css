@@ -1,4 +1,4 @@
-/* 用户管理页面样式。列表页在前；详情页与赠送弹层的样式由后续任务追加在文件末尾。 */
+/* 用户管理页面样式。列表页在前，详情页在后；赠送弹层的样式由后续任务追加在文件末尾。 */
 
 .users-page {
   display: flex;
@@ -303,14 +303,19 @@
   border-radius: var(--radius-full);
 }
 
-/* 空列表与加载失败 */
-.users-empty [data-slot="empty-state"] > p:first-child,
-.users-error [data-slot="empty-state"] > p:first-child {
+/* 空列表与加载失败；详情页的用户不存在、加载失败沿用同一套文字层级。
+   标题是 EmptyState 里的第一个 p：图标在它前面，所以不能用 :first-child（那样选不到标题） */
+.users-empty [data-slot="empty-state"] > p:nth-of-type(1),
+.users-error [data-slot="empty-state"] > p:nth-of-type(1),
+.user-not-found [data-slot="empty-state"] > p:nth-of-type(1),
+.user-load-error [data-slot="empty-state"] > p:nth-of-type(1) {
   font-weight: 600;
 }
 
-.users-empty [data-slot="empty-state"] > p:not(:first-child),
-.users-error [data-slot="empty-state"] > p:not(:first-child) {
+.users-empty [data-slot="empty-state"] > p:nth-of-type(n+2),
+.users-error [data-slot="empty-state"] > p:nth-of-type(n+2),
+.user-not-found [data-slot="empty-state"] > p:nth-of-type(n+2),
+.user-load-error [data-slot="empty-state"] > p:nth-of-type(n+2) {
   color: var(--muted);
   font-size: var(--font-size-xs);
   line-height: var(--leading-relaxed);
@@ -332,7 +337,8 @@
   height: var(--space-4);
 }
 
-.users-error .users-state-icon {
+.users-error .users-state-icon,
+.user-load-error .users-state-icon {
   color: var(--destructive);
   border-color: var(--destructive-border);
   background: var(--destructive-bg);
@@ -438,5 +444,261 @@
   .users-cell-created {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+}
+
+/* ========== 用户详情页 ========== */
+
+/* 手机上四张卡片纵向排列；桌面为两栏网格（见文件末尾的媒体查询） */
+.user-detail-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-section-gap);
+}
+
+/* 左栏放基本信息与会员权益，右栏放登录方式与登录会话；两栏各自纵向排列，高度互不牵制 */
+.user-detail-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-section-gap);
+  min-width: 0;
+}
+
+/* 卡片标题行：左侧标题，右侧是操作按钮容器 */
+.user-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.user-card-title h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.user-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 卡片里没有内容可列时的说明 */
+.user-card-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* 基本信息：大头像、昵称与账号状态徽标 */
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* 头像沿用列表页的 .users-avatar，只放大尺寸 */
+.user-avatar-lg {
+  width: var(--avatar-size-lg);
+  height: var(--avatar-size-lg);
+  font-size: var(--font-size-2xl);
+}
+
+.user-profile-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.user-nickname {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+/* 字段列表：左标签、右数值，两列对齐；会员权益的明细（.user-membership-meta）复用同一组规则。
+   标签用 xs：base 字号下最长的八字标签（最近会话认证时间）比手机上的标签列略宽，会折成两行 */
+.user-field-list,
+.user-membership-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  margin: 0;
+}
+
+.user-field-list dt,
+.user-membership-meta dt {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.user-field-list dd,
+.user-membership-meta dd {
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* 数值类（ID、时间、天数、数量）用等宽字体 */
+.user-field-mono {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 用户 ID 与旁边的复制按钮 */
+.user-field-id {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.user-id-copy {
+  flex-shrink: 0;
+}
+
+/* 会员权益：状态标题与徽标同一行，下面是赠送记录的明细（复用字段列表） */
+.user-membership-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.user-membership-state {
+  margin: 0;
+  font-weight: 600;
+}
+
+.user-membership-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 手机下按钮占满宽度；桌面下不拉伸（见文件末尾的媒体查询） */
+.user-membership-actions [data-slot="button"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.user-membership-footnote {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+}
+
+/* 登录方式：每种身份一行，行之间用分隔线 */
+.user-identity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-identity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.user-identity-row:first-child {
+  padding-top: 0;
+}
+
+.user-identity-row:last-child {
+  padding-bottom: 0;
+}
+
+.user-identity-row + .user-identity-row {
+  border-top: var(--space-px) solid var(--border-subtle);
+}
+
+.user-identity-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.user-identity-masked {
+  font-family: var(--font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Apple 与 Google 账号的关联邮箱单独显示在行的右侧 */
+.user-identity-email {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* 加载中的骨架屏：结构与真实卡片一致，行高与字段对齐 */
+.user-skeleton-line {
+  width: 100%;
+  height: var(--space-3);
+}
+
+.user-skeleton-line-title {
+  width: 20%;
+  height: var(--space-4);
+}
+
+.user-skeleton-line-name {
+  width: 35%;
+  height: var(--space-5);
+}
+
+.user-skeleton-line-badge {
+  width: var(--space-8);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+}
+
+.user-skeleton-line-label {
+  width: 55%;
+}
+
+.user-skeleton-line-value {
+  width: 70%;
+  margin-left: auto;
+}
+
+.user-skeleton-line-identity {
+  width: 45%;
+  height: var(--space-6);
+}
+
+@media (min-width: 768px) {
+  .user-detail-page {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+
+  .user-membership-actions [data-slot="button"] {
+    flex: 0 0 auto;
   }
 }

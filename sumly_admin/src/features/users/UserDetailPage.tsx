@@ -1,0 +1,455 @@
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { AlertCircle, Copy, RefreshCw, UserX } from "lucide-react";
+
+import {
+  fetchAdminUser,
+  type AdminMembership,
+  type AdminUserDetail,
+  type MembershipState,
+} from "@/api/adminUsers";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ToastType } from "@/components/ui/toast";
+import { AdminApiError } from "@/lib/apiClient";
+import { formatBeijingTime, remainingDays } from "@/lib/format";
+import { usersPath } from "@/lib/routes";
+import { providerLabel, statusLabel } from "./userListModel";
+
+export interface UserDetailPageProps {
+  apiBase: string;
+  token: string;
+  userId: number;
+  onNavigate: (path: string) => void;
+  onUnauthorized: (message?: string) => void;
+  onMustChangePassword: (message?: string) => void;
+  /** 只用于复制用户 ID 的结果提示：加载方面的错误都在页面内展示。 */
+  onToast: (type: ToastType, title: string, description?: string) => void;
+}
+
+type DetailState =
+  | { status: "loading" }
+  | { status: "success"; data: AdminUserDetail }
+  | { status: "not-found" }
+  | { status: "error"; message: string };
+
+type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
+
+// 账号状态始终用徽标显示；「已冻结」与列表页同为红标。
+const STATUS_BADGE_VARIANTS: Record<AdminUserDetail["status"], BadgeVariant> = {
+  active: "success",
+  frozen: "destructive",
+};
+
+// 赠送记录的四种状态。列表页只看得到前两种，徽标沿用列表页的叫法；已到期与已撤销只出现在详情里。
+const MEMBERSHIP_HEADLINES: Record<
+  MembershipState,
+  { title: string; variant: BadgeVariant; label: string }
+> = {
+  permanent: { title: "永久赠送", variant: "default", label: "赠送·永久" },
+  timed: { title: "限时赠送", variant: "default", label: "赠送·限时" },
+  expired: { title: "赠送已到期", variant: "muted", label: "已到期" },
+  revoked: { title: "赠送已撤销", variant: "muted", label: "已撤销" },
+};
+
+type FieldRow = { label: string; value: ReactNode; mono?: boolean };
+
+// 服务端正常时 data 一定是完整对象。这里只拦住会让渲染崩溃的形状（例如 data 为 null、
+// 身份数组或会话字段缺失），交给页面按可重试的错误处理，而不是抛异常让整页白屏。
+function isUserDetail(value: unknown): value is AdminUserDetail {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const data = value as Partial<AdminUserDetail>;
+  const membership = data.membership as Partial<AdminMembership> | null | undefined;
+  return (
+    typeof data.id === "number" &&
+    typeof data.nickname === "string" &&
+    Array.isArray(data.identities) &&
+    data.identities.every((identity) => typeof identity === "object" && identity !== null) &&
+    typeof data.sessions?.active_count === "number" &&
+    (membership === null ||
+      membership === undefined ||
+      (typeof membership.state === "string" &&
+        membership.state in MEMBERSHIP_HEADLINES &&
+        typeof membership.reason === "string"))
+  );
+}
+
+// navigator.clipboard 只在安全上下文（https 或 localhost）里存在，手机经局域网 http 访问时是 undefined。
+// 不可用或写入失败都返回 false，由调用方提示手动复制。
+async function copyText(text: string): Promise<boolean> {
+  if (!navigator.clipboard) {
+    return false;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function remainingDaysLabel(days: number): string {
+  // 与列表页的徽标一致：到期当天不写成「剩 0 天」。
+  if (days === 0) {
+    return "今天到期";
+  }
+  return `${days} 天`;
+}
+
+// 记录里没有的时间不出对应的行：永久赠送没有到期时间，只有已撤销的记录才有撤销时间。
+function membershipRows(membership: AdminMembership, now: number): FieldRow[] {
+  const rows: FieldRow[] = [];
+
+  if (membership.state === "revoked") {
+    rows.push({ label: "撤销时间", value: formatBeijingTime(membership.revoked_at), mono: true });
+  }
+  if (membership.expires_at) {
+    rows.push({ label: "到期时间", value: formatBeijingTime(membership.expires_at), mono: true });
+  }
+  if (membership.state === "timed") {
+    const days = remainingDays(membership.expires_at, now);
+    if (days !== null) {
+      rows.push({ label: "剩余天数", value: remainingDaysLabel(days), mono: true });
+    }
+  }
+  rows.push({ label: "赠送时间", value: formatBeijingTime(membership.granted_at), mono: true });
+  rows.push({ label: "赠送原因", value: membership.reason.trim() || "—" });
+
+  return rows;
+}
+
+export function UserDetailPage({
+  apiBase,
+  token,
+  userId,
+  onNavigate,
+  onUnauthorized,
+  onMustChangePassword,
+  onToast,
+}: UserDetailPageProps) {
+  const [detail, setDetail] = useState<DetailState>({ status: "loading" });
+  const [retryCount, setRetryCount] = useState(0);
+  const requestSeq = useRef(0);
+
+  useEffect(() => {
+    // 每次请求一个序号：userId 变化后，先发出的请求才返回时序号已经过期，直接丢弃。
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
+    setDetail({ status: "loading" });
+
+    fetchAdminUser(apiBase, token, userId)
+      .then((data: unknown) => {
+        if (seq !== requestSeq.current) {
+          return;
+        }
+        setDetail(
+          isUserDetail(data)
+            ? { status: "success", data }
+            : { status: "error", message: "用户详情数据格式异常，请稍后重试" },
+        );
+      })
+      .catch((error: unknown) => {
+        if (seq !== requestSeq.current) {
+          return;
+        }
+        if (!(error instanceof AdminApiError)) {
+          setDetail({ status: "error", message: "用户详情加载失败，请稍后重试" });
+          return;
+        }
+        if (error.isUnauthorized) {
+          onUnauthorized(error.message);
+          return;
+        }
+        if (error.isMustChangePassword) {
+          onMustChangePassword(error.message);
+          return;
+        }
+        if (error.isNotFound) {
+          setDetail({ status: "not-found" });
+          return;
+        }
+        setDetail({ status: "error", message: error.message });
+      });
+  }, [apiBase, token, userId, retryCount, onUnauthorized, onMustChangePassword]);
+
+  // userId 刚变化、上面的 effect 还没执行的那一帧不显示上一个用户的数据，先按加载中处理。
+  if (detail.status === "loading" || (detail.status === "success" && detail.data.id !== userId)) {
+    return <DetailSkeleton />;
+  }
+
+  if (detail.status === "not-found") {
+    return (
+      <Card className="user-not-found">
+        <EmptyState
+          icon={
+            <span className="users-state-icon" aria-hidden="true">
+              <UserX />
+            </span>
+          }
+          title="用户不存在"
+          description={`没有 ID 为 ${userId} 的用户`}
+          action={
+            <Button variant="secondary" onClick={() => onNavigate(usersPath())}>
+              返回列表
+            </Button>
+          }
+        />
+      </Card>
+    );
+  }
+
+  if (detail.status === "error") {
+    return (
+      <Card className="user-load-error" role="alert">
+        <EmptyState
+          icon={
+            <span className="users-state-icon" aria-hidden="true">
+              <AlertCircle />
+            </span>
+          }
+          title="用户详情加载失败"
+          description={detail.message}
+          action={
+            <Button variant="secondary" onClick={() => setRetryCount((count) => count + 1)}>
+              <RefreshCw />
+              重试
+            </Button>
+          }
+        />
+      </Card>
+    );
+  }
+
+  return <UserDetail user={detail.data} onToast={onToast} />;
+}
+
+function UserDetail({ user, onToast }: { user: AdminUserDetail; onToast: UserDetailPageProps["onToast"] }) {
+  // 剩余天数按渲染时的当前时间算，与列表页一致。
+  const now = Date.now();
+  const membership = user.membership;
+  const headline = membership ? MEMBERSHIP_HEADLINES[membership.state] : null;
+  const realName = user.real_name?.trim();
+
+  async function handleCopyId() {
+    // 复制的是纯数字：粘贴到搜索框或接口里都能直接用，界面上的 # 只是显示用的前缀。
+    const id = String(user.id);
+    if (await copyText(id)) {
+      onToast("success", "已复制", `用户 ID：${id}`);
+    } else {
+      onToast("error", "复制失败", "请长按用户 ID 手动复制");
+    }
+  }
+
+  // 真实姓名只在填过时显示；没有值的时间同样不出对应的行。
+  const profileRows: FieldRow[] = [];
+  if (realName) {
+    profileRows.push({ label: "真实姓名", value: realName });
+  }
+  profileRows.push(
+    {
+      label: "用户 ID",
+      mono: true,
+      value: (
+        <span className="user-field-id">
+          <span>#{user.id}</span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="user-id-copy"
+            aria-label="复制用户 ID"
+            onClick={() => void handleCopyId()}
+          >
+            <Copy />
+          </Button>
+        </span>
+      ),
+    },
+    { label: "注册时间", value: formatBeijingTime(user.created_at), mono: true },
+    { label: "资料更新时间", value: formatBeijingTime(user.updated_at), mono: true },
+  );
+
+  const sessionRows: FieldRow[] = [
+    { label: "当前有效会话数", value: String(user.sessions.active_count), mono: true },
+  ];
+  if (user.sessions.last_authenticated_at) {
+    sessionRows.push({
+      label: "最近会话认证时间",
+      value: formatBeijingTime(user.sessions.last_authenticated_at),
+      mono: true,
+    });
+  }
+
+  return (
+    <div className="user-detail-page">
+      <div className="user-detail-column">
+        <Card>
+          <div className="user-card-title">
+            <h2>基本信息</h2>
+          </div>
+          <div className="user-profile">
+            {/* 头像地址变化时重新挂载，「加载失败」的回退状态才会清掉。 */}
+            <UserAvatar key={user.avatar_url ?? "none"} user={user} />
+            <div className="user-profile-text">
+              <p className="user-nickname">{user.nickname.trim() || "—"}</p>
+              <Badge variant={STATUS_BADGE_VARIANTS[user.status]}>{statusLabel(user.status)}</Badge>
+            </div>
+          </div>
+          <FieldList className="user-field-list" rows={profileRows} />
+        </Card>
+
+        <Card>
+          <div className="user-card-title">
+            <h2>会员权益</h2>
+            {/* 赠送、修改、撤销按钮由后续任务接在这里。 */}
+            <div className="user-card-actions" />
+          </div>
+          <div className="user-membership-headline">
+            <p className="user-membership-state">{headline ? headline.title : "无赠送记录"}</p>
+            {headline ? <Badge variant={headline.variant}>{headline.label}</Badge> : null}
+          </div>
+          {membership ? <FieldList className="user-membership-meta" rows={membershipRows(membership, now)} /> : null}
+          <p className="user-membership-footnote">Apple 内购会员未接入，付费订阅不在此显示</p>
+        </Card>
+      </div>
+
+      <div className="user-detail-column">
+        <Card>
+          <div className="user-card-title">
+            <h2>登录方式</h2>
+          </div>
+          {user.identities.length > 0 ? (
+            <ul className="user-identity-list">
+              {user.identities.map((identity) => (
+                <li key={identity.provider} className="user-identity-row">
+                  <span className="user-identity-main">
+                    <Badge variant="secondary">{providerLabel(identity.provider)}</Badge>
+                    <span className="user-identity-masked">{identity.masked}</span>
+                  </span>
+                  {identity.linked_email_masked ? (
+                    <span className="user-identity-email">关联邮箱 {identity.linked_email_masked}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="user-card-empty">暂无登录方式</p>
+          )}
+        </Card>
+
+        <Card>
+          <div className="user-card-title">
+            <h2>登录会话</h2>
+          </div>
+          <FieldList className="user-field-list" rows={sessionRows} />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function UserAvatar({ user }: { user: AdminUserDetail }) {
+  // 头像地址加载失败（外链不可达或已下线）时退回昵称首字符，不留破图。
+  const [failed, setFailed] = useState(false);
+  const initial = Array.from(user.nickname.trim())[0] ?? "";
+
+  if (user.avatar_url && !failed) {
+    return (
+      <img
+        className="users-avatar user-avatar-lg"
+        src={user.avatar_url}
+        alt=""
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+
+  return (
+    <span className="users-avatar users-avatar-fallback user-avatar-lg" aria-hidden="true">
+      {initial}
+    </span>
+  );
+}
+
+function FieldList({ className, rows }: { className: string; rows: FieldRow[] }) {
+  return (
+    <dl className={className}>
+      {rows.map((row) => (
+        <Fragment key={row.label}>
+          <dt>{row.label}</dt>
+          <dd className={row.mono ? "user-field-mono" : undefined}>{row.value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+function SkeletonTitle() {
+  return <Skeleton className="user-skeleton-line user-skeleton-line-title" />;
+}
+
+function SkeletonFields({ count }: { count: number }) {
+  return (
+    <dl className="user-field-list">
+      {Array.from({ length: count }, (_, index) => (
+        <Fragment key={index}>
+          <dt>
+            <Skeleton className="user-skeleton-line user-skeleton-line-label" />
+          </dt>
+          <dd>
+            <Skeleton className="user-skeleton-line user-skeleton-line-value" />
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="user-detail-page" role="status" aria-label="正在加载用户详情">
+      <div className="user-detail-column" aria-hidden="true">
+        <Card>
+          <SkeletonTitle />
+          <div className="user-profile">
+            <Skeleton className="user-avatar-lg" />
+            <div className="user-profile-text">
+              <Skeleton className="user-skeleton-line user-skeleton-line-name" />
+              <Skeleton className="user-skeleton-line user-skeleton-line-badge" />
+            </div>
+          </div>
+          <SkeletonFields count={4} />
+        </Card>
+        <Card>
+          <SkeletonTitle />
+          <div className="user-membership-headline">
+            <Skeleton className="user-skeleton-line user-skeleton-line-name" />
+            <Skeleton className="user-skeleton-line user-skeleton-line-badge" />
+          </div>
+          <SkeletonFields count={3} />
+        </Card>
+      </div>
+      <div className="user-detail-column" aria-hidden="true">
+        <Card>
+          <SkeletonTitle />
+          <ul className="user-identity-list">
+            {[0, 1].map((index) => (
+              <li key={index} className="user-identity-row">
+                <Skeleton className="user-skeleton-line user-skeleton-line-identity" />
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card>
+          <SkeletonTitle />
+          <SkeletonFields count={2} />
+        </Card>
+      </div>
+    </div>
+  );
+}
