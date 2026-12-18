@@ -1,65 +1,102 @@
 # Sumly Admin (`sumly_admin`)
 
-记金（Sumly）远程配置管理后台前端，基于 **React 19 + TypeScript + Vite + Tailwind CSS v4** 构建，提供暗黑金控制台界面，用于实时切换「禅观」收费门禁、控制「我的」页记金会员入口展示、配置限时免费公告，以及查看全量配置与变更审计日志。
+记金（Sumly）管理后台前端，基于 **React 19 + TypeScript + Vite 6 + Tailwind CSS 4**，对接 `sumly_go` 的
+`/api/v1/admin/*` 接口。视觉沿用记金的深炭黑加金，纯色、不用渐变；优先面向手机浏览器，桌面是同一套页面
+的宽屏布局。
 
-## 功能特性
+开发约定（分层、样式规则、路由、测试、联调红线）见 [AGENTS.md](AGENTS.md)。
 
-- **管理员账号密码登录与会话恢复**：
-  - 通过 `POST /admin/auth/login` 使用管理员账号（默认预填 `admin`）与密码登录，支持密码显隐切换与可折叠的高级 API 地址配置（默认同源 `/sumly/api/v1`）。
-  - 会话令牌与用户名仅存储在当前标签页的 `sessionStorage` 中；刷新页面时自动调用 `GET /admin/auth/verify` 校验会话有效性并同步 `must_change_password` 状态。
-- **首次登录强制改密**：
-  - 使用服务端初始引导密码首次登录（`must_change_password === true`）时，自动拦截并引导进入「首次登录请设置永久密码」页面。
-  - 实时校验新密码长度（≥ 8 位且 ≤ 72 字节）、强度等级、不可与当前密码相同以及二次确认一致性；提交至 `POST /admin/auth/change-password` 后由后端加密持久化保存至数据库，并立即解锁进入控制台。
-  - 若在未改密状态下触发配置写入（`PUT /admin/configs/:key` 返回 `403 / 40301`），前端自动切回强制改密页防止状态卡死。
-- **随时修改密码与安全退出**：
-  - 顶部导航栏展示当前登录账号，支持随时点击「修改密码」通过弹窗更新永久密码（同时注销其他终端会话，当前会话保持有效）。
-  - 点击「退出登录」先调用 `POST /admin/auth/logout` 吊销服务端会话，再清理本地 `sessionStorage`。
-- **「禅观付费门禁」核心工作台**：
-  - 实时生效状态横幅（收费中 / 免费开放中）
-  - 一键切换 `chanlun_requires_membership`、`membership_entry_visible` 与 `free_access_notice`（最多 120 字）
-  - 切换收费状态前弹出变更摘要确认弹层，防止误操作
-  - 右侧「App 行为实时预览」同步模拟未订阅用户点击禅观与「我的」页入口行为
-- **变更审计日志（Audit Trail）**：展示最近 30 条配置变更记录（北京时间格式化、操作人、变更备注、开关前后对比标签与 JSON 快照）。
-- **扩展配置管理（All Configs）**：查看、JSON 校验编辑及新增其他动态配置项（校验合法 JSON 对象与 16 KB 体积上限）。
+## 一期范围与页面清单
+
+一期只做登录流程与用户管理，访问前缀是 `/sumly/admin/`。
+
+| 页面 | 路径 | 内容 |
+| --- | --- | --- |
+| 登录页 | 未登录时 | 管理员账号密码登录。令牌只保存在当前标签页的 `sessionStorage`，刷新后自动校验会话；「高级设置 · API 地址」可以改接口前缀 |
+| 首次登录强制改密 | — | 服务端返回 `must_change_password` 时先设置永久密码，改完才能进入后台 |
+| 用户列表 | `/sumly/admin/`、`/sumly/admin/users` | 汇总（用户总数、赠送会员、其中限时赠送）；按用户 ID、昵称、手机号或邮箱搜索；按会员状态、账号状态、登录方式筛选；每页 20 条的分页。筛选与页码放在地址栏查询参数 `member`、`status`、`provider`、`q`、`page` 里，刷新和返回都能恢复 |
+| 用户详情 | `/sumly/admin/users/:id` | 基本信息、会员权益、登录方式、登录会话四张卡片。手机号与邮箱只显示服务端脱敏后的值 |
+| 会员赠送 / 修改 / 撤销 | 用户详情页内 | 赠送与修改共用一个表单（永久或限时，原因必填且不超过 200 字），撤销走确认对话框。规则见 `sumly_go/docs/membership-grants.md` |
+| 修改密码 | 顶栏按钮 | 随时修改管理员密码。当前会话保持有效，其他终端的会话随之失效 |
+
+一期不包含：功能开关、审计日志查看、扩展配置、用户反馈四个页面；冻结账号；内购会员同步；展示完整手机号
+或邮箱。后端只有赠送会员的数据，Apple 内购的付费会员在列表里显示为「无会员记录」。
+
+接口契约见 `sumly_go/docs/openapi.yaml` 的 `Admin Users` 标签。
+
+## 架构
+
+分三层，规则与原因见 [AGENTS.md](AGENTS.md)。
+
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| Token 层 | `src/styles/tokens.css`、`src/styles/foundation.css` | 全部设计变量（颜色、字号、间距、圆角、控件高度、阴影）与按 `data-slot` 的控件外观 |
+| 组件层 | `src/components/ui/` | 共享控件：按钮、徽标、卡片、输入框、文本域、标签、下拉、对话框、确认框、分隔线、骨架屏、空状态、表单字段、提示。唯一使用 Tailwind 工具类的目录 |
+| 页面层 | `src/features/`、`src/layout/`、`src/components/auth/`、`src/styles/shell.css`、`src/styles/users.css` | 页面与布局，用语义化类名引用 token |
+
+色值与像素只出现在两个 token 文件，全仓不用渐变，页面不手写通用控件。这些规则由 `src/styleRules.test.ts`
+锁住，随 `npm test` 运行。
+
+没有路由库：路径解析在 `src/lib/routes.ts`，菜单在 `src/lib/sidebarNav.ts`。断点只有两档，小于 768px 为
+手机布局，768px 及以上为桌面布局。路径别名 `@` 指向 `src/`。
 
 ## 本地开发与联调
 
-### 1. 联调本地 Go 服务（默认）
-
-确保后端 `sumly_go` 已启动（默认监听 `http://127.0.0.1:8080`，且已配置初始管理员引导密码 `ADMIN_BOOTSTRAP_PASSWORD`）：
+需要 Node 22.6 及以上：`npm test` 用 Node 内置测试运行器直接执行 `.ts` 文件（`--experimental-strip-types`）。
 
 ```bash
 cd sumly_admin
 npm install
-npm run dev
+VITE_API_TARGET=http://127.0.0.1:18090 npm run dev
 ```
 
-开发服务器默认运行在 `http://localhost:5173/sumly/admin/`，会将 `/sumly/api/*` 自动代理到 `http://127.0.0.1:8080/api/*`。
+开发服务器运行在 `http://localhost:5173/sumly/admin/`，监听全部网卡，同一局域网内的手机也能访问。它把
+`/sumly/api/*` 代理到 `VITE_API_TARGET`：去掉 `/sumly` 前缀后转发，再加上目标自带的部署前缀。
 
-### 2. 联调生产或自定义后端地址
+联调步骤：
 
-`vite.config.ts` 支持自动识别目标 URL 的部署前缀，无论联调本地端口还是带 `/sumly` 前缀的线上环境均可直接使用：
+1. 按 `sumly_go/README.md` 用**本地测试库**启动后端（`make migrate-up`、`make run`，默认监听 `:18090`），
+   并在启动时配置 `ADMIN_BOOTSTRAP_PASSWORD`。
+2. 按上面的命令启动前端。`VITE_API_TARGET` 不设置时 Vite 回退到 `http://127.0.0.1:8080`，与后端默认端口
+   不一致，所以要么像上面这样显式指定，要么让后端监听 8080。该变量也可以写进 `sumly_admin/.env.local`
+   （已被忽略，不入库）。
+3. 打开 `http://localhost:5173/sumly/admin/`，用 `ADMIN_BOOTSTRAP_PASSWORD` 对应的管理员账号登录；首次登录
+   按提示设置永久密码。
 
-```bash
-# 联调线上环境（自动代理 /sumly/api/* -> https://oryjk.cn/sumly/api/*）
-VITE_API_TARGET=https://oryjk.cn/sumly npm run dev
+**`VITE_API_TARGET` 只指向本地或测试后端。**登录、修改密码、赠送与撤销都是写操作，本地开发与联调禁止把
+它们发往生产后端。登录页的「高级设置 · API 地址」同理，不填生产地址。
 
-# 联调其他本地端口（自动代理 /sumly/api/* -> http://127.0.0.1:8081/api/*）
-VITE_API_TARGET=http://127.0.0.1:8081 npm run dev
-```
-
-### 3. 首次登录与改密流程
-
-1. 打开 `http://localhost:5173/sumly/admin/`，输入账号（默认 `admin`）与服务端初始引导密码，点击「登录控制台」。
-2. 首次登录成功后将自动进入「首次登录请设置永久密码」界面；输入当前初始密码与不少于 8 位的新密码并确认提交。
-3. 新密码加密持久化入库后自动进入配置工作台；后续可随时在顶部导航栏点击「修改密码」更新密码，或点击「退出登录」注销当前会话。
-
-## 类型检查与生产构建
+## 验证与构建
 
 ```bash
 cd sumly_admin
-npx tsc --noEmit
-npm run build
+npm test            # 纯逻辑单元测试与样式规则测试
+npm run typecheck   # tsc -b，测试文件一并检查
+npm run build       # tsc -b && vite build
 ```
 
-构建产物输出至 `sumly_admin/dist/`，已配置 `base: '/sumly/admin/'`，可直接由后端 `ADMIN_STATIC_DIR` 托管至 `https://oryjk.cn/sumly/admin/`，默认同源调用 `/sumly/api/v1`。
+三个命令在提交前都要通过。`npm run preview` 在 4173 端口预览构建产物，代理配置与开发服务器相同。
+
+## 构建与部署
+
+`npm run build` 把产物输出到 `sumly_admin/dist/`（不入库），`base` 为 `/sumly/admin/`。
+
+后端通过环境变量 `ADMIN_STATIC_DIR` 托管这个目录：
+
+- `sumly_go/internal/bootstrap/config.go` 读取 `ADMIN_STATIC_DIR`；非空时
+  `sumly_go/internal/bootstrap/router.go` 调用 `RegisterStaticRoutes`。
+- `sumly_go/internal/appconfig/adapters/http/static.go` 把目录挂在 `/admin` 与 `/admin/*filepath`。
+  未知的子路径回退到 `index.html`，所以直接打开或刷新 `/admin/users/:id` 不会 404；`index.html` 以
+  `Cache-Control: no-cache` 返回，更新后浏览器能及时拿到新版本。目录不存在或不是目录时只打告警、不挂载。
+
+线上访问路径是 `/sumly/admin/`：Go 服务自身不带 `/sumly` 前缀（API 同样注册在 `/api/v1`），`/sumly` 是
+反向代理的部署前缀，转发时去掉。
+
+部署一期时，后端要先执行迁移 `00019`（`admin_operation_logs`）再部署新版本，否则会员赠送与撤销会失败；
+详见 `sumly_go/docs/membership-grants.md`。
+
+## 已移除的页面
+
+旧后台的功能开关（禅观付费门禁、会员入口、限时免费公告）、变更审计日志、扩展配置管理、用户反馈处理
+四个页面不在一期范围内，旧组件已删除。这些页面将在后续按新架构逐个重做；需要参考旧实现时，从 git 历史
+提交 `24e716f` 取回。
