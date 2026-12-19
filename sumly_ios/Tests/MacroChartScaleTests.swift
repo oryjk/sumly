@@ -527,16 +527,14 @@ private struct RangeSwitchingMacroService: MacroServicing {
     #expect(model.temperatureGoldPriceScale == .linear)
     #expect(model.temperatureGoldPriceScaleContext.disabledReason == .insufficientPoints)
 
-    // 3. CFTC COT 含负值（swapNet < 0），无法切换对数
+    // 3. CFTC COT 仅展示线性刻度（Swap 净头寸常年为负，不提供对数切换）
     await model.loadCot(range: .threeYears)
-    model.setCotScale(.logarithmic)
-    #expect(model.cotScale == .linear)
-    #expect(model.cotScaleContext.disabledReason == .nonPositiveValues)
+    #expect(model.cotScaleContext.effectiveScale == .linear)
+    #expect(model.cotScaleContext.domain.lowerBound <= 0)
+    #expect(model.cotScaleContext.domain.upperBound >= 0)
 
-    // 4. CFTC COT 单时间点即使两值均为正，仍不可启用对数且原因为数据点不足
+    // 4. 切换 COT 区间后仍固定保持线性刻度
     await model.selectCotRange(.oneYear)
-    model.setCotScale(.logarithmic)
-    #expect(model.cotScale == .linear)
-    #expect(!model.cotScaleContext.supportsLogScale)
-    #expect(model.cotScaleContext.disabledReason == .insufficientPoints)
+    #expect(model.cotScaleContext.effectiveScale == .linear)
+    #expect(model.cotScaleContext.domain.lowerBound <= 0)
 }

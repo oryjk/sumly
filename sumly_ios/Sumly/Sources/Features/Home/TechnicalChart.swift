@@ -106,6 +106,7 @@ struct TechnicalPicker: View {
     @State var draft: TechnicalSelection
     let apply: (TechnicalSelection) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var guideArticle: GoldKnowledgeArticle?
 
     var body: some View {
         NavigationStack {
@@ -132,25 +133,43 @@ struct TechnicalPicker: View {
         .preferredColorScheme(.dark)
         .presentationDetents([.fraction(0.74),.large])
         .presentationDragIndicator(.visible)
+        .sheet(item: $guideArticle) { article in
+            GoldKnowledgeSheet(article: article)
+        }
     }
 
     private func options(_ choices: [TechnicalKind]) -> some View {
         ForEach(choices) { item in
             let on = draft.main == item || draft.panels.contains(item)
             let disabled = !item.overlay && !on && draft.panels.count >= 2
-            Button { draft.toggle(item) } label: {
-                HStack {
-                    Text(item.rawValue).bold().frame(width: 56, alignment: .leading)
-                    Text(item.title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
-                    Spacer()
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(on ? GoldTheme.gold : GoldTheme.textFaint)
+            HStack(spacing: 8) {
+                Button { draft.toggle(item) } label: {
+                    HStack {
+                        Text(item.rawValue).bold().frame(width: 56, alignment: .leading)
+                        Text(item.title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        Spacer()
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(on ? GoldTheme.gold : GoldTheme.textFaint)
+                    }
+                    .foregroundStyle(GoldTheme.text)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(GoldTheme.text)
+                .buttonStyle(.plain)
+                .disabled(disabled).opacity(disabled ? 0.45 : 1)
+                .accessibilityIdentifier("technical." + item.rawValue)
+
+                Button {
+                    guideArticle = GoldKnowledgeCatalog.article(for: item)
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(GoldTheme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.fmt("了解 %@", item.rawValue))
+                .accessibilityIdentifier("technical.guide." + item.rawValue)
             }
-            .disabled(disabled).opacity(disabled ? 0.45 : 1)
             .listRowBackground(GoldTheme.card)
-            .accessibilityIdentifier("technical." + item.rawValue)
         }
     }
 }
@@ -158,7 +177,12 @@ struct TechnicalPicker: View {
 struct TechnicalTools: View {
     @Bindable var state: TechnicalChartState
     let model: MarketHomeViewModel
+    @State private var guideArticle: GoldKnowledgeArticle?
     private var editor: DrawingEditor { state.editor }
+
+    private var activeGuideKind: TechnicalKind? {
+        state.selection.panels.first ?? state.selection.main
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -176,6 +200,17 @@ struct TechnicalTools: View {
                 }
                 if state.selection.count > 0 {
                     Text(L10n.tr("日线收盘")).foregroundStyle(GoldTheme.textSecondary)
+                    if let kind = activeGuideKind {
+                        Button {
+                            guideArticle = GoldKnowledgeCatalog.article(for: kind)
+                        } label: {
+                            Image(systemName: "questionmark.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(GoldTheme.textSecondary)
+                        .accessibilityLabel(L10n.fmt("了解 %@", kind.rawValue))
+                        .accessibilityIdentifier("technical.toolbar.guide")
+                    }
                 }
             } else {
                 tool(.edit, "hand.point.up.left", L10n.tr("编辑"))
@@ -194,6 +229,9 @@ struct TechnicalTools: View {
         .controlSize(.small)
         .sheet(isPresented: $state.showSettings) {
             TechnicalPicker(draft: state.selection, apply: state.apply)
+        }
+        .sheet(item: $guideArticle) { article in
+            GoldKnowledgeSheet(article: article)
         }
     }
 

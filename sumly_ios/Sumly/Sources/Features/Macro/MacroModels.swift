@@ -1402,14 +1402,108 @@ struct MacroCotPoint: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+enum MacroCotCrowdingLevel: String, Codable, Sendable, Equatable, CaseIterable {
+    case low
+    case neutral
+    case elevated
+    case extreme
+
+    var localizedTitle: String {
+        switch self {
+        case .low: L10n.tr("筹码偏轻")
+        case .neutral: L10n.tr("中性均衡")
+        case .elevated: L10n.tr("多头偏拥挤")
+        case .extreme: L10n.tr("极度拥挤")
+        }
+    }
+
+    var tintColor: Color {
+        switch self {
+        case .low: GoldTheme.tempCool
+        case .neutral: GoldTheme.goldSoft
+        case .elevated: GoldTheme.tempWarm
+        case .extreme: GoldTheme.tempHot
+        }
+    }
+}
+
+struct MacroCotSummary: Codable, Sendable, Equatable {
+    let mmNetChange1W: Double?
+    let mmNetTonnes: Double?
+    let mmNetRatioPercentile3Y: Double?
+    let percentileWindow: String?
+    let percentileValue: Double?
+    let percentileObsCount: Int
+    let crowdingLevel: MacroCotCrowdingLevel?
+
+    enum CodingKeys: String, CodingKey {
+        case mmNetChange1W = "mm_net_change_1w"
+        case mmNetTonnes = "mm_net_tonnes"
+        case mmNetRatioPercentile3Y = "mm_net_ratio_percentile_3y"
+        case percentileWindow = "percentile_window"
+        case percentileValue = "percentile_value"
+        case percentileObsCount = "percentile_obs_count"
+        case crowdingLevel = "crowding_level"
+    }
+
+    init(
+        mmNetChange1W: Double? = nil,
+        mmNetTonnes: Double? = nil,
+        mmNetRatioPercentile3Y: Double? = nil,
+        percentileWindow: String? = nil,
+        percentileValue: Double? = nil,
+        percentileObsCount: Int = 0,
+        crowdingLevel: MacroCotCrowdingLevel? = nil
+    ) {
+        self.mmNetChange1W = mmNetChange1W
+        self.mmNetTonnes = mmNetTonnes
+        self.mmNetRatioPercentile3Y = mmNetRatioPercentile3Y
+        self.percentileWindow = percentileWindow
+        self.percentileValue = percentileValue
+        self.percentileObsCount = percentileObsCount
+        self.crowdingLevel = crowdingLevel
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mmNetChange1W = (try c.decodeIfPresent(Double.self, forKey: .mmNetChange1W)).flatMap { $0.isFinite ? $0 : nil }
+        mmNetTonnes = (try c.decodeIfPresent(Double.self, forKey: .mmNetTonnes)).flatMap { $0.isFinite ? $0 : nil }
+        mmNetRatioPercentile3Y = (try c.decodeIfPresent(Double.self, forKey: .mmNetRatioPercentile3Y)).flatMap { $0.isFinite ? $0 : nil }
+        let rawWin = try c.decodeIfPresent(String.self, forKey: .percentileWindow)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        percentileWindow = (rawWin?.isEmpty == false) ? rawWin : nil
+        percentileValue = (try c.decodeIfPresent(Double.self, forKey: .percentileValue)).flatMap { $0.isFinite ? $0 : nil }
+        percentileObsCount = max(0, try c.decodeIfPresent(Int.self, forKey: .percentileObsCount) ?? 0)
+        if let rawLevel = try c.decodeIfPresent(String.self, forKey: .crowdingLevel) {
+            crowdingLevel = MacroCotCrowdingLevel(rawValue: rawLevel.lowercased())
+        } else {
+            crowdingLevel = nil
+        }
+    }
+
+    /// 供展示的有效分位值（优先后端首选窗口值，兼容仅下发 3y 分位）。
+    var displayPercentile: Double? {
+        percentileValue ?? mmNetRatioPercentile3Y
+    }
+
+    /// 对应历史分位窗口的本地化名称。
+    var displayWindowTitle: String {
+        switch percentileWindow {
+        case "10y": L10n.tr("10年分位")
+        case "all": L10n.tr("全历史分位")
+        default: L10n.tr("3年分位")
+        }
+    }
+}
+
 struct MacroCotReport: Codable, Sendable, Equatable {
     let seriesID: String
     let range: String
     let latest: MacroCotPoint?
+    let summary: MacroCotSummary?
     let points: [MacroCotPoint]
 
     enum CodingKeys: String, CodingKey {
-        case range, latest, points
+        case range, latest, summary, points
         case seriesID = "series_id"
     }
 
@@ -1457,10 +1551,17 @@ struct MacroCotReport: Codable, Sendable, Equatable {
         }
     }
 
-    init(seriesID: String, range: String, latest: MacroCotPoint?, points: [MacroCotPoint]) {
+    init(
+        seriesID: String,
+        range: String,
+        latest: MacroCotPoint?,
+        summary: MacroCotSummary? = nil,
+        points: [MacroCotPoint]
+    ) {
         self.seriesID = seriesID
         self.range = range
         self.latest = latest
+        self.summary = summary
         self.points = points.sorted { $0.date < $1.date }
     }
 
@@ -1469,6 +1570,7 @@ struct MacroCotReport: Codable, Sendable, Equatable {
         seriesID = try c.decodeIfPresent(String.self, forKey: .seriesID) ?? "GOLD_COT"
         range = try c.decodeIfPresent(String.self, forKey: .range) ?? MacroHistoryRange.threeYears.rawValue
         latest = try c.decodeIfPresent(RawCotPoint.self, forKey: .latest)?.toModel()
+        summary = try c.decodeIfPresent(MacroCotSummary.self, forKey: .summary)
         let rawPoints = try c.decodeIfPresent([RawCotPoint].self, forKey: .points) ?? []
         points = rawPoints.compactMap { $0.toModel() }.sorted { $0.date < $1.date }
     }

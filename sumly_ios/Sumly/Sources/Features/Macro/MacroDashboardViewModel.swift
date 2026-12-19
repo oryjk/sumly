@@ -13,7 +13,6 @@ final class MacroDashboardViewModel {
     private(set) var temperatureGoldPriceScale: MacroChartScale = .linear
     private(set) var treasuryDebtScale: MacroChartScale = .linear
     private(set) var treasuryYieldScale: MacroChartScale = .linear
-    private(set) var cotScale: MacroChartScale = .linear
 
     private(set) var temperature: MacroTemperatureReport? {
         didSet { rebuildTemperatureDerivedState() }
@@ -174,15 +173,6 @@ final class MacroDashboardViewModel {
         rebuildTreasuryScaleContexts()
     }
 
-    func setCotScale(_ scale: MacroChartScale) {
-        cotScale = MacroChartScale.effectiveScale(
-            requested: scale,
-            for: cotValues,
-            pointCount: cotPointCount
-        )
-        rebuildCotScaleContext()
-    }
-
     // MARK: - 派生缓存与极值保留降采样
 
     private func rebuildTemperatureDerivedState() {
@@ -269,7 +259,7 @@ final class MacroDashboardViewModel {
         cachedCotScaleContext = MacroChartScaleContext.make(
             values: cotValues,
             pointCount: cotPointCount,
-            requestedScale: cotScale,
+            requestedScale: .linear,
             unit: "contracts",
             includeZeroInLinear: true,
             minLinearPadding: 10_000,
@@ -523,12 +513,6 @@ final class MacroDashboardViewModel {
             let result = try await service.fetchGoldCot(range: targetRange)
             guard !Task.isCancelled, cotRequestID == requestID else { return }
             cot = result
-            cotScale = MacroChartScale.effectiveScale(
-                requested: cotScale,
-                for: cotValues,
-                pointCount: cotPointCount
-            )
-            rebuildCotScaleContext()
         } catch {
             guard !Self.isCancellationError(error), cotRequestID == requestID else { return }
             cotError = Self.userFacingError(error)

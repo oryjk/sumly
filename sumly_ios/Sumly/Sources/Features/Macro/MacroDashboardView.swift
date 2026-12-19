@@ -13,6 +13,9 @@ struct MacroDashboardView: View {
     @State private var showingGuideHelp = false
     @State private var showingTreasuryPressureGuide = false
     @State private var showingPanoramaGuide = false
+    @State private var showingCotGuide = false
+    @State private var showingRealYieldGuide = false
+    @State private var showingKnowledgeHub = false
     @State private var hasHandledInitialAppear = false
 
     init(
@@ -48,7 +51,17 @@ struct MacroDashboardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    showingKnowledgeHub = true
+                } label: {
+                    Image(systemName: "book.pages.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(GoldTheme.goldSoft)
+                }
+                .accessibilityLabel(L10n.tr("打开黄金课堂"))
+                .accessibilityIdentifier("macro.knowledgeEntryButton")
+
                 Button {
                     Task { await model.refreshAll() }
                 } label: {
@@ -73,6 +86,9 @@ struct MacroDashboardView: View {
                 showingGuideHelp: $showingGuideHelp,
                 showingTreasuryPressureGuide: $showingTreasuryPressureGuide,
                 showingPanoramaGuide: $showingPanoramaGuide,
+                showingCotGuide: $showingCotGuide,
+                showingRealYieldGuide: $showingRealYieldGuide,
+                showingKnowledgeHub: $showingKnowledgeHub,
                 hasHandledInitialAppear: $hasHandledInitialAppear
             )
         )
@@ -960,10 +976,20 @@ struct MacroDashboardView: View {
         }
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(L10n.tr("10Y 实际利率 vs 名义利率（%）"))
                     .font(.subheadline.bold())
                     .foregroundStyle(GoldTheme.text)
+                Button {
+                    showingRealYieldGuide = true
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(GoldTheme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.tr("10Y 实际利率与黄金的关系"))
+                .accessibilityIdentifier("macro.treasury.realYieldGuideButton")
                 Spacer()
                 if inspectedReal != nil || inspectedNominal != nil {
                     HStack(spacing: 6) {
@@ -1224,7 +1250,7 @@ struct MacroDashboardView: View {
         let activePoint = inspected ?? latest
 
         return VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
                 Label(L10n.tr("CFTC 黄金持仓（COT）"), systemImage: "chart.bar.doc.horizontal")
                     .font(.subheadline.bold())
                     .foregroundStyle(GoldTheme.gold)
@@ -1235,6 +1261,20 @@ struct MacroDashboardView: View {
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
+                Button {
+                    showingCotGuide = true
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(GoldTheme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.tr("看懂 CFTC 黄金持仓"))
+                .accessibilityIdentifier("macro.panorama.cot.guideButton")
+            }
+
+            if let summary = model.cot?.summary {
+                cotSummaryStrip(summary: summary)
             }
 
             historyRangeBar(selected: model.cotRange) { chosen in
@@ -1294,21 +1334,10 @@ struct MacroDashboardView: View {
 
                 let cotContext = model.cotScaleContext
 
-                MacroChartScaleBar(
-                    context: cotContext,
-                    accessibilityPrefix: "macro.panorama.cot"
-                ) { chosen in
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        model.setCotScale(chosen)
-                    }
-                }
-
                 Chart {
-                    if cotContext.effectiveScale == .linear {
-                        RuleMark(y: .value(L10n.tr("零轴"), 0))
-                            .foregroundStyle(GoldTheme.textFaint.opacity(0.6))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    }
+                    RuleMark(y: .value(L10n.tr("零轴"), 0))
+                        .foregroundStyle(GoldTheme.textFaint.opacity(0.6))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
 
                     ForEach(points) { point in
                         let mmPlotY = cotContext.clampedPlotValue(point.mmNet)
@@ -1382,9 +1411,57 @@ struct MacroDashboardView: View {
                     }
                 }
                 .frame(height: 180)
+
+                Text(L10n.tr("1 手 = 100 盎司 ≈ 3.11 公斤。管理基金净多反映短期多头拥挤度，Swap 为机构对手盘，点右上角问号查看图解。"))
+                    .font(.caption2)
+                    .foregroundStyle(GoldTheme.textFaint)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .goldCard(padding: 16)
+    }
+
+    @ViewBuilder
+    private func cotSummaryStrip(summary: MacroCotSummary) -> some View {
+        let hasPercentile = summary.displayPercentile != nil
+        let hasChange = summary.mmNetChange1W != nil
+        let hasTonnes = summary.mmNetTonnes != nil
+
+        if hasPercentile || hasChange || hasTonnes {
+            HStack(spacing: 8) {
+                if let pct = summary.displayPercentile {
+                    let tint = summary.crowdingLevel?.tintColor ?? GoldTheme.goldSoft
+                    let pctText = "\(Int(pct.rounded()))%"
+                    let label = if let level = summary.crowdingLevel {
+                        "\(summary.displayWindowTitle) \(pctText) · \(level.localizedTitle)"
+                    } else {
+                        "\(summary.displayWindowTitle) \(pctText)"
+                    }
+                    Text(label)
+                        .font(.caption2.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(tint)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(tint.opacity(0.14), in: GoldTheme.capsuleShape)
+                }
+
+                Spacer(minLength: 4)
+
+                if let change1W = summary.mmNetChange1W {
+                    Text(L10n.fmt("较上周 %@", MacroPresentation.formatContracts(change1W, signed: true)))
+                        .font(.caption2.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(MacroPresentation.changeColor(for: change1W))
+                } else if let tonnes = summary.mmNetTonnes {
+                    Text(L10n.fmt("约 %@ 吨", String(format: "%.1f", abs(tonnes))))
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(GoldTheme.textSecondary)
+                }
+            }
+        }
     }
 
     // MARK: - 通用辅助组件
@@ -1598,7 +1675,6 @@ private struct MacroDashboardHapticKey: Equatable {
     let temperatureGoldPriceScale: MacroChartScale
     let treasuryDebtScale: MacroChartScale
     let treasuryYieldScale: MacroChartScale
-    let cotScale: MacroChartScale
 }
 
 private struct MacroDashboardChromeModifier: ViewModifier {
@@ -1608,6 +1684,9 @@ private struct MacroDashboardChromeModifier: ViewModifier {
     @Binding var showingGuideHelp: Bool
     @Binding var showingTreasuryPressureGuide: Bool
     @Binding var showingPanoramaGuide: Bool
+    @Binding var showingCotGuide: Bool
+    @Binding var showingRealYieldGuide: Bool
+    @Binding var showingKnowledgeHub: Bool
     @Binding var hasHandledInitialAppear: Bool
 
     private var hapticKey: MacroDashboardHapticKey {
@@ -1616,8 +1695,7 @@ private struct MacroDashboardChromeModifier: ViewModifier {
             selectedSectionID: model.selectedSectionID,
             temperatureGoldPriceScale: model.temperatureGoldPriceScale,
             treasuryDebtScale: model.treasuryDebtScale,
-            treasuryYieldScale: model.treasuryYieldScale,
-            cotScale: model.cotScale
+            treasuryYieldScale: model.treasuryYieldScale
         )
     }
 
@@ -1648,6 +1726,23 @@ private struct MacroDashboardChromeModifier: ViewModifier {
                     disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
                 )
             }
+            .sheet(isPresented: $showingCotGuide) {
+                MacroCotGuideSheet(
+                    latest: model.cot?.latest,
+                    summary: model.cot?.summary,
+                    disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
+                )
+            }
+            .sheet(isPresented: $showingRealYieldGuide) {
+                GoldKnowledgeSheet(
+                    article: GoldKnowledgeCatalog.article(id: GoldKnowledgeCatalog.ArticleID.realYield10Y) ?? GoldKnowledgeCatalog.allArticles[0],
+                    dynamicExample: realYieldDynamicExample,
+                    disclaimer: model.temperature.map { MacroPresentation.objectiveDisclaimer(for: $0.actionGuide) } ?? MacroPresentation.defaultDisclaimer
+                )
+            }
+            .sheet(isPresented: $showingKnowledgeHub) {
+                GoldKnowledgeHubView()
+            }
             .refreshable {
                 await model.refreshAll()
             }
@@ -1657,5 +1752,17 @@ private struct MacroDashboardChromeModifier: ViewModifier {
                 await model.loadActiveTab(deferAfterTransition: shouldDefer)
             }
             .sensoryFeedback(.selection, trigger: hapticKey)
+    }
+
+    private var realYieldDynamicExample: String? {
+        guard let summary = model.treasury?.summary,
+              let real = summary.yield10yRealPct else { return nil }
+        let realText = MacroPresentation.formatPercent(real)
+        if let nominal = summary.yield10yNominalPct {
+            let nominalText = MacroPresentation.formatPercent(nominal)
+            let breakevenText = MacroPresentation.formatPercent(summary.breakeven10yPct ?? (nominal - real))
+            return L10n.fmt("举例：当前 10Y 名义美债利率约 %@、隐含通胀预期约 %@，扣除通胀后的 10Y 实际利率约 %@——实际利率越低，持有无息黄金的机会成本越小。", nominalText, breakevenText, realText)
+        }
+        return L10n.fmt("举例：当前 10Y 美债实际利率约 %@，代表扣除通胀后的无风险真实年化回报；实际利率越低，持有无息黄金的机会成本越小。", realText)
     }
 }

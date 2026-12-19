@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var macroModel: MacroDashboardViewModel
     @State private var showingMacroDashboard = false
     @State private var showingLocalCalculator = false
+    @State private var showingKnowledgeHub = false
     @State private var macroLoadTrigger = 0
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingHistorySources = false
@@ -117,6 +118,9 @@ struct HomeView: View {
                     quoteFailed: model.quoteFailed,
                     marketBasis: model.basis
                 )
+            }
+            .sheet(isPresented: $showingKnowledgeHub) {
+                GoldKnowledgeHubView()
             }
             .sheet(item: $selectedPurchaseMarker) { resolved in
                 ChartPurchaseMarkerSheet(
@@ -241,8 +245,24 @@ struct HomeView: View {
 
                         marketBasisPicker
 
-                        HStack {
+                        HStack(spacing: 6) {
                             Spacer()
+                            Button {
+                                showingKnowledgeHub = true
+                            } label: {
+                                Image(systemName: "book.pages.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(GoldTheme.goldSoft)
+                                    .frame(width: 34, height: 34)
+                                    .background(GoldTheme.card, in: GoldTheme.circleShape)
+                                    .overlay(
+                                        GoldTheme.circleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L10n.tr("打开黄金课堂"))
+                            .accessibilityIdentifier("home.knowledgeEntryButton")
+
                             Button {
                                 if let onOpenCalculator {
                                     onOpenCalculator()
@@ -466,6 +486,7 @@ private struct HomeMarketMetricsCard: View {
     let model: MarketHomeViewModel
     let quoteStore: LiveGoldQuoteStore?
     let isActive: Bool
+    @State private var showingSpreadGuide = false
 
     var body: some View {
         if let snapshot = model.quoteSnapshot {
@@ -488,10 +509,20 @@ private struct HomeMarketMetricsCard: View {
                 }
                 if let spread {
                     GoldTheme.cardStroke.frame(height: 1)
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Text(L10n.tr("沪伦实时价差"))
                             .font(.caption)
                             .foregroundStyle(GoldTheme.textSecondary)
+                        Button {
+                            showingSpreadGuide = true
+                        } label: {
+                            Image(systemName: "questionmark.circle")
+                                .font(.caption)
+                                .foregroundStyle(GoldTheme.textFaint)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.tr("沪伦价差与上海金溢价"))
+                        .accessibilityIdentifier("home.spreadGuideButton")
                         Spacer()
                         let label = spread.spreadCNY >= 0 ? L10n.tr("国内溢价") : L10n.tr("国内折价")
                         Text(L10n.fmt("%@ %@ 元/克 (%@%%)", label, spread.spreadCNY.signedMoneyText, spread.spreadPercent.signedMoneyText))
@@ -514,7 +545,20 @@ private struct HomeMarketMetricsCard: View {
                 }
             }
             .goldCard(padding: 16)
+            .sheet(isPresented: $showingSpreadGuide) {
+                GoldKnowledgeSheet(
+                    article: GoldKnowledgeCatalog.article(id: GoldKnowledgeCatalog.ArticleID.shanghaiPremium) ?? GoldKnowledgeCatalog.allArticles[0],
+                    dynamicExample: spread.map(Self.dynamicSpreadExample)
+                )
+            }
         }
+    }
+
+    private static func dynamicSpreadExample(_ spread: GoldMarketSpread) -> String {
+        let label = spread.spreadCNY >= 0 ? L10n.tr("国内溢价") : L10n.tr("国内折价")
+        let diff100g = abs(spread.spreadCNY * 100).moneyText
+        let verb = spread.spreadCNY >= 0 ? L10n.tr("多花") : L10n.tr("少花")
+        return L10n.fmt("举例：当前%@ %@ 元/克（%@%%），意味着国内按此价差购买 100 克实物金条，相比国际伦敦金换算基准大约%@ %@ 元。", label, spread.spreadCNY.signedMoneyText, spread.spreadPercent.signedMoneyText, verb, diff100g)
     }
 
     private func metricCell(_ title: String, _ value: String, tint: Color = GoldTheme.text) -> some View {

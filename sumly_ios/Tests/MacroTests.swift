@@ -1932,4 +1932,44 @@ struct MacroTests {
         #expect(pillars.map(\.shortStatusLabel) == [L10n.tr("顺风分位"), L10n.tr("短期热度"), L10n.tr("3年分位")])
         #expect(pillars[1].scoreText == "42.0°")
     }
+
+    @Test func cotReportDecodesSummaryAndLegacyPayload() throws {
+        let modern = try JSONDecoder().decode(MacroCotReport.self, from: Data("""
+        {
+          "series_id": "GOLD_COT",
+          "range": "3y",
+          "latest": {
+            "date": "2026-12-15",
+            "mm_long": 240000,
+            "mm_short": 40000,
+            "mm_net": 200000,
+            "swap_long": 30000,
+            "swap_short": 240000,
+            "swap_net": -210000,
+            "open_interest": 500000,
+            "mm_net_ratio_pct": 40.0
+          },
+          "summary": {
+            "mm_net_change_1w": 12450,
+            "mm_net_tonnes": 622.1,
+            "mm_net_ratio_percentile_3y": 78.4,
+            "percentile_window": "3y",
+            "percentile_value": 78.4,
+            "percentile_obs_count": 156,
+            "crowding_level": "elevated"
+          },
+          "points": []
+        }
+        """.utf8))
+        #expect(modern.summary?.mmNetChange1W == 12450)
+        #expect(modern.summary?.mmNetTonnes == 622.1)
+        #expect(modern.summary?.displayPercentile == 78.4)
+        #expect(modern.summary?.percentileObsCount == 156)
+        #expect(modern.summary?.crowdingLevel == .elevated)
+
+        let legacy = try JSONDecoder().decode(MacroCotReport.self, from: Data("""
+        {"series_id":"GOLD_COT","range":"3y","latest":null,"points":[]}
+        """.utf8))
+        #expect(legacy.summary == nil)
+    }
 }

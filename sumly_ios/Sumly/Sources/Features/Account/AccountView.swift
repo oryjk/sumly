@@ -16,6 +16,7 @@ struct AccountView: View {
     private let languageStore = AppLanguageStore.shared
     @State private var showSettings = false
     @State private var showFeedback = false
+    @State private var showKnowledgeHub = false
     @State private var showLogin = false
     @State private var showLocalPaywall = false
     @State private var reauthentication: AccountDeletionIntent?
@@ -78,6 +79,9 @@ struct AccountView: View {
         .sensoryFeedback(.selection, trigger: hideAmounts)
         .sheet(isPresented: $showLogin) {
             AuthenticationSheet(session: session, reauthentication: reauthentication)
+        }
+        .sheet(isPresented: $showKnowledgeHub) {
+            GoldKnowledgeHubView()
         }
         .sheet(isPresented: $showLocalPaywall) {
             if let membership {
@@ -388,6 +392,18 @@ struct AccountView: View {
             AccountSectionHeader(title: AccountProfileCopy.supportSectionTitle)
 
             VStack(spacing: 0) {
+                Button { showKnowledgeHub = true } label: {
+                    actionRowContent(
+                        icon: "book.pages.fill",
+                        title: L10n.tr("黄金课堂"),
+                        subtitle: L10n.tr("搜索并学习金价、技术指标、宏观与记账知识")
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("account.knowledgeHub")
+
+                rowDivider
+
                 Button { showFeedback = true } label: {
                     actionRowContent(
                         icon: "bubble.left.and.text.bubble.right.fill",
