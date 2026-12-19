@@ -13,13 +13,17 @@ import (
 
 	membershipdomain "gitee.com/oryjk/sumly/sumly_go/internal/membership/domain"
 	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
+	"gitee.com/oryjk/sumly/sumly_go/internal/user/application"
 	"gitee.com/oryjk/sumly/sumly_go/internal/user/domain"
+	"gitee.com/oryjk/sumly/sumly_go/internal/user/ports"
 	"github.com/gin-gonic/gin"
 )
 
 const (
-	adminListPath   = "/api/v1/admin/users"
-	adminDetailPath = "/api/v1/admin/users/42"
+	adminListPath    = "/api/v1/admin/users"
+	adminDetailPath  = "/api/v1/admin/users/42"
+	adminProfilePath = "/api/v1/admin/users/42/profile"
+	adminStatusPath  = "/api/v1/admin/users/42/status"
 )
 
 // cst 是比 UTC 快 8 小时的固定时区，用来验证时间字段被换算成 UTC 输出。
@@ -34,13 +38,18 @@ const (
 
 // fakeAdminUsers 记录最后一次调用，并返回预设的结果或错误。
 type fakeAdminUsers struct {
-	listResult domain.AdminListResult
-	detail     domain.AdminUserDetail
-	err        error
+	listResult    domain.AdminListResult
+	detail        domain.AdminUserDetail
+	profileResult domain.AdminUserProfileResult
+	statusResult  domain.AdminUserStatusResult
+	err           error
 
-	calls      int
-	lastFilter domain.AdminListFilter
-	lastID     int64
+	calls          int
+	lastFilter     domain.AdminListFilter
+	lastID         int64
+	lastActor      ports.AdminActor
+	lastProfileCmd application.UpdateAdminProfileCommand
+	lastStatusCmd  application.UpdateAdminStatusCommand
 }
 
 func (f *fakeAdminUsers) ListAdmin(_ context.Context, filter domain.AdminListFilter) (domain.AdminListResult, error) {
@@ -55,15 +64,50 @@ func (f *fakeAdminUsers) GetAdmin(_ context.Context, userID int64) (domain.Admin
 	return f.detail, f.err
 }
 
+func (f *fakeAdminUsers) UpdateAdminProfile(_ context.Context, userID int64, actor ports.AdminActor, cmd application.UpdateAdminProfileCommand) (domain.AdminUserProfileResult, error) {
+	f.calls++
+	f.lastID = userID
+	f.lastActor = actor
+	f.lastProfileCmd = cmd
+	return f.profileResult, f.err
+}
+
+func (f *fakeAdminUsers) UpdateAdminStatus(_ context.Context, userID int64, actor ports.AdminActor, cmd application.UpdateAdminStatusCommand) (domain.AdminUserStatusResult, error) {
+	f.calls++
+	f.lastID = userID
+	f.lastActor = actor
+	f.lastStatusCmd = cmd
+	return f.statusResult, f.err
+}
+
 var adminUserRoutes = []string{adminListPath, adminDetailPath}
 
 // 共同契约里各个对象的键，用来钉住响应结构。
 var (
-	listKeys     = []string{"items", "total", "summary", "limit", "offset"}
-	summaryKeys  = []string{"id", "nickname", "avatar_url", "status", "created_at", "providers", "contact_masked", "membership"}
-	detailKeys   = []string{"id", "nickname", "avatar_url", "real_name", "status", "created_at", "updated_at", "identities", "membership", "sessions"}
-	identityKeys = []string{"provider", "masked", "linked_email_masked"}
-	sessionKeys  = []string{"active_count", "last_authenticated_at"}
+	listKeys          = []string{"items", "total", "summary", "limit", "offset"}
+	summaryMetricKeys = []string{
+		"total_users", "real_users", "internal_test_users",
+		"real_with_holdings", "real_active_7d",
+		"granted_members", "granted_timed", "real_granted_members", "real_granted_timed",
+	}
+	summaryKeys = []string{
+		"id", "nickname", "avatar_url", "status", "created_at", "providers", "contact_masked", "membership",
+		"user_type", "user_type_source", "admin_note", "client_channel", "holdings", "last_active_at", "feedback_count",
+	}
+	holdingsSummaryKeys = []string{"record_count", "revision", "updated_at"}
+	detailKeys          = []string{
+		"id", "nickname", "avatar_url", "real_name", "status", "created_at", "updated_at", "identities", "membership", "sessions",
+		"user_type", "user_type_source", "admin_note", "profile_updated_by", "profile_updated_at", "is_dev_openid",
+		"client_channel", "holdings", "last_active_at", "feedback_count", "recent_feedbacks", "operation_logs",
+	}
+	clientChannelDetailKeys = []string{"first", "last", "last_seen_at"}
+	holdingsDetailKeys      = []string{"has_snapshot", "ledger_count", "record_count", "revision", "updated_at"}
+	recentFeedbackKeys      = []string{"id", "category", "content_preview", "status", "created_at"}
+	operationLogKeys        = []string{"id", "admin_username", "action", "note", "created_at"}
+	identityKeys            = []string{"provider", "masked", "linked_email_masked"}
+	sessionKeys             = []string{"active_count", "last_authenticated_at"}
+	profileResultKeys       = []string{"user_type", "user_type_source", "admin_note", "profile_updated_by", "profile_updated_at"}
+	statusResultKeys        = []string{"status", "updated_at"}
 
 	membershipKeys = []string{"source", "state", "granted_at", "expires_at", "revoked_at", "reason"}
 )
@@ -90,12 +134,26 @@ func newAdminRouter(users AdminUsers, cfg AdminRouteConfig) *gin.Engine {
 
 // allowAllConfig 返回放行所有请求的鉴权配置。
 func allowAllConfig() AdminRouteConfig {
-	return AdminRouteConfig{AuthMiddleware: func(c *gin.Context) { c.Next() }}
+	return AdminRouteConfig{
+		AuthMiddleware:         func(c *gin.Context) { c.Next() },
+		RequirePasswordChanged: func(c *gin.Context) { c.Next() },
+		AdminFromContext: func(*gin.Context) (ports.AdminActor, bool) {
+			return ports.AdminActor{AdminUserID: 9, Username: "ops-admin"}, true
+		},
+	}
 }
 
 func serveAdmin(router *gin.Engine, path string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	return rec
+}
+
+func serveAdminJSON(router *gin.Engine, method, path, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -210,6 +268,9 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 	grantedAt := time.Date(2026, 12, 1, 11, 0, 0, 0, cst)
 	expiresAt := time.Date(2027, 1, 31, 23, 59, 59, 0, cst)
 	createdAt := time.Date(2026, 11, 2, 16, 12, 33, 0, cst)
+	holdingsUpdatedAt := time.Date(2026, 12, 18, 19, 30, 0, 0, cst)
+	lastActiveAt := time.Date(2026, 12, 18, 20, 0, 0, 0, cst)
+	chAppStore := domain.ClientChannelAppStore
 	useCase := &fakeAdminUsers{listResult: domain.AdminListResult{
 		Items: []domain.AdminUserSummary{
 			{
@@ -231,18 +292,39 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 					ExpiresAt: &expiresAt,
 					Reason:    "活动赠送",
 				},
+				UserType:       domain.UserTypeNormal,
+				UserTypeSource: domain.UserTypeSourceDefault,
+				AdminNote:      "重点用户",
+				ClientChannel:  &chAppStore,
+				Holdings: domain.AdminHoldingsSummary{
+					RecordCount: 6,
+					Revision:    4,
+					UpdatedAt:   &holdingsUpdatedAt,
+				},
+				LastActiveAt:  &lastActiveAt,
+				FeedbackCount: 2,
 			},
 			{
-				// 没有登录方式、没有有效赠送：providers 是 []，membership 是 null。
+				// 没有登录方式、没有有效赠送、没有渠道与持仓。
 				User: domain.User{ID: 124, OpenID: secretOpenID, Nickname: "小红", Status: domain.StatusFrozen},
 			},
 		},
-		Total:   132,
-		Summary: domain.AdminSummary{TotalUsers: 132, GrantedMembers: 4, GrantedTimed: 1},
+		Total: 132,
+		Summary: domain.AdminSummary{
+			TotalUsers:         132,
+			RealUsers:          120,
+			InternalTestUsers:  12,
+			RealWithHoldings:   45,
+			RealActive7d:       30,
+			GrantedMembers:     4,
+			GrantedTimed:       1,
+			RealGrantedMembers: 3,
+			RealGrantedTimed:   1,
+		},
 	}}
 	router := newAdminRouter(useCase, allowAllConfig())
 
-	rec := serveAdmin(router, adminListPath+"?member=granted&status=active&provider=phone&q=%20abc%20&limit=10&offset=20")
+	rec := serveAdmin(router, adminListPath+"?member=granted&status=active&provider=phone&user_type=real&channel=appstore&holdings=yes&sort=active_desc&q=%20abc%20&limit=10&offset=20")
 
 	env := decodeAdmin(t, rec, http.StatusOK)
 	assertEnvelopeCode(t, env, 0)
@@ -250,20 +332,37 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 		t.Fatalf("envelope message = %q, want ok", env.Message)
 	}
 
-	// 归一化后的筛选条件原样交给用例：关键词去掉了首尾空白。
-	wantFilter := domain.AdminListFilter{Member: "granted", Status: "active", Provider: "phone", Query: "abc", Limit: 10, Offset: 20}
+	// 归一化后的筛选与排序条件原样交给用例：关键词去掉了首尾空白。
+	wantFilter := domain.AdminListFilter{
+		Member:   "granted",
+		Status:   "active",
+		Provider: "phone",
+		UserType: "real",
+		Channel:  "appstore",
+		Holdings: "yes",
+		Sort:     "active_desc",
+		Query:    "abc",
+		Limit:    10,
+		Offset:   20,
+	}
 	if useCase.calls != 1 || useCase.lastFilter != wantFilter {
 		t.Fatalf("use case calls = %d filter = %+v, want 1 and %+v", useCase.calls, useCase.lastFilter, wantFilter)
 	}
 
 	data := assertObjectKeys(t, env.Data, listKeys...)
-	assertObjectKeys(t, data["summary"], "total_users", "granted_members", "granted_timed")
+	assertObjectKeys(t, data["summary"], summaryMetricKeys...)
 	var page struct {
 		Total   int64 `json:"total"`
 		Summary struct {
-			TotalUsers     int64 `json:"total_users"`
-			GrantedMembers int64 `json:"granted_members"`
-			GrantedTimed   int64 `json:"granted_timed"`
+			TotalUsers         int64 `json:"total_users"`
+			RealUsers          int64 `json:"real_users"`
+			InternalTestUsers  int64 `json:"internal_test_users"`
+			RealWithHoldings   int64 `json:"real_with_holdings"`
+			RealActive7d       int64 `json:"real_active_7d"`
+			GrantedMembers     int64 `json:"granted_members"`
+			GrantedTimed       int64 `json:"granted_timed"`
+			RealGrantedMembers int64 `json:"real_granted_members"`
+			RealGrantedTimed   int64 `json:"real_granted_timed"`
 		} `json:"summary"`
 		Limit  int `json:"limit"`
 		Offset int `json:"offset"`
@@ -271,7 +370,10 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &page); err != nil {
 		t.Fatalf("decode data %s: %v", env.Data, err)
 	}
-	if page.Total != 132 || page.Summary.TotalUsers != 132 || page.Summary.GrantedMembers != 4 || page.Summary.GrantedTimed != 1 {
+	if page.Total != 132 || page.Summary.TotalUsers != 132 || page.Summary.RealUsers != 120 ||
+		page.Summary.InternalTestUsers != 12 || page.Summary.RealWithHoldings != 45 || page.Summary.RealActive7d != 30 ||
+		page.Summary.GrantedMembers != 4 || page.Summary.GrantedTimed != 1 ||
+		page.Summary.RealGrantedMembers != 3 || page.Summary.RealGrantedTimed != 1 {
 		t.Fatalf("unexpected total and summary: %+v", page)
 	}
 	if page.Limit != 10 || page.Offset != 20 {
@@ -283,14 +385,26 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 		t.Fatalf("items has %d entries, want 2: %s", len(items), data["items"])
 	}
 	first := assertObjectKeys(t, items[0], summaryKeys...)
+	assertObjectKeys(t, first["holdings"], holdingsSummaryKeys...)
 	var summary struct {
-		ID            int64           `json:"id"`
-		Nickname      string          `json:"nickname"`
-		AvatarURL     *string         `json:"avatar_url"`
-		Status        string          `json:"status"`
-		CreatedAt     string          `json:"created_at"`
-		ContactMasked string          `json:"contact_masked"`
-		Membership    *membershipJSON `json:"membership"`
+		ID             int64           `json:"id"`
+		Nickname       string          `json:"nickname"`
+		AvatarURL      *string         `json:"avatar_url"`
+		Status         string          `json:"status"`
+		CreatedAt      string          `json:"created_at"`
+		ContactMasked  string          `json:"contact_masked"`
+		Membership     *membershipJSON `json:"membership"`
+		UserType       string          `json:"user_type"`
+		UserTypeSource string          `json:"user_type_source"`
+		AdminNote      string          `json:"admin_note"`
+		ClientChannel  *string         `json:"client_channel"`
+		Holdings       struct {
+			RecordCount int     `json:"record_count"`
+			Revision    int64   `json:"revision"`
+			UpdatedAt   *string `json:"updated_at"`
+		} `json:"holdings"`
+		LastActiveAt  *string `json:"last_active_at"`
+		FeedbackCount int     `json:"feedback_count"`
 	}
 	if err := json.Unmarshal(items[0], &summary); err != nil {
 		t.Fatalf("decode item %s: %v", items[0], err)
@@ -303,6 +417,18 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 	}
 	if summary.CreatedAt != "2026-11-02T08:12:33Z" {
 		t.Fatalf("created_at = %q, want UTC RFC 3339 2026-11-02T08:12:33Z", summary.CreatedAt)
+	}
+	if summary.UserType != "normal" || summary.UserTypeSource != "default" || summary.AdminNote != "重点用户" {
+		t.Fatalf("unexpected profile fields: %+v", summary)
+	}
+	if summary.ClientChannel == nil || *summary.ClientChannel != "appstore" {
+		t.Fatalf("client_channel = %v, want appstore", summary.ClientChannel)
+	}
+	if summary.Holdings.RecordCount != 6 || summary.Holdings.Revision != 4 || summary.Holdings.UpdatedAt == nil || *summary.Holdings.UpdatedAt != "2026-12-18T11:30:00Z" {
+		t.Fatalf("unexpected holdings: %+v", summary.Holdings)
+	}
+	if summary.LastActiveAt == nil || *summary.LastActiveAt != "2026-12-18T12:00:00Z" || summary.FeedbackCount != 2 {
+		t.Fatalf("last_active_at = %v feedback_count = %d", summary.LastActiveAt, summary.FeedbackCount)
 	}
 
 	providers := decodeArray(t, first["providers"])
@@ -328,8 +454,8 @@ func TestAdminListParsesQueryAndMapsResponse(t *testing.T) {
 	}
 
 	second := assertObjectKeys(t, items[1], summaryKeys...)
-	if string(second["providers"]) != "[]" || string(second["membership"]) != "null" {
-		t.Fatalf("providers = %s membership = %s, want [] and null", second["providers"], second["membership"])
+	if string(second["providers"]) != "[]" || string(second["membership"]) != "null" || string(second["client_channel"]) != "null" || string(second["last_active_at"]) != "null" {
+		t.Fatalf("second item unexpected nulls/empty: %s", items[1])
 	}
 
 	// 读模型里的 openid、手机号、真实姓名都没有被序列化。
@@ -344,7 +470,17 @@ func TestAdminListUsesDefaultPaging(t *testing.T) {
 	env := decodeAdmin(t, serveAdmin(router, adminListPath), http.StatusOK)
 	assertEnvelopeCode(t, env, 0)
 
-	wantFilter := domain.AdminListFilter{Member: domain.AdminFilterAll, Status: domain.AdminFilterAll, Provider: domain.AdminFilterAll, Limit: domain.AdminDefaultListLimit, Offset: 0}
+	wantFilter := domain.AdminListFilter{
+		Member:   domain.AdminFilterAll,
+		Status:   domain.AdminFilterAll,
+		Provider: domain.AdminFilterAll,
+		UserType: domain.AdminFilterAll,
+		Channel:  domain.AdminFilterAll,
+		Holdings: domain.AdminFilterAll,
+		Sort:     domain.AdminSortCreatedDesc,
+		Limit:    domain.AdminDefaultListLimit,
+		Offset:   0,
+	}
 	if useCase.calls != 1 || useCase.lastFilter != wantFilter {
 		t.Fatalf("use case calls = %d filter = %+v, want 1 and %+v", useCase.calls, useCase.lastFilter, wantFilter)
 	}
@@ -401,6 +537,10 @@ func TestAdminListRejectsInvalidFilters(t *testing.T) {
 		{name: "member is not an enum value", query: "member=maybe"},
 		{name: "status is not an enum value", query: "status=banned"},
 		{name: "provider is not an enum value", query: "provider=qq"},
+		{name: "user_type is not an enum value", query: "user_type=vip"},
+		{name: "channel is not an enum value", query: "channel=web"},
+		{name: "holdings is not an enum value", query: "holdings=maybe"},
+		{name: "sort is not an enum value", query: "sort=random"},
 		{name: "q is too long", query: "q=" + strings.Repeat("a", domain.AdminMaxQueryRunes+1)},
 		{name: "limit is over the maximum", query: "limit=" + strconv.Itoa(domain.AdminMaxListLimit+1)},
 	} {
@@ -525,6 +665,11 @@ func TestAdminGetMapsDetail(t *testing.T) {
 	grantedAt := time.Date(2026, 12, 1, 11, 0, 0, 0, cst)
 	revokedAt := time.Date(2026, 12, 10, 9, 0, 0, 0, cst)
 	lastAuthenticatedAt := time.Date(2026, 12, 18, 20, 0, 0, 0, cst)
+	profileUpdatedAt := time.Date(2026, 12, 11, 14, 0, 0, 0, cst)
+	channelSeenAt := time.Date(2026, 12, 18, 21, 0, 0, 0, cst)
+	holdingsUpdatedAt := time.Date(2026, 12, 18, 19, 30, 0, 0, cst)
+	feedbackCreatedAt := time.Date(2026, 12, 15, 17, 0, 0, 0, cst)
+	logCreatedAt := time.Date(2026, 12, 11, 14, 0, 0, 0, cst)
 	linkedEmail := "a***@x.com"
 
 	t.Run("full detail", func(t *testing.T) {
@@ -553,6 +698,32 @@ func TestAdminGetMapsDetail(t *testing.T) {
 			},
 			ActiveSessions:      2,
 			LastAuthenticatedAt: &lastAuthenticatedAt,
+			UserType:            domain.UserTypeInternal,
+			UserTypeSource:      domain.UserTypeSourceManual,
+			AdminNote:           "内部运营账号",
+			ProfileUpdatedBy:    "ops-admin",
+			ProfileUpdatedAt:    &profileUpdatedAt,
+			IsDevOpenID:         false,
+			ClientChannel: &domain.AdminClientChannelDetail{
+				First:      domain.ClientChannelTestFlight,
+				Last:       domain.ClientChannelAppStore,
+				LastSeenAt: channelSeenAt,
+			},
+			Holdings: domain.AdminHoldingsDetail{
+				HasSnapshot: true,
+				LedgerCount: 2,
+				RecordCount: 8,
+				Revision:    5,
+				UpdatedAt:   &holdingsUpdatedAt,
+			},
+			LastActiveAt:  &channelSeenAt,
+			FeedbackCount: 1,
+			RecentFeedbacks: []domain.AdminRecentFeedback{
+				{ID: 88, Category: "feature", ContentPreview: "希望支持导出", Status: "resolved", CreatedAt: feedbackCreatedAt},
+			},
+			OperationLogs: []domain.AdminOperationLog{
+				{ID: 12, AdminUsername: "ops-admin", Action: domain.AdminActionUserProfileUpdate, Note: "内部运营账号", CreatedAt: logCreatedAt},
+			},
 		}}
 		router := newAdminRouter(useCase, allowAllConfig())
 
@@ -564,6 +735,19 @@ func TestAdminGetMapsDetail(t *testing.T) {
 		}
 
 		data := assertObjectKeys(t, env.Data, detailKeys...)
+		assertObjectKeys(t, data["client_channel"], clientChannelDetailKeys...)
+		assertObjectKeys(t, data["holdings"], holdingsDetailKeys...)
+		fbs := decodeArray(t, data["recent_feedbacks"])
+		if len(fbs) != 1 {
+			t.Fatalf("recent_feedbacks len = %d, want 1", len(fbs))
+		}
+		assertObjectKeys(t, fbs[0], recentFeedbackKeys...)
+		opLogs := decodeArray(t, data["operation_logs"])
+		if len(opLogs) != 1 {
+			t.Fatalf("operation_logs len = %d, want 1", len(opLogs))
+		}
+		assertObjectKeys(t, opLogs[0], operationLogKeys...)
+
 		var detail struct {
 			ID         int64   `json:"id"`
 			Nickname   string  `json:"nickname"`
@@ -582,6 +766,26 @@ func TestAdminGetMapsDetail(t *testing.T) {
 				ActiveCount         int64   `json:"active_count"`
 				LastAuthenticatedAt *string `json:"last_authenticated_at"`
 			} `json:"sessions"`
+			UserType         string  `json:"user_type"`
+			UserTypeSource   string  `json:"user_type_source"`
+			AdminNote        string  `json:"admin_note"`
+			ProfileUpdatedBy string  `json:"profile_updated_by"`
+			ProfileUpdatedAt *string `json:"profile_updated_at"`
+			IsDevOpenID      bool    `json:"is_dev_openid"`
+			ClientChannel    *struct {
+				First      string `json:"first"`
+				Last       string `json:"last"`
+				LastSeenAt string `json:"last_seen_at"`
+			} `json:"client_channel"`
+			Holdings struct {
+				HasSnapshot bool    `json:"has_snapshot"`
+				LedgerCount int     `json:"ledger_count"`
+				RecordCount int     `json:"record_count"`
+				Revision    int64   `json:"revision"`
+				UpdatedAt   *string `json:"updated_at"`
+			} `json:"holdings"`
+			LastActiveAt  *string `json:"last_active_at"`
+			FeedbackCount int     `json:"feedback_count"`
 		}
 		if err := json.Unmarshal(env.Data, &detail); err != nil {
 			t.Fatalf("decode data %s: %v", env.Data, err)
@@ -594,6 +798,19 @@ func TestAdminGetMapsDetail(t *testing.T) {
 		}
 		if detail.CreatedAt != "2026-11-02T08:12:33Z" || detail.UpdatedAt != "2026-11-03T01:00:00Z" {
 			t.Fatalf("created_at = %q updated_at = %q, want UTC RFC 3339 2026-11-02T08:12:33Z and 2026-11-03T01:00:00Z", detail.CreatedAt, detail.UpdatedAt)
+		}
+		if detail.UserType != "internal" || detail.UserTypeSource != "manual" || detail.AdminNote != "内部运营账号" ||
+			detail.ProfileUpdatedBy != "ops-admin" || detail.ProfileUpdatedAt == nil || *detail.ProfileUpdatedAt != "2026-12-11T06:00:00Z" || detail.IsDevOpenID {
+			t.Fatalf("unexpected profile detail: %+v", detail)
+		}
+		if detail.ClientChannel == nil || detail.ClientChannel.First != "testflight" || detail.ClientChannel.Last != "appstore" || detail.ClientChannel.LastSeenAt != "2026-12-18T13:00:00Z" {
+			t.Fatalf("unexpected client_channel: %+v", detail.ClientChannel)
+		}
+		if !detail.Holdings.HasSnapshot || detail.Holdings.LedgerCount != 2 || detail.Holdings.RecordCount != 8 || detail.Holdings.Revision != 5 || detail.Holdings.UpdatedAt == nil || *detail.Holdings.UpdatedAt != "2026-12-18T11:30:00Z" {
+			t.Fatalf("unexpected holdings: %+v", detail.Holdings)
+		}
+		if detail.LastActiveAt == nil || *detail.LastActiveAt != "2026-12-18T13:00:00Z" || detail.FeedbackCount != 1 {
+			t.Fatalf("last_active_at = %v feedback_count = %d", detail.LastActiveAt, detail.FeedbackCount)
 		}
 
 		identities := decodeArray(t, data["identities"])
@@ -656,8 +873,11 @@ func TestAdminGetMapsDetail(t *testing.T) {
 		assertEnvelopeCode(t, env, 0)
 
 		data := assertObjectKeys(t, env.Data, detailKeys...)
-		if string(data["identities"]) != "[]" || string(data["membership"]) != "null" {
-			t.Fatalf("identities = %s membership = %s, want [] and null", data["identities"], data["membership"])
+		if string(data["identities"]) != "[]" || string(data["membership"]) != "null" ||
+			string(data["recent_feedbacks"]) != "[]" || string(data["operation_logs"]) != "[]" ||
+			string(data["client_channel"]) != "null" || string(data["profile_updated_at"]) != "null" ||
+			string(data["last_active_at"]) != "null" {
+			t.Fatalf("empty detail unexpected fields: %s", env.Data)
 		}
 		// 真实姓名、头像为空字符串时也输出 null。
 		if string(data["real_name"]) != "null" || string(data["avatar_url"]) != "null" {
@@ -709,4 +929,113 @@ func TestAdminUserRoutesUseAuthMiddleware(t *testing.T) {
 	if authCalls != len(adminUserRoutes) || useCase.calls != 0 {
 		t.Fatalf("auth middleware calls = %d use case calls = %d, want %d and 0", authCalls, useCase.calls, len(adminUserRoutes))
 	}
+}
+
+func TestAdminUpdateProfileAndStatusEndpoints(t *testing.T) {
+	updatedAt := time.Date(2026, 12, 19, 11, 0, 0, 0, cst)
+
+	t.Run("PUT profile success", func(t *testing.T) {
+		useCase := &fakeAdminUsers{profileResult: domain.AdminUserProfileResult{
+			UserType:         domain.UserTypeInternal,
+			UserTypeSource:   domain.UserTypeSourceManual,
+			AdminNote:        "内部运营",
+			ProfileUpdatedBy: "ops-admin",
+			ProfileUpdatedAt: updatedAt,
+		}}
+		router := newAdminRouter(useCase, allowAllConfig())
+
+		rec := serveAdminJSON(router, http.MethodPut, adminProfilePath, `{"user_type":"internal","admin_note":"内部运营"}`)
+		env := decodeAdmin(t, rec, http.StatusOK)
+		assertEnvelopeCode(t, env, 0)
+		assertObjectKeys(t, env.Data, profileResultKeys...)
+		if useCase.calls != 1 || useCase.lastID != 42 || useCase.lastActor.Username != "ops-admin" ||
+			useCase.lastProfileCmd.UserType != "internal" || useCase.lastProfileCmd.AdminNote != "内部运营" {
+			t.Fatalf("unexpected call state: calls=%d id=%d actor=%+v cmd=%+v", useCase.calls, useCase.lastID, useCase.lastActor, useCase.lastProfileCmd)
+		}
+		var resp adminUserProfileResponse
+		if err := json.Unmarshal(env.Data, &resp); err != nil {
+			t.Fatalf("decode profile response: %v", err)
+		}
+		if resp.UserType != "internal" || resp.UserTypeSource != "manual" || resp.AdminNote != "内部运营" ||
+			resp.ProfileUpdatedBy != "ops-admin" || resp.ProfileUpdatedAt != "2026-12-19T03:00:00Z" {
+			t.Fatalf("unexpected profile response: %+v", resp)
+		}
+	})
+
+	t.Run("PUT status success", func(t *testing.T) {
+		useCase := &fakeAdminUsers{statusResult: domain.AdminUserStatusResult{
+			Status:    domain.StatusFrozen,
+			UpdatedAt: updatedAt,
+		}}
+		router := newAdminRouter(useCase, allowAllConfig())
+
+		rec := serveAdminJSON(router, http.MethodPut, adminStatusPath, `{"status":"frozen","reason":"违规风控"}`)
+		env := decodeAdmin(t, rec, http.StatusOK)
+		assertEnvelopeCode(t, env, 0)
+		assertObjectKeys(t, env.Data, statusResultKeys...)
+		if useCase.calls != 1 || useCase.lastID != 42 || useCase.lastStatusCmd.Status != "frozen" || useCase.lastStatusCmd.Reason != "违规风控" {
+			t.Fatalf("unexpected call state: calls=%d id=%d cmd=%+v", useCase.calls, useCase.lastID, useCase.lastStatusCmd)
+		}
+		var resp adminUserStatusResponse
+		if err := json.Unmarshal(env.Data, &resp); err != nil {
+			t.Fatalf("decode status response: %v", err)
+		}
+		if resp.Status != "frozen" || resp.UpdatedAt != "2026-12-19T03:00:00Z" {
+			t.Fatalf("unexpected status response: %+v", resp)
+		}
+	})
+
+	t.Run("strict JSON validation rejects unknown fields null and trailing tokens", func(t *testing.T) {
+		useCase := &fakeAdminUsers{}
+		router := newAdminRouter(useCase, allowAllConfig())
+
+		for _, path := range []string{adminProfilePath, adminStatusPath} {
+			for _, body := range []string{
+				`{"unknown":1}`,
+				`null`,
+				`{}{}`,
+				`not-json`,
+				strings.Repeat("a", maxAdminJSONBodyBytes+1),
+			} {
+				rec := serveAdminJSON(router, http.MethodPut, path, body)
+				env := decodeAdmin(t, rec, http.StatusUnprocessableEntity)
+				assertEnvelopeCode(t, env, http.StatusUnprocessableEntity)
+			}
+		}
+		if useCase.calls != 0 {
+			t.Fatalf("useCase calls = %d, want 0", useCase.calls)
+		}
+	})
+
+	t.Run("bad id returns 400 and domain errors map to 404 409 422", func(t *testing.T) {
+		useCase := &fakeAdminUsers{}
+		router := newAdminRouter(useCase, allowAllConfig())
+
+		for _, path := range []string{"/api/v1/admin/users/0/profile", "/api/v1/admin/users/abc/status"} {
+			rec := serveAdminJSON(router, http.MethodPut, path, `{}`)
+			env := decodeAdmin(t, rec, http.StatusBadRequest)
+			assertEnvelopeCode(t, env, http.StatusBadRequest)
+		}
+
+		useCase.err = sharederror.ErrNotFound
+		decodeAdmin(t, serveAdminJSON(router, http.MethodPut, adminProfilePath, `{"user_type":"test","admin_note":""}`), http.StatusNotFound)
+
+		useCase.err = sharederror.New(sharederror.KindConflict, "用户状态未变化")
+		decodeAdmin(t, serveAdminJSON(router, http.MethodPut, adminStatusPath, `{"status":"frozen","reason":"重复"}`), http.StatusConflict)
+	})
+
+	t.Run("write routes fail closed without RequirePasswordChanged", func(t *testing.T) {
+		useCase := &fakeAdminUsers{}
+		router := newAdminRouter(useCase, AdminRouteConfig{
+			AuthMiddleware: func(c *gin.Context) { c.Next() },
+		})
+		for _, path := range []string{adminProfilePath, adminStatusPath} {
+			rec := serveAdminJSON(router, http.MethodPut, path, `{}`)
+			env := decodeAdmin(t, rec, http.StatusServiceUnavailable)
+			assertEnvelopeCode(t, env, http.StatusServiceUnavailable)
+		}
+		if useCase.calls != 0 {
+			t.Fatalf("useCase calls = %d, want 0", useCase.calls)
+		}
+	})
 }

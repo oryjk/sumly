@@ -31,7 +31,7 @@ func (h *NativeHandler) registerGoogleRoutes(g *gin.RouterGroup) {
 	g.POST("/auth/google/challenge", nativeJSONEndpoint(false, func(ctx context.Context, token, ip string, _ struct{}) (any, error) {
 		return h.accounts.GoogleChallenge(ctx, token, ip)
 	}))
-	g.POST("/auth/google/login", nativeJSONEndpoint(false, func(ctx context.Context, _, ip string, req googleTokenRequest) (any, error) {
+	g.POST("/auth/google/login", h.nativeJSONEndpointWithChannel(false, func(ctx context.Context, _, ip string, req googleTokenRequest) (any, error) {
 		return h.accounts.GoogleLogin(ctx, req.ChallengeID, req.IdentityToken, ip)
 	}))
 	g.POST("/auth/google/link", nativeJSONEndpoint(true, func(ctx context.Context, token, ip string, req googleTokenRequest) (any, error) {
@@ -51,7 +51,15 @@ func (h *NativeHandler) registerGoogleRoutes(g *gin.RouterGroup) {
 	}))
 }
 
+func (h *NativeHandler) nativeJSONEndpointWithChannel(requireBearer bool, handle func(context.Context, string, string, googleTokenRequest) (any, error)) gin.HandlerFunc {
+	return nativeJSONEndpointHook(requireBearer, handle, h.recordClientChannelFromResponse)
+}
+
 func nativeJSONEndpoint[T any](requireBearer bool, handle func(context.Context, string, string, T) (any, error)) gin.HandlerFunc {
+	return nativeJSONEndpointHook(requireBearer, handle, nil)
+}
+
+func nativeJSONEndpointHook[T any](requireBearer bool, handle func(context.Context, string, string, T) (any, error), after func(context.Context, *gin.Context, any)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authorization := c.GetHeader("Authorization")
 		token, hasToken := bearerToken(authorization)
@@ -77,6 +85,9 @@ func nativeJSONEndpoint[T any](requireBearer bool, handle func(context.Context, 
 		if err != nil {
 			nativeError(c, err)
 			return
+		}
+		if after != nil {
+			after(ctx, c, data)
 		}
 		c.JSON(http.StatusOK, sharedhttp.Success(data))
 	}

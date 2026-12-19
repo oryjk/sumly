@@ -71,26 +71,27 @@ const (
 )
 
 type Dependencies struct {
-	Holdings        *holdingshttp.Handler
-	NativeAuth      *authhttp.NativeHandler
-	TrustedProxies  []string
-	GoldInstruments *markethttp.InstrumentsHandler
-	AuthMiddleware  *authhttp.Middleware
-	UserAuth        *authhttp.Handler
-	AppUsers        *userhttp.AppHandler
-	ActiveUsers     authhttp.ActiveUserChecker
-	GoldMarket      *markethttp.Handler
-	GoldSync        *markethttp.SyncHandler
-	GoldHistory     *markethttp.HistoryHandler
-	Notifications   *notificationhttp.Handler
-	Macro           *macrohttp.Handler
-	MacroAdmin      *macrohttp.AdminHandler
-	AppConfig       *appconfighttp.Handler
-	Feedback        *feedbackhttp.Handler
-	Analytics       *analyticshttp.Handler
-	Membership      *membershiphttp.Handler
-	AdminUsers      *userhttp.AdminHandler
-	AdminStaticDir  string
+	Holdings              *holdingshttp.Handler
+	NativeAuth            *authhttp.NativeHandler
+	TrustedProxies        []string
+	GoldInstruments       *markethttp.InstrumentsHandler
+	AuthMiddleware        *authhttp.Middleware
+	UserAuth              *authhttp.Handler
+	AppUsers              *userhttp.AppHandler
+	ActiveUsers           authhttp.ActiveUserChecker
+	ClientChannelRecorder ClientChannelRecorder
+	GoldMarket            *markethttp.Handler
+	GoldSync              *markethttp.SyncHandler
+	GoldHistory           *markethttp.HistoryHandler
+	Notifications         *notificationhttp.Handler
+	Macro                 *macrohttp.Handler
+	MacroAdmin            *macrohttp.AdminHandler
+	AppConfig             *appconfighttp.Handler
+	Feedback              *feedbackhttp.Handler
+	Analytics             *analyticshttp.Handler
+	Membership            *membershiphttp.Handler
+	AdminUsers            *userhttp.AdminHandler
+	AdminStaticDir        string
 }
 
 func buildPoolConfig(databaseURL string, poolCfg DBPoolConfig) (*pgxpool.Config, error) {
@@ -163,6 +164,10 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	userRepository := userpostgres.NewRepository(pool)
 	appUserService := userapplication.NewAppService(userRepository)
 	appUserHandler := userhttp.NewAppHandler(appUserService)
+	clientChannelService := userapplication.NewClientChannelService(userpostgres.NewClientChannelRepository(pool))
+	if nativeHandler != nil {
+		nativeHandler.SetClientChannelRecorder(clientChannelService.Record)
+	}
 	wechatClient := wechat.NewClient(&http.Client{Timeout: 10 * time.Second}, wechatEndpoint, config.WechatAppID, config.WechatAppSecret)
 	wechatLogin := authapplication.NewWechatLogin(wechatClient, userRepository, tokens)
 	var devLogin authhttp.DevLoginUseCase
@@ -410,25 +415,26 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	membershipHandler := membershiphttp.NewHandler(membershipapplication.NewService(membershippostgres.NewRepository(pool)))
 
 	return Dependencies{
-		Holdings:        holdingshttp.NewHandler(holdingsapplication.NewService(holdingspostgres.NewRepository(pool))),
-		NativeAuth:      nativeHandler,
-		TrustedProxies:  config.Native.TrustedProxies,
-		GoldInstruments: instrumentsHandler,
-		AuthMiddleware:  &authMiddleware,
-		UserAuth:        userAuthHandler,
-		AppUsers:        appUserHandler,
-		ActiveUsers:     appUserService,
-		GoldMarket:      goldMarketHandler,
-		GoldSync:        markethttp.NewSyncHandler(marketapplication.NewHistorySync(goldReader, instruments.Catalog())),
-		GoldHistory:     historyHandler,
-		Notifications:   notificationHandler,
-		Macro:           macroHandler,
-		MacroAdmin:      macroAdminHandler,
-		AppConfig:       appConfigHandler,
-		Feedback:        feedbackHandler,
-		Analytics:       analyticsHandler,
-		Membership:      membershipHandler,
-		AdminUsers:      userhttp.NewAdminHandler(userapplication.NewAdminService(userpostgres.NewAdminRepository(pool))),
-		AdminStaticDir:  config.AdminStaticDir,
+		Holdings:              holdingshttp.NewHandler(holdingsapplication.NewService(holdingspostgres.NewRepository(pool))),
+		NativeAuth:            nativeHandler,
+		TrustedProxies:        config.Native.TrustedProxies,
+		GoldInstruments:       instrumentsHandler,
+		AuthMiddleware:        &authMiddleware,
+		UserAuth:              userAuthHandler,
+		AppUsers:              appUserHandler,
+		ActiveUsers:           appUserService,
+		ClientChannelRecorder: clientChannelService,
+		GoldMarket:            goldMarketHandler,
+		GoldSync:              markethttp.NewSyncHandler(marketapplication.NewHistorySync(goldReader, instruments.Catalog())),
+		GoldHistory:           historyHandler,
+		Notifications:         notificationHandler,
+		Macro:                 macroHandler,
+		MacroAdmin:            macroAdminHandler,
+		AppConfig:             appConfigHandler,
+		Feedback:              feedbackHandler,
+		Analytics:             analyticsHandler,
+		Membership:            membershipHandler,
+		AdminUsers:            userhttp.NewAdminHandler(userapplication.NewAdminService(userpostgres.NewAdminRepository(pool))),
+		AdminStaticDir:        config.AdminStaticDir,
 	}, closeAll, nil
 }

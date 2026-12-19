@@ -1503,11 +1503,14 @@ paths:
       description: |
         需要 Bearer 管理员会话，不要求已修改初始密码。所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
         limit 默认 20、最大 100。limit 不是整数或小于 1、offset 不是整数或为负数时返回 400。
-        筛选值不在枚举内、q 超过 64 个字符或含 NUL 字节与非法 UTF-8、limit 超过 100 时返回 422。
-        member、status、provider 去掉首尾空白并转小写后匹配，省略或为空串等同 all。
-        total 是筛选后的用户总数；summary 是全站数字，不随筛选变化。结果按注册时间倒序排列。
+        筛选或排序值不在枚举内、q 超过 64 个字符或含 NUL 字节与非法 UTF-8、limit 超过 100 时返回 422。
+        member、status、provider、user_type、channel、holdings 去掉首尾空白并转小写后匹配，省略或为空串等同 all；
+        sort 省略或为空串等同 created_desc。
+        分类判定优先级：人工标记（manual）> dev- openid（auto_dev）> 首次渠道 debug（auto_debug）> 默认 normal（default）。
+        total 是筛选后的用户总数；summary 是全站与真实用户双口径汇总数字，不随筛选变化，与当前页来自同一只读快照。
         q 去掉首尾空白后匹配：用户 id 需完全相等，昵称、openid、手机号与各登录标识按包含匹配、不区分大小写，
-        可以用完整的手机号、邮箱或 openid 检索，手机号带不带 +86 国家码都能搜到。返回的联系方式一律由服务端脱敏，不返回原值。
+        可以用完整的手机号、邮箱或 openid 检索，手机号带不带 +86 国家码都能搜到。返回的联系方式一律由服务端脱敏，不返回原值，
+        持仓仅返回笔数/版本/更新时间元数据，绝不返回克重或金额。
       security: *bearerSecurity
       parameters:
         - name: member
@@ -1521,6 +1524,22 @@ paths:
           in: query
           description: 按登录方式筛选。wechat 同时包含有 wechat 身份行的用户与只有 openid、没有身份行的老微信用户
           schema: {type: string, enum: [all, apple, phone, email, wechat, google], default: all}
+        - name: user_type
+          in: query
+          description: 按生效运营分类筛选：real 等价于 normal（真实用户），all 返回全部账号
+          schema: {type: string, enum: [all, real, normal, internal, test], default: all}
+        - name: channel
+          in: query
+          description: 按最近客户端构建渠道（X-App-Channel）筛选：unknown 表示尚无渠道记录
+          schema: {type: string, enum: [all, appstore, testflight, debug, unknown], default: all}
+        - name: holdings
+          in: query
+          description: 按记账状态筛选：yes 表示持仓记录笔数 > 0，no 表示记录笔数为 0（含无云快照）
+          schema: {type: string, enum: [all, yes, no], default: all}
+        - name: sort
+          in: query
+          description: 排序方式：created_desc（默认，注册时间倒序）、active_desc（最近活跃倒序，无活跃置底）、holdings_desc（记账笔数倒序）
+          schema: {type: string, enum: [created_desc, active_desc, holdings_desc], default: created_desc}
         - name: q
           in: query
           description: 搜索关键词，最多 64 个字符；含 NUL 字节或非法 UTF-8 时返回 422
@@ -1562,6 +1581,16 @@ paths:
                         expires_at: "2027-01-31T15:59:59Z"
                         revoked_at: null
                         reason: 活动赠送
+                      user_type: normal
+                      user_type_source: default
+                      admin_note: ""
+                      client_channel: appstore
+                      holdings:
+                        record_count: 6
+                        revision: 4
+                        updated_at: "2026-12-18T11:30:00Z"
+                      last_active_at: "2026-12-18T12:00:00Z"
+                      feedback_count: 1
                     - id: 122
                       nickname: 小红
                       avatar_url: null
@@ -1570,8 +1599,27 @@ paths:
                       providers: [phone]
                       contact_masked: "138****5678"
                       membership: null
+                      user_type: internal
+                      user_type_source: manual
+                      admin_note: 内部运营账号
+                      client_channel: null
+                      holdings:
+                        record_count: 0
+                        revision: 0
+                        updated_at: null
+                      last_active_at: null
+                      feedback_count: 0
                   total: 132
-                  summary: {total_users: 132, granted_members: 4, granted_timed: 1}
+                  summary:
+                    total_users: 132
+                    real_users: 120
+                    internal_test_users: 12
+                    real_with_holdings: 48
+                    real_active_7d: 35
+                    granted_members: 4
+                    granted_timed: 1
+                    real_granted_members: 3
+                    real_granted_timed: 1
                   limit: 20
                   offset: 0
         <<: *standardErrors
@@ -1594,7 +1642,8 @@ paths:
       description: |
         需要 Bearer 管理员会话，不要求已修改初始密码。所有响应（包括鉴权失败的响应）都带 Cache-Control: no-store。
         没有任何赠送记录时 membership 为 null；有记录时任何状态都返回，包括 expired、revoked（列表只在赠送有效时返回 membership）。
-        手机号、邮箱、openid 与第三方标识一律由服务端脱敏，不返回原值。用户不存在时返回 404。
+        手机号、邮箱、openid 与第三方标识一律由服务端脱敏，不返回原值；持仓仅返回账本数/笔数/版本/更新时间元数据，不返回克重或金额。
+        同时返回运营归属分类与备注、客户端渠道记录、最近 20 条反馈摘要和最近 20 条后台操作日志。用户不存在时返回 404。
       security: *bearerSecurity
       parameters:
         - name: id
@@ -1640,6 +1689,36 @@ paths:
                   sessions:
                     active_count: 2
                     last_authenticated_at: "2026-12-18T12:00:00Z"
+                  user_type: normal
+                  user_type_source: manual
+                  admin_note: 核心种子用户
+                  profile_updated_by: ops-admin
+                  profile_updated_at: "2026-12-10T06:00:00Z"
+                  is_dev_openid: false
+                  client_channel:
+                    first: testflight
+                    last: appstore
+                    last_seen_at: "2026-12-18T12:00:00Z"
+                  holdings:
+                    has_snapshot: true
+                    ledger_count: 2
+                    record_count: 6
+                    revision: 4
+                    updated_at: "2026-12-18T11:30:00Z"
+                  last_active_at: "2026-12-18T12:00:00Z"
+                  feedback_count: 1
+                  recent_feedbacks:
+                    - id: 88
+                      category: feature
+                      content_preview: 希望支持按品牌筛选持仓明细
+                      status: resolved
+                      created_at: "2026-12-15T09:00:00Z"
+                  operation_logs:
+                    - id: 12
+                      admin_username: ops-admin
+                      action: user_profile.update
+                      note: 核心种子用户
+                      created_at: "2026-12-10T06:00:00Z"
         <<: *standardErrors
         "400":
           description: 路径参数 id 不是正整数
@@ -1648,6 +1727,108 @@ paths:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
         "503":
           description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/users/{id}/profile:
+    put:
+      operationId: updateAdminUserProfile
+      tags: [Admin Users]
+      summary: 更新用户运营分类与内部备注
+      description: |
+        需要 Bearer 管理员会话，并且已修改初始密码：仍在使用初始密码时返回 403，信封 code 为 40301。
+        所有响应（包括鉴权与闸门中间件写出的错误）都带 Cache-Control: no-store。
+        请求体严格校验 JSON（DisallowUnknownFields）：user_type 必须是 normal、internal 或 test；
+        admin_note 去首尾空白后最多 200 个字符（允许空串）且不含 NUL。
+        成功写入后人工标记生效（user_type_source 固定为 manual），并在同一事务内记录 admin_operation_logs（action=user_profile.update）。
+      security: *bearerSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户 id，正整数；不是正整数时返回 400
+          schema: {type: integer, format: int64, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AdminUpdateUserProfileRequest"}
+      responses:
+        "200":
+          description: 更新后的运营分类与备注
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUserProfileResponse"}
+        <<: *standardErrors
+        "400":
+          description: 路径参数 id 不是正整数
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "403":
+          description: 仍在使用初始密码，需先修改密码；信封 code 为 40301
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权或「已改密」闸门
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/users/{id}/status:
+    put:
+      operationId: updateAdminUserStatus
+      tags: [Admin Users]
+      summary: 冻结或解冻用户账号
+      description: |
+        需要 Bearer 管理员会话，并且已修改初始密码：仍在使用初始密码时返回 403，信封 code 为 40301。
+        所有响应（包括鉴权与闸门中间件写出的错误）都带 Cache-Control: no-store。
+        请求体严格校验 JSON（DisallowUnknownFields）：status 必须是 active 或 frozen；
+        reason 去首尾空白后长度 1..200 字符且不含 NUL。
+        目标状态与当前状态相同时返回 409 Conflict。
+        若目标状态为 frozen，事务内同步删除该用户全部 auth_sessions 使其立即失效（持仓快照保留）。
+        每次成功写入都在同一事务内记录 admin_operation_logs（action=user_status.freeze 或 user_status.unfreeze）。
+      security: *bearerSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户 id，正整数；不是正整数时返回 400
+          schema: {type: integer, format: int64, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AdminUpdateUserStatusRequest"}
+      responses:
+        "200":
+          description: 更新后的账号状态
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminUserStatusResponse"}
+        <<: *standardErrors
+        "400":
+          description: 路径参数 id 不是正整数
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "403":
+          description: 仍在使用初始密码，需先修改密码；信封 code 为 40301
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权或「已改密」闸门
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
@@ -3605,10 +3786,34 @@ components:
         message: {type: string, enum: [ok]}
         data: {$ref: "#/components/schemas/AdminMembership"}
 
+    AdminHoldingsSummary:
+      type: object
+      description: 列表行里的记账深度元数据，不含任何克重、金额或明文记录。
+      required: [record_count, revision, updated_at]
+      properties:
+        record_count: {type: integer, minimum: 0}
+        revision: {type: integer, format: int64, minimum: 0}
+        updated_at: {type: string, format: date-time, nullable: true}
+
     AdminUserSummary:
       type: object
       description: 用户列表中的一行。不返回 openid、手机号原值与真实姓名。
-      required: [id, nickname, avatar_url, status, created_at, providers, contact_masked, membership]
+      required:
+        - id
+        - nickname
+        - avatar_url
+        - status
+        - created_at
+        - providers
+        - contact_masked
+        - membership
+        - user_type
+        - user_type_source
+        - admin_note
+        - client_channel
+        - holdings
+        - last_active_at
+        - feedback_count
       properties:
         id: {type: integer, format: int64}
         nickname: {type: string}
@@ -3633,6 +3838,13 @@ components:
           allOf:
             - $ref: "#/components/schemas/AdminMembership"
           nullable: true
+        user_type: {type: string, enum: [normal, internal, test]}
+        user_type_source: {type: string, enum: [manual, auto_dev, auto_debug, default]}
+        admin_note: {type: string}
+        client_channel: {type: string, enum: [appstore, testflight, debug], nullable: true}
+        holdings: {$ref: "#/components/schemas/AdminHoldingsSummary"}
+        last_active_at: {type: string, format: date-time, nullable: true}
+        feedback_count: {type: integer, minimum: 0}
     AdminUserListResponse:
       type: object
       required: [code, message, data]
@@ -3650,12 +3862,27 @@ components:
             total: {type: integer, format: int64, description: 筛选后的用户总数}
             summary:
               type: object
-              description: 全站数字，不随筛选变化
-              required: [total_users, granted_members, granted_timed]
+              description: 全站与真实用户双口径数字，不随筛选变化
+              required:
+                - total_users
+                - real_users
+                - internal_test_users
+                - real_with_holdings
+                - real_active_7d
+                - granted_members
+                - granted_timed
+                - real_granted_members
+                - real_granted_timed
               properties:
                 total_users: {type: integer, format: int64}
-                granted_members: {type: integer, format: int64, description: 当前有有效赠送（永久或限时）的用户数}
-                granted_timed: {type: integer, format: int64, description: 其中限时有效的用户数}
+                real_users: {type: integer, format: int64, description: 生效分类为 normal 的用户数}
+                internal_test_users: {type: integer, format: int64, description: 生效分类为 internal 或 test 的账号数}
+                real_with_holdings: {type: integer, format: int64, description: 真实用户中持仓记录笔数 > 0 的人数}
+                real_active_7d: {type: integer, format: int64, description: 真实用户中近 7 天有活跃记录的人数}
+                granted_members: {type: integer, format: int64, description: 全站当前有有效赠送（永久或限时）的用户数}
+                granted_timed: {type: integer, format: int64, description: 全站其中限时有效的用户数}
+                real_granted_members: {type: integer, format: int64, description: 真实用户中当前有有效赠送的人数}
+                real_granted_timed: {type: integer, format: int64, description: 真实用户中限时有效赠送的人数}
             limit: {type: integer, minimum: 1, maximum: 100, description: 生效的每页条数，省略时回显默认值 20}
             offset: {type: integer, minimum: 0, description: 生效的偏移量，省略时回显 0}
 
@@ -3673,10 +3900,72 @@ components:
           type: string
           nullable: true
           description: apple、google 身份关联的邮箱，已脱敏（规则同邮箱）；其余身份为 null。
+
+    AdminClientChannelDetail:
+      type: object
+      required: [first, last, last_seen_at]
+      properties:
+        first: {type: string, enum: [appstore, testflight, debug]}
+        last: {type: string, enum: [appstore, testflight, debug]}
+        last_seen_at: {type: string, format: date-time}
+
+    AdminHoldingsDetail:
+      type: object
+      description: 详情页的记账深度元数据，不含任何克重、金额或明文记录。
+      required: [has_snapshot, ledger_count, record_count, revision, updated_at]
+      properties:
+        has_snapshot: {type: boolean}
+        ledger_count: {type: integer, minimum: 0}
+        record_count: {type: integer, minimum: 0}
+        revision: {type: integer, format: int64, minimum: 0}
+        updated_at: {type: string, format: date-time, nullable: true}
+
+    AdminRecentFeedback:
+      type: object
+      required: [id, category, content_preview, status, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        category: {type: string}
+        content_preview: {type: string, maxLength: 120}
+        status: {type: string}
+        created_at: {type: string, format: date-time}
+
+    AdminOperationLog:
+      type: object
+      required: [id, admin_username, action, note, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        admin_username: {type: string}
+        action: {type: string}
+        note: {type: string}
+        created_at: {type: string, format: date-time}
+
     AdminUserDetail:
       type: object
       description: 管理端用户详情。不返回 openid 与手机号原值。
-      required: [id, nickname, avatar_url, real_name, status, created_at, updated_at, identities, membership, sessions]
+      required:
+        - id
+        - nickname
+        - avatar_url
+        - real_name
+        - status
+        - created_at
+        - updated_at
+        - identities
+        - membership
+        - sessions
+        - user_type
+        - user_type_source
+        - admin_note
+        - profile_updated_by
+        - profile_updated_at
+        - is_dev_openid
+        - client_channel
+        - holdings
+        - last_active_at
+        - feedback_count
+        - recent_feedbacks
+        - operation_logs
       properties:
         id: {type: integer, format: int64}
         nickname: {type: string}
@@ -3705,6 +3994,27 @@ components:
               format: date-time
               nullable: true
               description: 这些会话里最近一次认证的时间，UTC 的 RFC 3339；没有有效会话时为 null。
+        user_type: {type: string, enum: [normal, internal, test]}
+        user_type_source: {type: string, enum: [manual, auto_dev, auto_debug, default]}
+        admin_note: {type: string}
+        profile_updated_by: {type: string}
+        profile_updated_at: {type: string, format: date-time, nullable: true}
+        is_dev_openid: {type: boolean}
+        client_channel:
+          allOf:
+            - $ref: "#/components/schemas/AdminClientChannelDetail"
+          nullable: true
+        holdings: {$ref: "#/components/schemas/AdminHoldingsDetail"}
+        last_active_at: {type: string, format: date-time, nullable: true}
+        feedback_count: {type: integer, minimum: 0}
+        recent_feedbacks:
+          type: array
+          description: 最近 20 条反馈，无数据时为 []
+          items: {$ref: "#/components/schemas/AdminRecentFeedback"}
+        operation_logs:
+          type: array
+          description: 最近 20 条后台操作日志，无数据时为 []
+          items: {$ref: "#/components/schemas/AdminOperationLog"}
     AdminUserDetailResponse:
       type: object
       required: [code, message, data]
@@ -3712,6 +4022,51 @@ components:
         code: {type: integer, enum: [0]}
         message: {type: string, enum: [ok]}
         data: {$ref: "#/components/schemas/AdminUserDetail"}
+
+    AdminUpdateUserProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [user_type, admin_note]
+      properties:
+        user_type: {type: string, enum: [normal, internal, test]}
+        admin_note: {type: string, maxLength: 200}
+    AdminUserProfileResult:
+      type: object
+      required: [user_type, user_type_source, admin_note, profile_updated_by, profile_updated_at]
+      properties:
+        user_type: {type: string, enum: [normal, internal, test]}
+        user_type_source: {type: string, enum: [manual]}
+        admin_note: {type: string}
+        profile_updated_by: {type: string}
+        profile_updated_at: {type: string, format: date-time}
+    AdminUserProfileResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data: {$ref: "#/components/schemas/AdminUserProfileResult"}
+
+    AdminUpdateUserStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [status, reason]
+      properties:
+        status: {type: string, enum: [active, frozen]}
+        reason: {type: string, minLength: 1, maxLength: 200}
+    AdminUserStatusResult:
+      type: object
+      required: [status, updated_at]
+      properties:
+        status: {type: string, enum: [active, frozen]}
+        updated_at: {type: string, format: date-time}
+    AdminUserStatusResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data: {$ref: "#/components/schemas/AdminUserStatusResult"}
 
     AdminSetGrantRequest:
       type: object

@@ -19,7 +19,7 @@ func localDevelopmentCORS() gin.HandlerFunc {
 		if isLocalDevelopmentOrigin(origin) {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS")
-			c.Header("Access-Control-Allow-Headers", "Authorization,Content-Type")
+			c.Header("Access-Control-Allow-Headers", "Authorization,Content-Type,X-App-Channel")
 			c.Header("Access-Control-Allow-Credentials", "true")
 			c.Header("Vary", "Origin")
 		}

@@ -18,42 +18,52 @@ func TestNormalizeAdminListFilter(t *testing.T) {
 		{
 			name:   "empty filter",
 			filter: AdminListFilter{},
-			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", Limit: 20},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Limit: 20},
 		},
 		{
 			name:   "member normalized",
 			filter: AdminListFilter{Member: " GRANTED "},
-			want:   AdminListFilter{Member: "granted", Status: "all", Provider: "all", Limit: 20},
+			want:   AdminListFilter{Member: "granted", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Limit: 20},
 		},
 		{
 			name:   "status and provider normalized",
 			filter: AdminListFilter{Status: " Active ", Provider: " WeChat "},
-			want:   AdminListFilter{Member: "all", Status: "active", Provider: "wechat", Limit: 20},
+			want:   AdminListFilter{Member: "all", Status: "active", Provider: "wechat", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Limit: 20},
+		},
+		{
+			name:   "new filters and sort normalized",
+			filter: AdminListFilter{UserType: " REAL ", Channel: " AppStore ", Holdings: " YES ", Sort: " Active_Desc "},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "real", Channel: "appstore", Holdings: "yes", Sort: "active_desc", Limit: 20},
+		},
+		{
+			name:   "channel unknown holdings no and sort holdings_desc",
+			filter: AdminListFilter{UserType: "internal", Channel: "unknown", Holdings: "no", Sort: "holdings_desc"},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "internal", Channel: "unknown", Holdings: "no", Sort: "holdings_desc", Limit: 20},
 		},
 		{
 			name:   "query trimmed",
 			filter: AdminListFilter{Query: "  阿甲  "},
-			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", Query: "阿甲", Limit: 20},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Query: "阿甲", Limit: 20},
 		},
 		{
 			name:   "whitespace only query",
 			filter: AdminListFilter{Query: "   "},
-			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", Limit: 20},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Limit: 20},
 		},
 		{
 			name:   "query of exactly 64 characters",
 			filter: AdminListFilter{Query: strings.Repeat("a", 64)},
-			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", Query: strings.Repeat("a", 64), Limit: 20},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Query: strings.Repeat("a", 64), Limit: 20},
 		},
 		{
 			name:   "query of exactly 64 multibyte characters",
 			filter: AdminListFilter{Query: strings.Repeat("词", 64)},
-			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", Query: strings.Repeat("词", 64), Limit: 20},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Query: strings.Repeat("词", 64), Limit: 20},
 		},
 		{
 			name:   "limit and offset preserved",
 			filter: AdminListFilter{Limit: 100, Offset: 40},
-			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", Limit: 100, Offset: 40},
+			want:   AdminListFilter{Member: "all", Status: "all", Provider: "all", UserType: "all", Channel: "all", Holdings: "all", Sort: "created_desc", Limit: 100, Offset: 40},
 		},
 	}
 	for _, tc := range valid {
@@ -75,6 +85,10 @@ func TestNormalizeAdminListFilter(t *testing.T) {
 		{name: "member not in enum", filter: AdminListFilter{Member: "maybe"}},
 		{name: "status not in enum", filter: AdminListFilter{Status: "deleted"}},
 		{name: "provider not in enum", filter: AdminListFilter{Provider: "twitter"}},
+		{name: "user_type not in enum", filter: AdminListFilter{UserType: "vip"}},
+		{name: "channel not in enum", filter: AdminListFilter{Channel: "web"}},
+		{name: "holdings not in enum", filter: AdminListFilter{Holdings: "maybe"}},
+		{name: "sort not in enum", filter: AdminListFilter{Sort: "random"}},
 		{name: "query of 65 characters", filter: AdminListFilter{Query: strings.Repeat("a", 65)}},
 		{name: "query of 65 multibyte characters", filter: AdminListFilter{Query: strings.Repeat("词", 65)}},
 		{name: "limit over max", filter: AdminListFilter{Limit: 101}},
@@ -264,5 +278,165 @@ func TestContactMasked(t *testing.T) {
 				t.Fatalf("ContactMasked(%q, %q) = %q, want %q", tc.phone, tc.email, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestParseClientChannel(t *testing.T) {
+	valid := []struct {
+		raw  string
+		want ClientChannel
+	}{
+		{"appstore", ClientChannelAppStore},
+		{"  AppStore \t", ClientChannelAppStore},
+		{"testflight", ClientChannelTestFlight},
+		{"TESTFLIGHT", ClientChannelTestFlight},
+		{"debug", ClientChannelDebug},
+		{" Debug ", ClientChannelDebug},
+	}
+	for _, tc := range valid {
+		got, ok := ParseClientChannel(tc.raw)
+		if !ok || got != tc.want {
+			t.Fatalf("ParseClientChannel(%q) = (%q, %v), want (%q, true)", tc.raw, got, ok, tc.want)
+		}
+	}
+	for _, raw := range []string{"", "   ", "unknown", "beta", "enterprise", "app_store", "debug\x00"} {
+		if got, ok := ParseClientChannel(raw); ok || got != "" {
+			t.Fatalf("ParseClientChannel(%q) = (%q, %v), want (\"\", false)", raw, got, ok)
+		}
+	}
+}
+
+func TestResolveUserTypePriority(t *testing.T) {
+	normal := UserTypeNormal
+	internal := UserTypeInternal
+	chDebug := ClientChannelDebug
+	chAppStore := ClientChannelAppStore
+
+	cases := []struct {
+		name         string
+		manual       *UserType
+		openID       string
+		firstChannel *ClientChannel
+		wantType     UserType
+		wantSource   UserTypeSource
+	}{
+		{
+			name:         "manual overrides dev openid and debug channel",
+			manual:       &normal,
+			openID:       "dev-alice",
+			firstChannel: &chDebug,
+			wantType:     UserTypeNormal,
+			wantSource:   UserTypeSourceManual,
+		},
+		{
+			name:         "manual internal",
+			manual:       &internal,
+			openID:       "native-1",
+			firstChannel: &chAppStore,
+			wantType:     UserTypeInternal,
+			wantSource:   UserTypeSourceManual,
+		},
+		{
+			name:         "dev openid beats debug channel",
+			openID:       "dev-local-1",
+			firstChannel: &chDebug,
+			wantType:     UserTypeTest,
+			wantSource:   UserTypeSourceAutoDev,
+		},
+		{
+			name:         "debug first channel classifies as test auto_debug",
+			openID:       "native-2",
+			firstChannel: &chDebug,
+			wantType:     UserTypeTest,
+			wantSource:   UserTypeSourceAutoDebug,
+		},
+		{
+			name:         "appstore channel defaults to normal",
+			openID:       "native-3",
+			firstChannel: &chAppStore,
+			wantType:     UserTypeNormal,
+			wantSource:   UserTypeSourceDefault,
+		},
+		{
+			name:       "no signals defaults to normal",
+			openID:     "wx-openid-1",
+			wantType:   UserTypeNormal,
+			wantSource: UserTypeSourceDefault,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotType, gotSource := ResolveUserType(tc.manual, tc.openID, tc.firstChannel)
+			if gotType != tc.wantType || gotSource != tc.wantSource {
+				t.Fatalf("ResolveUserType() = (%s, %s), want (%s, %s)", gotType, gotSource, tc.wantType, tc.wantSource)
+			}
+		})
+	}
+}
+
+func TestNormalizeAdminProfileAndStatusValidation(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want UserType
+	}{
+		{"normal", UserTypeNormal},
+		{" INTERNAL ", UserTypeInternal},
+		{"Test", UserTypeTest},
+	} {
+		got, err := NormalizeAdminUserType(tc.raw)
+		if err != nil || got != tc.want {
+			t.Fatalf("NormalizeAdminUserType(%q) = (%q, %v), want (%q, nil)", tc.raw, got, err, tc.want)
+		}
+	}
+	for _, raw := range []string{"", "real", "all", "vip"} {
+		if _, err := NormalizeAdminUserType(raw); !errors.Is(err, sharederror.ErrValidation) {
+			t.Fatalf("NormalizeAdminUserType(%q) expected validation error, got %v", raw, err)
+		}
+	}
+
+	if got, err := NormalizeAdminNote("  " + strings.Repeat("备", 200) + "  "); err != nil || utf8.RuneCountInString(got) != 200 {
+		t.Fatalf("NormalizeAdminNote(200 runes) = (%d runes, %v)", utf8.RuneCountInString(got), err)
+	}
+	if got, err := NormalizeAdminNote("   "); err != nil || got != "" {
+		t.Fatalf("NormalizeAdminNote(blank) = (%q, %v), want empty string", got, err)
+	}
+	for _, bad := range []string{strings.Repeat("备", 201), "bad\x00note", "bad\xffutf8"} {
+		if _, err := NormalizeAdminNote(bad); !errors.Is(err, sharederror.ErrValidation) {
+			t.Fatalf("NormalizeAdminNote(%q) expected validation error, got %v", bad, err)
+		}
+	}
+
+	status, reason, err := NormalizeAdminStatusChange(" FROZEN ", "  风控冻结  ")
+	if err != nil || status != StatusFrozen || reason != "风控冻结" {
+		t.Fatalf("NormalizeAdminStatusChange() = (%q, %q, %v)", status, reason, err)
+	}
+	if _, _, err := NormalizeAdminStatusChange("active", strings.Repeat("因", 200)); err != nil {
+		t.Fatalf("NormalizeAdminStatusChange(200 runes) unexpected error: %v", err)
+	}
+	for _, tc := range []struct {
+		status string
+		reason string
+	}{
+		{"deleted", "原因"},
+		{"frozen", ""},
+		{"frozen", "   "},
+		{"frozen", strings.Repeat("因", 201)},
+		{"active", "bad\x00reason"},
+		{"active", "bad\xffutf8"},
+	} {
+		if _, _, err := NormalizeAdminStatusChange(tc.status, tc.reason); !errors.Is(err, sharederror.ErrValidation) {
+			t.Fatalf("NormalizeAdminStatusChange(%q, %q) expected validation error, got %v", tc.status, tc.reason, err)
+		}
+	}
+}
+
+func TestTruncateContentPreview(t *testing.T) {
+	if got := TruncateContentPreview("  短反馈  ", 120); got != "短反馈" {
+		t.Fatalf("TruncateContentPreview(short) = %q", got)
+	}
+	long := strings.Repeat("金", 150)
+	got := TruncateContentPreview(long, 120)
+	if utf8.RuneCountInString(got) != 120 || got != strings.Repeat("金", 120) {
+		t.Fatalf("TruncateContentPreview(long) len = %d", utf8.RuneCountInString(got))
 	}
 }

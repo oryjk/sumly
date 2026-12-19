@@ -2,17 +2,21 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	membershipdomain "gitee.com/oryjk/sumly/sumly_go/internal/membership/domain"
+	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
 	"gitee.com/oryjk/sumly/sumly_go/internal/testsupport"
 	userpostgres "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/postgres"
 	userdomain "gitee.com/oryjk/sumly/sumly_go/internal/user/domain"
+	userports "gitee.com/oryjk/sumly/sumly_go/internal/user/ports"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -188,7 +192,17 @@ func TestAdminListFiltersSearchAndSummary(t *testing.T) {
 	if all.Total != 4 {
 		t.Fatalf("default Total = %d, want 4", all.Total)
 	}
-	wantSummary := userdomain.AdminSummary{TotalUsers: 4, GrantedMembers: 2, GrantedTimed: 1}
+	wantSummary := userdomain.AdminSummary{
+		TotalUsers:         4,
+		RealUsers:          4,
+		InternalTestUsers:  0,
+		RealWithHoldings:   0,
+		RealActive7d:       0,
+		GrantedMembers:     2,
+		GrantedTimed:       1,
+		RealGrantedMembers: 2,
+		RealGrantedTimed:   1,
+	}
 	if all.Summary != wantSummary {
 		t.Fatalf("Summary = %+v, want %+v", all.Summary, wantSummary)
 	}
@@ -470,7 +484,7 @@ func TestAdminListAndDetailTreatRevokedGrantAsInactive(t *testing.T) {
 	if ids, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Member: "none"}); !slices.Equal(ids, []int64{userID}) {
 		t.Fatalf("member=none = %v, want [%d]", ids, userID)
 	}
-	if want := (userdomain.AdminSummary{TotalUsers: 1}); all.Summary != want {
+	if want := (userdomain.AdminSummary{TotalUsers: 1, RealUsers: 1}); all.Summary != want {
 		t.Fatalf("Summary = %+v, want %+v", all.Summary, want)
 	}
 
@@ -519,4 +533,294 @@ func TestAdminListSearchTreatsWildcardCharactersLiterally(t *testing.T) {
 
 func ptrTime(value time.Time) *time.Time {
 	return &value
+}
+
+func insertAdminHoldingsSnapshot(t *testing.T, pool *pgxpool.Pool, userID, revision int64, books []string, recordCount int, updatedAt time.Time) {
+	t.Helper()
+	var recordsBuilder strings.Builder
+	recordsBuilder.WriteByte('[')
+	for i := 0; i < recordCount; i++ {
+		if i > 0 {
+			recordsBuilder.WriteByte(',')
+		}
+		recordsBuilder.WriteString(fmt.Sprintf(`{"id":"%08d-0000-0000-0000-000000000000","grams":1.5}`, i+1))
+	}
+	recordsBuilder.WriteByte(']')
+	var booksBuilder strings.Builder
+	booksBuilder.WriteByte('[')
+	for i, book := range books {
+		if i > 0 {
+			booksBuilder.WriteByte(',')
+		}
+		booksBuilder.WriteString(strconv.Quote(book))
+	}
+	booksBuilder.WriteByte(']')
+	doc := fmt.Sprintf(`{"schemaVersion":1,"books":%s,"records":%s}`, booksBuilder.String(), recordsBuilder.String())
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO holdings_snapshots (user_id, revision, document, updated_at)
+		VALUES ($1, $2, $3::jsonb, $4);
+	`, userID, revision, doc, updatedAt); err != nil {
+		t.Fatalf("insert holdings snapshot for user %d: %v", userID, err)
+	}
+}
+
+func insertAdminClientChannel(t *testing.T, pool *pgxpool.Pool, userID int64, first, last string, lastSeenAt time.Time) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO user_client_channels (user_id, first_channel, last_channel, last_seen_at)
+		VALUES ($1, $2, $3, $4);
+	`, userID, first, last, lastSeenAt); err != nil {
+		t.Fatalf("insert client channel for user %d: %v", userID, err)
+	}
+}
+
+func insertAdminProfile(t *testing.T, pool *pgxpool.Pool, userID int64, userType, note, updatedBy string, updatedAt time.Time) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO admin_user_profiles (user_id, user_type, admin_note, updated_by, updated_at)
+		VALUES ($1, $2, $3, $4, $5);
+	`, userID, userType, note, updatedBy, updatedAt); err != nil {
+		t.Fatalf("insert admin profile for user %d: %v", userID, err)
+	}
+}
+
+func insertAdminFeedback(t *testing.T, pool *pgxpool.Pool, userID int64, category, content, status string, createdAt time.Time) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO user_feedbacks (user_id, device_hash, category, content, status, created_at, updated_at)
+		VALUES ($1, 'devhash', $2, $3, $4, $5, $5);
+	`, userID, category, content, status, createdAt); err != nil {
+		t.Fatalf("insert feedback for user %d: %v", userID, err)
+	}
+}
+
+func TestAdminClassificationFiltersSortsAndSummaryMetrics(t *testing.T) {
+	pool := testsupport.OpenTestPostgres(t)
+	repo := userpostgres.NewAdminRepository(pool)
+
+	now := dbTime(time.Now().UTC())
+	base := now.Add(-20 * 24 * time.Hour)
+
+	// uRealActive: normal(default), appstore, 5 records, active 1 day ago, permanent grant
+	uRealActive := insertAdminUser(t, pool, "native-real-1", "真实活跃", string(userdomain.StatusActive), base)
+	insertAdminClientChannel(t, pool, uRealActive, "appstore", "appstore", now.Add(-24*time.Hour))
+	insertAdminHoldingsSnapshot(t, pool, uRealActive, 3, []string{"默认账本"}, 5, now.Add(-48*time.Hour))
+	insertAdminGrant(t, pool, uRealActive, nil, nil)
+	insertAdminFeedback(t, pool, uRealActive, "bug", "反馈一", "new", now.Add(-2*time.Hour))
+
+	// uRealIdle: normal(manual overriding dev- openid & debug channel), 0 records (empty snapshot), active 15 days ago, timed grant
+	uRealIdle := insertAdminUser(t, pool, "dev-promoted-real", "人工纠正真实", string(userdomain.StatusActive), base.Add(time.Hour))
+	insertAdminClientChannel(t, pool, uRealIdle, "debug", "testflight", now.Add(-15*24*time.Hour))
+	insertAdminProfile(t, pool, uRealIdle, "normal", "人工确认真实用户", "ops", now.Add(-10*24*time.Hour))
+	insertAdminHoldingsSnapshot(t, pool, uRealIdle, 1, []string{"默认账本"}, 0, now.Add(-16*24*time.Hour))
+	insertAdminGrant(t, pool, uRealIdle, ptrTime(now.Add(10*24*time.Hour)), nil)
+
+	// uInternal: internal(manual), unknown channel, 10 records, permanent grant (must not count toward real_*)
+	uInternal := insertAdminUser(t, pool, "native-internal", "内部成员", string(userdomain.StatusActive), base.Add(2*time.Hour))
+	insertAdminProfile(t, pool, uInternal, "internal", "创始团队", "ops", now.Add(-5*24*time.Hour))
+	insertAdminHoldingsSnapshot(t, pool, uInternal, 9, []string{"默认账本", "婚金"}, 10, now.Add(-3*time.Hour))
+	insertAdminGrant(t, pool, uInternal, nil, nil)
+
+	// uAutoDev: test(auto_dev), unknown channel, no holdings
+	uAutoDev := insertAdminUser(t, pool, "dev-local-tester", "开发测试", string(userdomain.StatusActive), base.Add(3*time.Hour))
+
+	// uAutoDebug: test(auto_debug), first=debug last=appstore (still auto_debug because first_channel=debug!)
+	uAutoDebug := insertAdminUser(t, pool, "native-debug-first", "调试首包", string(userdomain.StatusActive), base.Add(4*time.Hour))
+	insertAdminClientChannel(t, pool, uAutoDebug, "debug", "appstore", now.Add(-1*time.Hour))
+
+	ids, res := listAdminUsers(t, repo, userdomain.AdminListFilter{})
+	wantSummary := userdomain.AdminSummary{
+		TotalUsers:         5,
+		RealUsers:          2,
+		InternalTestUsers:  3,
+		RealWithHoldings:   1,
+		RealActive7d:       1,
+		GrantedMembers:     3,
+		GrantedTimed:       1,
+		RealGrantedMembers: 2,
+		RealGrantedTimed:   1,
+	}
+	if res.Summary != wantSummary {
+		t.Fatalf("Summary = %+v, want %+v", res.Summary, wantSummary)
+	}
+	if len(ids) != 5 {
+		t.Fatalf("len(ids) = %d, want 5", len(ids))
+	}
+
+	// Verify classification sources
+	if item := adminItemIn(t, res.Items, uRealActive); item.UserType != userdomain.UserTypeNormal || item.UserTypeSource != userdomain.UserTypeSourceDefault || item.FeedbackCount != 1 || item.Holdings.RecordCount != 5 {
+		t.Fatalf("uRealActive item = %+v", item)
+	}
+	if item := adminItemIn(t, res.Items, uRealIdle); item.UserType != userdomain.UserTypeNormal || item.UserTypeSource != userdomain.UserTypeSourceManual || item.AdminNote != "人工确认真实用户" {
+		t.Fatalf("uRealIdle item = %+v", item)
+	}
+	if item := adminItemIn(t, res.Items, uAutoDev); item.UserType != userdomain.UserTypeTest || item.UserTypeSource != userdomain.UserTypeSourceAutoDev {
+		t.Fatalf("uAutoDev item = %+v", item)
+	}
+	if item := adminItemIn(t, res.Items, uAutoDebug); item.UserType != userdomain.UserTypeTest || item.UserTypeSource != userdomain.UserTypeSourceAutoDebug || item.ClientChannel == nil || *item.ClientChannel != userdomain.ClientChannelAppStore {
+		t.Fatalf("uAutoDebug item = %+v", item)
+	}
+
+	// Filter user_type=real / internal / test
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{UserType: "real"}); !slices.Equal(got, []int64{uRealIdle, uRealActive}) {
+		t.Fatalf("user_type=real got %v", got)
+	}
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{UserType: "internal"}); !slices.Equal(got, []int64{uInternal}) {
+		t.Fatalf("user_type=internal got %v", got)
+	}
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{UserType: "test"}); !slices.Equal(got, []int64{uAutoDebug, uAutoDev}) {
+		t.Fatalf("user_type=test got %v", got)
+	}
+
+	// Filter channel=appstore / unknown
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Channel: "appstore"}); !slices.Equal(got, []int64{uAutoDebug, uRealActive}) {
+		t.Fatalf("channel=appstore got %v", got)
+	}
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Channel: "unknown"}); !slices.Equal(got, []int64{uAutoDev, uInternal}) {
+		t.Fatalf("channel=unknown got %v", got)
+	}
+
+	// Filter holdings=yes / no (0-record snapshot counts as no)
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Holdings: "yes"}); !slices.Equal(got, []int64{uInternal, uRealActive}) {
+		t.Fatalf("holdings=yes got %v", got)
+	}
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Holdings: "no"}); !slices.Equal(got, []int64{uAutoDebug, uAutoDev, uRealIdle}) {
+		t.Fatalf("holdings=no got %v", got)
+	}
+
+	// Sort active_desc (NULLS LAST) and holdings_desc
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Sort: "active_desc"}); !slices.Equal(got, []int64{uAutoDebug, uInternal, uRealActive, uRealIdle, uAutoDev}) {
+		t.Fatalf("sort=active_desc got %v", got)
+	}
+	if got, _ := listAdminUsers(t, repo, userdomain.AdminListFilter{Sort: "holdings_desc"}); !slices.Equal(got, []int64{uInternal, uRealActive, uRealIdle, uAutoDebug, uAutoDev}) {
+		t.Fatalf("sort=holdings_desc got %v", got)
+	}
+}
+
+func TestAdminDetailAggregatesProfileChannelHoldingsFeedbacksAndLogs(t *testing.T) {
+	pool := testsupport.OpenTestPostgres(t)
+	repo := userpostgres.NewAdminRepository(pool)
+	ctx := context.Background()
+
+	now := dbTime(time.Now().UTC())
+	userID := insertAdminUser(t, pool, "dev-detail-user", "详情测试", string(userdomain.StatusActive), now.Add(-24*time.Hour))
+	insertAdminClientChannel(t, pool, userID, "debug", "testflight", now.Add(-30*time.Minute))
+	insertAdminHoldingsSnapshot(t, pool, userID, 7, []string{"默认账本", "婚金"}, 3, now.Add(-2*time.Hour))
+	insertAdminSession(t, pool, "sess-1", userID, now.Add(-10*time.Minute), now.Add(time.Hour))
+
+	// Insert 22 feedbacks; detail must return total=22 and recent 20 with preview <= 120 runes
+	longContent := strings.Repeat("金", 150)
+	for i := 0; i < 22; i++ {
+		insertAdminFeedback(t, pool, userID, "feature", longContent, "new", now.Add(-time.Duration(22-i)*time.Minute))
+	}
+
+	detail, found, err := repo.GetAdmin(ctx, userID)
+	if err != nil || !found {
+		t.Fatalf("GetAdmin() found=%v err=%v", found, err)
+	}
+	if !detail.IsDevOpenID || detail.UserType != userdomain.UserTypeTest || detail.UserTypeSource != userdomain.UserTypeSourceAutoDev {
+		t.Fatalf("unexpected classification: dev=%v type=%s source=%s", detail.IsDevOpenID, detail.UserType, detail.UserTypeSource)
+	}
+	if detail.ClientChannel == nil || detail.ClientChannel.First != userdomain.ClientChannelDebug || detail.ClientChannel.Last != userdomain.ClientChannelTestFlight {
+		t.Fatalf("unexpected client_channel: %+v", detail.ClientChannel)
+	}
+	if !detail.Holdings.HasSnapshot || detail.Holdings.LedgerCount != 2 || detail.Holdings.RecordCount != 3 || detail.Holdings.Revision != 7 {
+		t.Fatalf("unexpected holdings: %+v", detail.Holdings)
+	}
+	if detail.LastActiveAt == nil || !detail.LastActiveAt.Equal(now.Add(-10*time.Minute)) {
+		t.Fatalf("LastActiveAt = %v, want session auth time %v", detail.LastActiveAt, now.Add(-10*time.Minute))
+	}
+	if detail.FeedbackCount != 22 || len(detail.RecentFeedbacks) != 20 {
+		t.Fatalf("FeedbackCount=%d len(RecentFeedbacks)=%d, want 22 and 20", detail.FeedbackCount, len(detail.RecentFeedbacks))
+	}
+	if runes := utf8.RuneCountInString(detail.RecentFeedbacks[0].ContentPreview); runes != 120 {
+		t.Fatalf("ContentPreview runes = %d, want 120", runes)
+	}
+	if detail.OperationLogs == nil || len(detail.OperationLogs) != 0 {
+		t.Fatalf("OperationLogs = %v, want empty non-nil slice", detail.OperationLogs)
+	}
+}
+
+func TestAdminUpdateProfileStatusAndClientChannelTransactions(t *testing.T) {
+	pool := testsupport.OpenTestPostgres(t)
+	repo := userpostgres.NewAdminRepository(pool)
+	channelRepo := userpostgres.NewClientChannelRepository(pool)
+	ctx := context.Background()
+
+	userID := insertAdminUser(t, pool, "native-tx-user", "事务用户", string(userdomain.StatusActive), time.Now().UTC())
+	insertAdminHoldingsSnapshot(t, pool, userID, 2, []string{"默认账本"}, 4, time.Now().UTC())
+	insertAdminSession(t, pool, "sess-active-1", userID, time.Now().UTC(), time.Now().UTC().Add(time.Hour))
+
+	// Client channel upsert preserves first_channel and updates last_channel
+	if err := channelRepo.RecordClientChannel(ctx, userID, userdomain.ClientChannelTestFlight); err != nil {
+		t.Fatalf("first RecordClientChannel: %v", err)
+	}
+	if err := channelRepo.RecordClientChannel(ctx, userID, userdomain.ClientChannelAppStore); err != nil {
+		t.Fatalf("second RecordClientChannel: %v", err)
+	}
+
+	actor := userports.AdminActor{AdminUserID: 0, Username: "token-admin"}
+
+	// Missing user -> 404
+	if _, err := repo.UpdateAdminProfile(ctx, 999999, actor, userdomain.UserTypeInternal, "note"); !errors.Is(err, sharederror.ErrNotFound) {
+		t.Fatalf("UpdateAdminProfile(missing) err = %v, want ErrNotFound", err)
+	}
+	if _, err := repo.UpdateAdminStatus(ctx, 999999, actor, userdomain.StatusFrozen, "reason"); !errors.Is(err, sharederror.ErrNotFound) {
+		t.Fatalf("UpdateAdminStatus(missing) err = %v, want ErrNotFound", err)
+	}
+
+	// Update profile twice -> audit logs capture before_json NULL then previous state
+	res1, err := repo.UpdateAdminProfile(ctx, userID, actor, userdomain.UserTypeInternal, "初版备注")
+	if err != nil || res1.UserType != userdomain.UserTypeInternal || res1.UserTypeSource != userdomain.UserTypeSourceManual || res1.ProfileUpdatedBy != "token-admin" {
+		t.Fatalf("UpdateAdminProfile #1 = (%+v, %v)", res1, err)
+	}
+	res2, err := repo.UpdateAdminProfile(ctx, userID, actor, userdomain.UserTypeTest, "更新备注")
+	if err != nil || res2.UserType != userdomain.UserTypeTest || res2.AdminNote != "更新备注" {
+		t.Fatalf("UpdateAdminProfile #2 = (%+v, %v)", res2, err)
+	}
+
+	// Freeze -> deletes auth_sessions, keeps holdings_snapshots; repeat freeze -> 409 Conflict
+	freezeRes, err := repo.UpdateAdminStatus(ctx, userID, actor, userdomain.StatusFrozen, "风控冻结")
+	if err != nil || freezeRes.Status != userdomain.StatusFrozen {
+		t.Fatalf("UpdateAdminStatus(freeze) = (%+v, %v)", freezeRes, err)
+	}
+	if _, err := repo.UpdateAdminStatus(ctx, userID, actor, userdomain.StatusFrozen, "重复冻结"); !errors.Is(err, sharederror.ErrConflict) {
+		t.Fatalf("repeat freeze err = %v, want ErrConflict", err)
+	}
+
+	detail, found, err := repo.GetAdmin(ctx, userID)
+	if err != nil || !found {
+		t.Fatalf("GetAdmin() after freeze found=%v err=%v", found, err)
+	}
+	if detail.Status != userdomain.StatusFrozen || detail.ActiveSessions != 0 || !detail.Holdings.HasSnapshot || detail.Holdings.RecordCount != 4 {
+		t.Fatalf("after freeze detail status=%s sessions=%d holdings=%+v", detail.Status, detail.ActiveSessions, detail.Holdings)
+	}
+	if detail.ClientChannel == nil || detail.ClientChannel.First != userdomain.ClientChannelTestFlight || detail.ClientChannel.Last != userdomain.ClientChannelAppStore {
+		t.Fatalf("client_channel = %+v, want first=testflight last=appstore", detail.ClientChannel)
+	}
+
+	// Unfreeze
+	unfreezeRes, err := repo.UpdateAdminStatus(ctx, userID, actor, userdomain.StatusActive, "人工解冻")
+	if err != nil || unfreezeRes.Status != userdomain.StatusActive {
+		t.Fatalf("UpdateAdminStatus(unfreeze) = (%+v, %v)", unfreezeRes, err)
+	}
+
+	detail, _, err = repo.GetAdmin(ctx, userID)
+	if err != nil {
+		t.Fatalf("GetAdmin() after unfreeze err=%v", err)
+	}
+	if len(detail.OperationLogs) != 4 {
+		t.Fatalf("OperationLogs len = %d, want 4: %+v", len(detail.OperationLogs), detail.OperationLogs)
+	}
+	wantActions := []string{
+		userdomain.AdminActionUserStatusUnfreeze,
+		userdomain.AdminActionUserStatusFreeze,
+		userdomain.AdminActionUserProfileUpdate,
+		userdomain.AdminActionUserProfileUpdate,
+	}
+	for i, wantAction := range wantActions {
+		if detail.OperationLogs[i].Action != wantAction {
+			t.Fatalf("OperationLogs[%d].Action = %q, want %q", i, detail.OperationLogs[i].Action, wantAction)
+		}
+	}
 }

@@ -68,7 +68,18 @@ func TestAdminListNormalizesBeforeQuery(t *testing.T) {
 	if repo.listCalls != 1 {
 		t.Fatalf("repository calls = %d, want 1", repo.listCalls)
 	}
-	wantFilter := domain.AdminListFilter{Member: "granted", Status: "active", Provider: "wechat", Query: "阿甲", Limit: 50, Offset: 20}
+	wantFilter := domain.AdminListFilter{
+		Member:   "granted",
+		Status:   "active",
+		Provider: "wechat",
+		UserType: "all",
+		Channel:  "all",
+		Holdings: "all",
+		Sort:     "created_desc",
+		Query:    "阿甲",
+		Limit:    50,
+		Offset:   20,
+	}
 	if repo.listFilter != wantFilter {
 		t.Fatalf("repository filter = %+v, want %+v", repo.listFilter, wantFilter)
 	}
@@ -186,6 +197,22 @@ type fakeAdminRepository struct {
 	detail   domain.AdminUserDetail
 	found    bool
 	getErr   error
+
+	profileCalls  int
+	profileID     int64
+	profileActor  ports.AdminActor
+	profileType   domain.UserType
+	profileNote   string
+	profileResult domain.AdminUserProfileResult
+	profileErr    error
+
+	statusCalls  int
+	statusID     int64
+	statusActor  ports.AdminActor
+	statusTarget domain.Status
+	statusReason string
+	statusResult domain.AdminUserStatusResult
+	statusErr    error
 }
 
 func (f *fakeAdminRepository) ListAdmin(_ context.Context, filter domain.AdminListFilter) (domain.AdminListResult, error) {
@@ -200,4 +227,143 @@ func (f *fakeAdminRepository) GetAdmin(_ context.Context, userID int64) (domain.
 	return f.detail, f.found, f.getErr
 }
 
+func (f *fakeAdminRepository) UpdateAdminProfile(_ context.Context, userID int64, actor ports.AdminActor, userType domain.UserType, adminNote string) (domain.AdminUserProfileResult, error) {
+	f.profileCalls++
+	f.profileID = userID
+	f.profileActor = actor
+	f.profileType = userType
+	f.profileNote = adminNote
+	return f.profileResult, f.profileErr
+}
+
+func (f *fakeAdminRepository) UpdateAdminStatus(_ context.Context, userID int64, actor ports.AdminActor, status domain.Status, reason string) (domain.AdminUserStatusResult, error) {
+	f.statusCalls++
+	f.statusID = userID
+	f.statusActor = actor
+	f.statusTarget = status
+	f.statusReason = reason
+	return f.statusResult, f.statusErr
+}
+
 var _ ports.AdminRepository = (*fakeAdminRepository)(nil)
+
+func TestAdminUpdateProfileValidationAndSuccess(t *testing.T) {
+	now := time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC)
+	actor := ports.AdminActor{AdminUserID: 7, Username: "ops-admin"}
+
+	t.Run("rejects invalid inputs before touching repository", func(t *testing.T) {
+		repo := &fakeAdminRepository{}
+		svc := NewAdminService(repo)
+
+		if _, err := svc.UpdateAdminProfile(context.Background(), 0, actor, UpdateAdminProfileCommand{UserType: "normal"}); outerKind(t, err) != sharederror.KindValidation {
+			t.Fatalf("expected validation error for id=0, got %v", err)
+		}
+		if _, err := svc.UpdateAdminProfile(context.Background(), 42, actor, UpdateAdminProfileCommand{UserType: "vip"}); outerKind(t, err) != sharederror.KindValidation {
+			t.Fatalf("expected validation error for bad user_type, got %v", err)
+		}
+		if _, err := svc.UpdateAdminProfile(context.Background(), 42, actor, UpdateAdminProfileCommand{UserType: "test", AdminNote: "bad\x00note"}); outerKind(t, err) != sharederror.KindValidation {
+			t.Fatalf("expected validation error for NUL note, got %v", err)
+		}
+		if repo.profileCalls != 0 {
+			t.Fatalf("repository profileCalls = %d, want 0", repo.profileCalls)
+		}
+	})
+
+	t.Run("normalizes and persists profile", func(t *testing.T) {
+		want := domain.AdminUserProfileResult{
+			UserType:         domain.UserTypeInternal,
+			UserTypeSource:   domain.UserTypeSourceManual,
+			AdminNote:        "内部成员",
+			ProfileUpdatedBy: "ops-admin",
+			ProfileUpdatedAt: now,
+		}
+		repo := &fakeAdminRepository{profileResult: want}
+		svc := NewAdminService(repo)
+
+		got, err := svc.UpdateAdminProfile(context.Background(), 42, actor, UpdateAdminProfileCommand{
+			UserType:  " INTERNAL ",
+			AdminNote: "  内部成员  ",
+		})
+		if err != nil {
+			t.Fatalf("UpdateAdminProfile() unexpected error: %v", err)
+		}
+		if got != want || repo.profileCalls != 1 || repo.profileID != 42 || repo.profileActor != actor || repo.profileType != domain.UserTypeInternal || repo.profileNote != "内部成员" {
+			t.Fatalf("got=%+v repo=(calls=%d id=%d actor=%+v type=%s note=%q)", got, repo.profileCalls, repo.profileID, repo.profileActor, repo.profileType, repo.profileNote)
+		}
+	})
+
+	t.Run("preserves not found and wraps internal error", func(t *testing.T) {
+		repo := &fakeAdminRepository{profileErr: sharederror.New(sharederror.KindNotFound, "user not found")}
+		svc := NewAdminService(repo)
+		if _, err := svc.UpdateAdminProfile(context.Background(), 42, actor, UpdateAdminProfileCommand{UserType: "normal"}); outerKind(t, err) != sharederror.KindNotFound {
+			t.Fatalf("expected not found, got %v", err)
+		}
+
+		dbErr := errors.New("connection lost")
+		repo.profileErr = dbErr
+		_, err := svc.UpdateAdminProfile(context.Background(), 42, actor, UpdateAdminProfileCommand{UserType: "normal"})
+		if outerKind(t, err) != sharederror.KindInternal || !errors.Is(err, dbErr) {
+			t.Fatalf("expected wrapped internal error, got %v", err)
+		}
+	})
+}
+
+func TestAdminUpdateStatusValidationConflictAndSuccess(t *testing.T) {
+	now := time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC)
+	actor := ports.AdminActor{AdminUserID: 7, Username: "ops-admin"}
+
+	t.Run("rejects invalid inputs before touching repository", func(t *testing.T) {
+		repo := &fakeAdminRepository{}
+		svc := NewAdminService(repo)
+
+		if _, err := svc.UpdateAdminStatus(context.Background(), -1, actor, UpdateAdminStatusCommand{Status: "frozen", Reason: "违规"}); outerKind(t, err) != sharederror.KindValidation {
+			t.Fatalf("expected validation error for id=-1, got %v", err)
+		}
+		if _, err := svc.UpdateAdminStatus(context.Background(), 42, actor, UpdateAdminStatusCommand{Status: "banned", Reason: "违规"}); outerKind(t, err) != sharederror.KindValidation {
+			t.Fatalf("expected validation error for bad status, got %v", err)
+		}
+		if _, err := svc.UpdateAdminStatus(context.Background(), 42, actor, UpdateAdminStatusCommand{Status: "frozen", Reason: "   "}); outerKind(t, err) != sharederror.KindValidation {
+			t.Fatalf("expected validation error for blank reason, got %v", err)
+		}
+		if repo.statusCalls != 0 {
+			t.Fatalf("repository statusCalls = %d, want 0", repo.statusCalls)
+		}
+	})
+
+	t.Run("normalizes and updates status", func(t *testing.T) {
+		want := domain.AdminUserStatusResult{Status: domain.StatusFrozen, UpdatedAt: now}
+		repo := &fakeAdminRepository{statusResult: want}
+		svc := NewAdminService(repo)
+
+		got, err := svc.UpdateAdminStatus(context.Background(), 42, actor, UpdateAdminStatusCommand{
+			Status: " FROZEN ",
+			Reason: "  风控拦截  ",
+		})
+		if err != nil {
+			t.Fatalf("UpdateAdminStatus() unexpected error: %v", err)
+		}
+		if got != want || repo.statusCalls != 1 || repo.statusID != 42 || repo.statusTarget != domain.StatusFrozen || repo.statusReason != "风控拦截" {
+			t.Fatalf("got=%+v repo=(calls=%d id=%d target=%s reason=%q)", got, repo.statusCalls, repo.statusID, repo.statusTarget, repo.statusReason)
+		}
+	})
+
+	t.Run("preserves conflict and not found, wraps internal error", func(t *testing.T) {
+		repo := &fakeAdminRepository{statusErr: sharederror.New(sharederror.KindConflict, "用户状态未变化")}
+		svc := NewAdminService(repo)
+		if _, err := svc.UpdateAdminStatus(context.Background(), 42, actor, UpdateAdminStatusCommand{Status: "frozen", Reason: "重复"}); outerKind(t, err) != sharederror.KindConflict {
+			t.Fatalf("expected conflict error, got %v", err)
+		}
+
+		repo.statusErr = sharederror.New(sharederror.KindNotFound, "user not found")
+		if _, err := svc.UpdateAdminStatus(context.Background(), 42, actor, UpdateAdminStatusCommand{Status: "frozen", Reason: "不存在"}); outerKind(t, err) != sharederror.KindNotFound {
+			t.Fatalf("expected not found error, got %v", err)
+		}
+
+		dbErr := errors.New("tx failed")
+		repo.statusErr = dbErr
+		_, err := svc.UpdateAdminStatus(context.Background(), 42, actor, UpdateAdminStatusCommand{Status: "active", Reason: "恢复"})
+		if outerKind(t, err) != sharederror.KindInternal || !errors.Is(err, dbErr) {
+			t.Fatalf("expected wrapped internal error, got %v", err)
+		}
+	})
+}

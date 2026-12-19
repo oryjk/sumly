@@ -1,6 +1,8 @@
 package authhttp
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -70,5 +72,52 @@ func TestNativeReauthenticationMismatchResponse(t *testing.T) {
 		if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), err.Error()) {
 			t.Fatalf("unexpected mismatch response: %d %s", w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestNativeClientChannelRecorderCallback(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var calls int
+	var gotUserID int64
+	var gotChannel string
+	var returnErr error
+
+	h := NewNativeHandler(application.Accounts{}, application.Sessions{}, nil)
+	h.SetClientChannelRecorder(func(_ context.Context, userID int64, rawChannel string) error {
+		calls++
+		gotUserID = userID
+		gotChannel = rawChannel
+		return returnErr
+	})
+
+	invoke := func(header string, data any) {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/app/auth/email/login", nil)
+		if header != "" {
+			req.Header.Set("X-App-Channel", header)
+		}
+		c.Request = req
+		h.recordClientChannelFromResponse(context.Background(), c, data)
+	}
+
+	// LoginResult triggers callback
+	invoke("appstore", domain.LoginResult{User: domain.User{ID: 101}})
+	if calls != 1 || gotUserID != 101 || gotChannel != "appstore" {
+		t.Fatalf("after LoginResult: calls=%d user=%d channel=%q", calls, gotUserID, gotChannel)
+	}
+
+	// domain.User (/me) triggers callback even if callback errors (must not panic or block)
+	returnErr = errors.New("db down")
+	invoke("  debug ", domain.User{ID: 202})
+	if calls != 2 || gotUserID != 202 || gotChannel != "debug" {
+		t.Fatalf("after User: calls=%d user=%d channel=%q", calls, gotUserID, gotChannel)
+	}
+
+	// Missing header or non-user response does not call callback
+	invoke("", domain.User{ID: 202})
+	invoke("testflight", domain.Challenge{ID: "ch"})
+	if calls != 2 {
+		t.Fatalf("calls = %d, want 2", calls)
 	}
 }

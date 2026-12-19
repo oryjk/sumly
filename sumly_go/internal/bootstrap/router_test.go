@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -37,6 +38,7 @@ import (
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
 	userapplication "gitee.com/oryjk/sumly/sumly_go/internal/user/application"
 	userdomain "gitee.com/oryjk/sumly/sumly_go/internal/user/domain"
+	userports "gitee.com/oryjk/sumly/sumly_go/internal/user/ports"
 	"github.com/gin-gonic/gin"
 )
 
@@ -610,9 +612,12 @@ func TestFeedbackRoutesWiringAuthAndPasswordGate(t *testing.T) {
 }
 
 type routerAdminUsersUseCase struct {
-	calls      int
-	lastFilter userdomain.AdminListFilter
-	lastID     int64
+	calls          int
+	lastFilter     userdomain.AdminListFilter
+	lastID         int64
+	lastActor      userports.AdminActor
+	lastProfileCmd userapplication.UpdateAdminProfileCommand
+	lastStatusCmd  userapplication.UpdateAdminStatusCommand
 }
 
 func (r *routerAdminUsersUseCase) ListAdmin(_ context.Context, filter userdomain.AdminListFilter) (userdomain.AdminListResult, error) {
@@ -625,6 +630,31 @@ func (r *routerAdminUsersUseCase) GetAdmin(_ context.Context, userID int64) (use
 	r.calls++
 	r.lastID = userID
 	return userdomain.AdminUserDetail{User: userdomain.User{ID: userID, Nickname: "路由用户", Status: userdomain.StatusActive}}, nil
+}
+
+func (r *routerAdminUsersUseCase) UpdateAdminProfile(_ context.Context, userID int64, actor userports.AdminActor, cmd userapplication.UpdateAdminProfileCommand) (userdomain.AdminUserProfileResult, error) {
+	r.calls++
+	r.lastID = userID
+	r.lastActor = actor
+	r.lastProfileCmd = cmd
+	return userdomain.AdminUserProfileResult{
+		UserType:         userdomain.UserType(cmd.UserType),
+		UserTypeSource:   userdomain.UserTypeSourceManual,
+		AdminNote:        cmd.AdminNote,
+		ProfileUpdatedBy: actor.Username,
+		ProfileUpdatedAt: time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC),
+	}, nil
+}
+
+func (r *routerAdminUsersUseCase) UpdateAdminStatus(_ context.Context, userID int64, actor userports.AdminActor, cmd userapplication.UpdateAdminStatusCommand) (userdomain.AdminUserStatusResult, error) {
+	r.calls++
+	r.lastID = userID
+	r.lastActor = actor
+	r.lastStatusCmd = cmd
+	return userdomain.AdminUserStatusResult{
+		Status:    userdomain.Status(cmd.Status),
+		UpdatedAt: time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC),
+	}, nil
 }
 
 // routerEnvelopeCode 解析 { code, message, data } 信封里的 code。
@@ -731,6 +761,150 @@ func TestAdminUserRoutesRequireAuthButSkipPasswordGate(t *testing.T) {
 	}
 	if usersUC.calls != usersCallsBefore {
 		t.Fatalf("use case calls = %d, want %d: a fail-closed route must not reach the use case", usersUC.calls, usersCallsBefore)
+	}
+}
+
+func TestAdminUserWriteRoutesRequireAuthAndPasswordGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	usersUC := &routerAdminUsersUseCase{}
+	adminAuth := routerAdminAuth{
+		mustChangeByToken: map[string]appconfigdomain.AdminIdentity{
+			"initial-admin-token": {UserID: 1, Username: "admin", MustChangePassword: true},
+			"ready-admin-token":   {UserID: 2, Username: "ops-admin", MustChangePassword: false},
+		},
+	}
+	router := NewRouter(Dependencies{
+		AppConfig: appconfighttp.NewHandler(routerAppConfigUseCase{}, appconfighttp.HandlerOptions{
+			AdminAuth: adminAuth,
+		}),
+		AdminUsers: userhttp.NewAdminHandler(usersUC),
+	})
+
+	const profilePath = "/api/v1/admin/users/5/profile"
+	const statusPath = "/api/v1/admin/users/5/status"
+	serve := func(path, token, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Unauthenticated -> 401
+	for _, tc := range []struct{ path, body string }{
+		{profilePath, `{"user_type":"internal","admin_note":"运营"}`},
+		{statusPath, `{"status":"frozen","reason":"违规"}`},
+	} {
+		rec := serve(tc.path, "", tc.body)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("unauth PUT %s status=%d want 401 body=%s", tc.path, rec.Code, rec.Body.String())
+		}
+	}
+
+	// MustChangePassword=true -> 403 (code 40301)
+	for _, tc := range []struct{ path, body string }{
+		{profilePath, `{"user_type":"internal","admin_note":"运营"}`},
+		{statusPath, `{"status":"frozen","reason":"违规"}`},
+	} {
+		rec := serve(tc.path, "initial-admin-token", tc.body)
+		if rec.Code != http.StatusForbidden || routerEnvelopeCode(t, rec) != 40301 {
+			t.Fatalf("initial admin PUT %s status=%d code=%d want 403/40301 body=%s", tc.path, rec.Code, routerEnvelopeCode(t, rec), rec.Body.String())
+		}
+	}
+	if usersUC.calls != 0 {
+		t.Fatalf("usersUC.calls = %d, want 0", usersUC.calls)
+	}
+
+	// Ready admin -> 200 with actor populated
+	profRec := serve(profilePath, "ready-admin-token", `{"user_type":"internal","admin_note":"运营"}`)
+	if profRec.Code != http.StatusOK || usersUC.lastID != 5 || usersUC.lastActor.AdminUserID != 2 || usersUC.lastActor.Username != "ops-admin" {
+		t.Fatalf("ready admin PUT profile status=%d id=%d actor=%+v body=%s", profRec.Code, usersUC.lastID, usersUC.lastActor, profRec.Body.String())
+	}
+
+	statRec := serve(statusPath, "ready-admin-token", `{"status":"frozen","reason":"风控"}`)
+	if statRec.Code != http.StatusOK || usersUC.lastStatusCmd.Status != "frozen" || usersUC.lastStatusCmd.Reason != "风控" {
+		t.Fatalf("ready admin PUT status status=%d cmd=%+v body=%s", statRec.Code, usersUC.lastStatusCmd, statRec.Body.String())
+	}
+
+	// Without AppConfig -> fail-closed 503
+	failClosedRouter := NewRouter(Dependencies{AdminUsers: userhttp.NewAdminHandler(usersUC)})
+	for _, path := range []string{profilePath, statusPath} {
+		rec := httptest.NewRecorder()
+		failClosedRouter.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, path, strings.NewReader(`{}`)))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("fail-closed PUT %s status=%d want 503", path, rec.Code)
+		}
+	}
+}
+
+type routerClientChannelRecorder struct {
+	calls      int
+	lastUserID int64
+	lastRaw    string
+	err        error
+}
+
+func (r *routerClientChannelRecorder) Record(_ context.Context, userID int64, rawChannel string) error {
+	r.calls++
+	r.lastUserID = userID
+	r.lastRaw = rawChannel
+	return r.err
+}
+
+type routerAppUsersUseCase struct{}
+
+func (routerAppUsersUseCase) GetMe(_ context.Context, actor sharedauth.Actor) (userdomain.User, error) {
+	return userdomain.User{ID: actor.ID, Nickname: "渠道用户", Status: userdomain.StatusActive}, nil
+}
+
+func (routerAppUsersUseCase) UpdateMe(_ context.Context, actor sharedauth.Actor, _ userapplication.UpdateMeCommand) (userdomain.User, error) {
+	return userdomain.User{ID: actor.ID, Nickname: "渠道用户", Status: userdomain.StatusActive}, nil
+}
+
+func TestUserRoutesRecordClientChannelWithoutBlocking(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tokens, err := jwt.NewService(routerTestSecret, time.Hour)
+	if err != nil {
+		t.Fatalf("create jwt service: %v", err)
+	}
+	token, err := tokens.IssueUser(context.Background(), 77)
+	if err != nil {
+		t.Fatalf("issue user token: %v", err)
+	}
+	authMW := authhttp.NewMiddleware(tokens)
+
+	recorder := &routerClientChannelRecorder{}
+	router := NewRouter(Dependencies{
+		AuthMiddleware:        &authMW,
+		AppUsers:              userhttp.NewAppHandler(routerAppUsersUseCase{}),
+		ClientChannelRecorder: recorder,
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/app/users/me", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-App-Channel", "testflight")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /users/me status=%d want 200 body=%s", rec.Code, rec.Body.String())
+	}
+	if recorder.calls != 1 || recorder.lastUserID != 77 || recorder.lastRaw != "testflight" {
+		t.Fatalf("recorder = (calls=%d user=%d raw=%q), want (1, 77, testflight)", recorder.calls, recorder.lastUserID, recorder.lastRaw)
+	}
+
+	// Recorder failure must never block business request
+	recorder.err = errors.New("db timeout")
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/app/users/me", nil)
+	req2.Header.Set("Authorization", "Bearer "+token)
+	req2.Header.Set("X-App-Channel", "appstore")
+	rec2 := httptest.NewRecorder()
+	router.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK || recorder.calls != 2 || recorder.lastRaw != "appstore" {
+		t.Fatalf("GET /users/me with recorder error status=%d calls=%d raw=%q", rec2.Code, recorder.calls, recorder.lastRaw)
 	}
 }
 

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/auth/application"
@@ -16,10 +18,11 @@ import (
 )
 
 type NativeHandler struct {
-	accounts application.Accounts
-	sessions application.Sessions
-	wechat   *application.WechatSessions
-	chanlun  *ChanlunHandler
+	accounts      application.Accounts
+	sessions      application.Sessions
+	wechat        *application.WechatSessions
+	chanlun       *ChanlunHandler
+	recordChannel func(ctx context.Context, userID int64, rawChannel string) error
 }
 
 // NewNativeHandler 构造原生认证 handler。wechat 为 nil 时不注册微信会话路由。
@@ -29,6 +32,47 @@ func NewNativeHandler(a application.Accounts, s application.Sessions, wechat *ap
 
 func (h *NativeHandler) EnableChanlunBridge(tickets ports.ChanlunTicketIssuer) {
 	h.chanlun = NewChanlunHandler(h.sessions, tickets)
+}
+
+// SetClientChannelRecorder 注册可选回调，在登录/注册/刷新/me 成功拿到用户 ID 时记录 X-App-Channel。
+// 回调失败仅记告警日志，绝不阻断认证响应。
+func (h *NativeHandler) SetClientChannelRecorder(fn func(ctx context.Context, userID int64, rawChannel string) error) {
+	h.recordChannel = fn
+}
+
+func (h *NativeHandler) recordClientChannelFromResponse(ctx context.Context, c *gin.Context, data any) {
+	if h.recordChannel == nil {
+		return
+	}
+	rawChannel := strings.TrimSpace(c.GetHeader("X-App-Channel"))
+	if rawChannel == "" {
+		return
+	}
+	userID := userIDFromAuthData(data)
+	if userID <= 0 {
+		return
+	}
+	if err := h.recordChannel(ctx, userID, rawChannel); err != nil {
+		slog.Warn("record user client channel failed", "user_id", userID, "error", err)
+	}
+}
+
+func userIDFromAuthData(data any) int64 {
+	switch value := data.(type) {
+	case domain.LoginResult:
+		return value.User.ID
+	case *domain.LoginResult:
+		if value != nil {
+			return value.User.ID
+		}
+	case domain.User:
+		return value.ID
+	case *domain.User:
+		if value != nil {
+			return value.ID
+		}
+	}
+	return 0
 }
 
 type nativeRequest struct {
@@ -172,6 +216,7 @@ func (h *NativeHandler) endpoint(path string) gin.HandlerFunc {
 			nativeError(c, e)
 			return
 		}
+		h.recordClientChannelFromResponse(ctx, c, data)
 		c.JSON(200, sharedhttp.Success(data))
 	}
 }

@@ -1,12 +1,16 @@
 package bootstrap
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
+	authhttp "gitee.com/oryjk/sumly/sumly_go/internal/auth/adapters/http"
 	feedbackhttp "gitee.com/oryjk/sumly/sumly_go/internal/feedback/adapters/http"
 	macrohttp "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/http"
 	macroports "gitee.com/oryjk/sumly/sumly_go/internal/macro/ports"
@@ -14,8 +18,14 @@ import (
 	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
+	userports "gitee.com/oryjk/sumly/sumly_go/internal/user/ports"
 	"github.com/gin-gonic/gin"
 )
+
+// ClientChannelRecorder 记录已登录用户的 X-App-Channel 渠道信号。
+type ClientChannelRecorder interface {
+	Record(ctx context.Context, userID int64, rawChannel string) error
+}
 
 func NewRouter(dependencies Dependencies) *gin.Engine {
 	router := gin.New()
@@ -84,7 +94,11 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 	if dependencies.AdminUsers != nil {
 		usersCfg := userhttp.AdminRouteConfig{}
 		if dependencies.AppConfig != nil {
-			usersCfg.AuthMiddleware = dependencies.AppConfig.AdminAuthMiddleware()
+			usersCfg = userhttp.AdminRouteConfig{
+				AuthMiddleware:         dependencies.AppConfig.AdminAuthMiddleware(),
+				RequirePasswordChanged: dependencies.AppConfig.RequirePasswordChangedMiddleware(),
+				AdminFromContext:       userAdminActorFromContext,
+			}
 		}
 		dependencies.AdminUsers.RegisterAdminRoutes(admin, usersCfg)
 	}
@@ -118,6 +132,9 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		userRoutes.Use(dependencies.AuthMiddleware.RequireUser())
 		if dependencies.ActiveUsers != nil {
 			userRoutes.Use(dependencies.AuthMiddleware.RequireActiveUser(dependencies.ActiveUsers))
+		}
+		if dependencies.ClientChannelRecorder != nil {
+			userRoutes.Use(recordUserClientChannel(dependencies.ClientChannelRecorder))
 		}
 		if dependencies.Holdings != nil {
 			dependencies.Holdings.RegisterAppRoutes(userRoutes)
@@ -178,4 +195,25 @@ func macroAdminActorFromContext(c *gin.Context) (macroports.AdminActor, bool) {
 		return macroports.AdminActor{}, false
 	}
 	return macroports.AdminActor{AdminUserID: identity.UserID, Username: identity.Username}, true
+}
+
+func userAdminActorFromContext(c *gin.Context) (userports.AdminActor, bool) {
+	identity, ok := appconfighttp.AdminIdentityFromContext(c)
+	if !ok {
+		return userports.AdminActor{}, false
+	}
+	return userports.AdminActor{AdminUserID: identity.UserID, Username: identity.Username}, true
+}
+
+func recordUserClientChannel(recorder ClientChannelRecorder) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if rawChannel := strings.TrimSpace(c.GetHeader("X-App-Channel")); rawChannel != "" {
+			if actor, ok := authhttp.ActorFromContext(c); ok && actor.IsUser() && actor.ID > 0 {
+				if err := recorder.Record(c.Request.Context(), actor.ID, rawChannel); err != nil {
+					slog.Warn("record user client channel failed", "user_id", actor.ID, "error", err)
+				}
+			}
+		}
+		c.Next()
+	}
 }
