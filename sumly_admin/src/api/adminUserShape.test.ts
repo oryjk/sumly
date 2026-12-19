@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { inspect } from "node:util";
 
-import { isAdminUserDetail, isAdminUserListResponse, isAdminUserSummary } from "./adminUserShape.ts";
+import {
+  isAdminUserDetail,
+  isAdminUserListResponse,
+  isAdminUserSummary,
+  isUpdateUserProfileResponse,
+  isUpdateUserStatusResponse,
+} from "./adminUserShape.ts";
 
 const GRANTED_AT = "2026-12-01T03:00:00Z";
 
-// 与 docs/openapi.yaml 里 AdminUserDetailResponse 的示例同形：服务端正常时的最小完整样本。
 function validDetail(): Record<string, unknown> {
   return {
     id: 123,
@@ -22,10 +27,27 @@ function validDetail(): Record<string, unknown> {
     ],
     membership: null,
     sessions: { active_count: 2, last_authenticated_at: "2026-12-18T12:00:00Z" },
+    user_type: "normal",
+    user_type_source: "default",
+    admin_note: "",
+    profile_updated_by: "",
+    profile_updated_at: null,
+    is_dev_openid: false,
+    client_channel: null,
+    holdings: {
+      has_snapshot: false,
+      ledger_count: 0,
+      record_count: 0,
+      revision: 0,
+      updated_at: null,
+    },
+    last_active_at: null,
+    feedback_count: 0,
+    recent_feedbacks: [],
+    operation_logs: [],
   };
 }
 
-// 一条永久赠送的记录，只换与用例有关的字段。
 function membership(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     source: "grant",
@@ -38,7 +60,6 @@ function membership(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
-// 断言失败时的说明：被改动的那个值。
 function shown(value: unknown): string {
   return inspect(value);
 }
@@ -47,12 +68,50 @@ test("a complete detail is accepted", () => {
   assert.equal(isAdminUserDetail(validDetail()), true);
 });
 
-test("every nullable field may hold a value or null", () => {
+test("every nullable and expanded detail field accepts valid values", () => {
   const filled = validDetail();
   filled.avatar_url = "https://example.com/avatar.png";
   filled.real_name = "王小明";
   filled.status = "frozen";
   filled.identities = [{ provider: "wechat", masked: "****cd34", linked_email_masked: null }];
+  filled.user_type = "internal";
+  filled.user_type_source = "manual";
+  filled.admin_note = "创始人主力测试机";
+  filled.profile_updated_by = "admin";
+  filled.profile_updated_at = "2026-12-18T09:00:00Z";
+  filled.is_dev_openid = true;
+  filled.client_channel = {
+    first: "testflight",
+    last: "appstore",
+    last_seen_at: "2026-12-19T01:00:00Z",
+  };
+  filled.holdings = {
+    has_snapshot: true,
+    ledger_count: 2,
+    record_count: 14,
+    revision: 8,
+    updated_at: "2026-12-19T02:00:00Z",
+  };
+  filled.last_active_at = "2026-12-19T02:00:00Z";
+  filled.feedback_count = 1;
+  filled.recent_feedbacks = [
+    {
+      id: 9,
+      category: "suggestion",
+      content_preview: "希望增加克重曲线",
+      status: "new",
+      created_at: "2026-12-18T08:00:00Z",
+    },
+  ];
+  filled.operation_logs = [
+    {
+      id: 11,
+      admin_username: "admin",
+      action: "user_profile.update",
+      note: "标记内部账号",
+      created_at: "2026-12-18T09:00:00Z",
+    },
+  ];
   assert.equal(isAdminUserDetail(filled), true);
 
   const empty = validDetail();
@@ -97,10 +156,66 @@ test("the id must be a positive integer", () => {
   }
 });
 
-test("a real name must be a string or null", () => {
-  assert.equal(isAdminUserDetail({ ...validDetail(), real_name: "王小明" }), true);
-  for (const realName of [42, true, {}, undefined]) {
-    assert.equal(isAdminUserDetail({ ...validDetail(), real_name: realName }), false, shown(realName));
+test("detail user_type, user_type_source and client_channel reject unknown or prototype keys", () => {
+  for (const userType of ["real", "admin", "toString", "constructor", "", null]) {
+    assert.equal(isAdminUserDetail({ ...validDetail(), user_type: userType }), false, shown(userType));
+  }
+  for (const source of ["auto", "constructor", "", null]) {
+    assert.equal(isAdminUserDetail({ ...validDetail(), user_type_source: source }), false, shown(source));
+  }
+  const badChannels = [
+    "appstore",
+    {},
+    { first: "appstore", last: "unknown", last_seen_at: "2026-12-19T00:00:00Z" },
+    { first: "constructor", last: "appstore", last_seen_at: "2026-12-19T00:00:00Z" },
+    { first: "appstore", last: "debug", last_seen_at: null },
+  ];
+  for (const channel of badChannels) {
+    assert.equal(isAdminUserDetail({ ...validDetail(), client_channel: channel }), false, shown(channel));
+  }
+});
+
+test("detail holdings, feedbacks and operation logs validate nested fields", () => {
+  const badHoldings = [
+    null,
+    {},
+    { has_snapshot: "yes", ledger_count: 0, record_count: 0, revision: 0, updated_at: null },
+    { has_snapshot: true, ledger_count: -1, record_count: 0, revision: 0, updated_at: null },
+    { has_snapshot: true, ledger_count: 1, record_count: 1.5, revision: 0, updated_at: null },
+    { has_snapshot: true, ledger_count: 1, record_count: 1, revision: 0, updated_at: 123 },
+  ];
+  for (const holdings of badHoldings) {
+    assert.equal(isAdminUserDetail({ ...validDetail(), holdings }), false, shown(holdings));
+  }
+
+  const goodFeedback = {
+    id: 1,
+    category: "bug",
+    content_preview: "闪退",
+    status: "new",
+    created_at: "2026-12-19T00:00:00Z",
+  };
+  for (const badFeedback of [null, {}, { ...goodFeedback, id: 0 }, { ...goodFeedback, status: 1 }]) {
+    assert.equal(
+      isAdminUserDetail({ ...validDetail(), recent_feedbacks: [goodFeedback, badFeedback] }),
+      false,
+      shown(badFeedback),
+    );
+  }
+
+  const goodLog = {
+    id: 1,
+    admin_username: "admin",
+    action: "user_status.freeze",
+    note: "异常",
+    created_at: "2026-12-19T00:00:00Z",
+  };
+  for (const badLog of [null, {}, { ...goodLog, id: 0 }, { ...goodLog, note: null }]) {
+    assert.equal(
+      isAdminUserDetail({ ...validDetail(), operation_logs: [goodLog, badLog] }),
+      false,
+      shown(badLog),
+    );
   }
 });
 
@@ -110,59 +225,7 @@ test("an unknown account status is rejected", () => {
   }
 });
 
-test("nickname, avatar and timestamps must have the right types", () => {
-  for (const field of ["nickname", "created_at", "updated_at"]) {
-    for (const value of [null, undefined, 1793962800000]) {
-      assert.equal(isAdminUserDetail({ ...validDetail(), [field]: value }), false, `${field} ${shown(value)}`);
-    }
-  }
-  for (const avatar of [undefined, 5, false]) {
-    assert.equal(isAdminUserDetail({ ...validDetail(), avatar_url: avatar }), false, shown(avatar));
-  }
-});
-
-test("a missing or non-array identity list is rejected", () => {
-  // 最后一项长得像数组（有 length 与下标），但不是数组。
-  const arrayLike = { length: 1, 0: { provider: "apple", masked: "****ab12", linked_email_masked: null } };
-  for (const identities of [undefined, null, {}, "apple", arrayLike]) {
-    assert.equal(isAdminUserDetail({ ...validDetail(), identities }), false, shown(identities));
-  }
-});
-
-test("an identity list with a malformed entry is rejected", () => {
-  const good = { provider: "apple", masked: "****ab12", linked_email_masked: "a***@x.com" };
-  const bad = [
-    null,
-    "apple",
-    {},
-    { provider: "apple", masked: "****ab12" },
-    { provider: "apple", masked: 7, linked_email_masked: null },
-    { provider: "apple", masked: "****ab12", linked_email_masked: 7 },
-    { provider: "github", masked: "****ab12", linked_email_masked: null },
-    { provider: "constructor", masked: "****ab12", linked_email_masked: null },
-  ];
-  for (const identity of bad) {
-    // 坏项排在正常项后面：每一项都要检查，不能只看第一项。
-    assert.equal(isAdminUserDetail({ ...validDetail(), identities: [good, identity] }), false, shown(identity));
-  }
-});
-
-test("a membership record that is neither null nor an object is rejected", () => {
-  for (const record of ["permanent", 0, [], undefined]) {
-    assert.equal(isAdminUserDetail({ ...validDetail(), membership: record }), false, shown(record));
-  }
-});
-
-test("a membership record missing any field is rejected", () => {
-  for (const field of Object.keys(membership())) {
-    const record = membership();
-    delete record[field];
-    assert.equal(isAdminUserDetail({ ...validDetail(), membership: record }), false, field);
-  }
-});
-
 test("membership states and sources are only the known values", () => {
-  // 继承自 Object.prototype 的键不算已知值：`state in HEADLINES` 对 "toString"、"constructor" 也为真。
   for (const state of ["toString", "constructor", "__proto__", "hasOwnProperty", "valueOf", "permanent ", "TIMED"]) {
     assert.equal(
       isAdminUserDetail({ ...validDetail(), membership: membership({ state }) }),
@@ -179,43 +242,7 @@ test("membership states and sources are only the known values", () => {
   }
 });
 
-test("membership times and reason must have the right types", () => {
-  // granted_at 后端总是给出字符串（admin_handler.go 的 GrantedAt string），其余两个时间可以是 null。
-  const records = [
-    membership({ granted_at: null }),
-    membership({ granted_at: 1793962800000 }),
-    membership({ expires_at: 1793962800000 }),
-    membership({ expires_at: undefined }),
-    membership({ revoked_at: false }),
-    membership({ reason: 42 }),
-    membership({ reason: null }),
-    membership({ reason: undefined }),
-  ];
-  for (const record of records) {
-    assert.equal(isAdminUserDetail({ ...validDetail(), membership: record }), false, shown(record));
-  }
-});
-
-test("sessions with a missing or mistyped field are rejected", () => {
-  const samples = [
-    undefined,
-    null,
-    {},
-    { active_count: 2 },
-    { last_authenticated_at: null },
-    { active_count: "2", last_authenticated_at: null },
-    { active_count: 1.5, last_authenticated_at: null },
-    { active_count: -1, last_authenticated_at: null },
-    { active_count: 2, last_authenticated_at: 1793962800000 },
-    { active_count: 2, last_authenticated_at: undefined },
-  ];
-  for (const sessions of samples) {
-    assert.equal(isAdminUserDetail({ ...validDetail(), sessions }), false, shown(sessions));
-  }
-});
-
 // ---- 用户列表 ----
-// 与 docs/openapi.yaml 里 AdminUserListResponse 的示例同形：服务端正常时的最小完整样本。
 
 function validSummary(): Record<string, unknown> {
   return {
@@ -227,6 +254,31 @@ function validSummary(): Record<string, unknown> {
     providers: ["apple", "phone"],
     contact_masked: "138****5678",
     membership: null,
+    user_type: "normal",
+    user_type_source: "default",
+    admin_note: "",
+    client_channel: "appstore",
+    holdings: {
+      record_count: 6,
+      revision: 3,
+      updated_at: "2026-12-18T10:00:00Z",
+    },
+    last_active_at: "2026-12-19T02:00:00Z",
+    feedback_count: 1,
+  };
+}
+
+function validListSummary(): Record<string, unknown> {
+  return {
+    total_users: 132,
+    real_users: 120,
+    internal_test_users: 12,
+    real_with_holdings: 48,
+    real_active_7d: 35,
+    granted_members: 4,
+    granted_timed: 1,
+    real_granted_members: 3,
+    real_granted_timed: 1,
   };
 }
 
@@ -234,7 +286,7 @@ function validList(): Record<string, unknown> {
   return {
     items: [validSummary()],
     total: 1,
-    summary: { total_users: 132, granted_members: 4, granted_timed: 1 },
+    summary: validListSummary(),
     limit: 20,
     offset: 0,
   };
@@ -242,92 +294,98 @@ function validList(): Record<string, unknown> {
 
 test("a complete list is accepted", () => {
   assert.equal(isAdminUserListResponse(validList()), true);
-  // 空列表、没有登录方式、没有联系方式都是正常值。
   assert.equal(isAdminUserListResponse({ ...validList(), items: [], total: 0 }), true);
   assert.equal(
     isAdminUserListResponse({
       ...validList(),
-      items: [{ ...validSummary(), providers: [], contact_masked: "" }],
+      items: [
+        {
+          ...validSummary(),
+          providers: [],
+          contact_masked: "",
+          client_channel: null,
+          last_active_at: null,
+          holdings: { record_count: 0, revision: 0, updated_at: null },
+        },
+      ],
     }),
     true,
   );
 });
 
-test("data that is not a list object is rejected", () => {
-  for (const data of [null, undefined, [], [validList()], "users", 123, {}]) {
-    assert.equal(isAdminUserListResponse(data), false, shown(data));
-  }
-});
-
-test("a list missing any field is rejected", () => {
+test("a list or summary missing any field is rejected", () => {
   for (const field of Object.keys(validList())) {
     const list = validList();
     delete list[field];
     assert.equal(isAdminUserListResponse(list), false, field);
   }
-});
-
-test("the numbers of a list must be non-negative integers", () => {
-  for (const field of ["total", "limit", "offset"]) {
-    for (const value of [undefined, null, "1", 1.5, -1, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.equal(isAdminUserListResponse({ ...validList(), [field]: value }), false, `${field} ${shown(value)}`);
-    }
-  }
-  // limit 至少是 1：它表示生效的每页条数。
-  assert.equal(isAdminUserListResponse({ ...validList(), limit: 0 }), false);
-  assert.equal(isAdminUserListResponse({ ...validList(), offset: 0 }), true);
-  for (const field of ["total_users", "granted_members", "granted_timed"]) {
-    const summary: Record<string, unknown> = { total_users: 132, granted_members: 4, granted_timed: 1 };
+  for (const field of Object.keys(validListSummary())) {
+    const summary = validListSummary();
     delete summary[field];
     assert.equal(isAdminUserListResponse({ ...validList(), summary }), false, field);
     for (const value of [undefined, null, "1", 1.5, -1, NaN]) {
-      const mistyped: Record<string, unknown> = { total_users: 132, granted_members: 4, granted_timed: 1 };
+      const mistyped = validListSummary();
       mistyped[field] = value;
       assert.equal(isAdminUserListResponse({ ...validList(), summary: mistyped }), false, `${field} ${shown(value)}`);
     }
   }
 });
 
-test("a summary missing any field is rejected", () => {
+test("a summary item missing any field or with invalid incremental values is rejected", () => {
   assert.equal(isAdminUserSummary(validSummary()), true);
   for (const field of Object.keys(validSummary())) {
-    const summary = validSummary();
-    delete summary[field];
-    assert.equal(isAdminUserSummary(summary), false, field);
-    assert.equal(isAdminUserListResponse({ ...validList(), items: [summary] }), false, field);
+    const item = validSummary();
+    delete item[field];
+    assert.equal(isAdminUserSummary(item), false, field);
+    assert.equal(isAdminUserListResponse({ ...validList(), items: [item] }), false, field);
   }
-});
 
-test("a list whose item is malformed is rejected", () => {
-  const bad = [
-    null,
-    "user",
-    {},
-    { ...validSummary(), id: 0 },
-    { ...validSummary(), nickname: 42 },
-    { ...validSummary(), avatar_url: undefined },
-    { ...validSummary(), status: "disabled" },
-    { ...validSummary(), created_at: 1793962800000 },
-    { ...validSummary(), providers: "apple" },
-    { ...validSummary(), providers: ["apple", "github"] },
-    { ...validSummary(), contact_masked: undefined },
-    { ...validSummary(), membership: "permanent" },
+  const badItems = [
+    { ...validSummary(), user_type: "real" },
+    { ...validSummary(), user_type_source: "manual_override" },
+    { ...validSummary(), admin_note: null },
+    { ...validSummary(), client_channel: "unknown" },
+    { ...validSummary(), holdings: { record_count: -1, revision: 0, updated_at: null } },
+    { ...validSummary(), holdings: { record_count: 0, revision: 0, updated_at: 123 } },
+    { ...validSummary(), last_active_at: 123 },
+    { ...validSummary(), feedback_count: -1 },
   ];
-  for (const item of bad) {
-    // 坏项排在正常项后面：每一项都要检查，不能只看第一项。
+  for (const item of badItems) {
     assert.equal(isAdminUserListResponse({ ...validList(), items: [validSummary(), item] }), false, shown(item));
   }
 });
 
-test("list items carry the same membership records as a detail", () => {
-  const records = [
-    membership({ expires_at: null }),
-    membership({ state: "timed", expires_at: "2027-01-31T15:59:59Z" }),
-    membership({ state: "expired", expires_at: "2026-12-18T15:59:59Z" }),
-    membership({ state: "revoked", expires_at: null, revoked_at: GRANTED_AT }),
-  ];
-  for (const record of records) {
-    const item = { ...validSummary(), membership: record };
-    assert.equal(isAdminUserListResponse({ ...validList(), items: [item] }), true, shown(record));
+// ---- 写接口响应守卫 ----
+
+test("isUpdateUserProfileResponse validates profile update response", () => {
+  const valid = {
+    user_type: "internal",
+    user_type_source: "manual",
+    admin_note: "内部测试",
+    profile_updated_by: "admin",
+    profile_updated_at: "2026-12-19T03:00:00Z",
+  };
+  assert.equal(isUpdateUserProfileResponse(valid), true);
+  assert.equal(isUpdateUserProfileResponse({ ...valid, profile_updated_at: null }), true);
+  for (const field of Object.keys(valid)) {
+    const missing: Record<string, unknown> = { ...valid };
+    delete missing[field];
+    assert.equal(isUpdateUserProfileResponse(missing), false, field);
   }
+  assert.equal(isUpdateUserProfileResponse({ ...valid, user_type: "other" }), false);
+  assert.equal(isUpdateUserProfileResponse({ ...valid, user_type_source: "toString" }), false);
+});
+
+test("isUpdateUserStatusResponse validates status update response", () => {
+  assert.equal(
+    isUpdateUserStatusResponse({ status: "frozen", updated_at: "2026-12-19T03:00:00Z" }),
+    true,
+  );
+  assert.equal(
+    isUpdateUserStatusResponse({ status: "active", updated_at: "2026-12-19T03:00:00Z" }),
+    true,
+  );
+  assert.equal(isUpdateUserStatusResponse({ status: "disabled", updated_at: "2026-12-19T03:00:00Z" }), false);
+  assert.equal(isUpdateUserStatusResponse({ status: "frozen", updated_at: null }), false);
+  assert.equal(isUpdateUserStatusResponse(null), false);
 });

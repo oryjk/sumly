@@ -14,25 +14,39 @@ import {
   fetchAdminUser,
   revokeMembershipGrant,
   setMembershipGrant,
+  updateUserProfile,
+  updateUserStatus,
   type AdminMembership,
   type AdminUserDetail,
   type MembershipState,
   type SetMembershipGrantPayload,
+  type UpdateUserProfilePayload,
+  type UpdateUserStatusPayload,
 } from "@/api/adminUsers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ToastType } from "@/components/ui/toast";
 import { AdminApiError } from "@/lib/apiClient";
-import { formatBeijingTime, remainingDays } from "@/lib/format";
+import { formatBeijingTime, formatRelativeTime, remainingDays } from "@/lib/format";
 import { usersPath } from "@/lib/routes";
 import { MembershipGrantSheet } from "./MembershipGrantSheet";
 import { MembershipRevokeDialog } from "./MembershipRevokeDialog";
 import { UserAvatar } from "./UserAvatar";
+import { UserProfileCard } from "./UserProfileCard";
+import { UserStatusDialog } from "./UserStatusDialog";
 import { hasActiveGrant } from "./grantForm";
 import { providerLabel, statusLabel } from "./userListModel";
+import {
+  channelLabel,
+  feedbackCategoryLabel,
+  feedbackStatusMeta,
+  operationActionLabel,
+  userTypeBadge,
+} from "./userProfileModel";
 
 export interface UserDetailPageProps {
   apiBase: string;
@@ -41,7 +55,7 @@ export interface UserDetailPageProps {
   onNavigate: (path: string) => void;
   onUnauthorized: (message?: string) => void;
   onMustChangePassword: (message?: string) => void;
-  /** 复制用户 ID 与赠送、撤销操作的结果提示；加载方面的错误都在页面内展示。 */
+  /** 复制用户 ID 与写操作的结果提示；加载方面的错误都在页面内展示。 */
   onToast: (type: ToastType, title: string, description?: string) => void;
 }
 
@@ -75,7 +89,7 @@ const MEMBERSHIP_HEADLINES: Record<
 type FieldRow = { label: string; value: ReactNode; mono?: boolean };
 
 // navigator.clipboard 只在安全上下文（https 或 localhost）里存在，手机经局域网 http 访问时是 undefined。
-// 不可用或写入失败都返回 false，由调用方提示手动复制（手机与桌面都会走到这里，提示要对触屏和鼠标都成立）。
+// 不可用或写入失败都返回 false，由调用方提示手动复制。
 async function copyText(text: string): Promise<boolean> {
   if (!navigator.clipboard) {
     return false;
@@ -89,7 +103,6 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 function remainingDaysLabel(days: number): string {
-  // 与列表页的徽标一致（见 userModel.ts 的 membershipBadge）：剩余天数向上取整，0 只表示已经过期。
   if (days === 0) {
     return "已到期";
   }
@@ -118,7 +131,6 @@ function membershipRows(membership: AdminMembership, now: number): FieldRow[] {
   return rows;
 }
 
-// 赠送、修改、撤销成功后的提示共用同一句。
 const UPDATED_TITLE = "已更新";
 const UPDATED_DESCRIPTION = "用户端在下次登录或刷新时生效";
 
@@ -134,10 +146,8 @@ export function UserDetailPage({
   const [detail, setDetail] = useState<DetailState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
-  // 页面是否仍然挂载。赠送与撤销的请求由弹层触发，页面卸载后（例如提交中退出登录）仍可能返回，
-  // 之后不再调用交给 App 的回调、不再设置状态。开发模式的 StrictMode 会挂载→清理→再挂载，
-  // 所以在 effect 里置位、清理时复位。
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
@@ -146,35 +156,43 @@ export function UserDetailPage({
     };
   }, []);
 
-  // 赠送、修改、撤销的状态放在这一层：详情刷新时页面内容可以整个换掉，弹层不受影响。
+  // 会员赠送/撤销弹层状态
   const [grantOpen, setGrantOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
-  // 每打开一次递增，作为对应弹层的 key：每次打开都是一个新实例，标题与预填值在首帧就是这次的，
-  // 上一次的输入也不会留下来。弹层的重置如果放在 effect 里要到第二帧才生效，而弹层没有淡入动画，那一帧看得见。
   const [grantSeq, setGrantSeq] = useState(0);
   const [revokeSeq, setRevokeSeq] = useState(0);
   const [saving, setSaving] = useState(false);
   const [revoking, setRevoking] = useState(false);
-  // 写接口返回 422 时的文案，交给弹层显示在字段下方。
   const [serverError, setServerError] = useState<string | undefined>(undefined);
-  // 没有字段可挂的失败（网络错误、服务端异常）的说明，交给弹层显示在操作按钮上方。
   const [formError, setFormError] = useState<string | undefined>(undefined);
-  // 两个弹层关闭后把焦点还到会员权益卡片的标题。不能用操作按钮：成功后它会被替换或禁用，
-  // 聚焦一个即将消失的元素等于没有归还。
   const membershipTitleRef = useRef<HTMLHeadingElement | null>(null);
 
-  // 请求详情并写入 state。每次请求一个序号：userId 变化或再次请求后，先发出的请求才返回时序号已经过期，直接丢弃。
-  // showLoading 为 false 时不清空当前内容，用于写操作之后的刷新。
-  // 它不会 reject：失败时按加载失败、未找到或会话问题各自处理。
+  // 运营归属内联保存状态
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileServerError, setProfileServerError] = useState<string | undefined>(undefined);
+  const [profileFormError, setProfileFormError] = useState<string | undefined>(undefined);
+
+  // 账号冻结/解冻确认弹层状态
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusSeq, setStatusSeq] = useState(0);
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusServerError, setStatusServerError] = useState<string | undefined>(undefined);
+  const [statusFormError, setStatusFormError] = useState<string | undefined>(undefined);
+  const basicTitleRef = useRef<HTMLHeadingElement | null>(null);
+
   const requestDetail = useCallback(
     (showLoading: boolean): Promise<void> => {
+      activeControllerRef.current?.abort();
+      const controller = new AbortController();
+      activeControllerRef.current = controller;
+
       const seq = requestSeq.current + 1;
       requestSeq.current = seq;
       if (showLoading) {
         setDetail({ status: "loading" });
       }
 
-      return fetchAdminUser(apiBase, token, userId)
+      return fetchAdminUser(apiBase, token, userId, { signal: controller.signal })
         .then((data) => {
           if (seq !== requestSeq.current) {
             return;
@@ -183,6 +201,9 @@ export function UserDetailPage({
         })
         .catch((error: unknown) => {
           if (seq !== requestSeq.current) {
+            return;
+          }
+          if (error instanceof AdminApiError && error.isAborted) {
             return;
           }
           if (!(error instanceof AdminApiError)) {
@@ -197,8 +218,6 @@ export function UserDetailPage({
             onMustChangePassword(error.message);
             return;
           }
-          // 只有服务端明确回了「不存在」的信封（code 与 HTTP 状态同为 404）才算用户不存在。
-          // 接口前缀配错、被静态托管或代理接住时返回的 404 没有信封（code 为空），按可重试的加载失败处理。
           if (error.isNotFound && error.code === 404) {
             setDetail({ status: "not-found", userId });
             return;
@@ -210,14 +229,18 @@ export function UserDetailPage({
   );
 
   useEffect(() => {
+    setProfileServerError(undefined);
+    setProfileFormError(undefined);
+    setStatusServerError(undefined);
+    setStatusFormError(undefined);
+    setStatusOpen(false);
     void requestDetail(true);
     return () => {
-      // 依赖变化或卸载后，这次请求的响应一律丢弃：晚到的 401 不能再把已经退出登录的用户拉回登录页。
       requestSeq.current += 1;
+      activeControllerRef.current?.abort();
     };
   }, [requestDetail, retryCount]);
 
-  // 401 与 40301 不在页面内提示：交给 App 清会话或切到强制改密页。返回 true 表示已经交出去。
   function handOffSessionError(error: AdminApiError): boolean {
     if (error.isUnauthorized) {
       onUnauthorized(error.message);
@@ -230,10 +253,14 @@ export function UserDetailPage({
     return false;
   }
 
-  // 两类错误文案都不跨次保留：重新打开与关闭弹层时清空，再次提交时也清空。
   function clearDialogErrors() {
     setServerError(undefined);
     setFormError(undefined);
+  }
+
+  function clearStatusDialogErrors() {
+    setStatusServerError(undefined);
+    setStatusFormError(undefined);
   }
 
   function handleGrantOpenChange(nextOpen: boolean) {
@@ -250,6 +277,13 @@ export function UserDetailPage({
     }
   }
 
+  function handleStatusOpenChange(nextOpen: boolean) {
+    setStatusOpen(nextOpen);
+    if (!nextOpen) {
+      clearStatusDialogErrors();
+    }
+  }
+
   function openGrantSheet() {
     clearDialogErrors();
     setGrantSeq((seq) => seq + 1);
@@ -262,12 +296,18 @@ export function UserDetailPage({
     setRevokeOpen(true);
   }
 
-  // 赠送与修改共用。成功时先关弹层、在同一次更新里弹提示，再去刷新详情：提示条出现时弹层已经不在了，
-  // 手机上不会先出现在顶部、等弹层关闭再跳回底部。
-  // 提交中标志保持到详情刷新完成，在 finally 里复位（刷新失败也不例外）：这期间卡片上的按钮禁用，
-  // 不会拿旧的赠送记录再次打开弹层（弹层在提交中也不允许关闭）。
-  // 每个 await 之后都先看页面是否仍然挂载：卸载后（例如提交中退出登录）返回的请求不再提示、
-  // 不再交给 App、不再设置状态。
+  function openStatusDialog() {
+    clearStatusDialogErrors();
+    setStatusSeq((seq) => seq + 1);
+    setStatusOpen(true);
+  }
+
+  function reportFormFailure(title: string, error: unknown) {
+    const message = error instanceof AdminApiError ? error.message : "请稍后重试";
+    setFormError(message);
+    onToast("error", title, message);
+  }
+
   async function handleSubmitGrant(payload: SetMembershipGrantPayload): Promise<boolean> {
     setSaving(true);
     clearDialogErrors();
@@ -290,7 +330,6 @@ export function UserDetailPage({
       if (error instanceof AdminApiError && error.isUnprocessableEntity) {
         setServerError(error.message);
       } else {
-        // 没有字段可挂的失败：弹层保持打开，在弹层内说明原因，提示条只是补充。
         reportFormFailure("提交失败", error);
       }
       return false;
@@ -301,14 +340,6 @@ export function UserDetailPage({
     }
   }
 
-  // 网络错误、服务端异常这类失败：文案同时显示在弹层内与提示条里。
-  function reportFormFailure(title: string, error: unknown) {
-    const message = error instanceof AdminApiError ? error.message : "请稍后重试";
-    setFormError(message);
-    onToast("error", title, message);
-  }
-
-  // 撤销同样在每个 await 之后先看页面是否仍然挂载，卸载后返回的请求不再提示、不再改状态。
   async function handleConfirmRevoke(reason: string): Promise<boolean> {
     setRevoking(true);
     clearDialogErrors();
@@ -317,7 +348,6 @@ export function UserDetailPage({
       if (!mountedRef.current) {
         return true;
       }
-      // 成功时与赠送一样：先关对话框、在同一次更新里弹提示，再刷新详情。
       setRevokeOpen(false);
       onToast("success", UPDATED_TITLE, UPDATED_DESCRIPTION);
       await requestDetail(false);
@@ -332,8 +362,6 @@ export function UserDetailPage({
       if (error instanceof AdminApiError && error.isUnprocessableEntity) {
         setServerError(error.message);
       } else if (error instanceof AdminApiError && error.isConflict) {
-        // 赠送状态已经变了（例如刚刚到期，或在别处被撤销）：与成功时一样，先关对话框、在同一次更新里弹提示，
-        // 再刷新详情。不能等刷新完成才关：网络差时对话框会一直停在「提交中…」，直到刷新返回或超时。
         setRevokeOpen(false);
         onToast("error", "当前没有有效赠送", "撤销未执行");
         await requestDetail(false);
@@ -348,8 +376,84 @@ export function UserDetailPage({
     }
   }
 
-  // 状态里的 userId 与当前的不同时（userId 刚变化、上面的 effect 还没执行），成功、未找到、加载失败
-  // 都已经过期：不显示上一个用户的任何内容，先按加载中处理。
+  async function handleSubmitProfile(payload: UpdateUserProfilePayload): Promise<boolean> {
+    setProfileSaving(true);
+    setProfileServerError(undefined);
+    setProfileFormError(undefined);
+    try {
+      await updateUserProfile(apiBase, token, userId, payload);
+      if (!mountedRef.current) {
+        return true;
+      }
+      onToast("success", "运营归属已保存", "归属分类与内部备注已更新");
+      await requestDetail(false);
+      return true;
+    } catch (error) {
+      if (!mountedRef.current) {
+        return false;
+      }
+      if (error instanceof AdminApiError && handOffSessionError(error)) {
+        return false;
+      }
+      if (error instanceof AdminApiError && error.isUnprocessableEntity) {
+        setProfileServerError(error.message);
+      } else {
+        const message = error instanceof AdminApiError ? error.message : "请稍后重试";
+        setProfileFormError(message);
+        onToast("error", "保存失败", message);
+      }
+      return false;
+    } finally {
+      if (mountedRef.current) {
+        setProfileSaving(false);
+      }
+    }
+  }
+
+  async function handleConfirmStatus(payload: UpdateUserStatusPayload): Promise<boolean> {
+    setStatusSaving(true);
+    clearStatusDialogErrors();
+    try {
+      await updateUserStatus(apiBase, token, userId, payload);
+      if (!mountedRef.current) {
+        return true;
+      }
+      setStatusOpen(false);
+      onToast(
+        "success",
+        payload.status === "frozen" ? "账号已冻结" : "账号已解冻",
+        payload.status === "frozen"
+          ? "该用户所有活跃会话已失效"
+          : "该用户可恢复正常登录与使用",
+      );
+      await requestDetail(false);
+      return true;
+    } catch (error) {
+      if (!mountedRef.current) {
+        return false;
+      }
+      if (error instanceof AdminApiError && handOffSessionError(error)) {
+        return false;
+      }
+      if (error instanceof AdminApiError && error.isUnprocessableEntity) {
+        setStatusServerError(error.message);
+      } else if (error instanceof AdminApiError && error.isConflict) {
+        setStatusOpen(false);
+        onToast("error", "账号状态已变更", "请查看最新账号状态");
+        await requestDetail(false);
+      } else {
+        const message = error instanceof AdminApiError ? error.message : "请稍后重试";
+        setStatusFormError(message);
+        onToast("error", payload.status === "frozen" ? "冻结失败" : "解冻失败", message);
+      }
+      return false;
+    } finally {
+      if (mountedRef.current) {
+        setStatusSaving(false);
+      }
+    }
+  }
+
   if (detail.status === "loading" || detail.userId !== userId) {
     return <DetailSkeleton />;
   }
@@ -397,6 +501,8 @@ export function UserDetailPage({
     );
   }
 
+  const anyBusy = saving || revoking || profileSaving || statusSaving;
+
   return (
     <>
       <UserDetail
@@ -404,7 +510,13 @@ export function UserDetailPage({
         onToast={onToast}
         onGrant={openGrantSheet}
         onRevoke={openRevokeDialog}
-        actionsDisabled={saving || revoking}
+        onToggleStatus={openStatusDialog}
+        onSubmitProfile={handleSubmitProfile}
+        profileSaving={profileSaving}
+        profileServerError={profileServerError}
+        profileFormError={profileFormError}
+        actionsDisabled={anyBusy}
+        basicTitleRef={basicTitleRef}
         membershipTitleRef={membershipTitleRef}
       />
       <MembershipGrantSheet
@@ -428,6 +540,18 @@ export function UserDetailPage({
         formError={formError}
         returnFocusTo={membershipTitleRef}
       />
+      <UserStatusDialog
+        key={statusSeq}
+        open={statusOpen}
+        onOpenChange={handleStatusOpenChange}
+        currentStatus={detail.data.status}
+        nickname={detail.data.nickname}
+        saving={statusSaving}
+        onConfirm={handleConfirmStatus}
+        serverError={statusServerError}
+        formError={statusFormError}
+        returnFocusTo={basicTitleRef}
+      />
     </>
   );
 }
@@ -437,26 +561,35 @@ function UserDetail({
   onToast,
   onGrant,
   onRevoke,
+  onToggleStatus,
+  onSubmitProfile,
+  profileSaving,
+  profileServerError,
+  profileFormError,
   actionsDisabled,
+  basicTitleRef,
   membershipTitleRef,
 }: {
   user: AdminUserDetail;
   onToast: UserDetailPageProps["onToast"];
   onGrant: () => void;
   onRevoke: () => void;
-  // 有请求在进行（含其后的详情刷新）时禁用，避免拿旧的赠送记录再次打开弹层。
+  onToggleStatus: () => void;
+  onSubmitProfile: (payload: UpdateUserProfilePayload) => Promise<boolean>;
+  profileSaving: boolean;
+  profileServerError?: string;
+  profileFormError?: string;
   actionsDisabled: boolean;
-  // 会员权益卡片的标题：弹层关闭后焦点还到这里。
+  basicTitleRef: RefObject<HTMLHeadingElement | null>;
   membershipTitleRef: RefObject<HTMLHeadingElement | null>;
 }) {
-  // 剩余天数按渲染时的当前时间算，与列表页一致。
   const now = Date.now();
   const membership = user.membership;
   const headline = membership ? MEMBERSHIP_HEADLINES[membership.state] : null;
   const realName = user.real_name?.trim();
+  const typeBadge = userTypeBadge(user.user_type, user.user_type_source);
 
   async function handleCopyId() {
-    // 复制的是纯数字：粘贴到搜索框或接口里都能直接用，界面上的 # 只是显示用的前缀。
     const id = String(user.id);
     if (await copyText(id)) {
       onToast("success", "已复制", `用户 ID：${id}`);
@@ -465,7 +598,6 @@ function UserDetail({
     }
   }
 
-  // 真实姓名只在填过时显示；没有值的时间同样不出对应的行。
   const profileRows: FieldRow[] = [];
   if (realName) {
     profileRows.push({ label: "真实姓名", value: realName });
@@ -493,11 +625,45 @@ function UserDetail({
     { label: "资料更新时间", value: formatBeijingTime(user.updated_at), mono: true },
   );
 
-  const sessionRows: FieldRow[] = [
+  const channelRows: FieldRow[] = user.client_channel
+    ? [
+        {
+          label: "首次渠道",
+          value: <Badge variant="secondary">{channelLabel(user.client_channel.first)}</Badge>,
+        },
+        {
+          label: "最近渠道",
+          value: <Badge variant="secondary">{channelLabel(user.client_channel.last)}</Badge>,
+        },
+        {
+          label: "最近上报时间",
+          value: formatBeijingTime(user.client_channel.last_seen_at),
+          mono: true,
+        },
+      ]
+    : [{ label: "客户端渠道", value: "旧版本未上报" }];
+
+  const holdingsRows: FieldRow[] = user.holdings.has_snapshot
+    ? [
+        { label: "已记笔数", value: `${user.holdings.record_count} 笔`, mono: true },
+        { label: "账本数", value: `${user.holdings.ledger_count} 个`, mono: true },
+        { label: "同步次数 (revision)", value: String(user.holdings.revision), mono: true },
+        { label: "最近同步时间", value: formatBeijingTime(user.holdings.updated_at), mono: true },
+      ]
+    : [{ label: "云同步状态", value: "尚未云同步" }];
+
+  const activityRows: FieldRow[] = [
+    {
+      label: "最近活跃时间",
+      mono: Boolean(user.last_active_at),
+      value: user.last_active_at
+        ? `${formatBeijingTime(user.last_active_at)}（${formatRelativeTime(user.last_active_at, now)}）`
+        : "暂无活跃记录",
+    },
     { label: "当前有效会话数", value: String(user.sessions.active_count), mono: true },
   ];
   if (user.sessions.last_authenticated_at) {
-    sessionRows.push({
+    activityRows.push({
       label: "最近会话认证时间",
       value: formatBeijingTime(user.sessions.last_authenticated_at),
       mono: true,
@@ -509,23 +675,56 @@ function UserDetail({
       <div className="user-detail-column">
         <Card>
           <div className="user-card-title">
-            <h2>基本信息</h2>
+            <h2 ref={basicTitleRef} tabIndex={-1}>
+              基本信息
+            </h2>
+            <div className="user-card-actions">
+              {user.status === "frozen" ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={onToggleStatus}
+                >
+                  解冻账号
+                </Button>
+              ) : (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={onToggleStatus}
+                >
+                  冻结账号
+                </Button>
+              )}
+            </div>
           </div>
           <div className="user-profile">
             <UserAvatar user={user} className="user-avatar-lg" />
             <div className="user-profile-text">
               <p className="user-nickname">{user.nickname.trim() || "—"}</p>
               <Badge variant={STATUS_BADGE_VARIANTS[user.status]}>{statusLabel(user.status)}</Badge>
+              {typeBadge ? <Badge variant={typeBadge.variant}>{typeBadge.label}</Badge> : null}
             </div>
           </div>
           <FieldList className="user-field-list" rows={profileRows} />
         </Card>
 
+        <UserProfileCard
+          user={user}
+          saving={profileSaving}
+          disabled={actionsDisabled && !profileSaving}
+          serverError={profileServerError}
+          formError={profileFormError}
+          onSubmit={onSubmitProfile}
+        />
+
         <Card>
           <div className="user-card-title">
-            {/* tabIndex={-1}：可以用脚本把焦点移到标题上，但不进 Tab 键的顺序。 */}
-            <h2 ref={membershipTitleRef} tabIndex={-1}>会员权益</h2>
-            {/* 有有效赠送时可以修改或撤销；没有记录、已到期、已撤销时只有「赠送会员」，提交后视为新的赠送。 */}
+            <h2 ref={membershipTitleRef} tabIndex={-1}>
+              会员权益
+            </h2>
             <div className="user-card-actions">
               {hasActiveGrant(membership) ? (
                 <>
@@ -547,12 +746,42 @@ function UserDetail({
             <p className="user-membership-state">{headline ? headline.title : "无赠送记录"}</p>
             {headline ? <Badge variant={headline.variant}>{headline.label}</Badge> : null}
           </div>
-          {membership ? <FieldList className="user-membership-meta" rows={membershipRows(membership, now)} /> : null}
+          {membership ? (
+            <FieldList className="user-membership-meta" rows={membershipRows(membership, now)} />
+          ) : null}
           <p className="user-membership-footnote">Apple 内购会员未接入，付费订阅不在此显示</p>
         </Card>
       </div>
 
       <div className="user-detail-column">
+        <Card>
+          <div className="user-card-title">
+            <h2>使用深度与渠道</h2>
+            <Badge variant={user.holdings.has_snapshot ? "default" : "muted"}>
+              {user.holdings.has_snapshot ? `已记 ${user.holdings.record_count} 笔` : "尚未云同步"}
+            </Badge>
+          </div>
+
+          <div className="user-subsection">
+            <h3 className="user-subsection-title">客户端渠道</h3>
+            <FieldList className="user-field-list" rows={channelRows} />
+          </div>
+
+          <Separator />
+
+          <div className="user-subsection">
+            <h3 className="user-subsection-title">记账深度（仅元数据，不含克重与金额）</h3>
+            <FieldList className="user-field-list" rows={holdingsRows} />
+          </div>
+
+          <Separator />
+
+          <div className="user-subsection">
+            <h3 className="user-subsection-title">活跃与登录会话</h3>
+            <FieldList className="user-field-list" rows={activityRows} />
+          </div>
+        </Card>
+
         <Card>
           <div className="user-card-title">
             <h2>登录方式</h2>
@@ -566,7 +795,9 @@ function UserDetail({
                     <span className="user-identity-masked">{identity.masked}</span>
                   </span>
                   {identity.linked_email_masked ? (
-                    <span className="user-identity-email">关联邮箱 {identity.linked_email_masked}</span>
+                    <span className="user-identity-email">
+                      关联邮箱 {identity.linked_email_masked}
+                    </span>
                   ) : null}
                 </li>
               ))}
@@ -578,9 +809,63 @@ function UserDetail({
 
         <Card>
           <div className="user-card-title">
-            <h2>登录会话</h2>
+            <h2>最近反馈</h2>
+            <Badge variant={user.feedback_count > 0 ? "secondary" : "muted"}>
+              共 {user.feedback_count} 条
+            </Badge>
           </div>
-          <FieldList className="user-field-list" rows={sessionRows} />
+          {user.recent_feedbacks.length > 0 ? (
+            <ul className="user-timeline-list">
+              {user.recent_feedbacks.map((feedback) => {
+                const statusMeta = feedbackStatusMeta(feedback.status);
+                return (
+                  <li key={feedback.id} className="user-timeline-item">
+                    <div className="user-timeline-head">
+                      <span className="user-timeline-badges">
+                        <Badge variant="secondary">{feedbackCategoryLabel(feedback.category)}</Badge>
+                        <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                      </span>
+                      <span className="user-timeline-time">
+                        {formatBeijingTime(feedback.created_at)}
+                      </span>
+                    </div>
+                    <p className="user-timeline-body">{feedback.content_preview || "（无摘要）"}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="user-card-empty">暂无用户反馈</p>
+          )}
+        </Card>
+
+        <Card>
+          <div className="user-card-title">
+            <h2>后台操作记录</h2>
+            <Badge variant="muted">最近 {user.operation_logs.length} 条</Badge>
+          </div>
+          {user.operation_logs.length > 0 ? (
+            <ul className="user-timeline-list">
+              {user.operation_logs.map((log) => (
+                <li key={log.id} className="user-timeline-item">
+                  <div className="user-timeline-head">
+                    <span className="user-timeline-badges">
+                      <Badge variant="secondary">{operationActionLabel(log.action)}</Badge>
+                      <span className="user-timeline-actor">{log.admin_username || "系统"}</span>
+                    </span>
+                    <span className="user-timeline-time">{formatBeijingTime(log.created_at)}</span>
+                  </div>
+                  {log.note.trim() ? (
+                    <p className="user-timeline-body">{log.note}</p>
+                  ) : (
+                    <p className="user-timeline-empty-note">无备注</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="user-card-empty">暂无后台操作记录</p>
+          )}
         </Card>
       </div>
     </div>
@@ -638,6 +923,10 @@ function DetailSkeleton() {
         </Card>
         <Card>
           <SkeletonTitle />
+          <SkeletonFields count={3} />
+        </Card>
+        <Card>
+          <SkeletonTitle />
           <div className="user-membership-headline">
             <Skeleton className="user-skeleton-line user-skeleton-line-name" />
             <Skeleton className="user-skeleton-line user-skeleton-line-badge" />
@@ -646,6 +935,10 @@ function DetailSkeleton() {
         </Card>
       </div>
       <div className="user-detail-column" aria-hidden="true">
+        <Card>
+          <SkeletonTitle />
+          <SkeletonFields count={5} />
+        </Card>
         <Card>
           <SkeletonTitle />
           <ul className="user-identity-list">

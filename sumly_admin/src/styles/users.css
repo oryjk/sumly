@@ -1,4 +1,4 @@
-/* 用户管理页面样式。列表页在前，详情页在后，最后是赠送弹层与撤销对话框。 */
+/* 用户管理页面样式。列表页在前，详情页在后，最后是弹层与对话框。 */
 
 .users-page {
   display: flex;
@@ -6,16 +6,16 @@
   gap: var(--page-section-gap);
 }
 
-/* 汇总行：三张卡片 */
+/* 汇总行：手机两列两行，桌面四列一行 */
 .users-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin: 0;
 }
 
 .users-summary-item {
-  gap: var(--space-0-5);
+  gap: var(--space-1);
   min-width: 0;
   padding: var(--space-3);
 }
@@ -41,7 +41,15 @@
   text-overflow: ellipsis;
 }
 
-/* 汇总行下方的固定说明 */
+.users-summary-subtext {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+/* 汇总行下方的固定口径说明 */
 .users-note {
   display: flex;
   gap: var(--space-2);
@@ -59,11 +67,27 @@
   color: var(--primary);
 }
 
-/* 工具栏：手机上搜索与筛选纵向排列，桌面上同一行 */
+/* 工具栏：主行放归属切换与搜索，次行放会员分组与下拉筛选 */
 .users-toolbar {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2-5);
+}
+
+.users-toolbar-primary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.users-scope-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.users-scope-group [data-slot="button"] {
+  min-width: 0;
 }
 
 /* 搜索框右侧内嵌提交按钮，输入框给按钮留出位置 */
@@ -84,32 +108,35 @@
 
 .users-filter-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-2);
 }
 
 .users-chip-group {
   display: flex;
-  flex: 1 0 100%;
   gap: var(--space-2);
 }
 
-/* 手机上三枚筛选按钮等分一行；高度与选中态的外观来自 foundation 的按钮规则 */
+/* 手机上三枚会员筛选按钮等分一行；高度与选中态的外观来自 foundation 的按钮规则 */
 .users-chip-group [data-slot="button"] {
   flex: 1 1 0;
   min-width: 0;
 }
 
-/* 两个下拉框始终并排，各占一半 */
+/* 手机上下拉框两列网格排列，不挤压不溢出 */
 .users-filter-selects {
-  display: flex;
-  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
+  align-items: center;
 }
 
 .users-filter-select {
-  flex: 1 1 0;
   min-width: 0;
+}
+
+.users-filter-reset {
+  justify-self: start;
 }
 
 /* 列表：卡片面容器，行之间用分隔线。纵向弹性容器：加载中的骨架（见 .users-skeleton）吃掉多出来的高度。
@@ -125,13 +152,14 @@
   box-shadow: var(--shadow-hairline);
 }
 
-/* 整行是一个按钮：手机上是两行网格，第一行是用户与会员，第二行是登录方式、冻结状态与注册时间；
-   桌面是五列（见后面的媒体查询）。
+/* 整行是一个按钮：手机上是三行网格（用户+会员、记账与活跃、登录方式+状态+注册时间）；
+   桌面是六列（见后面的媒体查询）。
    冻结状态只有冻结账号才渲染这个单元格：正常账号的中间那一列宽度为 0 */
 .users-row {
   display: grid;
   grid-template-areas:
     "user user membership"
+    "activity activity activity"
     "providers status created";
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-2);
@@ -193,11 +221,22 @@
   min-width: 0;
 }
 
+.users-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
 .users-name {
   overflow: hidden;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.users-inline-badge {
+  flex-shrink: 0;
 }
 
 .users-user-meta {
@@ -216,6 +255,14 @@
   text-overflow: ellipsis;
 }
 
+.users-admin-note {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .users-cell-id {
   color: var(--muted);
   font-family: var(--font-family-mono);
@@ -229,6 +276,45 @@
 
 .users-cell-id-wide {
   display: none;
+}
+
+/* 记账与活跃列 */
+.users-cell-activity {
+  grid-area: activity;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.users-activity-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.users-holdings-active {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.users-holdings-empty {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+
+.users-activity-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .users-cell-membership {
@@ -368,55 +454,68 @@
 }
 
 @media (min-width: 768px) {
+  .users-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .users-summary-item {
     padding: var(--space-4);
   }
 
-  .users-toolbar {
+  .users-toolbar-primary {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
   }
 
+  .users-scope-group {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
   .users-search {
     flex: 1 1 0;
-    min-width: calc(var(--sidebar-width) + var(--space-8));
+    min-width: calc(var(--sidebar-width) + var(--space-6));
   }
 
   .users-filter-row {
-    flex: 1 1 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .users-chip-group {
     flex: 0 0 auto;
   }
 
-  /* 桌面筛选按钮按内容宽度排列，不拉伸 */
   .users-chip-group [data-slot="button"] {
     flex: 0 0 auto;
   }
 
   .users-filter-selects {
+    display: flex;
     flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .users-filter-select {
-    flex: 1 1 calc(var(--sidebar-width) * 0.6);
+    flex: 1 1 calc(var(--sidebar-width) * 0.5);
+    min-width: calc(var(--sidebar-width) * 0.48);
   }
 
-  /* 表头与行共用同一组五列：用户、会员、登录方式、状态、注册时间。
-     每一行是独立的网格，所以状态列的最小宽度必须与行内容无关：
-     取一个放得下「已冻结」徽标的定值（由间距 token 相减得到），
-     徽标既不挤进列间空隙，带徽标的行也不会把后面两列挤偏 */
+  /* 表头与行共用同一组六列：用户、记账与活跃、会员、登录方式、状态、注册时间。
+     每一行是独立的网格，所以状态列的最小宽度必须与行内容无关，避免带冻结徽标的行把后面列挤偏 */
   .users-list-header,
   .users-row {
-    grid-template-areas: "user membership providers status created";
+    grid-template-areas: "user activity membership providers status created";
     grid-template-columns:
-      minmax(0, 2.4fr)
-      minmax(0, 1.5fr)
-      minmax(0, 1.6fr)
-      minmax(calc(var(--space-8) * 2 - var(--space-1)), 0.8fr)
-      minmax(0, 1fr);
+      minmax(0, 2.3fr)
+      minmax(0, 1.7fr)
+      minmax(0, 1.3fr)
+      minmax(0, 1.3fr)
+      minmax(calc(var(--space-8) * 2 - var(--space-1)), 0.7fr)
+      minmax(0, 0.95fr);
     column-gap: var(--space-3);
   }
 
@@ -447,7 +546,7 @@
     display: inline;
   }
 
-  /* 刚过断点时五列很窄：限时徽标与日期放不下就折行，不溢出到相邻列 */
+  /* 刚过断点时列较窄：限时徽标与日期放不下就折行，不溢出到相邻列 */
   .users-cell-membership [data-slot="badge"] {
     height: auto;
     min-height: var(--space-6);
@@ -463,14 +562,14 @@
 
 /* ========== 用户详情页 ========== */
 
-/* 手机上四张卡片纵向排列；桌面为两栏网格（见文件末尾的媒体查询） */
+/* 手机上卡片纵向排列；桌面为两栏网格（见文件末尾的媒体查询） */
 .user-detail-page {
   display: flex;
   flex-direction: column;
   gap: var(--page-section-gap);
 }
 
-/* 左栏放基本信息与会员权益，右栏放登录方式与登录会话；两栏各自纵向排列，高度互不牵制 */
+/* 左栏放基本信息、运营归属与会员权益，右栏放使用深度与渠道、登录方式、反馈与操作记录 */
 .user-detail-column {
   display: flex;
   flex-direction: column;
@@ -478,7 +577,7 @@
   min-width: 0;
 }
 
-/* 卡片标题行：左侧标题，右侧是操作按钮容器 */
+/* 卡片标题行：左侧标题，右侧是徽标或操作按钮容器 */
 .user-card-title {
   display: flex;
   flex-wrap: wrap;
@@ -501,9 +600,11 @@
   border-radius: var(--radius-control);
 }
 
-.user-card-actions {
+.user-card-actions,
+.user-card-badges {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
@@ -511,6 +612,7 @@
 .user-card-empty {
   margin: 0;
   color: var(--muted);
+  font-size: var(--font-size-xs);
 }
 
 /* 基本信息：大头像、昵称与账号状态徽标 */
@@ -546,8 +648,55 @@
   line-height: var(--leading-tight);
 }
 
-/* 字段列表：左标签、右数值，两列对齐；会员权益的明细（.user-membership-meta）复用同一组规则。
-   标签用 xs：base 字号下最长的八字标签（最近会话认证时间）比手机上的标签列略宽，会折成两行 */
+/* 运营归属内联表单 */
+.user-profile-type-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.user-profile-field-label {
+  color: var(--foreground);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: var(--leading-none);
+}
+
+.user-profile-type-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.user-profile-type-group [data-slot="button"] {
+  min-width: 0;
+}
+
+.user-profile-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.user-profile-actions [data-slot="button"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 使用深度与渠道卡片内的分组 */
+.user-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.user-subsection-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+/* 字段列表：左标签、右数值，两列对齐；会员权益的明细（.user-membership-meta）复用同一组规则。 */
 .user-field-list,
 .user-membership-meta {
   display: grid;
@@ -664,6 +813,78 @@
   overflow-wrap: anywhere;
 }
 
+/* 历史反馈与后台操作时间线 */
+.user-timeline-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-timeline-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2-5) 0;
+}
+
+.user-timeline-item:first-child {
+  padding-top: 0;
+}
+
+.user-timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.user-timeline-item + .user-timeline-item {
+  border-top: var(--space-px) solid var(--border-subtle);
+}
+
+.user-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.user-timeline-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.user-timeline-actor {
+  color: var(--foreground);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.user-timeline-time {
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.user-timeline-body {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.user-timeline-empty-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+
 /* 加载中的骨架屏：结构与真实卡片一致，行高与字段对齐 */
 .user-skeleton-line {
   width: 100%;
@@ -706,11 +927,19 @@
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: start;
   }
+
+  .user-profile-actions {
+    justify-content: flex-end;
+  }
+
+  .user-profile-actions [data-slot="button"] {
+    flex: 0 0 auto;
+  }
 }
 
-/* ========== 会员赠送弹层与撤销对话框 ========== */
+/* ========== 会员赠送弹层与确认对话框 ========== */
 
-/* 两个弹层里的表单：类型选择、字段、操作按钮纵向排列 */
+/* 弹层里的表单：类型选择、字段、操作按钮纵向排列 */
 .users-form-fields {
   display: flex;
   flex-direction: column;
@@ -737,8 +966,7 @@
 
 @media (max-width: 767.98px) {
   /* 赠送表单从底部弹出。共享 Dialog 用 top、left 各 50% 加负的位移居中，而 Tailwind v4 的 translate-x-*
-     输出的是 translate 属性而不是 transform：只取消 transform 不生效，面板会横向偏出一半，两个都要取消。
-     顶部留出一截遮罩，提示可以点弹层以外关闭；可见区域变矮（例如键盘弹出）时表单在弹层内滚动 */
+     输出的是 translate 属性而不是 transform：只取消 transform 不生效，面板会横向偏出一半，两个都要取消。 */
   [data-slot="dialog-content"].users-grant-sheet {
     top: auto;
     bottom: 0;
@@ -761,7 +989,7 @@
     bottom: auto;
   }
 
-  /* 撤销对话框保持居中：可见区域变矮时内容可滚动 */
+  /* 撤销与状态确认对话框保持居中：可见区域变矮时内容可滚动 */
   [data-slot="alert-dialog-content"]:has(.users-form-fields) {
     max-height: calc(100% - var(--space-6));
     overflow-y: auto;

@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Info,
   RefreshCw,
+  RotateCcw,
   Search,
   SearchX,
   Users,
@@ -23,7 +24,11 @@ import {
   fetchAdminUsers,
   type AdminUserListResponse,
   type AdminUserSummary,
+  type ChannelFilter,
+  type HoldingsFilter,
   type Provider,
+  type UserListSort,
+  type UserTypeFilter,
 } from "@/api/adminUsers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,20 +44,30 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AdminApiError } from "@/lib/apiClient";
-import { formatDate } from "@/lib/format";
+import { formatBeijingTime, formatDate, formatRelativeTime } from "@/lib/format";
 import { userPath, usersPath } from "@/lib/routes";
 import { UserAvatar } from "./UserAvatar";
 import {
+  DEFAULT_FILTERS,
+  buildSummaryCards,
+  channelFilterLabel,
+  channelLabel,
   emptyListKind,
   fallbackPage,
   filtersToQuery,
+  hasActiveFilters,
+  holdingsFilterLabel,
+  holdingsSummaryText,
+  isRealUserScope,
   membershipBadge,
   parseListSearchParams,
   providerLabel,
+  sortLabel,
   statusLabel,
   submittedQuery,
   toListSearchParams,
   totalPages,
+  userTypeBadge,
   type MemberFilter,
   type ProviderFilter,
   type StatusFilter,
@@ -78,19 +93,34 @@ type UserListState =
 /** 首次加载还没有上一次的行数，先画这么多行骨架。 */
 const SKELETON_ROWS = 6;
 
-/**
- * 上一次显示完成时列表容器的高度。放在模块级而不是组件状态里：
- * 从详情返回时列表页会重新挂载，首帧就按这个高度占位，浏览器恢复滚动位置才不会被骨架屏的高度截断。
- */
-let lastSettledListHeight = 0;
-
 /** React 的 CSSProperties 不含自定义属性，这里只声明本页会写入的那一个。 */
 type ListStyle = CSSProperties & { "--users-list-min-height"?: string };
 
-const MEMBER_CHIPS: ReadonlyArray<{ value: MemberFilter; label: string }> = [
+const USER_TYPE_CHIPS: ReadonlyArray<{ value: UserTypeFilter; label: string }> = [
+  { value: "real", label: "仅真实" },
   { value: "all", label: "全部" },
+  { value: "internal", label: "内部" },
+  { value: "test", label: "测试" },
+];
+
+const MEMBER_CHIPS: ReadonlyArray<{ value: MemberFilter; label: string }> = [
+  { value: "all", label: "全部会员" },
   { value: "granted", label: "赠送会员" },
   { value: "none", label: "无会员记录" },
+];
+
+const HOLDINGS_OPTIONS: ReadonlyArray<{ value: HoldingsFilter; label: string }> = [
+  { value: "all", label: holdingsFilterLabel("all") },
+  { value: "yes", label: holdingsFilterLabel("yes") },
+  { value: "no", label: holdingsFilterLabel("no") },
+];
+
+const CHANNEL_OPTIONS: ReadonlyArray<{ value: ChannelFilter; label: string }> = [
+  { value: "all", label: channelFilterLabel("all") },
+  { value: "appstore", label: channelFilterLabel("appstore") },
+  { value: "testflight", label: channelFilterLabel("testflight") },
+  { value: "debug", label: channelFilterLabel("debug") },
+  { value: "unknown", label: channelFilterLabel("unknown") },
 ];
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
@@ -104,6 +134,12 @@ const PROVIDER_ORDER: readonly Provider[] = ["apple", "phone", "email", "wechat"
 const PROVIDER_OPTIONS: ReadonlyArray<{ value: ProviderFilter; label: string }> = [
   { value: "all", label: "全部登录方式" },
   ...PROVIDER_ORDER.map((provider) => ({ value: provider, label: providerLabel(provider) })),
+];
+
+const SORT_OPTIONS: ReadonlyArray<{ value: UserListSort; label: string }> = [
+  { value: "created_desc", label: sortLabel("created_desc") },
+  { value: "active_desc", label: sortLabel("active_desc") },
+  { value: "holdings_desc", label: sortLabel("holdings_desc") },
 ];
 
 export function UserListPage({
@@ -123,35 +159,32 @@ export function UserListPage({
     setQueryDraft(filters.q);
   }, [filters.q]);
 
-  // 汇总是全站数字、不随筛选变化，所以与列表分开存：翻页和筛选时保留上一次的值，不闪成占位符。
+  // 汇总是全站快照数字、不随分页变化，所以与列表分开存：翻页和筛选时保留上一次的值，不闪成占位符。
   const [summary, setSummary] = useState<AdminUserListResponse["summary"] | null>(null);
   // 上一次成功响应里的用户总数：加载中和出错时保留，分页条不会随加载态消失、让按钮跳位置。
   const [total, setTotal] = useState<number | null>(null);
-  // 上一次加载成功时的行数与列表容器高度：再次加载时骨架画同样的行数、容器保持同样的高度，
-  // 分页条留在原位，不会随列表塌成骨架再弹回去。
+  // 上一次加载成功时的行数与列表容器高度：使用组件内 ref 与 state 保存，避免跨实例模块级状态泄漏。
   const [lastRowCount, setLastRowCount] = useState(SKELETON_ROWS);
-  const [settledListHeight, setSettledListHeight] = useState(lastSettledListHeight);
+  const settledListHeightRef = useRef(0);
+  const [settledListHeight, setSettledListHeight] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<UserListState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const requestSeq = useRef(0);
 
   // onNavigate 经 ref 读取：它是 App 传下来的函数，只决定「往哪跳」，不是重新请求的理由。
-  // App 一侧已经用 useCallback 让它保持稳定，这里是第二道保险：本页一律读 ref，它就不进下面加载 effect 的
-  // 依赖，App 的重渲染不会触发重新请求。
-  // 这个 effect 声明在加载 effect 之前：同一次提交里先更新 ref，加载 effect 再读到的是新值。
   const onNavigateRef = useRef(onNavigate);
   useEffect(() => {
     onNavigateRef.current = onNavigate;
   }, [onNavigate]);
 
   useEffect(() => {
-    // 每次请求一个序号：先发出的请求后返回时序号已经过期，直接丢弃。
     const seq = requestSeq.current + 1;
     requestSeq.current = seq;
+    const controller = new AbortController();
     setList({ status: "loading" });
 
-    fetchAdminUsers(apiBase, token, filtersToQuery(filters, page))
+    fetchAdminUsers(apiBase, token, filtersToQuery(filters, page), { signal: controller.signal })
       .then((data) => {
         if (seq !== requestSeq.current) {
           return;
@@ -160,8 +193,6 @@ export function UserListPage({
         setTotal(data.total);
         setLastRowCount(data.items.length);
         setList({ status: "success", data });
-        // 页码越界（例如从书签进来，地址里留着已经不存在的页码）时回到末页；末页有数据，不会再来一次。
-        // 这里替换当前这条历史记录：越界的那条地址是用户刚打开的，压栈的话按浏览器后退又会被弹回末页。
         const lastPage = fallbackPage(data.items.length, data.total, page);
         if (lastPage !== null) {
           navigateToList(filters, lastPage, { replace: true });
@@ -169,6 +200,9 @@ export function UserListPage({
       })
       .catch((error: unknown) => {
         if (seq !== requestSeq.current) {
+          return;
+        }
+        if (error instanceof AdminApiError && error.isAborted) {
           return;
         }
         if (!(error instanceof AdminApiError)) {
@@ -187,8 +221,9 @@ export function UserListPage({
       });
 
     return () => {
-      // 依赖变化或卸载后，这次请求的响应一律丢弃：晚到的 401 不能再把已经退出登录的用户拉回登录页。
+      // 依赖变化或卸载时取消在途请求，避免快速切筛选时浪费连接或触发过期状态更新。
       requestSeq.current += 1;
+      controller.abort();
     };
   }, [apiBase, token, filters, page, retryCount, onUnauthorized, onMustChangePassword]);
 
@@ -201,7 +236,7 @@ export function UserListPage({
     }
     const record = () => {
       const height = element.getBoundingClientRect().height;
-      lastSettledListHeight = height;
+      settledListHeightRef.current = height;
       setSettledListHeight(height);
     };
     record();
@@ -210,8 +245,6 @@ export function UserListPage({
     return () => observer.disconnect();
   }, [list.status]);
 
-  // 筛选与页码都写进地址栏；目标与当前地址相同时由 App 的 navigate 负责不压栈。
-  // 用户操作（筛选、搜索、翻页）都是压栈，历史里留下每一步，后退能逐个撤销；只有越界回末页是替换。
   function navigateToList(next: UserListFilters, nextPage: number, options?: { replace?: boolean }) {
     onNavigateRef.current(`${usersPath()}${toListSearchParams(next, nextPage)}`, options);
   }
@@ -219,12 +252,21 @@ export function UserListPage({
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = submittedQuery(queryDraft);
-    // 只有空白的输入：什么都不做。地址不动（哪怕当前不在第 1 页），输入框内容也保留。
     if (q === null) {
       return;
     }
     setQueryDraft(q);
     navigateToList({ ...filters, q }, 1);
+  }
+
+  function handleHoldingsChange(value: string) {
+    const holdings = HOLDINGS_OPTIONS.find((option) => option.value === value)?.value ?? "all";
+    navigateToList({ ...filters, holdings }, 1);
+  }
+
+  function handleChannelChange(value: string) {
+    const channel = CHANNEL_OPTIONS.find((option) => option.value === value)?.value ?? "all";
+    navigateToList({ ...filters, channel }, 1);
   }
 
   function handleStatusChange(value: string) {
@@ -237,17 +279,28 @@ export function UserListPage({
     navigateToList({ ...filters, provider }, 1);
   }
 
+  function handleSortChange(value: string) {
+    const sort = SORT_OPTIONS.find((option) => option.value === value)?.value ?? "created_desc";
+    navigateToList({ ...filters, sort }, 1);
+  }
+
+  function handleResetFilters() {
+    setQueryDraft("");
+    navigateToList(DEFAULT_FILTERS, 1);
+  }
+
+  const summaryView = buildSummaryCards(summary, filters.userType);
+  const filtersDirty = hasActiveFilters(filters);
   const pages = total === null ? 1 : totalPages(total);
   const now = Date.now();
-  // 只在加载期间给容器最小高度；显示成功后不再写入，量到的是内容的自然高度。
+  const minHeight = settledListHeight || settledListHeightRef.current;
   const listStyle: ListStyle | undefined =
-    list.status === "loading" && settledListHeight > 0
-      ? { "--users-list-min-height": `${settledListHeight}px` }
+    list.status === "loading" && minHeight > 0
+      ? { "--users-list-min-height": `${minHeight}px` }
       : undefined;
 
   let listBody: ReactNode;
   if (list.status === "loading") {
-    // 上一次是空列表时没有行数可参照，回到默认行数。
     listBody = <ListSkeleton rows={lastRowCount > 0 ? lastRowCount : SKELETON_ROWS} />;
   } else if (list.status === "error") {
     listBody = (
@@ -270,7 +323,13 @@ export function UserListPage({
       </div>
     );
   } else if (list.data.items.length === 0) {
-    const noMatch = emptyListKind(list.data.total, filters) === "noMatch";
+    const onlyHiddenByRealScope =
+      isRealUserScope(filters.userType) &&
+      !filtersDirty &&
+      list.data.total === 0 &&
+      list.data.summary.internal_test_users > 0;
+    const noMatch =
+      emptyListKind(list.data.total, filters, list.data.summary.total_users) === "noMatch";
     listBody = (
       <div className="users-empty">
         <EmptyState
@@ -279,8 +338,35 @@ export function UserListPage({
               {noMatch ? <SearchX /> : <Users />}
             </span>
           }
-          title={noMatch ? "没有符合条件的用户" : "还没有用户"}
-          description={noMatch ? "换个关键词或筛选条件试试" : undefined}
+          title={
+            onlyHiddenByRealScope
+              ? "当前暂无真实用户"
+              : noMatch
+                ? "没有符合条件的用户"
+                : "还没有用户"
+          }
+          description={
+            onlyHiddenByRealScope
+              ? `系统内有 ${list.data.summary.internal_test_users} 个内部或测试账号，可切换到全部账号查看`
+              : noMatch
+                ? "换个关键词或筛选条件试试"
+                : undefined
+          }
+          action={
+            onlyHiddenByRealScope ? (
+              <Button
+                variant="secondary"
+                onClick={() => navigateToList({ ...filters, userType: "all" }, 1)}
+              >
+                查看全部账号
+              </Button>
+            ) : filtersDirty ? (
+              <Button variant="secondary" onClick={handleResetFilters}>
+                <RotateCcw />
+                重置筛选
+              </Button>
+            ) : undefined
+          }
         />
       </div>
     );
@@ -297,55 +383,73 @@ export function UserListPage({
 
   return (
     <div className="users-page">
-      <dl className="users-summary">
-        <Card className="users-summary-item">
-          <dt className="users-summary-label">用户总数</dt>
-          <dd className="users-summary-value">{summary ? summary.total_users : "—"}</dd>
-        </Card>
-        <Card className="users-summary-item">
-          <dt className="users-summary-label">赠送会员</dt>
-          <dd className="users-summary-value">{summary ? summary.granted_members : "—"}</dd>
-        </Card>
-        <Card className="users-summary-item">
-          <dt className="users-summary-label">其中限时赠送</dt>
-          <dd className="users-summary-value">{summary ? summary.granted_timed : "—"}</dd>
-        </Card>
+      <dl className="users-summary" aria-label={summaryView.scopeLabel}>
+        {summaryView.cards.map((card) => (
+          <Card key={card.id} className="users-summary-item">
+            <dt className="users-summary-label">{card.label}</dt>
+            <dd className="users-summary-value">{card.value}</dd>
+            <dd className="users-summary-subtext">{card.subtext}</dd>
+          </Card>
+        ))}
       </dl>
 
       <p className="users-note">
         <Info aria-hidden="true" />
-        <span>内购会员暂未接入，付费订阅的用户在这里显示为无会员记录</span>
+        <span>{summaryView.scopeHint}</span>
       </p>
 
       <div className="users-toolbar">
-        <form
-          className="users-search"
-          role="search"
-          aria-label="搜索用户"
-          onSubmit={handleSearchSubmit}
-        >
-          <Input
-            className="users-search-input"
-            type="text"
-            inputMode="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="搜索用户 ID、昵称、手机号或邮箱"
+        <div className="users-toolbar-primary">
+          <div className="users-scope-group" role="group" aria-label="用户归属">
+            {USER_TYPE_CHIPS.map((chip) => {
+              const pressed =
+                chip.value === "real"
+                  ? isRealUserScope(filters.userType)
+                  : filters.userType === chip.value;
+              return (
+                <Button
+                  key={chip.value}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-pressed={pressed}
+                  onClick={() => navigateToList({ ...filters, userType: chip.value }, 1)}
+                >
+                  {chip.label}
+                </Button>
+              );
+            })}
+          </div>
+
+          <form
+            className="users-search"
+            role="search"
             aria-label="搜索用户"
-            value={queryDraft}
-            onChange={(event) => setQueryDraft(event.target.value)}
-          />
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon-sm"
-            className="users-search-submit"
-            aria-label="搜索"
+            onSubmit={handleSearchSubmit}
           >
-            <Search />
-          </Button>
-        </form>
+            <Input
+              className="users-search-input"
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="搜索用户 ID、昵称、手机号、邮箱或备注"
+              aria-label="搜索用户"
+              value={queryDraft}
+              onChange={(event) => setQueryDraft(event.target.value)}
+            />
+            <Button
+              type="submit"
+              variant="ghost"
+              size="icon-sm"
+              className="users-search-submit"
+              aria-label="搜索"
+            >
+              <Search />
+            </Button>
+          </form>
+        </div>
 
         <div className="users-filter-row">
           <div className="users-chip-group" role="group" aria-label="会员状态">
@@ -364,6 +468,32 @@ export function UserListPage({
           </div>
 
           <div className="users-filter-selects">
+            <Select value={filters.holdings} onValueChange={handleHoldingsChange}>
+              <SelectTrigger className="users-filter-select" aria-label="记账状态">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {HOLDINGS_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.channel} onValueChange={handleChannelChange}>
+              <SelectTrigger className="users-filter-select" aria-label="客户端渠道">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {CHANNEL_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             <Select value={filters.status} onValueChange={handleStatusChange}>
               <SelectTrigger className="users-filter-select" aria-label="账号状态">
                 <SelectValue />
@@ -389,6 +519,32 @@ export function UserListPage({
                 ))}
               </SelectContent>
             </Select>
+
+            <Select value={filters.sort} onValueChange={handleSortChange}>
+              <SelectTrigger className="users-filter-select" aria-label="排序方式">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {filtersDirty ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="users-filter-reset"
+                onClick={handleResetFilters}
+              >
+                <RotateCcw />
+                重置
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -397,6 +553,7 @@ export function UserListPage({
         {/* 表头与行共用同一组列，类名也共用，两边的列才始终对齐。 */}
         <div className="users-list-header" aria-hidden="true">
           <span className="users-cell-user">用户</span>
+          <span className="users-cell-activity">记账与活跃</span>
           <span className="users-cell-membership">会员</span>
           <span className="users-cell-providers">登录方式</span>
           <span className="users-cell-status">状态</span>
@@ -417,7 +574,7 @@ export function UserListPage({
             上一页
           </Button>
           <span className="users-page-info">
-            第 {page} / {pages} 页
+            第 {page} / {pages} 页 · 共 {total} 条
           </span>
           <Button
             variant="secondary"
@@ -435,17 +592,61 @@ export function UserListPage({
 
 function UserRow({ user, now, onOpen }: { user: AdminUserSummary; now: number; onOpen: () => void }) {
   const badge = membershipBadge(user.membership, now);
+  const typeBadge = userTypeBadge(user.user_type, user.user_type_source);
+  const adminNote = user.admin_note.trim();
 
   return (
     <button type="button" className="users-row" onClick={onOpen}>
       <span className="users-cell-user">
         <UserAvatar user={user} />
         <span className="users-user-text">
-          <span className="users-name">{user.nickname.trim() || "—"}</span>
+          <span className="users-name-row">
+            <span className="users-name">{user.nickname.trim() || "—"}</span>
+            {typeBadge ? (
+              <Badge variant={typeBadge.variant} className="users-inline-badge">
+                {typeBadge.label}
+              </Badge>
+            ) : null}
+          </span>
           <span className="users-user-meta">
             <span className="users-contact">{user.contact_masked || "—"}</span>
             <span className="users-cell-id users-cell-id-wide">#{user.id}</span>
           </span>
+          {adminNote ? (
+            <span className="users-admin-note" title={adminNote}>
+              {adminNote}
+            </span>
+          ) : null}
+        </span>
+      </span>
+
+      <span className="users-cell-activity">
+        <span className="users-activity-main">
+          <span
+            className={
+              user.holdings.record_count > 0 ? "users-holdings-active" : "users-holdings-empty"
+            }
+          >
+            {holdingsSummaryText(user.holdings.record_count)}
+          </span>
+          {user.client_channel ? (
+            <Badge variant="secondary" className="users-inline-badge">
+              {channelLabel(user.client_channel)}
+            </Badge>
+          ) : null}
+          {user.feedback_count > 0 ? (
+            <Badge variant="muted" className="users-inline-badge">
+              反馈 {user.feedback_count}
+            </Badge>
+          ) : null}
+        </span>
+        <span
+          className="users-activity-sub"
+          title={user.last_active_at ? formatBeijingTime(user.last_active_at) : undefined}
+        >
+          {user.last_active_at
+            ? `活跃 · ${formatRelativeTime(user.last_active_at, now)}`
+            : "暂无活跃记录"}
         </span>
       </span>
 
