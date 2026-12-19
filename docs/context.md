@@ -20,8 +20,8 @@
 | `sumly_go/` | Go 1.26.5 + Gin + pgx + sqlc + goose（六边形架构） | 行情/技术指标、黄金温度与 47 项宏观指标（PIT 架构）、原生/微信认证与账号赠送权益（`internal/membership`）、持仓云同步 CAS、远程配置、埋点与订阅消息；管理端提供用户列表/详情与会员赠送/撤销接口（`/api/v1/admin/users`，写操作记入 `admin_operation_logs`） | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md) |
 | `sumly_ios/` | SwiftUI + Swift 6 + SwiftData + Swift Charts + WidgetKit + StoreKit 2 + XcodeGen（iOS 17+） | 旗舰原生端（主 App `com.oryjk.sumly` + 小组件 `com.oryjk.sumly.widget`），6 语本地化（1,965 键）与 Xcode Cloud 自动归档分发 | [`sumly_ios/AGENTS.md`](../sumly_ios/AGENTS.md) |
 | `sumly_admin/` | React 19 + TypeScript 5.8 + Vite 6 + Tailwind CSS 4 | 运营管理台：管理员登录、用户管理与会员赠送；后续迁移远程配置与反馈（一期设计见 `docs/superpowers/specs/2026-12-19-admin-console-rebuild-users-design.md`） | [`sumly_admin/AGENTS.md`](../sumly_admin/AGENTS.md) |
-| `sumly_mini/` | uni-app + Vue 3 + TypeScript + Vite + `@wot-ui/ui` + Bun | 微信小程序 / H5 跨端，对齐核心行情、记账、真实保本拆解、持仓云同步与订阅消息 | [`sumly_mini/AGENTS.md`](../sumly_mini/AGENTS.md) |
-| `sumly_android/` | Kotlin + Jetpack Compose + Material 3 + Retrofit/OkHttp（API 26+） | Android 原生端（`com.oryjk.sumly`），对接 Go 后端契约 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
+| `sumly_mini/` | uni-app + Vue 3 + TypeScript + Vite + `@wot-ui/ui` + Bun | **已停止开发（冻结）**；历史微信小程序 / H5 跨端源码保留参考 | [`sumly_mini/AGENTS.md`](../sumly_mini/AGENTS.md) |
+| `sumly_android/` | Kotlin + Jetpack Compose + Material 3 + Retrofit/OkHttp（API 26+） | **已停止开发（冻结）**；历史 Android 原生端源码保留参考 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
 | `articles/` | Markdown + 离线 Base64 HTML | 公众号「何止编程」《记金》系列宣发稿（第 01 篇定稿，02–06 篇待写）；local233 Nginx 预览 `http://172.16.60.233/sumly/articles/` | [`articles/专辑说明.md`](../articles/专辑说明.md) |
 
 ---
@@ -42,8 +42,8 @@
 | `sumly_ios` | 线上在售 **`1.0.7`**；App Store 待审 **`1.0.9 (79)`**；TestFlight 最新 **`1.0.10 (84)`**（源码 `a7e9e5d` / 云端归档提交 `436a6c4`） | **`1.0.10 (84)`** 首次通过 **Xcode Cloud**（`Sumly / Default` Run `#84`）完成云端自动签名归档并分发至 TestFlight 内部「测试」组（Build ID `dc4fdba0-1586-488e-9b8c-4dfb563ad915`，`VALID / IN_BETA_TESTING`）。全量验证通过（6 语 1,965 键、Swift Package 35/35、iPhone 17 串行 455/455） | [`sumly_ios/docs/testflight-1.0.10-84.md`](../sumly_ios/docs/testflight-1.0.10-84.md)<br>[`sumly_ios/docs/app-store-release-1.0.9-76.md`](../sumly_ios/docs/app-store-release-1.0.9-76.md) |
 | `sumly_go` | 生产运行 **`03da805`** 组合（`/data/sumly/releases/20261218-03da805`，迁移已至 **`00018`**） | 已完成迁移 `00017`（账号赠送权益）与 `00018`（宏观 PIT 元数据），47/47 宏观同步与新版 IMF SDMX 实盘打通。注：商业化远程开关提交 `85813d0`（`appconfig`/`analytics`）仍保留在主干待随 `1.0.9` / `sumly_admin` 一并上线；管理台一期的后端改动（迁移 `00019` 建 `admin_operation_logs`、`internal/membership` 模块、`/api/v1/admin/users` 接口）同样只在主干，尚未上线 | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md)<br>[`docs/compatibility.md`](./compatibility.md) |
 | `sumly_admin` | `1.0.0`（一期重建已在 `main`，未发布） | 一期（管理员登录、用户列表与详情、会员赠送/修改/撤销）已在主干实现，尚未上线。功能开关、审计日志查看、扩展配置、用户反馈四个页面已随旧后台删除，待按新架构逐个重做 | [`sumly_admin/AGENTS.md`](../sumly_admin/AGENTS.md) |
-| `sumly_mini` | `0.1.0` | 核心协议与功能已对齐，待替换真实小程序 AppID 并真机验收 | [`docs/mini-app-parity-verification.md`](./mini-app-parity-verification.md) |
-| `sumly_android` | `0.1.0`（`versionCode 1`） | 已对齐 iOS `1.0.4 (54)`，待追平 `1.0.5`–`1.0.10` 新能力、确定正式签名与 Android 8.0 真机实测 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
+| `sumly_mini` | `0.1.0`（已停止开发） | 已冻结停更，仅保留源码参考；日常迭代与兼容退出不联动 | [`docs/mini-app-parity-verification.md`](./mini-app-parity-verification.md) |
+| `sumly_android` | `0.1.0`（已停止开发） | 已冻结停更（停留在对齐 iOS `1.0.4 (54)` 状态），仅保留源码参考；日常迭代与兼容退出不联动 | [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
 
 ---
 
@@ -78,4 +78,4 @@ cd sumly_android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembl
 - [ ] **推进 App Store 正式提审**：在 App Store Connect 网页端确认内购/订阅与 ICP 项后提审（或决定直接以 `1.0.10` 合入提审）。
 - [ ] **管理台一期上线与商业化开关上线**：`sumly_admin` 一期（登录与用户管理）已在主干实现，待验收后连同 `85813d0`（`appconfig`/`analytics`）部署生产，上线前先执行迁移 `00019`；之后按新架构逐个重做功能开关、审计日志、扩展配置、用户反馈四个页面。
 - [ ] **准备 `1.0.11` 兼容清理复查**：核对 [`docs/compatibility.md`](./compatibility.md) 中旧版宏观协议与客户端兜底退出条件。
-- [ ] **多端跟进与内容宣发**：完成 `sumly_mini` 真实 AppID 替换与真机验收、`sumly_android` 追平 `1.0.5`–`1.0.10` 新能力，以及公众号《记金》系列第 01 篇发布与 02–06 篇推进。
+- [ ] **内容宣发**：推进公众号《记金》系列第 01 篇发布与 02–06 篇撰写。

@@ -1,5 +1,7 @@
 # sumly_mini - AGENTS
 
+> **维护状态：已停止开发（冻结）**。本端目前不再随 `sumly_go` / `sumly_ios` 同步演进，默认无需改动；除非用户明确要求重启或定向修改。
+
 ## 项目定位
 
 sumly 微信小程序 / H5 端，技术栈 `uni-app + Vue 3 + TypeScript + Vite + @wot-ui/ui`，
