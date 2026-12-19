@@ -349,7 +349,11 @@ func (q *MacroQuery) GetGoldCot(ctx context.Context, rawRange string) (domain.Co
 }
 
 func (q *MacroQuery) GetSyncStatus(ctx context.Context) (domain.SyncStatusOverview, error) {
-	states, err := q.reader.ListSyncStates(ctx)
+	return buildSyncStatusOverview(ctx, q.reader)
+}
+
+func buildSyncStatusOverview(ctx context.Context, reader ports.MacroReadStore) (domain.SyncStatusOverview, error) {
+	states, err := reader.ListSyncStates(ctx)
 	if err != nil {
 		return domain.SyncStatusOverview{}, err
 	}

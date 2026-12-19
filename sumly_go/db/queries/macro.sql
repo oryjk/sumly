@@ -12,6 +12,11 @@ ON CONFLICT (series_id) DO UPDATE SET
     display_order = EXCLUDED.display_order,
     updated_at = NOW();
 
+-- name: EnsureMacroSeriesIfMissing :exec
+INSERT INTO macro_series (series_id, name_zh, section, unit, frequency, source, gold_relation, plain_note, display_order, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+ON CONFLICT (series_id) DO NOTHING;
+
 -- name: ListMacroSeries :many
 SELECT series_id, name_zh, section, unit, frequency, source, gold_relation, plain_note, display_order
 FROM macro_series
@@ -40,6 +45,41 @@ ON CONFLICT (series_id, obs_date) DO UPDATE SET
 WHERE macro_observations.value IS DISTINCT FROM EXCLUDED.value
    OR (EXCLUDED.period_end IS NOT NULL AND macro_observations.period_end IS DISTINCT FROM EXCLUDED.period_end)
    OR (EXCLUDED.release_date IS NOT NULL AND macro_observations.release_date IS DISTINCT FROM EXCLUDED.release_date);
+
+-- name: UpsertMacroObservationsIfMissing :exec
+INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
+SELECT sqlc.arg(series_id)::text, unnest(sqlc.arg(obs_dates)::date[]),
+    unnest(sqlc.arg(period_ends)::date[]), unnest(sqlc.arg(release_dates)::date[]), unnest(sqlc.arg(obs_values)::float8[]), NOW()
+ON CONFLICT (series_id, obs_date) DO NOTHING;
+
+-- name: DeleteMacroObservationsInWindowNotIn :exec
+DELETE FROM macro_observations
+WHERE series_id = $1 AND obs_date >= $2 AND NOT (obs_date = ANY(sqlc.arg(keep_dates)::date[]));
+
+-- name: GetMacroObservationForUpdate :one
+SELECT obs_date, period_end, release_date, value
+FROM macro_observations
+WHERE series_id = $1 AND obs_date = $2
+FOR UPDATE;
+
+-- name: UpsertMacroObservationSingle :exec
+INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
+VALUES ($1, $2, $3, $4, $5, NOW())
+ON CONFLICT (series_id, obs_date) DO UPDATE SET
+    period_end = EXCLUDED.period_end,
+    release_date = EXCLUDED.release_date,
+    value = EXCLUDED.value,
+    updated_at = NOW();
+
+-- name: DeleteMacroObservation :execrows
+DELETE FROM macro_observations
+WHERE series_id = $1 AND obs_date = $2;
+
+-- name: InsertMacroAdminOperationLog :exec
+INSERT INTO admin_operation_logs (
+    admin_user_id, admin_username, action, target_type, target_id, before_json, after_json, note
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: LoadMacroObservations :many
 SELECT ingested_at, obs_date, period_end, release_date, value

@@ -356,3 +356,93 @@ func CalcRatio(numeratorSeries, denominatorSeries []Observation) []Observation {
 	}
 	return out
 }
+
+const btcMaxSupply = 21_000_000.0
+
+type btcSupplyMilestone struct {
+	date   time.Time
+	supply float64
+}
+
+var btcHalvingMilestones = []btcSupplyMilestone{
+	{date: time.Date(2009, 1, 3, 0, 0, 0, 0, time.UTC), supply: 0},
+	{date: time.Date(2012, 11, 28, 0, 0, 0, 0, time.UTC), supply: 10_500_000},
+	{date: time.Date(2016, 7, 9, 0, 0, 0, 0, time.UTC), supply: 15_750_000},
+	{date: time.Date(2020, 5, 11, 0, 0, 0, 0, time.UTC), supply: 18_375_000},
+	{date: time.Date(2024, 4, 20, 0, 0, 0, 0, time.UTC), supply: 19_687_500},
+}
+
+var (
+	btcFifthHalvingDate   = time.Date(2028, 4, 20, 0, 0, 0, 0, time.UTC)
+	btcFifthHalvingSupply = 20_343_750.0
+)
+
+// btcCirculatingSupply estimates BTC circulating supply on date using the public halving schedule:
+// piecewise-linear between historical halving dates, 450 BTC/day from 2024-04-20 capped at
+// 20,343,750 by 2028-04-20, and subsequent 4-year halvings capped at 21,000,000 BTC.
+func btcCirculatingSupply(date time.Time) float64 {
+	d := NormalizeDate(date)
+	if !d.After(btcHalvingMilestones[0].date) {
+		return 0
+	}
+	for i := 0; i < len(btcHalvingMilestones)-1; i++ {
+		start := btcHalvingMilestones[i]
+		end := btcHalvingMilestones[i+1]
+		if !d.After(end.date) {
+			totalDays := end.date.Sub(start.date).Hours() / 24.0
+			elapsedDays := d.Sub(start.date).Hours() / 24.0
+			return start.supply + (end.supply-start.supply)*(elapsedDays/totalDays)
+		}
+	}
+	fourth := btcHalvingMilestones[len(btcHalvingMilestones)-1]
+	if !d.After(btcFifthHalvingDate) {
+		elapsedDays := d.Sub(fourth.date).Hours() / 24.0
+		return math.Min(fourth.supply+450.0*elapsedDays, btcFifthHalvingSupply)
+	}
+	eraStart := btcFifthHalvingDate
+	supply := btcFifthHalvingSupply
+	dailyRate := 225.0
+	eraAllowance := 328_125.0
+	for dailyRate > 0 && supply < btcMaxSupply {
+		eraEnd := eraStart.AddDate(4, 0, 0)
+		if !d.After(eraEnd) {
+			elapsedDays := d.Sub(eraStart).Hours() / 24.0
+			added := math.Min(dailyRate*elapsedDays, eraAllowance)
+			return math.Min(supply+added, btcMaxSupply)
+		}
+		supply = math.Min(supply+eraAllowance, btcMaxSupply)
+		eraStart = eraEnd
+		dailyRate /= 2.0
+		eraAllowance /= 2.0
+	}
+	return btcMaxSupply
+}
+
+// CalcBTCMarketCap computes estimated Bitcoin circulating market cap in billion USD (4 decimals)
+// from daily BTC_USD prices and the public halving supply schedule.
+func CalcBTCMarketCap(btcUSD []Observation) []Observation {
+	clean := SanitizeObservations(btcUSD)
+	if len(clean) == 0 {
+		return []Observation{}
+	}
+	out := make([]Observation, 0, len(clean))
+	for _, o := range clean {
+		if o.Value <= 0 {
+			continue
+		}
+		supply := btcCirculatingSupply(o.Date)
+		if supply <= 0 {
+			continue
+		}
+		mcap := o.Value * supply / 1e9
+		if IsFinite(mcap) && mcap > 0 {
+			out = append(out, Observation{
+				Date:        o.Date,
+				PeriodEnd:   o.PeriodEnd,
+				ReleaseDate: o.ReleaseDate,
+				Value:       RoundTo(mcap, 4),
+			})
+		}
+	}
+	return out
+}

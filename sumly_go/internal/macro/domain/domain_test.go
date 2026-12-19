@@ -103,6 +103,60 @@ func TestDerivedFormulas(t *testing.T) {
 			t.Fatalf("unexpected ratio: %+v", gs)
 		}
 	})
+
+	t.Run("BTC_USD catalog source and CalcBTCMarketCap schedule", func(t *testing.T) {
+		btcMeta, ok := FindSeries(SeriesBTCUSD)
+		if !ok || btcMeta.Source != SourceYahoo {
+			t.Fatalf("expected BTC_USD source=yahoo, got %+v ok=%v", btcMeta, ok)
+		}
+		mcapMeta, ok := FindSeries(SeriesBTCMCap)
+		if !ok || mcapMeta.Source != SourceDerived {
+			t.Fatalf("expected BTC_MCAP source=derived, got %+v ok=%v", mcapMeta, ok)
+		}
+		foundYahooBTC := false
+		for _, spec := range YahooSeriesSpecs() {
+			if spec.SeriesID == SeriesBTCUSD && spec.Ticker == "BTC-USD" {
+				foundYahooBTC = true
+				break
+			}
+		}
+		if !foundYahooBTC {
+			t.Fatalf("expected BTC-USD in YahooSeriesSpecs")
+		}
+
+		// Genesis (0 supply) is skipped; milestones and post-2024 daily 450 BTC issuance are exact.
+		prices := []Observation{
+			{Date: d(2009, 1, 3), Value: 1},
+			{Date: d(2012, 11, 28), Value: 100},
+			{Date: d(2016, 7, 9), Value: 1000},
+			{Date: d(2020, 5, 11), Value: 10000},
+			{Date: d(2024, 4, 20), Value: 100000},
+			{Date: d(2024, 4, 21), Value: 100000},
+			{Date: d(2028, 4, 20), Value: 100000},
+			{Date: d(2200, 1, 1), Value: 100000},
+		}
+		got := CalcBTCMarketCap(prices)
+		if len(got) != 7 {
+			t.Fatalf("expected 7 mcap points (genesis skipped), got %d: %+v", len(got), got)
+		}
+		want := []struct {
+			date string
+			val  float64
+		}{
+			{"2012-11-28", 1.05},     // 100 * 10,500,000 / 1e9
+			{"2016-07-09", 15.75},    // 1000 * 15,750,000 / 1e9
+			{"2020-05-11", 183.75},   // 10000 * 18,375,000 / 1e9
+			{"2024-04-20", 1968.75},  // 100000 * 19,687,500 / 1e9
+			{"2024-04-21", 1968.795}, // 100000 * (19,687,500 + 450) / 1e9
+			{"2028-04-20", 2034.375}, // 100000 * 20,343,750 / 1e9
+			{"2200-01-01", 2100.0},   // capped at 21,000,000
+		}
+		for i, w := range want {
+			if FormatDate(got[i].Date) != w.date || got[i].Value != w.val {
+				t.Errorf("idx %d: got (%s, %.4f), want (%s, %.4f)", i, FormatDate(got[i].Date), got[i].Value, w.date, w.val)
+			}
+		}
+	})
 }
 
 func TestTemperatureEmptyAndDegradedAndFull(t *testing.T) {

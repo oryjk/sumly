@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/macro/domain"
+	"gitee.com/oryjk/sumly/sumly_go/internal/macro/ports"
 	"gitee.com/oryjk/sumly/sumly_go/internal/testsupport"
 )
 
@@ -90,5 +91,67 @@ func TestMacroPostgresRoundtrip(t *testing.T) {
 	state, ok, err := reader.GetSyncState(ctx, domain.SeriesUSDebtDaily)
 	if err != nil || !ok || state.Status != "ok" || state.RowCount != 2 {
 		t.Fatalf("GetSyncState unexpected: state=%+v ok=%v err=%v", state, ok, err)
+	}
+
+	// Verify PruneObservationsSince deletes unkept dates inside window and preserves older history.
+	oldDay := time.Date(2025, 10, 1, 0, 0, 0, 0, time.UTC)
+	dirtyDay := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := writer.UpsertObservations(ctx, domain.SeriesGoldUSD, []domain.Observation{
+		{Date: oldDay, Value: 2500},
+		{Date: dirtyDay, Value: 9999},
+		{Date: d1, Value: 2800},
+	}); err != nil {
+		t.Fatalf("UpsertObservations gold failed: %v", err)
+	}
+	if err := writer.PruneObservationsSince(ctx, domain.SeriesGoldUSD, time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), []time.Time{d1}); err != nil {
+		t.Fatalf("PruneObservationsSince failed: %v", err)
+	}
+	goldObs, err := reader.LoadObservations(ctx, domain.SeriesGoldUSD)
+	if err != nil || len(goldObs) != 2 || domain.FormatDate(goldObs[0].Date) != "2025-10-01" || domain.FormatDate(goldObs[1].Date) != "2026-01-02" {
+		t.Fatalf("unexpected gold observations after prune: %+v err=%v", goldObs, err)
+	}
+
+	// Verify SeedObservationsIfMissing does not overwrite existing observations.
+	if err := writer.SeedObservationsIfMissing(ctx, domain.SeriesGoldUSD, []domain.Observation{
+		{Date: d1, Value: 1234},
+		{Date: d2, Value: 2810},
+	}); err != nil {
+		t.Fatalf("SeedObservationsIfMissing failed: %v", err)
+	}
+	goldObs, err = reader.LoadObservations(ctx, domain.SeriesGoldUSD)
+	if err != nil || len(goldObs) != 3 || goldObs[1].Value != 2800 || goldObs[2].Value != 2810 {
+		t.Fatalf("SeedObservationsIfMissing unexpectedly mutated existing row: %+v err=%v", goldObs, err)
+	}
+
+	// Verify ManualStore upserts & deletes CB_GOLD_NET_QUARTERLY transactionally with admin_operation_logs.
+	manualStore := NewManualStore(pool)
+	qMeta := domain.SeriesMeta{
+		SeriesID:     domain.SeriesCBGoldQuarterly,
+		NameZh:       "全球央行净购金（季频）",
+		Section:      domain.SectionInternal,
+		Unit:         "tons",
+		Frequency:    "quarterly",
+		Source:       domain.SourceSeedCSV,
+		GoldRelation: "positive",
+		DisplayOrder: 1,
+	}
+	qDate := time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC)
+	qRel := time.Date(2026, 4, 30, 0, 0, 0, 0, time.UTC)
+	actor := ports.AdminActor{AdminUserID: 0, Username: "token-admin"}
+	if err := manualStore.UpsertManualObservation(ctx, qMeta, domain.Observation{
+		Date: qDate, PeriodEnd: qDate, ReleaseDate: qRel, Value: 250.5,
+	}, actor, "macro.manual_observation.upsert", "macro_series", "initial q1"); err != nil {
+		t.Fatalf("UpsertManualObservation failed: %v", err)
+	}
+	qObs, err := reader.LoadObservations(ctx, domain.SeriesCBGoldQuarterly)
+	if err != nil || len(qObs) != 1 || qObs[0].Value != 250.5 {
+		t.Fatalf("unexpected quarterly obs after manual upsert: %+v err=%v", qObs, err)
+	}
+	if err := manualStore.DeleteManualObservation(ctx, domain.SeriesCBGoldQuarterly, qDate, actor, "macro.manual_observation.delete", "macro_series", "revert q1"); err != nil {
+		t.Fatalf("DeleteManualObservation failed: %v", err)
+	}
+	var logCount int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM admin_operation_logs WHERE target_type = 'macro_series'`).Scan(&logCount); err != nil || logCount != 2 {
+		t.Fatalf("expected 2 admin_operation_logs rows for macro_series, got count=%d err=%v", logCount, err)
 	}
 }

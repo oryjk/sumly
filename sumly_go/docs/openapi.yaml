@@ -15,6 +15,7 @@ tags:
   - name: App Macro
   - name: Internal Macro
   - name: Admin Users
+  - name: Admin Macro
 
 x-bearer-security: &bearerSecurity
   - bearerAuth: []
@@ -1749,6 +1750,162 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
 
+  /api/v1/admin/macro/manual-series:
+    get:
+      operationId: listAdminMacroManualSeries
+      tags: [Admin Macro]
+      summary: 管理端手动维护宏观序列列表
+      description: |
+        需要 Bearer 管理员会话，不要求已修改初始密码。所有响应均带 Cache-Control: no-store。
+        仅返回白名单内的手工维护序列（CB_GOLD_NET_QUARTERLY、CB_GOLD_NET）及其按 obs_date 降序排列的观测记录与陈旧告警状态。
+        CB_GOLD_NET_QUARTERLY 距今超过 135 天标 stale=true；CB_GOLD_NET 距今超过 420 天标 stale=true。
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 手动维护宏观序列列表
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminMacroManualSeriesListResponse"}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/macro/manual-series/{series_id}/observations:
+    put:
+      operationId: upsertAdminMacroManualObservation
+      tags: [Admin Macro]
+      summary: 录入或修订手动维护宏观观测点
+      description: |
+        需要 Bearer 管理员会话且已修改初始密码（未改密返回 403，信封 code 为 40301）。所有响应均带 Cache-Control: no-store。
+        series_id 仅允许白名单内的 CB_GOLD_NET_QUARTERLY 与 CB_GOLD_NET。
+        obs_date 必须为合法 YYYY-MM-DD；release_date 可选，若提供须为合法 YYYY-MM-DD 且不早于 obs_date；value 须为有限数且在 [-5000, 5000] 内；note 去除首尾空白后码点数须为 1..200。
+        与 admin_operation_logs（action="macro.manual_observation.upsert", target_type="macro_series", target_id=0）在同一事务中提交，提交后自动触发衍生指标与温度计重算。
+      security: *bearerSecurity
+      parameters:
+        - name: series_id
+          in: path
+          required: true
+          description: 白名单内的宏观指标 ID
+          schema: {type: string, enum: [CB_GOLD_NET_QUARTERLY, CB_GOLD_NET]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AdminMacroUpsertObservationRequest"}
+      responses:
+        "200":
+          description: 写入并重算完成
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminMacroUpsertObservationResponse"}
+        <<: *standardErrors
+        "403":
+          description: 仍在使用初始密码，需先修改密码；信封 code 为 40301
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权或「已改密」闸门
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/macro/manual-series/{series_id}/observations/{obs_date}:
+    delete:
+      operationId: deleteAdminMacroManualObservation
+      tags: [Admin Macro]
+      summary: 删除手动维护宏观观测点
+      description: |
+        需要 Bearer 管理员会话且已修改初始密码（未改密返回 403，信封 code 为 40301）。所有响应均带 Cache-Control: no-store。
+        操作备注 note 支持通过 JSON 请求体 {"note": "..."} 传入，若无请求体可兼容查询参数 ?note=...，去除首尾空白后码点数须为 1..200。
+        目标观测点不存在时返回 404。与 admin_operation_logs（action="macro.manual_observation.delete", target_type="macro_series", target_id=0）在同一事务中提交，提交后自动触发衍生指标与温度计重算。
+      security: *bearerSecurity
+      parameters:
+        - name: series_id
+          in: path
+          required: true
+          description: 白名单内的宏观指标 ID
+          schema: {type: string, enum: [CB_GOLD_NET_QUARTERLY, CB_GOLD_NET]}
+        - name: obs_date
+          in: path
+          required: true
+          description: 观测日期（YYYY-MM-DD）
+          schema: {type: string, format: date}
+        - name: note
+          in: query
+          required: false
+          description: 无请求体时兼容的删除原因（1..200 字符）
+          schema: {type: string, minLength: 1, maxLength: 200}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AdminMacroDeleteObservationRequest"}
+      responses:
+        "200":
+          description: 删除并重算完成
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminMacroDeleteObservationResponse"}
+        <<: *standardErrors
+        "403":
+          description: 仍在使用初始密码，需先修改密码；信封 code 为 40301
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权或「已改密」闸门
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/macro/sync-status:
+    get:
+      operationId: getAdminMacroSyncStatus
+      tags: [Admin Macro]
+      summary: 管理端宏观数据源同步状态总览
+      description: |
+        需要 Bearer 管理员会话，不要求已修改初始密码。所有响应均带 Cache-Control: no-store。
+        返回与公开 /api/v1/app/macro/sync/status 一致的同步状态总览，包含 degraded_count 等状态计数及全部序列同步详情。
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 宏观同步状态总览
+          headers:
+            Cache-Control:
+              description: 固定为 no-store
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MacroSyncStatusResponse"}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2633,7 +2790,7 @@ components:
         message: {type: string, example: ok}
         data:
           type: object
-          required: [total_series, ok_count, error_count, skipped_count, pending_count, states]
+          required: [total_series, degraded_count, ok_count, error_count, skipped_count, pending_count, states]
           properties:
             total_series: {type: integer}
             ok_count: {type: integer}
@@ -2914,3 +3071,115 @@ components:
           maxLength: 200
           description: 撤销原因，去掉首尾空白后不能为空，最多 200 个字符。
           example: 误操作
+
+    AdminMacroManualObservation:
+      type: object
+      required: [obs_date, period_end, release_date, value]
+      properties:
+        obs_date: {type: string, format: date, example: "2026-09-30"}
+        period_end: {type: string, example: "2026-09-30"}
+        release_date: {type: string, description: "发布日期（YYYY-MM-DD 或空串）", example: "2026-10-30"}
+        value: {type: number, example: 321}
+
+    AdminMacroManualSeries:
+      type: object
+      required: [series_id, name_zh, unit, frequency, latest_obs_date, stale, stale_reason, observations]
+      properties:
+        series_id: {type: string, enum: [CB_GOLD_NET_QUARTERLY, CB_GOLD_NET]}
+        name_zh: {type: string, example: 全球央行净购金（季频）}
+        unit: {type: string, example: tons}
+        frequency: {type: string, enum: [quarterly, annual]}
+        latest_obs_date: {type: string, description: "最新观测日（YYYY-MM-DD 或空串）", example: "2026-09-30"}
+        stale: {type: boolean}
+        stale_reason: {type: string}
+        observations:
+          type: array
+          description: 按 obs_date 降序排列的观测记录列表
+          items: {$ref: "#/components/schemas/AdminMacroManualObservation"}
+
+    AdminMacroManualSeriesListResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data:
+          type: object
+          required: [series]
+          properties:
+            series:
+              type: array
+              items: {$ref: "#/components/schemas/AdminMacroManualSeries"}
+
+    AdminMacroUpsertObservationRequest:
+      type: object
+      additionalProperties: false
+      required: [obs_date, value, note]
+      properties:
+        obs_date:
+          type: string
+          format: date
+          description: 观测日期（YYYY-MM-DD）
+          example: "2026-12-31"
+        release_date:
+          type: string
+          format: date
+          nullable: true
+          description: 发布日期（YYYY-MM-DD，可选；提供时必须不早于 obs_date）
+          example: "2027-01-30"
+        value:
+          type: number
+          minimum: -5000
+          maximum: 5000
+          description: 观测值（吨），须为有限数且在 [-5000, 5000] 内
+          example: 245.5
+        note:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 录入或修订备注，去除首尾空白后码点数须为 1..200
+          example: WGC 2026 Q4 报告更新
+
+    AdminMacroUpsertObservationResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data:
+          type: object
+          required: [series_id, obs_date, period_end, release_date, value, recomputed]
+          properties:
+            series_id: {type: string, enum: [CB_GOLD_NET_QUARTERLY, CB_GOLD_NET]}
+            obs_date: {type: string, format: date}
+            period_end: {type: string, format: date}
+            release_date: {type: string, description: "发布日期（YYYY-MM-DD 或空串）"}
+            value: {type: number}
+            recomputed: {type: boolean, example: true}
+
+    AdminMacroDeleteObservationRequest:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: 删除备注，去除首尾空白后码点数须为 1..200
+          example: 撤回误录数据
+
+    AdminMacroDeleteObservationResponse:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        message: {type: string, enum: [ok]}
+        data:
+          type: object
+          required: [series_id, obs_date, deleted, recomputed]
+          properties:
+            series_id: {type: string, enum: [CB_GOLD_NET_QUARTERLY, CB_GOLD_NET]}
+            obs_date: {type: string, format: date}
+            deleted: {type: boolean, example: true}
+            recomputed: {type: boolean, example: true}

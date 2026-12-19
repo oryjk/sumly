@@ -82,6 +82,64 @@ func (w *Writer) UpsertObservations(ctx context.Context, seriesID string, observ
 	return nil
 }
 
+func (w *Writer) SeedObservationsIfMissing(ctx context.Context, seriesID string, observations []domain.Observation) error {
+	clean := domain.SanitizeObservations(observations)
+	if len(clean) == 0 {
+		return nil
+	}
+	const chunkSize = 2000
+	for start := 0; start < len(clean); start += chunkSize {
+		end := start + chunkSize
+		if end > len(clean) {
+			end = len(clean)
+		}
+		chunk := clean[start:end]
+		params := macrosqlc.UpsertMacroObservationsIfMissingParams{
+			SeriesID:  seriesID,
+			ObsDates:  make([]pgtype.Date, 0, len(chunk)),
+			ObsValues: make([]float64, 0, len(chunk)),
+		}
+		for _, o := range chunk {
+			params.PeriodEnds = append(params.PeriodEnds, timeToPGDate(o.PeriodEnd))
+			params.ReleaseDates = append(params.ReleaseDates, timeToPGDate(o.ReleaseDate))
+			params.ObsDates = append(params.ObsDates, timeToPGDate(o.Date))
+			params.ObsValues = append(params.ObsValues, o.Value)
+		}
+		if err := w.queries.UpsertMacroObservationsIfMissing(ctx, params); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *Writer) PruneObservationsSince(ctx context.Context, seriesID string, since time.Time, keepDates []time.Time) error {
+	if len(keepDates) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(keepDates))
+	pgDates := make([]pgtype.Date, 0, len(keepDates))
+	for _, dt := range keepDates {
+		if dt.IsZero() {
+			continue
+		}
+		norm := domain.NormalizeDate(dt)
+		key := norm.Format("2006-01-02")
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		pgDates = append(pgDates, timeToPGDate(norm))
+	}
+	if len(pgDates) == 0 {
+		return nil
+	}
+	return w.queries.DeleteMacroObservationsInWindowNotIn(ctx, macrosqlc.DeleteMacroObservationsInWindowNotInParams{
+		SeriesID:  seriesID,
+		ObsDate:   timeToPGDate(domain.NormalizeDate(since)),
+		KeepDates: pgDates,
+	})
+}
+
 func (w *Writer) UpsertCotObservations(ctx context.Context, seriesID string, observations []domain.CotObservation) error {
 	clean := domain.SanitizeCotObservations(observations)
 	if len(clean) == 0 {

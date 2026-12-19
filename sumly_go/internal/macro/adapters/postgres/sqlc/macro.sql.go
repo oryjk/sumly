@@ -11,6 +11,73 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteMacroObservation = `-- name: DeleteMacroObservation :execrows
+DELETE FROM macro_observations
+WHERE series_id = $1 AND obs_date = $2
+`
+
+type DeleteMacroObservationParams struct {
+	SeriesID string
+	ObsDate  pgtype.Date
+}
+
+func (q *Queries) DeleteMacroObservation(ctx context.Context, arg DeleteMacroObservationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMacroObservation, arg.SeriesID, arg.ObsDate)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteMacroObservationsInWindowNotIn = `-- name: DeleteMacroObservationsInWindowNotIn :exec
+DELETE FROM macro_observations
+WHERE series_id = $1 AND obs_date >= $2 AND NOT (obs_date = ANY($3::date[]))
+`
+
+type DeleteMacroObservationsInWindowNotInParams struct {
+	SeriesID  string
+	ObsDate   pgtype.Date
+	KeepDates []pgtype.Date
+}
+
+func (q *Queries) DeleteMacroObservationsInWindowNotIn(ctx context.Context, arg DeleteMacroObservationsInWindowNotInParams) error {
+	_, err := q.db.Exec(ctx, deleteMacroObservationsInWindowNotIn, arg.SeriesID, arg.ObsDate, arg.KeepDates)
+	return err
+}
+
+const ensureMacroSeriesIfMissing = `-- name: EnsureMacroSeriesIfMissing :exec
+INSERT INTO macro_series (series_id, name_zh, section, unit, frequency, source, gold_relation, plain_note, display_order, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+ON CONFLICT (series_id) DO NOTHING
+`
+
+type EnsureMacroSeriesIfMissingParams struct {
+	SeriesID     string
+	NameZh       string
+	Section      string
+	Unit         string
+	Frequency    string
+	Source       string
+	GoldRelation string
+	PlainNote    string
+	DisplayOrder int32
+}
+
+func (q *Queries) EnsureMacroSeriesIfMissing(ctx context.Context, arg EnsureMacroSeriesIfMissingParams) error {
+	_, err := q.db.Exec(ctx, ensureMacroSeriesIfMissing,
+		arg.SeriesID,
+		arg.NameZh,
+		arg.Section,
+		arg.Unit,
+		arg.Frequency,
+		arg.Source,
+		arg.GoldRelation,
+		arg.PlainNote,
+		arg.DisplayOrder,
+	)
+	return err
+}
+
 const getLatestMacroTemperature = `-- name: GetLatestMacroTemperature :one
 SELECT obs_date, score, level, degraded, missing_factors, gold_price_usd, payload_json
 FROM macro_temperature_daily
@@ -40,6 +107,37 @@ func (q *Queries) GetLatestMacroTemperature(ctx context.Context, modelVersion st
 		&i.MissingFactors,
 		&i.GoldPriceUsd,
 		&i.PayloadJson,
+	)
+	return i, err
+}
+
+const getMacroObservationForUpdate = `-- name: GetMacroObservationForUpdate :one
+SELECT obs_date, period_end, release_date, value
+FROM macro_observations
+WHERE series_id = $1 AND obs_date = $2
+FOR UPDATE
+`
+
+type GetMacroObservationForUpdateParams struct {
+	SeriesID string
+	ObsDate  pgtype.Date
+}
+
+type GetMacroObservationForUpdateRow struct {
+	ObsDate     pgtype.Date
+	PeriodEnd   pgtype.Date
+	ReleaseDate pgtype.Date
+	Value       float64
+}
+
+func (q *Queries) GetMacroObservationForUpdate(ctx context.Context, arg GetMacroObservationForUpdateParams) (GetMacroObservationForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getMacroObservationForUpdate, arg.SeriesID, arg.ObsDate)
+	var i GetMacroObservationForUpdateRow
+	err := row.Scan(
+		&i.ObsDate,
+		&i.PeriodEnd,
+		&i.ReleaseDate,
+		&i.Value,
 	)
 	return i, err
 }
@@ -110,6 +208,38 @@ func (q *Queries) GetMacroSyncState(ctx context.Context, seriesID string) (GetMa
 		&i.LatestObsDate,
 	)
 	return i, err
+}
+
+const insertMacroAdminOperationLog = `-- name: InsertMacroAdminOperationLog :exec
+INSERT INTO admin_operation_logs (
+    admin_user_id, admin_username, action, target_type, target_id, before_json, after_json, note
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertMacroAdminOperationLogParams struct {
+	AdminUserID   pgtype.Int8
+	AdminUsername string
+	Action        string
+	TargetType    string
+	TargetID      int64
+	BeforeJson    []byte
+	AfterJson     []byte
+	Note          string
+}
+
+func (q *Queries) InsertMacroAdminOperationLog(ctx context.Context, arg InsertMacroAdminOperationLogParams) error {
+	_, err := q.db.Exec(ctx, insertMacroAdminOperationLog,
+		arg.AdminUserID,
+		arg.AdminUsername,
+		arg.Action,
+		arg.TargetType,
+		arg.TargetID,
+		arg.BeforeJson,
+		arg.AfterJson,
+		arg.Note,
+	)
+	return err
 }
 
 const listMacroSeries = `-- name: ListMacroSeries :many
@@ -575,6 +705,35 @@ func (q *Queries) UpsertMacroCotObservations(ctx context.Context, arg UpsertMacr
 	return err
 }
 
+const upsertMacroObservationSingle = `-- name: UpsertMacroObservationSingle :exec
+INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
+VALUES ($1, $2, $3, $4, $5, NOW())
+ON CONFLICT (series_id, obs_date) DO UPDATE SET
+    period_end = EXCLUDED.period_end,
+    release_date = EXCLUDED.release_date,
+    value = EXCLUDED.value,
+    updated_at = NOW()
+`
+
+type UpsertMacroObservationSingleParams struct {
+	SeriesID    string
+	ObsDate     pgtype.Date
+	PeriodEnd   pgtype.Date
+	ReleaseDate pgtype.Date
+	Value       float64
+}
+
+func (q *Queries) UpsertMacroObservationSingle(ctx context.Context, arg UpsertMacroObservationSingleParams) error {
+	_, err := q.db.Exec(ctx, upsertMacroObservationSingle,
+		arg.SeriesID,
+		arg.ObsDate,
+		arg.PeriodEnd,
+		arg.ReleaseDate,
+		arg.Value,
+	)
+	return err
+}
+
 const upsertMacroObservations = `-- name: UpsertMacroObservations :exec
 INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
 SELECT $1::text, unnest($2::date[]),
@@ -599,6 +758,32 @@ type UpsertMacroObservationsParams struct {
 
 func (q *Queries) UpsertMacroObservations(ctx context.Context, arg UpsertMacroObservationsParams) error {
 	_, err := q.db.Exec(ctx, upsertMacroObservations,
+		arg.SeriesID,
+		arg.ObsDates,
+		arg.PeriodEnds,
+		arg.ReleaseDates,
+		arg.ObsValues,
+	)
+	return err
+}
+
+const upsertMacroObservationsIfMissing = `-- name: UpsertMacroObservationsIfMissing :exec
+INSERT INTO macro_observations (series_id, obs_date, period_end, release_date, value, updated_at)
+SELECT $1::text, unnest($2::date[]),
+    unnest($3::date[]), unnest($4::date[]), unnest($5::float8[]), NOW()
+ON CONFLICT (series_id, obs_date) DO NOTHING
+`
+
+type UpsertMacroObservationsIfMissingParams struct {
+	SeriesID     string
+	ObsDates     []pgtype.Date
+	PeriodEnds   []pgtype.Date
+	ReleaseDates []pgtype.Date
+	ObsValues    []float64
+}
+
+func (q *Queries) UpsertMacroObservationsIfMissing(ctx context.Context, arg UpsertMacroObservationsIfMissingParams) error {
+	_, err := q.db.Exec(ctx, upsertMacroObservationsIfMissing,
 		arg.SeriesID,
 		arg.ObsDates,
 		arg.PeriodEnds,

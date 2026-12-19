@@ -7,6 +7,7 @@ const (
 	SectionInflationGrowth = "inflation_growth"
 	SectionOfficialMarket  = "official_market"
 	SectionRiskTemperature = "risk_temperature"
+	SectionInternal        = "internal"
 )
 
 const (
@@ -624,7 +625,7 @@ var defaultCatalog = []SeriesMeta{
 		Section:      SectionRiskTemperature,
 		Unit:         "usd",
 		Frequency:    "daily",
-		Source:       SourceBitcoin,
+		Source:       SourceYahoo,
 		GoldRelation: "neutral",
 		PlainNote:    "数字稀缺资产代表，用于对照全球流动性风险偏好与替代资产走势。",
 		DisplayOrder: 6,
@@ -635,10 +636,24 @@ var defaultCatalog = []SeriesMeta{
 		Section:      SectionRiskTemperature,
 		Unit:         "billion_usd",
 		Frequency:    "daily",
-		Source:       SourceBitcoin,
+		Source:       SourceDerived,
 		GoldRelation: "neutral",
 		PlainNote:    "比特币流通总市值（十亿美元），便于与黄金总市值体量进行跨资产比较。",
 		DisplayOrder: 7,
+	},
+}
+
+var internalCatalog = []SeriesMeta{
+	{
+		SeriesID:     SeriesCBGoldQuarterly,
+		NameZh:       "全球央行净购金（季频）",
+		Section:      SectionInternal,
+		Unit:         "tons",
+		Frequency:    "quarterly",
+		Source:       SourceSeedCSV,
+		GoldRelation: "positive",
+		PlainNote:    "世界黄金协会统计的全球央行季度净购金量，用于计算最近连续四季合计并驱动黄金宏观底座评估。",
+		DisplayOrder: 1,
 	},
 }
 
@@ -651,6 +666,15 @@ func Sections() []SectionMeta {
 func Catalog() []SeriesMeta {
 	out := make([]SeriesMeta, len(defaultCatalog))
 	copy(out, defaultCatalog)
+	return out
+}
+
+// SeedCatalog returns all public catalog series plus internal backing series (e.g. CB_GOLD_NET_QUARTERLY)
+// so macro_series satisfies foreign-key constraints before persisting observations.
+func SeedCatalog() []SeriesMeta {
+	out := make([]SeriesMeta, 0, len(defaultCatalog)+len(internalCatalog))
+	out = append(out, defaultCatalog...)
+	out = append(out, internalCatalog...)
 	return out
 }
 
@@ -721,5 +745,6 @@ func YahooSeriesSpecs() []YahooSeriesSpec {
 		{SeriesID: SeriesXAU, Ticker: "^XAU"},
 		{SeriesID: SeriesHUI, Ticker: "^HUI"},
 		{SeriesID: SeriesGLDPrice, Ticker: "GLD"},
+		{SeriesID: SeriesBTCUSD, Ticker: "BTC-USD"},
 	}
 }

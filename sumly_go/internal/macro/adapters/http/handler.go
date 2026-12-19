@@ -370,7 +370,7 @@ type SyncStateResponse struct {
 }
 
 type SyncStatusResponse struct {
-	DegradedCount int                 `json:"degraded_count,omitempty"`
+	DegradedCount int                 `json:"degraded_count"`
 	TotalSeries   int                 `json:"total_series"`
 	OKCount       int                 `json:"ok_count"`
 	ErrorCount    int                 `json:"error_count"`
@@ -677,6 +677,10 @@ func (h *Handler) SyncStatus(c *gin.Context) {
 		sharedhttpapi.WriteError(c, err)
 		return
 	}
+	sharedhttpapi.WriteSuccess(c, toSyncStatusResponse(status))
+}
+
+func toSyncStatusResponse(status domain.SyncStatusOverview) SyncStatusResponse {
 	states := make([]SyncStateResponse, 0, len(status.States))
 	for _, st := range status.States {
 		states = append(states, SyncStateResponse{
@@ -690,15 +694,16 @@ func (h *Handler) SyncStatus(c *gin.Context) {
 			LatestObsDate: formatDatePtr(st.LatestObsDate),
 		})
 	}
-	sharedhttpapi.WriteSuccess(c, SyncStatusResponse{
+	return SyncStatusResponse{
 		TotalSeries:   status.TotalSeries,
-		DegradedCount: status.DegradedCount, OKCount: status.OKCount,
-		ErrorCount:   status.ErrorCount,
-		SkippedCount: status.SkippedCount,
-		PendingCount: status.PendingCount,
-		LastSyncedAt: formatRFC3339Ptr(status.LastSyncedAt),
-		States:       states,
-	})
+		DegradedCount: status.DegradedCount,
+		OKCount:       status.OKCount,
+		ErrorCount:    status.ErrorCount,
+		SkippedCount:  status.SkippedCount,
+		PendingCount:  status.PendingCount,
+		LastSyncedAt:  formatRFC3339Ptr(status.LastSyncedAt),
+		States:        states,
+	}
 }
 
 func toIndicatorSummaryDTO(s domain.IndicatorSummary) IndicatorSummaryResponse {

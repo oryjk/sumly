@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -9,15 +10,23 @@ import (
 	"gitee.com/oryjk/sumly/sumly_go/internal/macro/ports"
 )
 
+const (
+	dailyStaleThreshold  = 5 * 24 * time.Hour
+	weeklyStaleThreshold = 16 * 24 * time.Hour
+	cbGoldStaleThreshold = 135 * 24 * time.Hour
+	cbGoldAlertKey       = "macro_cb_gold_stale"
+)
+
 type SyncSources struct {
-	Treasury ports.TreasurySource
-	FRED     ports.FREDSource
-	Yahoo    ports.YahooSource
-	SPDR     ports.SPDRSource
-	CFTC     ports.CFTCSource
-	Bitcoin  ports.BitcoinSource
-	IMF      ports.IMFSource
-	SeedCSV  ports.SeedCSVSource
+	Treasury  ports.TreasurySource
+	FRED      ports.FREDSource
+	Yahoo     ports.YahooSource
+	SPDR      ports.SPDRSource
+	CFTC      ports.CFTCSource
+	Bitcoin   ports.BitcoinSource
+	IMF       ports.IMFSource
+	SeedCSV   ports.SeedCSVSource
+	AlertFunc func(ctx context.Context, key, title, body string)
 }
 
 // MacroSyncer orchestrates background data ingestion, derived calculation, and temperature computation.
@@ -38,22 +47,23 @@ func NewMacroSyncer(reader ports.MacroReadStore, writer ports.MacroWriteStore, s
 	}
 }
 
-// Seed persists the indicator catalog and embedded static CSV seed data idempotently.
+// Seed persists the indicator catalog and embedded static CSV seed data idempotently
+// without overwriting manually entered or revised observations.
 func (s *MacroSyncer) Seed(ctx context.Context) error {
-	if err := s.writer.SeedSeries(ctx, domain.Catalog()); err != nil {
+	if err := s.writer.SeedSeries(ctx, domain.SeedCatalog()); err != nil {
 		return err
 	}
 	// COFER seed data is only written on a confirmed upstream failure.
 	if s.sources.SeedCSV != nil {
-		obs, err := s.sources.SeedCSV.LoadSeries(domain.SeriesCBGoldNet)
-		s.saveSeriesOutcome(ctx, domain.SeriesCBGoldNet, domain.SourceSeedCSV, obs, err)
+		s.seedCSVSeries(ctx, domain.SeriesCBGoldNet)
+		s.seedCSVSeries(ctx, domain.SeriesCBGoldQuarterly)
 	}
 	return nil
 }
 
 // SyncAll fetches all external sources independently, recalculates derived indicators, and updates daily temperature.
 func (s *MacroSyncer) SyncAll(ctx context.Context) {
-	if err := s.writer.SeedSeries(ctx, domain.Catalog()); err != nil {
+	if err := s.writer.SeedSeries(ctx, domain.SeedCatalog()); err != nil {
 		slog.Warn("macro seed catalog failed during sync", "err", err)
 		return
 	}
@@ -92,14 +102,23 @@ func (s *MacroSyncer) SyncAll(ctx context.Context) {
 		}
 	}
 
-	// 3. Yahoo Finance (11 series + 518880.SS proxy for Shanghai premium)
+	// 3. Yahoo Finance (12 series including BTC-USD + 518880.SS proxy for Shanghai premium)
 	var etfSGEProxy []domain.Observation
 	if s.sources.Yahoo != nil {
+		windowStart := domain.NormalizeDate(s.now().UTC().AddDate(0, 0, -60))
 		for _, spec := range domain.YahooSeriesSpecs() {
 			if ctx.Err() != nil {
 				return
 			}
 			obs, err := s.sources.Yahoo.FetchTicker(ctx, spec.Ticker)
+			if err == nil && len(obs) > 0 {
+				keepDates := collectDatesSince(obs, windowStart)
+				if len(keepDates) > 0 {
+					if pruneErr := s.writer.PruneObservationsSince(ctx, spec.SeriesID, windowStart, keepDates); pruneErr != nil {
+						slog.Warn("macro yahoo prune observations failed", "series_id", spec.SeriesID, "err", pruneErr)
+					}
+				}
+			}
 			s.saveSeriesOutcome(ctx, spec.SeriesID, domain.SourceYahoo, obs, err)
 		}
 		if ctx.Err() == nil {
@@ -148,24 +167,17 @@ func (s *MacroSyncer) SyncAll(ctx context.Context) {
 		}
 	}
 
-	// 6. Bitcoin (Blockchain.com)
-	if s.sources.Bitcoin != nil && ctx.Err() == nil {
-		price, err := s.sources.Bitcoin.FetchBTCPrice(ctx)
-		s.saveSeriesOutcome(ctx, domain.SeriesBTCUSD, domain.SourceBitcoin, price, err)
-		if ctx.Err() == nil {
-			mcap, err := s.sources.Bitcoin.FetchBTCMarketCap(ctx)
-			s.saveSeriesOutcome(ctx, domain.SeriesBTCMCap, domain.SourceBitcoin, mcap, err)
-		}
-	}
+	// 6. Bitcoin: BTC_USD is fetched via Yahoo Finance above; BTC_MCAP is derived in recomputeDerivedAndTemperature.
+	// SyncSources.Bitcoin is retained for backward compatibility with tests and bootstrap wiring.
 
-	// 7. IMF COFER + Seed CSV
+	// 7. IMF COFER + Seed CSV (fill missing dates only, never overwrite manual revisions)
 	if s.sources.IMF != nil && ctx.Err() == nil {
 		obs, err := s.sources.IMF.FetchUSDReserveShare(ctx)
 		s.saveSeriesOutcome(ctx, domain.SeriesUSDReserveShare, domain.SourceIMF, obs, err)
 	}
 	if s.sources.SeedCSV != nil && ctx.Err() == nil {
-		obs, err := s.sources.SeedCSV.LoadSeries(domain.SeriesCBGoldNet)
-		s.saveSeriesOutcome(ctx, domain.SeriesCBGoldNet, domain.SourceSeedCSV, obs, err)
+		s.seedCSVSeries(ctx, domain.SeriesCBGoldNet)
+		s.seedCSVSeries(ctx, domain.SeriesCBGoldQuarterly)
 	}
 
 	if ctx.Err() != nil {
@@ -173,10 +185,16 @@ func (s *MacroSyncer) SyncAll(ctx context.Context) {
 	}
 
 	// 8. Recompute all derived indicators & daily temperature history
-	s.recomputeDerivedAndTemperature(ctx, etfSGEProxy)
+	quarterly := s.recomputeDerivedAndTemperature(ctx, etfSGEProxy, true)
+	s.checkCBGoldStaleness(ctx, quarterly)
 }
 
-func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGEProxy []domain.Observation) {
+// Recompute recalculates all derived indicators and daily temperature from persisted DB observations.
+func (s *MacroSyncer) Recompute(ctx context.Context) {
+	s.recomputeDerivedAndTemperature(ctx, nil, false)
+}
+
+func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGEProxy []domain.Observation, fetchYahooFX bool) []domain.Observation {
 	baseIDs := []string{
 		domain.SeriesPCEPILFE,
 		domain.SeriesFYOINT,
@@ -194,13 +212,15 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 		domain.SeriesDFII10,
 		domain.SeriesDTWEXBGS,
 		domain.SeriesGVZCLS,
+		domain.SeriesBTCUSD,
 		domain.SeriesCBGoldNet,
+		domain.SeriesCBGoldQuarterly,
 		domain.SeriesUSDReserveShare,
 	}
 	obsMap, err := s.reader.LoadObservationsBySeries(ctx, baseIDs)
 	if err != nil {
 		slog.Warn("macro load base observations failed", "err", err)
-		return
+		return nil
 	}
 
 	pceYoY := domain.CalcPCEYoY(obsMap[domain.SeriesPCEPILFE])
@@ -215,7 +235,7 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 	goldMA := domain.CalcGoldMA(obsMap[domain.SeriesGoldUSD])
 	s.saveDerived(ctx, domain.SeriesGoldMA, goldMA)
 
-	if s.sources.Yahoo != nil && ctx.Err() == nil {
+	if fetchYahooFX && s.sources.Yahoo != nil && ctx.Err() == nil {
 		if fx, err := s.sources.Yahoo.FetchTicker(ctx, "CNY=X"); err == nil {
 			obsMap[domain.SeriesDEXCHUS] = supplementFX(obsMap[domain.SeriesDEXCHUS], fx)
 		} else {
@@ -239,8 +259,11 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 	goldOilRatio := domain.CalcRatio(obsMap[domain.SeriesGoldUSD], obsMap[domain.SeriesOil])
 	s.saveDerived(ctx, domain.SeriesGoldOilRatio, goldOilRatio)
 
-	var quarterly []domain.Observation
-	if s.sources.SeedCSV != nil {
+	btcMCap := domain.CalcBTCMarketCap(obsMap[domain.SeriesBTCUSD])
+	s.saveDerived(ctx, domain.SeriesBTCMCap, btcMCap)
+
+	quarterly := domain.SanitizeObservations(obsMap[domain.SeriesCBGoldQuarterly])
+	if len(quarterly) == 0 && s.sources.SeedCSV != nil {
 		quarterly, err = s.sources.SeedCSV.LoadSeries(domain.SeriesCBGoldQuarterly)
 		if err != nil {
 			slog.Warn("macro quarterly gold unavailable", "err", err)
@@ -274,6 +297,59 @@ func (s *MacroSyncer) recomputeDerivedAndTemperature(ctx context.Context, etfSGE
 			slog.Warn("macro upsert temperature daily failed", "err", err)
 		}
 	}
+	return quarterly
+}
+
+func (s *MacroSyncer) seedCSVSeries(ctx context.Context, seriesID string) {
+	obs, err := s.sources.SeedCSV.LoadSeries(seriesID)
+	if err != nil {
+		s.recordError(ctx, seriesID, domain.SourceSeedCSV, err)
+		return
+	}
+	if len(obs) == 0 {
+		return
+	}
+	if err := s.writer.SeedObservationsIfMissing(ctx, seriesID, obs); err != nil {
+		s.recordError(ctx, seriesID, domain.SourceSeedCSV, err)
+		return
+	}
+	persisted, err := s.reader.LoadObservations(ctx, seriesID)
+	if err == nil && len(persisted) > 0 {
+		s.recordSuccess(ctx, seriesID, domain.SourceSeedCSV, persisted)
+		return
+	}
+	s.recordSuccess(ctx, seriesID, domain.SourceSeedCSV, obs)
+}
+
+func (s *MacroSyncer) checkCBGoldStaleness(ctx context.Context, quarterly []domain.Observation) {
+	if s.sources.AlertFunc == nil {
+		return
+	}
+	clean := domain.SanitizeObservations(quarterly)
+	if len(clean) == 0 {
+		return
+	}
+	latest := clean[len(clean)-1].Date
+	now := s.now().UTC()
+	if now.Sub(latest) > cbGoldStaleThreshold {
+		title := "央行季度净购金数据待更新"
+		body := fmt.Sprintf("CB_GOLD_NET_QUARTERLY 最新观测日为 %s，距今已超过 135 天，请及时录入世界黄金协会最新季度净购金数据。", domain.FormatDate(latest))
+		s.sources.AlertFunc(ctx, cbGoldAlertKey, title, body)
+	}
+}
+
+func collectDatesSince(obs []domain.Observation, windowStart time.Time) []time.Time {
+	dates := make([]time.Time, 0, len(obs))
+	for _, o := range obs {
+		if o.Date.IsZero() {
+			continue
+		}
+		d := domain.NormalizeDate(o.Date)
+		if !d.Before(windowStart) {
+			dates = append(dates, d)
+		}
+	}
+	return dates
 }
 
 func (s *MacroSyncer) RunScheduler(ctx context.Context, interval time.Duration) {
@@ -373,17 +449,42 @@ func (s *MacroSyncer) saveDerived(ctx context.Context, seriesID string, obs []do
 func (s *MacroSyncer) recordSuccess(ctx context.Context, seriesID, source string, obs []domain.Observation) {
 	now := s.now().UTC()
 	var latest *time.Time
-	if len(obs) > 0 {
-		d := obs[len(obs)-1].Date
-		latest = &d
+	for _, o := range obs {
+		if o.Date.IsZero() {
+			continue
+		}
+		d := domain.NormalizeDate(o.Date)
+		if latest == nil || d.After(*latest) {
+			copyDate := d
+			latest = &copyDate
+		}
+	}
+	status := "ok"
+	lastErr := ""
+	if latest != nil {
+		if meta, ok := domain.FindSeries(seriesID); ok {
+			age := now.Sub(*latest)
+			switch meta.Frequency {
+			case "daily":
+				if age > dailyStaleThreshold {
+					status = "degraded"
+					lastErr = fmt.Sprintf("stale daily observation: latest %s", domain.FormatDate(*latest))
+				}
+			case "weekly":
+				if age > weeklyStaleThreshold {
+					status = "degraded"
+					lastErr = fmt.Sprintf("stale weekly observation: latest %s", domain.FormatDate(*latest))
+				}
+			}
+		}
 	}
 	_ = s.writer.UpsertSyncState(ctx, domain.SyncState{
 		SeriesID:      seriesID,
 		Source:        source,
-		Status:        "ok",
+		Status:        status,
 		LastSyncedAt:  &now,
 		LastSuccessAt: &now,
-		LastError:     "",
+		LastError:     lastErr,
 		RowCount:      len(obs),
 		LatestObsDate: latest,
 	})
