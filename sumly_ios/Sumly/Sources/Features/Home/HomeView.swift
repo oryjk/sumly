@@ -245,24 +245,8 @@ struct HomeView: View {
 
                         marketBasisPicker
 
-                        HStack(spacing: 6) {
+                        HStack {
                             Spacer()
-                            Button {
-                                showingKnowledgeHub = true
-                            } label: {
-                                Image(systemName: "book.pages.fill")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(GoldTheme.goldSoft)
-                                    .frame(width: 34, height: 34)
-                                    .background(GoldTheme.card, in: GoldTheme.circleShape)
-                                    .overlay(
-                                        GoldTheme.circleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L10n.tr("打开黄金课堂"))
-                            .accessibilityIdentifier("home.knowledgeEntryButton")
-
                             Button {
                                 if let onOpenCalculator {
                                     onOpenCalculator()
@@ -362,6 +346,10 @@ struct HomeView: View {
                         quoteStore: quoteStore,
                         isActive: isActive
                     )
+
+                    HomeKnowledgeEntryCard {
+                        showingKnowledgeHub = true
+                    }
 
                     if !activeBookRecords.isEmpty {
                         HomeHoldingsLinkCard(
@@ -785,5 +773,43 @@ private struct HomeViewLifecycleModifier: ViewModifier {
                     }
                 }
             }
+    }
+}
+
+/// 首页「黄金课堂」学习入口卡，与盘口参考/温度卡视觉统一且避免挤压顶部切换栏。
+private struct HomeKnowledgeEntryCard: View {
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 12) {
+                Image(systemName: "book.pages.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GoldTheme.gold)
+                    .frame(width: 36, height: 36)
+                    .background(GoldTheme.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.tr("黄金课堂"))
+                        .font(.subheadline.bold())
+                        .foregroundStyle(GoldTheme.text)
+                    Text(L10n.tr("搜索并学习金价、技术指标、宏观与记账知识"))
+                        .font(.caption)
+                        .foregroundStyle(GoldTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(GoldTheme.goldSoft)
+            }
+            .goldCard(padding: 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.tr("打开黄金课堂"))
+        .accessibilityIdentifier("home.knowledgeEntryButton")
     }
 }
