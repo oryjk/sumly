@@ -168,10 +168,21 @@ type TreasuryDashboard struct {
 	NominalYieldSeries []Observation
 }
 
+type CotSummary struct {
+	MMNetChange1W          *float64
+	MMNetTonnes            float64
+	MMNetRatioPercentile3Y *float64
+	PercentileWindow       string
+	PercentileValue        *float64
+	PercentileObsCount     int
+	CrowdingLevel          string
+}
+
 type CotDashboard struct {
 	SeriesID string
 	Range    Range
 	Latest   *CotObservation
+	Summary  *CotSummary
 	Points   []CotObservation
 }
 
@@ -537,6 +548,59 @@ func Sparkline(obs []Observation, maxPoints int) []float64 {
 		out = append(out, RoundTo(item.Value, 4))
 	}
 	return out
+}
+
+// comexGoldContractTonnes 是 COMEX 标准黄金期货 1 手（100 金衡盎司）对应的公吨数。
+const comexGoldContractTonnes = 100.0 * 31.1034768 / 1_000_000.0
+
+// CotCrowdingLevel 根据管理基金净多占比历史分位（0-100）划分客观拥挤度档位。
+func CotCrowdingLevel(percentile float64) string {
+	switch {
+	case percentile < 20:
+		return "low"
+	case percentile < 65:
+		return "neutral"
+	case percentile < 80:
+		return "elevated"
+	default:
+		return "extreme"
+	}
+}
+
+// BuildCotSummary 基于完整按日期升序清洗后的 COT 序列计算最新一期周度变化、折合吨数、
+// 历史分位（与全站宏观指标同口径：左开右闭 3 年窗优先，至少 6 期）及拥挤度分档。
+func BuildCotSummary(obs []CotObservation) *CotSummary {
+	clean := SanitizeCotObservations(obs)
+	if len(clean) == 0 {
+		return nil
+	}
+	latest := clean[len(clean)-1]
+	summary := &CotSummary{
+		MMNetTonnes: RoundTo(latest.MMNet*comexGoldContractTonnes, 1),
+	}
+	if len(clean) >= 2 {
+		prev := clean[len(clean)-2]
+		diff := RoundTo(latest.MMNet-prev.MMNet, 1)
+		summary.MMNetChange1W = &diff
+	}
+	ratioSeries := make([]Observation, 0, len(clean))
+	for _, c := range clean {
+		if c.OpenInterest > 0 {
+			ratio := c.MMNet / c.OpenInterest * 100.0
+			if IsFinite(ratio) {
+				ratioSeries = append(ratioSeries, Observation{Date: c.Date, Value: ratio})
+			}
+		}
+	}
+	pct := preferredPercentile(ratioSeries)
+	summary.MMNetRatioPercentile3Y = pct.Percentile3Y
+	summary.PercentileWindow = pct.PercentileWindow
+	summary.PercentileValue = pct.PercentileValue
+	summary.PercentileObsCount = pct.PercentileObsCount
+	if pct.PercentileValue != nil {
+		summary.CrowdingLevel = CotCrowdingLevel(*pct.PercentileValue)
+	}
+	return summary
 }
 
 func BuildIndicatorSummary(meta SeriesMeta, obs []Observation) IndicatorSummary {

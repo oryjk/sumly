@@ -344,6 +344,7 @@ func (q *MacroQuery) GetGoldCot(ctx context.Context, rawRange string) (domain.Co
 		SeriesID: domain.SeriesGoldCOT,
 		Range:    rng,
 		Latest:   latest,
+		Summary:  domain.BuildCotSummary(clean),
 		Points:   points,
 	}, nil
 }

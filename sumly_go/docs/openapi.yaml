@@ -3695,6 +3695,36 @@ components:
               allOf:
                 - $ref: "#/components/schemas/MacroCotPoint"
               nullable: true
+            summary:
+              type: object
+              nullable: true
+              description: 最新一期 CFTC 黄金持仓解读元数据（周度变化、折合公吨、历史分位与拥挤度分档）
+              properties:
+                mm_net_change_1w:
+                  type: number
+                  nullable: true
+                  description: 管理基金净多头较上一期变化（手）
+                mm_net_tonnes:
+                  type: number
+                  description: 管理基金净多头折合黄金公吨数（按 1 手 = 100 金衡盎司换算）
+                mm_net_ratio_percentile_3y:
+                  type: number
+                  nullable: true
+                  description: 管理基金净多占比的 3 年左开右闭历史分位（0-100，至少 6 期有效样本）
+                percentile_window:
+                  type: string
+                  description: 实际命中的历史分位窗口（3y / 10y / all）
+                percentile_value:
+                  type: number
+                  nullable: true
+                  description: 实际命中的历史分位值（0-100）
+                percentile_obs_count:
+                  type: integer
+                  description: 参与分位计算的样本周数
+                crowding_level:
+                  type: string
+                  enum: [low, neutral, elevated, extreme]
+                  description: 客观多头拥挤度分档（low <20 / neutral <65 / elevated <80 / extreme >=80）
             points:
               type: array
               items:

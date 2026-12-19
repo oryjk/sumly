@@ -174,3 +174,39 @@ func TestSparseReserveTrendAndMonthlyAvailability(t *testing.T) {
 		t.Fatal("unpublished monthly observation")
 	}
 }
+
+func TestBuildCotSummary(t *testing.T) {
+	if BuildCotSummary(nil) != nil {
+		t.Fatal("expected nil summary for empty observations")
+	}
+
+	single := BuildCotSummary([]CotObservation{
+		{Date: d(2026, 12, 8), MMNet: 200_000, OpenInterest: 500_000},
+	})
+	if single == nil || single.MMNetChange1W != nil || math.Abs(single.MMNetTonnes-622.1) > 0.05 || single.MMNetRatioPercentile3Y != nil || single.CrowdingLevel != "" {
+		t.Fatalf("unexpected single-point summary: %+v", single)
+	}
+
+	obs := make([]CotObservation, 0, 10)
+	for i := range 10 {
+		obs = append(obs, CotObservation{
+			Date:         d(2026, 10, 1).AddDate(0, 0, i*7),
+			MMNet:        float64(100_000 + i*10_000),
+			SwapNet:      float64(-110_000 - i*9_000),
+			OpenInterest: 500_000,
+		})
+	}
+	got := BuildCotSummary(obs)
+	if got == nil || got.MMNetChange1W == nil || *got.MMNetChange1W != 10_000 {
+		t.Fatalf("unexpected 1w change: %+v", got)
+	}
+	if got.MMNetRatioPercentile3Y == nil || got.PercentileWindow != "3y" || got.PercentileObsCount != 10 {
+		t.Fatalf("unexpected percentile window: %+v", got)
+	}
+	if *got.MMNetRatioPercentile3Y != 95 || got.CrowdingLevel != "extreme" {
+		t.Fatalf("expected 95 / extreme, got pct=%v level=%q", *got.MMNetRatioPercentile3Y, got.CrowdingLevel)
+	}
+	if CotCrowdingLevel(10) != "low" || CotCrowdingLevel(50) != "neutral" || CotCrowdingLevel(70) != "elevated" || CotCrowdingLevel(80) != "extreme" {
+		t.Fatal("unexpected crowding level thresholds")
+	}
+}

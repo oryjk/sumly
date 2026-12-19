@@ -351,11 +351,22 @@ type CotPointResponse struct {
 	MMNetRatioPct *float64 `json:"mm_net_ratio_pct"`
 }
 
+type CotSummaryResponse struct {
+	MMNetChange1W          *float64 `json:"mm_net_change_1w,omitempty"`
+	MMNetTonnes            float64  `json:"mm_net_tonnes"`
+	MMNetRatioPercentile3Y *float64 `json:"mm_net_ratio_percentile_3y,omitempty"`
+	PercentileWindow       string   `json:"percentile_window,omitempty"`
+	PercentileValue        *float64 `json:"percentile_value,omitempty"`
+	PercentileObsCount     int      `json:"percentile_obs_count,omitempty"`
+	CrowdingLevel          string   `json:"crowding_level,omitempty"`
+}
+
 type GoldCotResponse struct {
-	SeriesID string             `json:"series_id"`
-	Range    string             `json:"range"`
-	Latest   *CotPointResponse  `json:"latest"`
-	Points   []CotPointResponse `json:"points"`
+	SeriesID string              `json:"series_id"`
+	Range    string              `json:"range"`
+	Latest   *CotPointResponse   `json:"latest"`
+	Summary  *CotSummaryResponse `json:"summary,omitempty"`
+	Points   []CotPointResponse  `json:"points"`
 }
 
 type SyncStateResponse struct {
@@ -677,10 +688,23 @@ func (h *Handler) GoldCot(c *gin.Context) {
 	for _, pt := range cot.Points {
 		points = append(points, toCotPointDTO(pt))
 	}
+	var summary *CotSummaryResponse
+	if cot.Summary != nil {
+		summary = &CotSummaryResponse{
+			MMNetChange1W:          cot.Summary.MMNetChange1W,
+			MMNetTonnes:            cot.Summary.MMNetTonnes,
+			MMNetRatioPercentile3Y: cot.Summary.MMNetRatioPercentile3Y,
+			PercentileWindow:       cot.Summary.PercentileWindow,
+			PercentileValue:        cot.Summary.PercentileValue,
+			PercentileObsCount:     cot.Summary.PercentileObsCount,
+			CrowdingLevel:          cot.Summary.CrowdingLevel,
+		}
+	}
 	sharedhttpapi.WriteSuccess(c, GoldCotResponse{
 		SeriesID: cot.SeriesID,
 		Range:    string(cot.Range),
 		Latest:   latest,
+		Summary:  summary,
 		Points:   points,
 	})
 }
