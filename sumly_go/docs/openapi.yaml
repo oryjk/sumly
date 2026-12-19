@@ -14,6 +14,14 @@ tags:
   - name: App Market
   - name: App Macro
   - name: Internal Macro
+  - name: App Config
+  - name: App Events
+  - name: App Feedback
+  - name: App Notifications
+  - name: Admin Auth
+  - name: Admin Config
+  - name: Admin Feedback
+  - name: Admin Analytics
   - name: Admin Users
   - name: Admin Macro
 
@@ -1905,6 +1913,668 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/app/config:
+    get:
+      operationId: getAppPublicConfig
+      tags: [App Config]
+      summary: 获取客户端公开远程配置
+      description: "公开只读接口，返回会员付费墙等公开配置，响应带 Cache-Control: no-store。"
+      responses:
+        "200":
+          description: 公开配置
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      membership_paywall: {type: object}
+                      updated_at: {type: string, format: date-time}
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/app/events:
+    post:
+      operationId: trackProductEvent
+      tags: [App Events]
+      summary: 上报匿名产品行为埋点事件
+      description: 公开上报接口，带 IP 限流（超限返回 429 + Retry-After），请求体上限 4 KiB。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [install_id, event, platform]
+              properties:
+                install_id: {type: string}
+                event: {type: string}
+                platform: {type: string}
+                app_version: {type: string}
+                language: {type: string}
+                props:
+                  type: object
+                  additionalProperties: {type: string}
+      responses:
+        "200":
+          description: 事件已接收
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      accepted: {type: boolean}
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          description: 触发 IP 限流
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/app/feedback/attachments:
+    post:
+      operationId: uploadFeedbackAttachment
+      tags: [App Feedback]
+      summary: 上传用户反馈截图附件
+      description: Multipart 上传截图并做魔数校验与限流。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      object_key: {type: string}
+                      url: {type: string}
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          description: 上传频次超限
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/app/feedback/attachments/{date}/{filename}:
+    get:
+      operationId: getFeedbackAttachment
+      tags: [App Feedback]
+      summary: 读取用户反馈附件图片流
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema: {type: string}
+        - name: filename
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: 二进制图片流
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/app/feedback:
+    post:
+      operationId: submitUserFeedback
+      tags: [App Feedback]
+      summary: 提交用户意见反馈
+      description: 支持游客（device_hash）或登录用户提交，带 IP 限流。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, content]
+              properties:
+                category: {type: string}
+                content: {type: string}
+                contact: {type: string}
+                device_hash: {type: string}
+                attachments:
+                  type: array
+                  items: {type: string}
+      responses:
+        "200":
+          description: 提交成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          description: 提交频次超限
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/app/feedback/mine:
+    get:
+      operationId: listMyFeedbacks
+      tags: [App Feedback]
+      summary: 查询当前用户或设备的历史反馈
+      parameters:
+        - name: device_hash
+          in: query
+          required: false
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 50}
+      responses:
+        "200":
+          description: 反馈列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: array
+                    items: {type: object}
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/app/notifications/holding/capabilities:
+    get:
+      operationId: getHoldingNotificationCapabilities
+      tags: [App Notifications]
+      summary: 查询持仓价格提醒微信订阅消息能力状态
+      responses:
+        "200":
+          description: 订阅消息能力检测结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      available: {type: boolean}
+                      template_id: {type: string}
+
+  /api/v1/app/notifications/holding/grants:
+    post:
+      operationId: issueHoldingNotificationGrant
+      tags: [App Notifications]
+      summary: 登记微信订阅消息授权并签发专属通知令牌
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [js_code, device_id, template_id]
+              properties:
+                js_code: {type: string}
+                device_id: {type: string}
+                template_id: {type: string}
+      responses:
+        "200":
+          description: 授权登记成功并返回 X-Holding-Notification-Grant 令牌
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "413":
+          description: 请求体超过 16 KiB
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/app/notifications/holding/evaluate:
+    post:
+      operationId: evaluateHoldingNotifications
+      tags: [App Notifications]
+      summary: 评估持仓提醒阈值并按需发送订阅消息
+      description: 须通过 X-Holding-Notification-Grant 请求头提供通知授权令牌，按 request_id 幂等。
+      parameters:
+        - name: X-Holding-Notification-Grant
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id, request_id]
+              properties:
+                device_id: {type: string}
+                request_id: {type: string}
+                guest_configuration:
+                  type: array
+                  items: {type: object}
+      responses:
+        "200":
+          description: 评估结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: 请求体超限
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/app/notifications/holding/events/{id}:
+    get:
+      operationId: getHoldingNotificationEvent
+      tags: [App Notifications]
+      summary: 按事件 ID 查询持仓提醒发送状态
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-Holding-Notification-Grant
+          in: header
+          required: true
+          schema: {type: string}
+        - name: device_id
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: 通知事件状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/auth/login:
+    post:
+      operationId: adminLogin
+      tags: [Admin Auth]
+      summary: 管理员账号密码登录
+      description: "带 IP 限流（超限返回 429 + Retry-After），响应带 Cache-Control: no-store。"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+      responses:
+        "200":
+          description: 登录成功返回会话令牌
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      token: {type: string}
+                      username: {type: string}
+                      must_change_password: {type: boolean}
+                      expires_at: {type: string, format: date-time}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: 触发登录限流
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/auth/logout:
+    post:
+      operationId: adminLogout
+      tags: [Admin Auth]
+      summary: 管理员退出登录并撤销当前会话
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 退出成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      logged_out: {type: boolean}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/auth/verify:
+    get:
+      operationId: verifyAdminAuth
+      tags: [Admin Auth]
+      summary: 校验管理员当前会话令牌是否有效
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 会话有效
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      valid: {type: boolean}
+                      username: {type: string}
+                      must_change_password: {type: boolean}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/auth/change-password:
+    post:
+      operationId: changeAdminPassword
+      tags: [Admin Auth]
+      summary: 管理员修改登录密码
+      security: *bearerSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string}
+                new_password: {type: string}
+      responses:
+        "200":
+          description: 改密成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      username: {type: string}
+                      must_change_password: {type: boolean}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/configs:
+    get:
+      operationId: listAdminConfigs
+      tags: [Admin Config]
+      summary: 查询全部远程应用配置项
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 配置项列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: array
+                    items: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/configs/{key}:
+    put:
+      operationId: updateAdminConfig
+      tags: [Admin Config]
+      summary: 更新单个远程应用配置项
+      description: 需已修改初始密码；审计日志中的 operator 严格取自服务端鉴权身份，忽略请求体伪造值。
+      security: *bearerSecurity
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: {}
+                description: {type: string, nullable: true}
+                note: {type: string}
+      responses:
+        "200":
+          description: 更新后的配置项
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/configs/audit-logs:
+    get:
+      operationId: listAdminConfigAuditLogs
+      tags: [Admin Config]
+      summary: 查询远程配置变更审计日志
+      security: *bearerSecurity
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200}
+      responses:
+        "200":
+          description: 配置变更审计日志列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: array
+                    items: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/feedbacks:
+    get:
+      operationId: listAdminFeedbacks
+      tags: [Admin Feedback]
+      summary: 管理端分页查询用户反馈列表
+      security: *bearerSecurity
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {type: string}
+        - name: category
+          in: query
+          required: false
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer}
+        - name: offset
+          in: query
+          required: false
+          schema: {type: integer}
+      responses:
+        "200":
+          description: 反馈分页列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/feedbacks/{id}:
+    patch:
+      operationId: updateAdminFeedback
+      tags: [Admin Feedback]
+      summary: 管理端更新用户反馈状态与回复
+      description: 需已修改初始密码；未注入改密闸门时 fail-closed 返回 503。
+      security: *bearerSecurity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: {type: string}
+                admin_reply: {type: string}
+      responses:
+        "200":
+          description: 更新后的反馈记录
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/admin/analytics/summary:
+    get:
+      operationId: getAdminAnalyticsSummary
+      tags: [Admin Analytics]
+      summary: 管理端查询产品埋点统计汇总
+      description: 需管理员鉴权与已改密闸门（未注入时 fail-closed 返回 503）。
+      security: *bearerSecurity
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 90}
+      responses:
+        "200":
+          description: 事件统计汇总
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      days: {type: integer}
+                      total_events: {type: integer, format: int64}
+                      unique_installs: {type: integer, format: int64}
+                      by_event:
+                        type: array
+                        items: {type: object}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
 components:
   securitySchemes:

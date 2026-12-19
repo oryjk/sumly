@@ -8,6 +8,8 @@ import (
 	analyticshttp "gitee.com/oryjk/sumly/sumly_go/internal/analytics/adapters/http"
 	appconfighttp "gitee.com/oryjk/sumly/sumly_go/internal/appconfig/adapters/http"
 	feedbackhttp "gitee.com/oryjk/sumly/sumly_go/internal/feedback/adapters/http"
+	macrohttp "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/http"
+	macroports "gitee.com/oryjk/sumly/sumly_go/internal/macro/ports"
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
 	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
@@ -52,6 +54,17 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		dependencies.Macro.RegisterInternalRoutes(v1.Group("/internal"))
 	}
 	admin := v1.Group("/admin")
+	if dependencies.MacroAdmin != nil {
+		macroAdminCfg := macrohttp.AdminRouteConfig{}
+		if dependencies.AppConfig != nil {
+			macroAdminCfg = macrohttp.AdminRouteConfig{
+				AuthMiddleware:         dependencies.AppConfig.AdminAuthMiddleware(),
+				RequirePasswordChanged: dependencies.AppConfig.RequirePasswordChangedMiddleware(),
+				AdminFromContext:       macroAdminActorFromContext,
+			}
+		}
+		dependencies.MacroAdmin.RegisterAdminRoutes(admin, macroAdminCfg)
+	}
 	if dependencies.AppConfig != nil {
 		dependencies.AppConfig.RegisterPublicRoutes(app)
 		dependencies.AppConfig.RegisterAdminRoutes(admin)
@@ -157,4 +170,12 @@ func adminActorFromContext(c *gin.Context) (membershipports.Actor, bool) {
 		return membershipports.Actor{}, false
 	}
 	return membershipports.Actor{AdminUserID: identity.UserID, Username: identity.Username}, true
+}
+
+func macroAdminActorFromContext(c *gin.Context) (macroports.AdminActor, bool) {
+	identity, ok := appconfighttp.AdminIdentityFromContext(c)
+	if !ok {
+		return macroports.AdminActor{}, false
+	}
+	return macroports.AdminActor{AdminUserID: identity.UserID, Username: identity.Username}, true
 }

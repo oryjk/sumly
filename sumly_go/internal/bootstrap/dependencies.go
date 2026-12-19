@@ -40,6 +40,7 @@ import (
 	macrotreasury "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/treasury"
 	macroyahoo "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/yahoo"
 	macroapplication "gitee.com/oryjk/sumly/sumly_go/internal/macro/application"
+	"gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/eastmoney"
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/feed"
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/historical"
 	markethttp "gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/http"
@@ -57,6 +58,7 @@ import (
 	notificationpostgres "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/postgres"
 	notificationwechat "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/wechat"
 	notificationapp "gitee.com/oryjk/sumly/sumly_go/internal/notifications/application"
+	"gitee.com/oryjk/sumly/sumly_go/internal/shared/alerts"
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
 	userpostgres "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/postgres"
 	userapplication "gitee.com/oryjk/sumly/sumly_go/internal/user/application"
@@ -82,6 +84,7 @@ type Dependencies struct {
 	GoldHistory     *markethttp.HistoryHandler
 	Notifications   *notificationhttp.Handler
 	Macro           *macrohttp.Handler
+	MacroAdmin      *macrohttp.AdminHandler
 	AppConfig       *appconfighttp.Handler
 	Feedback        *feedbackhttp.Handler
 	Analytics       *analyticshttp.Handler
@@ -171,11 +174,18 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	}
 	userAuthHandler := authhttp.NewHandler(wechatLogin, devLogin)
 
+	alertNotifier := alerts.NewFeishuNotifier(config.FeishuAlertWebhookURL, nil)
+	onFeedSwitch := func(switchCtx context.Context, event feed.SwitchEvent) {
+		slog.Warn("market feed switched", "name", event.Name, "from", event.From, "to", event.To, "consecutive_failures", event.ConsecutiveFailures, "reason", event.Reason)
+		title := fmt.Sprintf("行情源切换：%s (%s -> %s)", event.Name, event.From, event.To)
+		body := fmt.Sprintf("连续失败：%d\n原因：%s", event.ConsecutiveFailures, event.Reason)
+		alertNotifier.Notify(switchCtx, "market:fallback:"+event.Name+":"+event.To, title, body)
+	}
+
 	sinaClient := sina.NewClient(&http.Client{Timeout: 10 * time.Second})
 	goldReader := marketpostgres.NewReader(pool)
 	goldQuery := marketapplication.NewGoldQuery(goldReader)
 	goldWriter := marketpostgres.NewWriter(pool)
-	goldCollector := marketapplication.NewGoldCollector(sinaClient, goldWriter)
 	goldMarketHandler := markethttp.NewHandler(goldQuery)
 
 	annual, err := historical.AnnualGold()
@@ -189,18 +199,56 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	}
 	historyHandler := markethttp.NewHistoryHandler(marketapplication.NewStoredGoldHistory(goldQuery, goldReader))
 
-	domesticQuote := sina.NewInstrumentClient(sinaClient, "gds_AU9999", "AU9999", "CNY")
-	londonSource := sina.NewInstrumentClient(sinaClient, "hf_XAU", "XAUUSD", "USD")
+	domesticQuotePrimary := sina.NewInstrumentClient(sinaClient, "gds_AU9999", "AU9999", "CNY")
+	domesticQuoteSecondary := eastmoney.NewQuoteClient(&http.Client{Timeout: 10 * time.Second}, eastmoney.SecIDAU9999, "AU9999", "CNY", eastmoney.SecIDUSDCNY)
+	domesticQuote := &feed.FallbackQuoteSource{
+		Name:          "au9999-quote",
+		Primary:       domesticQuotePrimary,
+		Secondary:     domesticQuoteSecondary,
+		PrimaryName:   "sina",
+		SecondaryName: "eastmoney",
+		OnSwitch:      onFeedSwitch,
+	}
+	domesticIntraday := &feed.FallbackIntradaySource{
+		Name:          "au9999-intraday",
+		Primary:       jijinhao.NewClient(&http.Client{Timeout: 10 * time.Second}, "JO_71"),
+		Secondary:     eastmoney.NewClient(&http.Client{Timeout: 10 * time.Second}, eastmoney.SecIDAU9999),
+		PrimaryName:   "jijinhao",
+		SecondaryName: "eastmoney",
+		OnSwitch:      onFeedSwitch,
+	}
+	londonPrimary := sina.NewInstrumentClient(sinaClient, "hf_XAU", "XAUUSD", "USD")
+	londonSecondary := eastmoney.NewQuoteClient(&http.Client{Timeout: 10 * time.Second}, eastmoney.SecIDXAUUSD, "XAUUSD", "USD", eastmoney.SecIDUSDCNY)
+	londonQuote := &feed.FallbackQuoteSource{
+		Name:          "xauusd-quote",
+		Primary:       londonPrimary,
+		Secondary:     londonSecondary,
+		PrimaryName:   "sina",
+		SecondaryName: "eastmoney",
+		OnSwitch:      onFeedSwitch,
+	}
+	londonSource := feed.Source{
+		Quote:    londonQuote,
+		Daily:    londonPrimary,
+		Intraday: londonPrimary,
+	}
+	legacyGoldSource := feed.Source{
+		Quote:    londonQuote,
+		Daily:    sinaClient,
+		Intraday: sinaClient,
+	}
+	goldCollector := marketapplication.NewGoldCollector(legacyGoldSource, goldWriter)
 	domesticSource := feed.Source{
 		Quote:    domesticQuote,
 		Daily:    &sge.Client{HTTP: &http.Client{Timeout: 20 * time.Second}},
-		Intraday: jijinhao.NewClient(&http.Client{Timeout: 10 * time.Second}, "JO_71"),
+		Intraday: domesticIntraday,
 	}
-	comexSource := &yahoo.Client{HTTP: &http.Client{Timeout: 10 * time.Second}, Symbol: "GCZ26.CMX", FX: londonSource}
+	comexSymbol := config.ComexGoldSymbol
+	comexSource := &yahoo.Client{HTTP: &http.Client{Timeout: 10 * time.Second}, Symbol: comexSymbol, FX: londonQuote}
 	au9999Reader := marketpostgres.NewNativeReader(pool, "AU9999")
 	xauusdReader := marketpostgres.NewNativeReader(pool, "XAUUSD")
 	markets := []marketapplication.InstrumentMarket{
-		{Instrument: domain.Instrument{ID: "comex-gold", Name: "纽约黄金期货", Symbol: "GCZ26.CMX", Kind: "future", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "yahoo", DailySource: "yahoo", Exchange: "COMEX", Contract: "GCZ26", DelaySeconds: 1800}, Service: marketapplication.NewNativeGoldQuery(marketpostgres.NewNativeReader(pool, "GCZ26.CMX"))},
+		{Instrument: domain.Instrument{ID: "comex-gold", Name: "纽约黄金期货", Symbol: comexSymbol, Kind: "future", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "yahoo", DailySource: "yahoo", Exchange: "COMEX", Contract: config.ComexGoldContract, DelaySeconds: 1800}, Service: marketapplication.NewNativeGoldQuery(marketpostgres.NewNativeReader(pool, comexSymbol))},
 		{Instrument: domain.Instrument{ID: "au9999", Name: "国内黄金", Symbol: "AU9999", Kind: "spot", Currency: "CNY", Unit: "CNY/g", QuoteSource: "sina", DailySource: "sge", Exchange: "SGE"}, Service: marketapplication.NewNativeGoldQuery(au9999Reader)},
 		{Instrument: domain.Instrument{ID: "xauusd", Name: "伦敦现货黄金", Symbol: "XAUUSD", Kind: "spot", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "sina", DailySource: "sina"}, Service: marketapplication.NewNativeGoldQuery(xauusdReader)},
 	}
@@ -208,9 +256,16 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	instrumentsHandler := markethttp.NewInstrumentsHandler(instruments)
 	collectors := []*marketapplication.GoldCollector{
 		goldCollector,
-		marketapplication.NewNativeGoldCollector(comexSource, marketpostgres.NewNativeWriter(pool, "GCZ26.CMX")),
+		marketapplication.NewNativeGoldCollector(comexSource, marketpostgres.NewNativeWriter(pool, comexSymbol)),
 		marketapplication.NewNativeGoldCollector(domesticSource, marketpostgres.NewNativeWriter(pool, "AU9999")),
 		marketapplication.NewNativeGoldCollector(londonSource, marketpostgres.NewNativeWriter(pool, "XAUUSD")),
+	}
+	for _, collector := range collectors {
+		collector.SetOnAnomaly(func(anomalyCtx context.Context, prev, curr domain.GoldQuote) {
+			title := fmt.Sprintf("行情异常跳变拦截：%s", curr.Symbol)
+			body := fmt.Sprintf("前值：%.4f (%s)\n新值：%.4f (%s)", prev.Price, prev.AsOf.Format(time.RFC3339), curr.Price, curr.AsOf.Format(time.RFC3339))
+			alertNotifier.Notify(anomalyCtx, "market:anomaly:"+curr.Symbol, title, body)
+		})
 	}
 
 	samplerCtx, stopSampler := context.WithCancel(ctx)
@@ -251,24 +306,28 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		OfficialAccountNote: config.MacroOfficialAccountNote,
 		InternalToken:       config.MacroInternalToken,
 	})
+	seedCSV := macroseedcsv.New()
+	macroSyncer := macroapplication.NewMacroSyncer(macroReader, macroWriter, macroapplication.SyncSources{
+		Treasury:  macrotreasury.New(nil),
+		FRED:      macrofred.New(nil, config.FREDAPIKey),
+		Yahoo:     macroyahoo.New(nil),
+		SPDR:      macrospdr.New(nil),
+		CFTC:      macrocftc.New(nil),
+		Bitcoin:   macrobitcoin.New(nil),
+		IMF:       macroimf.New(nil, seedCSV),
+		SeedCSV:   seedCSV,
+		AlertFunc: alertNotifier.Notify,
+	})
 	if config.MacroSyncEnabled {
-		seedCSV := macroseedcsv.New()
-		macroSyncer := macroapplication.NewMacroSyncer(macroReader, macroWriter, macroapplication.SyncSources{
-			Treasury: macrotreasury.New(nil),
-			FRED:     macrofred.New(nil, config.FREDAPIKey),
-			Yahoo:    macroyahoo.New(nil),
-			SPDR:     macrospdr.New(nil),
-			CFTC:     macrocftc.New(nil),
-			Bitcoin:  macrobitcoin.New(nil),
-			IMF:      macroimf.New(nil, seedCSV),
-			SeedCSV:  seedCSV,
-		})
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
 			macroSyncer.RunScheduler(samplerCtx, 6*time.Hour)
 		}()
 	}
+	macroManualStore := macropostgres.NewManualStore(pool)
+	macroAdminSvc := macroapplication.NewMacroAdminService(macroReader, macroManualStore, macroSyncer.Recompute)
+	macroAdminHandler := macrohttp.NewAdminHandler(macroAdminSvc)
 
 	closeAll := func() { stopSampler(); workers.Wait(); closePool() }
 
@@ -363,6 +422,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		GoldHistory:     historyHandler,
 		Notifications:   notificationHandler,
 		Macro:           macroHandler,
+		MacroAdmin:      macroAdminHandler,
 		AppConfig:       appConfigHandler,
 		Feedback:        feedbackHandler,
 		Analytics:       analyticsHandler,

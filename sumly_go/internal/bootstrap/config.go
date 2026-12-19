@@ -95,6 +95,11 @@ type Config struct {
 	FeedbackMinIOPublicURLPrefix string
 	FeedbackPublicBaseURL        string
 	FeishuFeedbackWebhookURL     string
+	// 运维告警通知（行情主备切换、跳变拦截、央行净购金到期提醒）；留空时自动回退 FeishuFeedbackWebhookURL。
+	FeishuAlertWebhookURL string
+	// COMEX 黄金期货符号与合约标识；默认使用连续合约 GC=F 避免单月合约到期失效。
+	ComexGoldSymbol   string
+	ComexGoldContract string
 }
 
 func LoadConfig() (Config, error) {
@@ -131,6 +136,18 @@ func LoadConfig() (Config, error) {
 		FeedbackMinIOPublicURLPrefix:   strings.TrimSpace(os.Getenv("FEEDBACK_MINIO_PUBLIC_URL_PREFIX")),
 		FeedbackPublicBaseURL:          strings.TrimSpace(os.Getenv("FEEDBACK_PUBLIC_BASE_URL")),
 		FeishuFeedbackWebhookURL:       strings.TrimSpace(os.Getenv("FEISHU_FEEDBACK_WEBHOOK_URL")),
+		FeishuAlertWebhookURL:          strings.TrimSpace(os.Getenv("FEISHU_ALERT_WEBHOOK_URL")),
+		ComexGoldSymbol:                envOrDefaultTrimmed("COMEX_GOLD_SYMBOL", "GC=F"),
+		ComexGoldContract:              strings.TrimSpace(os.Getenv("COMEX_GOLD_CONTRACT")),
+	}
+	if config.FeishuAlertWebhookURL == "" {
+		config.FeishuAlertWebhookURL = config.FeishuFeedbackWebhookURL
+	}
+	if config.ComexGoldContract == "" {
+		config.ComexGoldContract = deriveComexContract(config.ComexGoldSymbol)
+	}
+	if config.AppEnvironment == EnvironmentProduction && config.DevLoginEnabled {
+		return Config{}, fmt.Errorf("DEV_LOGIN_ENABLED is forbidden when APP_ENV=production")
 	}
 
 	for name, value := range map[string]string{
@@ -229,6 +246,17 @@ func envOrDefaultTrimmed(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func deriveComexContract(symbol string) string {
+	trimmed := strings.TrimSpace(symbol)
+	if trimmed == "" || strings.HasSuffix(trimmed, "=F") {
+		return ""
+	}
+	if head, _, found := strings.Cut(trimmed, "."); found {
+		return strings.TrimSpace(head)
+	}
+	return trimmed
 }
 
 func parseAdminBootstrapUsername(raw string) string {

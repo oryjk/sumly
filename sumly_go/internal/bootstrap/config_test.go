@@ -37,6 +37,7 @@ func TestLoadConfigParsesDevLoginEnabled(t *testing.T) {
 			t.Setenv("JWT_SECRET", "secret")
 			t.Setenv("WECHAT_APP_ID", "appid")
 			t.Setenv("WECHAT_APP_SECRET", "appsecret")
+			t.Setenv("APP_ENV", "development")
 			t.Setenv("DEV_LOGIN_ENABLED", test.value)
 
 			config, err := LoadConfig()
@@ -47,6 +48,58 @@ func TestLoadConfigParsesDevLoginEnabled(t *testing.T) {
 				t.Fatalf("expected DevLoginEnabled=%v, got %v", test.expected, config.DevLoginEnabled)
 			}
 		})
+	}
+}
+
+func TestLoadConfigRejectsDevLoginInProduction(t *testing.T) {
+	for _, env := range []string{"production", ""} {
+		t.Run("env_"+env, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", "postgres://example")
+			t.Setenv("JWT_SECRET", "secret")
+			t.Setenv("WECHAT_APP_ID", "appid")
+			t.Setenv("WECHAT_APP_SECRET", "appsecret")
+			t.Setenv("APP_ENV", env)
+			t.Setenv("DEV_LOGIN_ENABLED", "true")
+
+			if _, err := LoadConfig(); err == nil || !strings.Contains(err.Error(), "DEV_LOGIN_ENABLED") {
+				t.Fatalf("expected production DEV_LOGIN_ENABLED rejection, got %v", err)
+			}
+		})
+	}
+}
+
+func TestLoadConfigComexAndAlertDefaultsAndOverrides(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("JWT_SECRET", "secret")
+	t.Setenv("WECHAT_APP_ID", "appid")
+	t.Setenv("WECHAT_APP_SECRET", "appsecret")
+	t.Setenv("COMEX_GOLD_SYMBOL", "")
+	t.Setenv("COMEX_GOLD_CONTRACT", "")
+	t.Setenv("FEISHU_FEEDBACK_WEBHOOK_URL", "https://open.feishu.cn/hook/fb")
+	t.Setenv("FEISHU_ALERT_WEBHOOK_URL", "")
+
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.ComexGoldSymbol != "GC=F" || cfg.ComexGoldContract != "" {
+		t.Fatalf("expected default GC=F with empty contract, got symbol=%q contract=%q", cfg.ComexGoldSymbol, cfg.ComexGoldContract)
+	}
+	if cfg.FeishuAlertWebhookURL != "https://open.feishu.cn/hook/fb" {
+		t.Fatalf("expected alert webhook fallback to feedback webhook, got %q", cfg.FeishuAlertWebhookURL)
+	}
+
+	t.Setenv("COMEX_GOLD_SYMBOL", "GCG27.CMX")
+	t.Setenv("FEISHU_ALERT_WEBHOOK_URL", "https://open.feishu.cn/hook/alert")
+	cfg, err = LoadConfig()
+	if err != nil {
+		t.Fatalf("load config override: %v", err)
+	}
+	if cfg.ComexGoldSymbol != "GCG27.CMX" || cfg.ComexGoldContract != "GCG27" {
+		t.Fatalf("expected derived contract GCG27, got symbol=%q contract=%q", cfg.ComexGoldSymbol, cfg.ComexGoldContract)
+	}
+	if cfg.FeishuAlertWebhookURL != "https://open.feishu.cn/hook/alert" {
+		t.Fatalf("expected explicit alert webhook, got %q", cfg.FeishuAlertWebhookURL)
 	}
 }
 
