@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseAdminRoute, userPath, usersPath } from "./routes.ts";
+import { macroPath, parseAdminRoute, userPath, usersPath } from "./routes.ts";
 
 const BASE = "/sumly/admin/";
 
@@ -18,12 +18,20 @@ test("detail route requires a positive integer id", () => {
   assert.deepEqual(parseAdminRoute("/sumly/admin/users/12/extra", BASE), { name: "users" });
 });
 
+test("macro route matches /macro and rejects unknown nested paths", () => {
+  assert.deepEqual(parseAdminRoute("/sumly/admin/macro", BASE), { name: "macro" });
+  assert.deepEqual(parseAdminRoute("/sumly/admin/macro/", BASE), { name: "macro" });
+  assert.deepEqual(parseAdminRoute("/sumly/admin/macro/extra", BASE), { name: "users" });
+});
+
 test("root base is supported for a different deployment prefix", () => {
   assert.deepEqual(parseAdminRoute("/users/3", "/"), { name: "user", id: 3 });
+  assert.deepEqual(parseAdminRoute("/macro", "/"), { name: "macro" });
   assert.deepEqual(parseAdminRoute("/", "/"), { name: "users" });
 });
 
 test("path builders keep the admin base", () => {
   assert.equal(usersPath(BASE), "/sumly/admin/users");
   assert.equal(userPath(12, BASE), "/sumly/admin/users/12");
+  assert.equal(macroPath(BASE), "/sumly/admin/macro");
 });

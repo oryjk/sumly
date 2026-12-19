@@ -1,0 +1,688 @@
+/* 数据与宏观管理页面样式：央行净购金手工维护 + 宏观抓取健康看板。 */
+
+.macro-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-section-gap);
+}
+
+.macro-page-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.macro-page-intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+}
+
+.macro-section-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.macro-section-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.macro-section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.macro-section-heading h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.macro-section-heading h2:focus-visible {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-control);
+}
+
+.macro-section-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+}
+
+/* 序列 Tab 切换 */
+.macro-tab-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.macro-tab-group [data-slot="button"] {
+  justify-content: center;
+  min-width: 0;
+}
+
+/* 当前选中序列的元信息条 */
+.macro-series-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--space-px) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+}
+
+.macro-series-meta-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.macro-series-name {
+  font-weight: 600;
+}
+
+.macro-series-meta-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.macro-series-meta-status [data-slot="badge"] svg {
+  width: var(--space-3-5);
+  height: var(--space-3-5);
+}
+
+.macro-stale-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  border: var(--space-px) solid var(--warning-border);
+  border-radius: var(--radius-control);
+  background: var(--warning-bg);
+}
+
+.macro-stale-banner-icon {
+  flex-shrink: 0;
+  width: var(--control-icon-size-sm);
+  height: var(--control-icon-size-sm);
+  margin-top: var(--space-0-5);
+  color: var(--warning);
+}
+
+.macro-stale-banner-text {
+  margin: 0;
+  color: var(--warning);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.macro-mono-text {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-mono-muted {
+  color: var(--muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-cell-label {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+
+/* 央行净购金观测列表 */
+.macro-obs-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--space-px) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+}
+
+.macro-obs-header {
+  display: none;
+}
+
+.macro-obs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-bottom: var(--space-px) solid var(--border-subtle);
+}
+
+.macro-obs-row:last-child {
+  border-bottom: 0;
+}
+
+.macro-obs-cell-date,
+.macro-obs-cell-release,
+.macro-obs-cell-value {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.macro-obs-cell-value {
+  grid-column: 1 / -1;
+}
+
+.macro-obs-date-primary {
+  font-family: var(--font-family-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-obs-tons {
+  color: var(--primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.macro-obs-cell-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.macro-obs-cell-actions [data-slot="button"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 宏观抓取健康看板：概览数字卡 */
+.macro-sync-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5);
+  margin: 0;
+}
+
+.macro-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--space-px) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+}
+
+.macro-stat-card-time {
+  grid-column: 1 / -1;
+}
+
+.macro-stat-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+
+.macro-stat-value {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.macro-stat-value[data-tone="success"] {
+  color: var(--success);
+}
+
+.macro-stat-value[data-tone="warning"] {
+  color: var(--warning);
+}
+
+.macro-stat-value[data-tone="destructive"] {
+  color: var(--destructive);
+}
+
+.macro-stat-value-time {
+  font-size: var(--font-size-base);
+  line-height: var(--leading-normal);
+}
+
+.macro-sync-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+}
+
+.macro-sync-footnote svg {
+  flex-shrink: 0;
+  width: var(--control-icon-size-sm);
+  height: var(--control-icon-size-sm);
+  margin-top: var(--space-0-5);
+  color: var(--primary);
+}
+
+/* 健康看板筛选工具栏 */
+.macro-sync-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.macro-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.macro-filter-group [data-slot="button"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.macro-search-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.macro-search-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  width: var(--control-icon-size-sm);
+  height: var(--control-icon-size-sm);
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.macro-search-input {
+  padding-left: calc(var(--space-3) + var(--control-icon-size-sm) + var(--space-2));
+}
+
+/* 健康看板明细列表 */
+.macro-sync-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--space-px) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+}
+
+.macro-sync-header {
+  display: none;
+}
+
+.macro-sync-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: var(--space-px) solid var(--border-subtle);
+}
+
+.macro-sync-row:last-child {
+  border-bottom: 0;
+}
+
+.macro-sync-row-main {
+  display: grid;
+  grid-template-areas:
+    "series status"
+    "source source"
+    "date rows";
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.macro-sync-cell-series {
+  grid-area: series;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.macro-sync-series-id {
+  font-family: var(--font-family-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.macro-sync-cell-source {
+  grid-area: source;
+  display: flex;
+  align-items: center;
+}
+
+.macro-sync-cell-status {
+  grid-area: status;
+  justify-self: end;
+}
+
+.macro-sync-cell-date {
+  grid-area: date;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.macro-sync-cell-rows {
+  grid-area: rows;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  justify-self: end;
+  text-align: right;
+}
+
+.macro-sync-error-box {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2-5);
+  border: var(--space-px) solid var(--destructive-border);
+  border-radius: var(--radius-control);
+  background: var(--destructive-bg);
+}
+
+.macro-sync-error-icon {
+  flex-shrink: 0;
+  width: var(--space-3-5);
+  height: var(--space-3-5);
+  margin-top: var(--space-0-5);
+  color: var(--destructive);
+}
+
+.macro-sync-error-text {
+  color: var(--destructive);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+/* 空状态与错误态 */
+.macro-state-box [data-slot="empty-state"] > p:nth-of-type(1) {
+  font-weight: 600;
+}
+
+.macro-state-box [data-slot="empty-state"] > p:nth-of-type(n+2) {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.macro-state-icon {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  color: var(--muted);
+  border: var(--space-px) solid var(--border-strong);
+  border-radius: var(--radius-full);
+}
+
+.macro-state-icon svg {
+  width: var(--space-4);
+  height: var(--space-4);
+}
+
+.macro-state-error .macro-state-icon {
+  color: var(--destructive);
+  border-color: var(--destructive-border);
+  background: var(--destructive-bg);
+}
+
+/* 骨架屏 */
+.macro-skeleton-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.macro-skeleton-meta,
+.macro-skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--space-px) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+}
+
+.macro-skeleton-line-lg {
+  width: 55%;
+  height: var(--space-4);
+}
+
+.macro-skeleton-line-md {
+  width: 40%;
+  height: var(--space-3-5);
+}
+
+.macro-skeleton-line-sm {
+  width: 28%;
+  height: var(--space-3);
+}
+
+.macro-skeleton-badge {
+  width: var(--space-8);
+  height: var(--space-6);
+  border-radius: var(--radius-full);
+}
+
+/* 弹层表单 */
+.macro-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.macro-form-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.macro-form-actions [data-slot="button"] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (max-width: 767.98px) {
+  [data-slot="dialog-content"].macro-observation-sheet {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    translate: none;
+    transform: none;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  body:has([data-slot="dialog-content"].macro-observation-sheet) [data-slot="toast-stack"] {
+    top: calc(var(--space-3) + env(safe-area-inset-top));
+    bottom: auto;
+  }
+
+  [data-slot="alert-dialog-content"]:has(.macro-form-fields) {
+    max-height: calc(100% - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 768px) {
+  .macro-page-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .macro-section-header {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .macro-tab-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .macro-series-meta {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .macro-cell-label {
+    display: none;
+  }
+
+  .macro-obs-header,
+  .macro-obs-row {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.3fr)
+      minmax(0, 1fr)
+      minmax(0, 1fr)
+      auto;
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+
+  .macro-obs-header {
+    padding: var(--space-2-5) var(--space-3);
+    border-bottom: var(--space-px) solid var(--border-subtle);
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .macro-obs-header-actions {
+    text-align: right;
+  }
+
+  .macro-obs-row {
+    padding: var(--space-2-5) var(--space-3);
+  }
+
+  .macro-obs-cell-value {
+    grid-column: auto;
+  }
+
+  .macro-obs-tons {
+    font-size: var(--font-size-base);
+  }
+
+  .macro-obs-cell-actions {
+    grid-column: auto;
+    justify-content: flex-end;
+    padding-top: 0;
+  }
+
+  .macro-obs-cell-actions [data-slot="button"] {
+    flex: 0 0 auto;
+  }
+
+  .macro-sync-summary {
+    grid-template-columns:
+      repeat(4, minmax(0, 1fr))
+      minmax(0, 1.8fr);
+  }
+
+  .macro-stat-card-time {
+    grid-column: auto;
+  }
+
+  .macro-sync-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .macro-filter-group [data-slot="button"] {
+    flex: 0 0 auto;
+  }
+
+  .macro-search-wrap {
+    flex: 0 1 calc(var(--sidebar-width) + var(--space-8));
+    width: calc(var(--sidebar-width) + var(--space-8));
+  }
+
+  .macro-sync-header,
+  .macro-sync-row-main {
+    display: grid;
+    grid-template-areas: "series source status date rows";
+    grid-template-columns:
+      minmax(0, 2.2fr)
+      minmax(0, 1fr)
+      minmax(0, 0.9fr)
+      minmax(0, 1fr)
+      minmax(0, 0.8fr);
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+
+  .macro-sync-header {
+    padding: var(--space-2-5) var(--space-3);
+    border-bottom: var(--space-px) solid var(--border-subtle);
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .macro-sync-header-rows {
+    text-align: right;
+  }
+
+  .macro-sync-cell-status {
+    justify-self: start;
+  }
+
+  .macro-form-actions {
+    justify-content: flex-end;
+  }
+
+  .macro-form-actions [data-slot="button"] {
+    flex: 0 0 auto;
+  }
+}

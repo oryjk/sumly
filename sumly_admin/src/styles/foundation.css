@@ -485,6 +485,12 @@ textarea {
   border-color: var(--success-border);
 }
 
+[data-slot="badge"][data-variant="warning"] {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+
 /* 卡片、分隔线、骨架屏 */
 [data-slot="card"] {
   gap: var(--space-4);

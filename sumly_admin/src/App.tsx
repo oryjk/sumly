@@ -8,6 +8,7 @@ import { LoginPage } from "@/components/auth/LoginPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ToastStack, type ToastItem, type ToastType } from "@/components/ui/toast";
+import { MacroAdminPage } from "@/features/macro/MacroAdminPage";
 import { UserDetailPage } from "@/features/users/UserDetailPage";
 import { UserListPage } from "@/features/users/UserListPage";
 import { AdminApiError } from "@/lib/apiClient";
@@ -391,6 +392,16 @@ export default function App() {
               onNavigate={handleNavigate}
               onUnauthorized={handleUnauthorized}
               onMustChangePassword={handleMustChangePasswordRequired}
+            />
+          ) : route.name === "macro" ? (
+            <MacroAdminPage
+              apiBase={session.apiBase}
+              token={session.token}
+              routeSearch={routeSearch}
+              onNavigate={handleNavigate}
+              onUnauthorized={handleUnauthorized}
+              onMustChangePassword={handleMustChangePasswordRequired}
+              onToast={pushToast}
             />
           ) : (
             // 按用户 ID 重新挂载：从一个详情直接切到另一个详情时，请求状态与写操作都从干净的状态开始。

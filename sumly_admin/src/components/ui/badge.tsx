@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva("", {
-  variants: { variant: { default: "", secondary: "", muted: "", destructive: "", success: "" } },
+  variants: { variant: { default: "", secondary: "", muted: "", destructive: "", success: "", warning: "" } },
   defaultVariants: { variant: "default" },
 });
 

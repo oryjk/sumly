@@ -1,17 +1,32 @@
-import { Users, type LucideIcon } from "lucide-react";
+import { Database, Users, type LucideIcon } from "lucide-react";
 
-import { usersPath, type AdminRoute } from "./routes.ts";
+import { macroPath, usersPath, type AdminRoute } from "./routes.ts";
 
-export type NavItem = { key: "users"; label: string; icon: LucideIcon; path: string };
+export type NavKey = "users" | "macro";
+
+export type NavItem = { key: NavKey; label: string; icon: LucideIcon; path: string };
 
 export const navItems: readonly NavItem[] = [
   { key: "users", label: "用户管理", icon: Users, path: usersPath() },
+  { key: "macro", label: "数据与宏观", icon: Database, path: macroPath() },
 ];
 
-export function activeNavKey(route: AdminRoute): "users" | null {
-  return route.name === "users" || route.name === "user" ? "users" : null;
+export function activeNavKey(route: AdminRoute): NavKey | null {
+  if (route.name === "users" || route.name === "user") {
+    return "users";
+  }
+  if (route.name === "macro") {
+    return "macro";
+  }
+  return null;
 }
 
 export function pageTitle(route: AdminRoute): string {
-  return route.name === "user" ? "用户详情" : "用户管理";
+  if (route.name === "user") {
+    return "用户详情";
+  }
+  if (route.name === "macro") {
+    return "数据与宏观";
+  }
+  return "用户管理";
 }
