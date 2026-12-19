@@ -17,6 +17,12 @@ func (s *GoldCollector) SyncDaily(ctx context.Context) (result error) {
 	s.dailyMu.Lock()
 	defer s.dailyMu.Unlock()
 	now := s.now()
+	executed := false
+	defer func() {
+		if executed {
+			s.recordDailyOutcome(now, result)
+		}
+	}()
 	if schedule, ok := s.store.(ports.DailySyncSchedule); ok {
 		acquired, err := schedule.TryDailySync(ctx, now)
 		if err != nil {
@@ -33,6 +39,7 @@ func (s *GoldCollector) SyncDaily(ctx context.Context) (result error) {
 			}
 		}()
 	}
+	executed = true
 	bars, err := s.source.FetchGoldDailyKLines(ctx)
 	if err != nil {
 		return err
