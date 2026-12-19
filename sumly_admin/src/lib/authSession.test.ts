@@ -8,6 +8,7 @@ import {
   loadAdminSession,
   normalizeApiBase,
   saveAdminSession,
+  validateApiBase,
 } from "./authSession.ts";
 
 // API 地址决定登录密码与令牌发往哪里：登录页的高级设置可以填任意文字，保存过的值也可能被改过。
@@ -75,6 +76,59 @@ test("values with a query, a fragment or whitespace inside are rejected", () => 
 test("an absolute address that is not a URL falls back to the default", () => {
   for (const value of ["https://", "http://", "https://[bad", "https://a b", "https:\\admin.example.com"]) {
     assert.equal(normalizeApiBase(value), DEFAULT_API_BASE, JSON.stringify(value));
+  }
+});
+
+test("validateApiBase treats empty or blank input as the default base", () => {
+  assert.deepEqual(validateApiBase(""), { ok: true, value: DEFAULT_API_BASE });
+  assert.deepEqual(validateApiBase("   \t "), { ok: true, value: DEFAULT_API_BASE });
+});
+
+test("validateApiBase accepts valid site paths and http(s) URLs with trailing slashes stripped", () => {
+  assert.deepEqual(validateApiBase("/sumly/api/v1"), { ok: true, value: "/sumly/api/v1" });
+  assert.deepEqual(validateApiBase("  /sumly/api/v1/  "), { ok: true, value: "/sumly/api/v1" });
+  assert.deepEqual(validateApiBase("/api/v1///"), { ok: true, value: "/api/v1" });
+  assert.deepEqual(validateApiBase("https://admin.example.com"), { ok: true, value: "https://admin.example.com" });
+  assert.deepEqual(validateApiBase("https://admin.example.com/api/v1/"), {
+    ok: true,
+    value: "https://admin.example.com/api/v1",
+  });
+  assert.deepEqual(validateApiBase("http://127.0.0.1:18090/api/v1"), {
+    ok: true,
+    value: "http://127.0.0.1:18090/api/v1",
+  });
+});
+
+test("validateApiBase rejects malformed or unsafe values with an explicit error", () => {
+  const expectedError = "API 地址格式无效，请填写以 / 开头的站内路径或 http(s):// 地址";
+  const rejected = [
+    "/",
+    "//admin.example.com/api/v1",
+    "/sumly//api/v1",
+    "/\\admin.example.com/api/v1",
+    "/\t/admin.example.com/api/v1",
+    "/sumly/api/v1?x=1",
+    "/sumly/api/v1#frag",
+    "/sumly api/v1",
+    "sumly/api/v1",
+    "./api/v1",
+    "../api/v1",
+    "javascript:alert(1)",
+    "ftp://admin.example.com/api/v1",
+    "https://",
+    "http://",
+    "https:///",
+    "https://[bad",
+    "https://admin.example.com/api/v1?x=1",
+    "https://admin.example.com/api/v1#frag",
+    "https://admin.example.com\\evil",
+  ];
+  for (const value of rejected) {
+    assert.deepEqual(
+      validateApiBase(value),
+      { ok: false, error: expectedError },
+      JSON.stringify(value),
+    );
   }
 });
 

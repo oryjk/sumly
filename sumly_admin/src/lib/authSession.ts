@@ -21,15 +21,23 @@ export interface AdminSession {
 const SITE_PATH_API_BASE = /^\/(?![/\\])[^\s?#\\]*$/;
 const ABSOLUTE_API_BASE = /^https?:\/\/[^\s?#\\]+$/i;
 
+export type ApiBaseValidationResult =
+  | { ok: true; value: string }
+  | { ok: false; error: string };
+
+const INVALID_API_BASE_ERROR =
+  'API 地址格式无效，请填写以 / 开头的站内路径或 http(s):// 地址';
+
 /**
- * 把登录页填写的或保存在 sessionStorage 里的 API 地址归一成接口前缀：去掉首尾空白与末尾的斜杠。
- * 不合法时返回默认地址而不是抛错：登录页在渲染时直接调用它，而且一个看不懂的地址宁可不采用，
- * 也不能原样拿去发请求。
+ * 校验登录页填写的 API 地址：
+ * - 空字符串或纯空白视为使用默认地址；
+ * - 仅允许以单个 / 开头的站内路径（不含 //、\、?、# 或空白），或 http(s):// 绝对地址（不含查询串、片段、反斜杠或空白，且 host 合法）；
+ * - 其余非法输入返回错误，避免静默回退到默认（可能是生产）地址。
  */
-export function normalizeApiBase(raw: string): string {
+export function validateApiBase(raw: string): ApiBaseValidationResult {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return DEFAULT_API_BASE;
+    return { ok: true, value: DEFAULT_API_BASE };
   }
   if (ABSOLUTE_API_BASE.test(trimmed)) {
     // 正则只看外形。再交给 URL 解析器确认这是个写得出来的地址（如 https://[bad 在这里被拒）。
@@ -37,16 +45,34 @@ export function normalizeApiBase(raw: string): string {
     try {
       parsed = new URL(trimmed);
     } catch {
-      return DEFAULT_API_BASE;
+      return { ok: false, error: INVALID_API_BASE_ERROR };
     }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return DEFAULT_API_BASE;
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      !parsed.hostname
+    ) {
+      return { ok: false, error: INVALID_API_BASE_ERROR };
     }
-  } else if (!SITE_PATH_API_BASE.test(trimmed)) {
-    return DEFAULT_API_BASE;
+    return { ok: true, value: trimmed.replace(/\/+$/, '') };
   }
-  // 单独一个 /（站点根）去掉末尾的斜杠后是空前缀，同样按默认值处理。
-  return trimmed.replace(/\/+$/, '') || DEFAULT_API_BASE;
+  if (!SITE_PATH_API_BASE.test(trimmed)) {
+    return { ok: false, error: INVALID_API_BASE_ERROR };
+  }
+  // 单独一个 /（站点根）去掉末尾斜杠后为空前缀，站内路径中间也不允许出现 //。
+  const normalized = trimmed.replace(/\/+$/, '');
+  if (!normalized || normalized.includes('//')) {
+    return { ok: false, error: INVALID_API_BASE_ERROR };
+  }
+  return { ok: true, value: normalized };
+}
+
+/**
+ * 把保存在 sessionStorage 里的 API 地址归一成接口前缀：去掉首尾空白与末尾的斜杠。
+ * 不合法时返回默认地址作为兜底，避免把脏数据原样拿去发请求。
+ */
+export function normalizeApiBase(raw: string): string {
+  const result = validateApiBase(raw);
+  return result.ok ? result.value : DEFAULT_API_BASE;
 }
 
 export function loadAdminSession(): AdminSession | null {

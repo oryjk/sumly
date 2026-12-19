@@ -177,3 +177,145 @@ test("a response without the envelope is a format error", async (t) => {
   const error = await expectAdminApiError(adminRequest(BASE, "t0ken", USERS, { method: "GET" }));
   assert.equal(error.message, "服务端响应格式异常，请确认 API 地址是否正确");
 });
+
+// 模拟一个挂起直到 signal 中止的 fetch，用来测外部取消与内部超时。
+function stubAbortableFetch(t: TestContext): {
+  getSignal: () => AbortSignal | null;
+} {
+  let receivedSignal: AbortSignal | null = null;
+  globalThis.fetch = (_input: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal ?? null;
+      receivedSignal = signal;
+      const rejectWithAbort = () => {
+        const reason = signal?.reason;
+        reject(reason instanceof Error ? reason : new DOMException("The operation was aborted.", "AbortError"));
+      };
+      if (signal?.aborted) {
+        rejectWithAbort();
+        return;
+      }
+      signal?.addEventListener("abort", rejectWithAbort, { once: true });
+    });
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  return { getSignal: () => receivedSignal };
+}
+
+test("aborting the caller's AbortController cancels the in-flight request", async (t) => {
+  const { getSignal } = stubAbortableFetch(t);
+  const caller = new AbortController();
+
+  const pending = adminRequest(BASE, "t0ken", USERS, {
+    method: "GET",
+    signal: caller.signal,
+  });
+
+  assert.ok(getSignal(), "fetch should receive an AbortSignal");
+  assert.equal(getSignal()?.aborted, false);
+
+  caller.abort();
+  assert.equal(getSignal()?.aborted, true);
+
+  const error = await expectAdminApiError(pending);
+  assert.equal(error.status, 0);
+  assert.equal(error.isAborted, true);
+  assert.equal(error.message, "请求已取消");
+});
+
+test("an already-aborted caller signal cancels immediately without waiting for timeout", async (t) => {
+  const { getSignal } = stubAbortableFetch(t);
+  const caller = new AbortController();
+  caller.abort();
+
+  const error = await expectAdminApiError(
+    adminRequest(BASE, "t0ken", USERS, {
+      method: "GET",
+      signal: caller.signal,
+    }),
+  );
+  assert.equal(getSignal()?.aborted, true);
+  assert.equal(error.status, 0);
+  assert.equal(error.isAborted, true);
+  assert.equal(error.message, "请求已取消");
+});
+
+test("a completed request removes its abort listener from the caller's signal", async (t) => {
+  stubFetch(t, 200, { code: 0, data: { ok: true } });
+  const caller = new AbortController();
+  const added: EventListenerOrEventListenerObject[] = [];
+  const removed: EventListenerOrEventListenerObject[] = [];
+  const originalAdd = caller.signal.addEventListener.bind(caller.signal);
+  const originalRemove = caller.signal.removeEventListener.bind(caller.signal);
+  caller.signal.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    if (type === "abort") added.push(listener);
+    originalAdd(type, listener, options);
+  }) as typeof caller.signal.addEventListener;
+  caller.signal.removeEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | EventListenerOptions,
+  ) => {
+    if (type === "abort") removed.push(listener);
+    originalRemove(type, listener, options);
+  }) as typeof caller.signal.removeEventListener;
+
+  const data = await adminRequest<{ ok: boolean }>(BASE, "t0ken", USERS, {
+    method: "GET",
+    signal: caller.signal,
+  });
+  assert.deepEqual(data, { ok: true });
+  assert.equal(added.length, 1);
+  assert.deepEqual(removed, added);
+});
+
+test("a request that exceeds the timeout aborts and reports a timeout error", async (t) => {
+  const { getSignal } = stubAbortableFetch(t);
+  const caller = new AbortController();
+  const win = globalThis.window as unknown as {
+    setTimeout: typeof globalThis.setTimeout;
+    clearTimeout: typeof globalThis.clearTimeout;
+  };
+  const originalSetTimeout = win.setTimeout;
+  const originalClearTimeout = win.clearTimeout;
+  let capturedDelay: number | undefined;
+  let clearedId: ReturnType<typeof globalThis.setTimeout> | undefined;
+  let scheduledCallback: (() => void) | undefined;
+  const fakeTimerId = 42 as unknown as ReturnType<typeof globalThis.setTimeout>;
+
+  win.setTimeout = ((callback: () => void, delay?: number) => {
+    capturedDelay = delay;
+    scheduledCallback = callback;
+    return fakeTimerId;
+  }) as typeof globalThis.setTimeout;
+  win.clearTimeout = ((id?: ReturnType<typeof globalThis.setTimeout>) => {
+    clearedId = id;
+  }) as typeof globalThis.clearTimeout;
+  t.after(() => {
+    win.setTimeout = originalSetTimeout;
+    win.clearTimeout = originalClearTimeout;
+  });
+
+  const pending = adminRequest(BASE, "t0ken", USERS, {
+    method: "GET",
+    signal: caller.signal,
+  });
+
+  assert.equal(capturedDelay, 12_000);
+  assert.ok(scheduledCallback, "timeout timer should be scheduled");
+  assert.equal(getSignal()?.aborted, false);
+
+  scheduledCallback();
+  assert.equal(getSignal()?.aborted, true);
+
+  const error = await expectAdminApiError(pending);
+  assert.equal(error.status, 0);
+  assert.equal(error.isAborted, false);
+  assert.equal(error.message, "请求超时，请检查后端服务是否正常运行");
+  assert.equal(clearedId, fakeTimerId);
+});

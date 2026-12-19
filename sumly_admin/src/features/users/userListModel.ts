@@ -155,6 +155,12 @@ export function membershipBadge(
   if (!membership) {
     return { variant: "muted", label: "无会员记录" };
   }
+  if (membership.state === "revoked") {
+    return { variant: "muted", label: "赠送 · 已撤销" };
+  }
+  if (membership.state === "expired") {
+    return { variant: "muted", label: "赠送·限时 · 已到期" };
+  }
   if (membership.state === "permanent") {
     return { variant: "default", label: "赠送·永久" };
   }
@@ -164,7 +170,7 @@ export function membershipBadge(
   }
   if (days === 0) {
     // 剩余天数向上取整，未来时刻至少是 1；0 只表示已经过期。
-    return { variant: "default", label: "赠送·限时 · 已到期" };
+    return { variant: "muted", label: "赠送·限时 · 已到期" };
   }
   return { variant: "default", label: `赠送·限时 · 剩 ${days} 天` };
 }

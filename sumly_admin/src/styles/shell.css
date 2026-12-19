@@ -534,6 +534,10 @@
   text-overflow: ellipsis;
 }
 
+.login-advanced-current[data-invalid="true"] {
+  color: var(--destructive);
+}
+
 .login-advanced-chevron {
   margin-left: auto;
   color: var(--muted);

@@ -10,7 +10,7 @@ import { AdminApiError } from "@/lib/apiClient";
 import {
   DEFAULT_API_BASE,
   getSavedApiBase,
-  normalizeApiBase,
+  validateApiBase,
   type AdminSession,
 } from "@/lib/authSession";
 
@@ -41,10 +41,19 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
-  const normalizedBase = normalizeApiBase(apiBase);
+  const apiBaseValidation = validateApiBase(apiBase);
+  const apiBaseError = apiBaseValidation.ok ? undefined : apiBaseValidation.error;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const apiBaseResult = validateApiBase(apiBase);
+    if (!apiBaseResult.ok) {
+      setShowAdvanced(true);
+      setErrorMessage(apiBaseResult.error);
+      setErrorStatus(null);
+      return;
+    }
+
     const trimmedUsername = username.trim();
     if (!trimmedUsername) {
       setErrorMessage("请输入管理员账号");
@@ -62,7 +71,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
     setErrorStatus(null);
 
     try {
-      const result = await loginAdmin(normalizedBase, {
+      const result = await loginAdmin(apiBaseResult.value, {
         username: trimmedUsername,
         password,
       });
@@ -71,7 +80,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         token: result.token,
         username: result.username,
         mustChangePassword: result.must_change_password,
-        apiBase: normalizedBase,
+        apiBase: apiBaseResult.value,
       });
     } catch (error) {
       if (error instanceof AdminApiError) {
@@ -137,7 +146,12 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
               >
                 <Server className="login-advanced-icon" />
                 <span className="login-advanced-toggle-label">高级设置 · API 地址</span>
-                <code className="login-advanced-current">{normalizedBase}</code>
+                <code
+                  className="login-advanced-current"
+                  data-invalid={!apiBaseValidation.ok ? "true" : undefined}
+                >
+                  {apiBaseValidation.ok ? apiBaseValidation.value : "地址格式无效"}
+                </code>
                 {showAdvanced ? (
                   <ChevronUp className="login-advanced-chevron" />
                 ) : (
@@ -147,23 +161,32 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
 
               {showAdvanced ? (
                 <div className="login-advanced-body" id="admin-api-base-panel">
-                  <label className="login-advanced-label" htmlFor="admin-api-base-input">
-                    自定义管理接口前缀（默认同源 <code>{DEFAULT_API_BASE}</code>）
-                  </label>
-                  <Input
-                    id="admin-api-base-input"
-                    className="login-advanced-input"
-                    type="text"
-                    value={apiBase}
-                    onChange={(event) => setApiBase(event.target.value)}
-                    placeholder={DEFAULT_API_BASE}
-                    spellCheck={false}
-                    disabled={submitting}
-                  />
+                  <FormField
+                    label={`自定义管理接口前缀（默认同源 ${DEFAULT_API_BASE}）`}
+                    htmlFor="admin-api-base-input"
+                    error={apiBaseError}
+                  >
+                    <Input
+                      id="admin-api-base-input"
+                      className="login-advanced-input"
+                      type="text"
+                      value={apiBase}
+                      onChange={(event) => setApiBase(event.target.value)}
+                      placeholder={DEFAULT_API_BASE}
+                      spellCheck={false}
+                      disabled={submitting}
+                    />
+                  </FormField>
                   <div className="login-advanced-meta">
-                    <code className="login-advanced-endpoint">
-                      POST {normalizedBase}/admin/auth/login
-                    </code>
+                    {apiBaseValidation.ok ? (
+                      <code className="login-advanced-endpoint">
+                        POST {apiBaseValidation.value}/admin/auth/login
+                      </code>
+                    ) : (
+                      <span className="login-advanced-endpoint">
+                        请修正 API 地址后再登录
+                      </span>
+                    )}
                     {apiBase !== DEFAULT_API_BASE ? (
                       <Button
                         type="button"

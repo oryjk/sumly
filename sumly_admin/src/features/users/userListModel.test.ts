@@ -63,7 +63,7 @@ test("total pages is at least one", () => {
   assert.equal(totalPages(PAGE_SIZE + 1), 2);
 });
 
-test("membership badges distinguish permanent, timed and no record", () => {
+test("membership badges distinguish null, permanent, timed, expired and revoked states", () => {
   const now = Date.parse("2026-12-19T00:00:00Z");
   assert.deepEqual(membershipBadge(null, now), { variant: "muted", label: "无会员记录" });
   const permanent: AdminMembership = {
@@ -72,6 +72,21 @@ test("membership badges distinguish permanent, timed and no record", () => {
   assert.deepEqual(membershipBadge(permanent, now), { variant: "default", label: "赠送·永久" });
   const timed: AdminMembership = { ...permanent, state: "timed", expires_at: "2027-01-18T00:00:00Z" };
   assert.deepEqual(membershipBadge(timed, now), { variant: "default", label: "赠送·限时 · 剩 30 天" });
+  const timedNoExpiry: AdminMembership = { ...permanent, state: "timed", expires_at: null };
+  assert.deepEqual(membershipBadge(timedNoExpiry, now), { variant: "default", label: "赠送·限时" });
+  const expiredState: AdminMembership = {
+    ...permanent, state: "expired", expires_at: "2026-12-10T00:00:00Z",
+  };
+  assert.deepEqual(membershipBadge(expiredState, now), { variant: "muted", label: "赠送·限时 · 已到期" });
+  // 永久赠送被撤销时 expires_at 为 null，必须显示灰色「赠送 · 已撤销」，不能落到金色限时分支。
+  const revokedPermanent: AdminMembership = {
+    ...permanent, state: "revoked", expires_at: null, revoked_at: "2026-12-15T00:00:00Z",
+  };
+  assert.deepEqual(membershipBadge(revokedPermanent, now), { variant: "muted", label: "赠送 · 已撤销" });
+  const revokedTimed: AdminMembership = {
+    ...permanent, state: "revoked", expires_at: "2027-01-18T00:00:00Z", revoked_at: "2026-12-15T00:00:00Z",
+  };
+  assert.deepEqual(membershipBadge(revokedTimed, now), { variant: "muted", label: "赠送 · 已撤销" });
 });
 
 test("query text is capped and non-positive pages fall back to the first page", () => {
@@ -158,7 +173,7 @@ test("timed badges count down to expiry and labels name providers and status", (
   const almostExpired: AdminMembership = { ...timed, expires_at: "2026-12-19T00:00:01Z" };
   assert.deepEqual(membershipBadge(almostExpired, now), { variant: "default", label: "赠送·限时 · 剩 1 天" });
   const expired: AdminMembership = { ...timed, expires_at: "2026-12-18T00:00:00Z" };
-  assert.deepEqual(membershipBadge(expired, now), { variant: "default", label: "赠送·限时 · 已到期" });
+  assert.deepEqual(membershipBadge(expired, now), { variant: "muted", label: "赠送·限时 · 已到期" });
   assert.deepEqual(
     (["apple", "phone", "email", "wechat", "google"] as const).map(providerLabel),
     ["Apple", "手机号", "邮箱", "微信", "Google"],

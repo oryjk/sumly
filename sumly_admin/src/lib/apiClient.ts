@@ -23,12 +23,14 @@ export class AdminApiError extends Error {
   readonly isConflict: boolean;
   readonly isMustChangePassword: boolean;
   readonly isUnprocessableEntity: boolean;
+  readonly isAborted: boolean;
 
   constructor(
     message: string,
     options: {
       status: number;
       code?: number;
+      aborted?: boolean;
     },
   ) {
     super(message);
@@ -41,6 +43,7 @@ export class AdminApiError extends Error {
     this.isMustChangePassword =
       options.status === 403 && options.code === MUST_CHANGE_PASSWORD_ERROR_CODE;
     this.isUnprocessableEntity = options.status === 422;
+    this.isAborted = Boolean(options.aborted);
   }
 }
 
@@ -53,7 +56,27 @@ export async function adminRequest<T>(
   const base = normalizeApiBase(apiBase);
   const url = `${base}${path}`;
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const externalSignal = init.signal ?? undefined;
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timeoutId = controller.signal.aborted
+    ? undefined
+    : window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, REQUEST_TIMEOUT_MS);
 
   // 令牌去掉首尾空白后还有内容才算「带了令牌」；下面 401 与 503 的文案也按它区分。
   const bearer = token?.trim() ?? '';
@@ -143,11 +166,22 @@ export async function adminRequest<T>(
     if (error instanceof AdminApiError) {
       throw error;
     }
+    if (timedOut) {
+      throw new AdminApiError('请求超时，请检查后端服务是否正常运行', { status: 0 });
+    }
+    if (externalSignal?.aborted) {
+      throw new AdminApiError('请求已取消', { status: 0, aborted: true });
+    }
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new AdminApiError('请求超时，请检查后端服务是否正常运行', { status: 0 });
     }
     throw new AdminApiError('无法连接后端接口，请检查网络、代理或 API 地址', { status: 0 });
   } finally {
-    window.clearTimeout(timeoutId);
+    if (timeoutId !== undefined) {
+      window.clearTimeout(timeoutId);
+    }
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
