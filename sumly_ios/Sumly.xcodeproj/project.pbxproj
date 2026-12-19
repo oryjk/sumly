@@ -171,6 +171,7 @@
 		CF6CF815BA3BA51E2CC63BDD /* RealtimeChartTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A9B0BD3011B80C6AD3BB562 /* RealtimeChartTiming.swift */; };
 		CFA55CFBF2A017440103AB88 /* GoldProfitBreakdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5460BB883D56839BB413DD3B /* GoldProfitBreakdownTests.swift */; };
 		CFAECFFC7EF873DE30355E9A /* ChanlunWebViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 699ED5E184BBF3A101B56DD5 /* ChanlunWebViewTests.swift */; };
+		D2D5961247C5C70C4F96297D /* SumlyAppChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF08190BA784665F18FCBF1 /* SumlyAppChannel.swift */; };
 		D38FC7A7FB6F990420115A48 /* AccountRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78FC623461D3EF48B3C1F324 /* AccountRenderingTests.swift */; };
 		D421E9C6AECD346A427E846E /* HoldingAssetFormProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 726D9ADBDC3776FEEBC4B5F5 /* HoldingAssetFormProfile.swift */; };
 		D42FF03171BDC23F63A55A36 /* GoldCalculationBreakdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB3BEEF66B39B3A4A8E4BA42 /* GoldCalculationBreakdownTests.swift */; };
@@ -179,6 +180,7 @@
 		D9EBDACBFCBAA588014F9D37 /* HoldingsCSVExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C45A24118BD24E5631BC7F1F /* HoldingsCSVExporter.swift */; };
 		DB9ED63FD8C6359DA4A7BEEB /* AccountProfilePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E885BA2D0943D3E12770A7B /* AccountProfilePresentation.swift */; };
 		DC50CDC542FB40ADC5794389 /* HoldingsCalendarViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587EB81E3CFDC19B9FC8D2B1 /* HoldingsCalendarViewModel.swift */; };
+		DCB71FD2F646080F5443EA22 /* SumlyAppChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF08190BA784665F18FCBF1 /* SumlyAppChannel.swift */; };
 		DCFE4BE025A19B3BC1F4BC0C /* RealtimeIntradayChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA58C6CFACC4A8C184D79B62 /* RealtimeIntradayChartView.swift */; };
 		DDA1BB4CBEEE204F968B4DE4 /* ReviewRoundOneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 781FBD4D30B12D524DAD6C33 /* ReviewRoundOneTests.swift */; };
 		E0BAD6501FC6E36F3B102476 /* HoldingReceiptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9250EA6E0452AAD04CBF14FD /* HoldingReceiptSheet.swift */; };
@@ -276,6 +278,7 @@
 		2C92CE51303A5C08C16FE0F5 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		2E60DAF895716073142E0D94 /* MarketSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketSyncService.swift; sourceTree = "<group>"; };
 		2ED5E90E88515D2CBD3D836D /* AppReviewPrompter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPrompter.swift; sourceTree = "<group>"; };
+		2FF08190BA784665F18FCBF1 /* SumlyAppChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyAppChannel.swift; sourceTree = "<group>"; };
 		311DC16C5FDBE45705070CBE /* ChanlunWebPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChanlunWebPage.swift; sourceTree = "<group>"; };
 		3249AE478C746A8DC481AB4B /* HoldingsStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsStats.swift; sourceTree = "<group>"; };
 		324A1DA48F1F6F44D7F10BFE /* WidgetSnapshotBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotBridge.swift; sourceTree = "<group>"; };
@@ -542,6 +545,7 @@
 			isa = PBXGroup;
 			children = (
 				3A164ABECE5EA9FA77C8F956 /* SumlyAPITransport.swift */,
+				2FF08190BA784665F18FCBF1 /* SumlyAppChannel.swift */,
 				97D8B1B147D860D147297E57 /* SumlyProductionEndpoints.swift */,
 			);
 			path = Networking;
@@ -1193,6 +1197,7 @@
 				66F90C4B388123EA3609CF05 /* SinaGoldPriceService.swift in Sources */,
 				F1162E04569860A7F1C567A4 /* SumlyAPITransport.swift in Sources */,
 				A40514EB7DE904E7299CA1FA /* SumlyApp.swift in Sources */,
+				DCB71FD2F646080F5443EA22 /* SumlyAppChannel.swift in Sources */,
 				C407D3BE2B7051B595A82CD7 /* SumlyProductionEndpoints.swift in Sources */,
 				A88D2B71585B83FB29BF7CCF /* TechnicalChart.swift in Sources */,
 				924A5FAA4BAEB2B662347617 /* WidgetSnapshotBridge.swift in Sources */,
@@ -1210,6 +1215,7 @@
 				83839CBF636E3D4130DF351A /* GoldWidgetProvider.swift in Sources */,
 				20B4E3BA6915A9C7A529341A /* GoldWidgetViews.swift in Sources */,
 				F44FAC23A1AA60D32662CA5E /* SumlyAPITransport.swift in Sources */,
+				D2D5961247C5C70C4F96297D /* SumlyAppChannel.swift in Sources */,
 				58C142F2B149DDB5EA93DC5B /* SumlyProductionEndpoints.swift in Sources */,
 				015E7EA01E3E320229C62BBE /* SumlyWidgetBundle.swift in Sources */,
 			);

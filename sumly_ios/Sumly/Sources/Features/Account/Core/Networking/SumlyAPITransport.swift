@@ -19,33 +19,41 @@ actor SumlyAPITransport {
     }
 
     private let uptime: @Sendable () -> TimeInterval
+    private let appChannel: SumlyAppChannel
     private let probeInterval: TimeInterval = 60
     private var preferred: Origin = .primary
     private var nextProbe: TimeInterval = 0
     private var generation: UInt64 = 0
 
-    init(uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    init(
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        appChannel: SumlyAppChannel = .current
+    ) {
         self.uptime = uptime
+        self.appChannel = appChannel
     }
 
     func send(_ request: URLRequest, baseURL: URL, using transfer: Transfer) async throws -> (Data, URLResponse) {
+        var prepared = request
+        appChannel.apply(to: &prepared)
+
         let primary = SumlyProductionEndpoints.apiBaseURL
         guard baseURL == primary,
-              let url = request.url,
+              let url = prepared.url,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.scheme == primary.scheme, components.host == primary.host, components.port == primary.port,
               components.user == nil, components.password == nil,
               components.percentEncodedPath.hasPrefix(primary.path + "/") else {
-            return try await transfer(request)
+            return try await transfer(prepared)
         }
 
-        let safeRead = request.httpMethod == "GET"
+        let safeRead = prepared.httpMethod == "GET"
         let active = preferred
         let origins = chooseOrigins(safeRead: safeRead)
         let startedAtGeneration = generation
 
         func routedRequest(to origin: Origin) throws -> URLRequest {
-            var routed = request
+            var routed = prepared
             if origin != .primary {
                 var target = components
                 target.host = origin.baseURL.host

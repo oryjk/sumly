@@ -113,6 +113,64 @@ private let mainBase = URL(string: "https://oryjk.cn/sumly/api/v1")!
     #expect(await stub.requests.map { $0.url?.host } == [mainHost, mainHost, mainHost, mainHost, "example.test"])
 }
 
+@Test func appChannelDetectionCoversDebugTestFlightAndAppStore() {
+    #expect(SumlyAppChannel.debug.rawValue == "debug")
+    #expect(SumlyAppChannel.testflight.rawValue == "testflight")
+    #expect(SumlyAppChannel.appstore.rawValue == "appstore")
+
+    #expect(SumlyAppChannel.detect(isDebugBuild: true, receiptLastPathComponent: nil) == .debug)
+    #expect(SumlyAppChannel.detect(isDebugBuild: true, receiptLastPathComponent: "sandboxReceipt") == .debug)
+    #expect(SumlyAppChannel.detect(isDebugBuild: true, receiptLastPathComponent: "receipt") == .debug)
+
+    #expect(SumlyAppChannel.detect(isDebugBuild: false, receiptLastPathComponent: "sandboxReceipt") == .testflight)
+    #expect(SumlyAppChannel.detect(isDebugBuild: false, receiptLastPathComponent: "receipt") == .appstore)
+    #expect(SumlyAppChannel.detect(isDebugBuild: false, receiptLastPathComponent: nil) == .appstore)
+    #expect(SumlyAppChannel.detect(isDebugBuild: false, receiptLastPathComponent: "") == .appstore)
+}
+
+@Test func apiTransportAttachesAppChannelAcrossPrimaryFailoverAndCustomBaseURL() async throws {
+    let transport = SumlyAPITransport(appChannel: .testflight)
+    let stub = TransportStub([.status(503), .status(200), .status(200), .status(200)])
+
+    let get = URLRequest(url: mainBase.appending(path: "app/auth/me"))
+    _ = try await transport.send(get, baseURL: mainBase, using: stub.send)
+
+    var post = URLRequest(url: mainBase.appending(path: "app/holdings"))
+    post.httpMethod = "POST"
+    _ = try await transport.send(post, baseURL: mainBase, using: stub.send)
+
+    let customBase = URL(string: "http://127.0.0.1:18090/api/v1")!
+    let customGet = URLRequest(url: customBase.appending(path: "app/auth/me"))
+    _ = try await transport.send(customGet, baseURL: customBase, using: stub.send)
+
+    let requests = await stub.requests
+    #expect(requests.map { $0.url?.host } == [mainHost, backupHost, backupHost, "127.0.0.1"])
+    #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "X-App-Channel") == "testflight" })
+}
+
+@Test func apiTransportPreservesExplicitAppChannelHeader() async throws {
+    let transport = SumlyAPITransport(appChannel: .appstore)
+    let stub = TransportStub([.status(503), .status(200), .status(200), .status(200)])
+
+    var primaryExplicit = URLRequest(url: mainBase.appending(path: "app/auth/me"))
+    primaryExplicit.setValue("testflight", forHTTPHeaderField: "X-App-Channel")
+    _ = try await transport.send(primaryExplicit, baseURL: mainBase, using: stub.send)
+
+    let customBase = URL(string: "http://127.0.0.1:18090/api/v1")!
+    var customExplicit = URLRequest(url: customBase.appending(path: "app/auth/me"))
+    customExplicit.setValue("debug", forHTTPHeaderField: "x-app-channel")
+    _ = try await transport.send(customExplicit, baseURL: customBase, using: stub.send)
+
+    let defaultRequest = URLRequest(url: customBase.appending(path: "app/holdings"))
+    _ = try await transport.send(defaultRequest, baseURL: customBase, using: stub.send)
+
+    let requests = await stub.requests
+    #expect(requests.map { $0.url?.host } == [mainHost, backupHost, "127.0.0.1", "127.0.0.1"])
+    #expect(requests.map { $0.value(forHTTPHeaderField: "X-App-Channel") } == [
+        "testflight", "testflight", "debug", "appstore",
+    ])
+}
+
 private actor TransportStub {
     enum Outcome { case status(Int), error(URLError.Code) }
 
