@@ -77,7 +77,7 @@ Apple、+86 手机验证码、邮箱注册/密码登录/重置）、用户资料
 - 不记录 JWT、微信 code、AppSecret、数据库连接串等敏感信息。
 - 访问日志只记录请求路径，不记录查询串（搜索条件可能带完整手机号、邮箱、openid 等标识）；该规则对所有路由生效，由 `bootstrap` 的访问日志中间件统一保证。生产环境按 `APP_ENV` 自动使用 gin release 模式（`bootstrap.ConfigureGinMode`，避免 debug 模式的 panic 恢复日志打印含查询串的整个请求），其他环境沿用已有设置。
 - PostgreSQL 集成测试通过 `internal/testsupport` 为每个用例创建独立随机 schema，任何测试都不得 TRUNCATE 共享业务表。
-- PostgreSQL 集成测试只使用显式 `TEST_DATABASE_URL`，不得回退连接 `DATABASE_URL` 或为测试启动 Docker。
+- **禁止在本机安装或启动临时 PostgreSQL**；PostgreSQL 集成测试与本地联调库统一使用内网 `local233`（`172.16.60.233:5432`）的 `registration-system-go-postgres` 容器中独立的 `sumly_test` 数据库（通过显式 `TEST_DATABASE_URL` 传入，绝不回退连接 `DATABASE_URL`、绝不将密码写入 Git）。
 
 ## 验证
 
