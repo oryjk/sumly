@@ -4,11 +4,17 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"sync"
 	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/domain"
 	"gitee.com/oryjk/sumly/sumly_go/internal/market/ports"
+)
+
+const (
+	DefaultAnomalyThreshold = 0.05
+	DefaultAnomalyWindow    = 10 * time.Minute
 )
 
 // GoldCollector owns ingestion; it never receives a read port or query service.
@@ -18,16 +24,99 @@ type GoldCollector struct {
 	native  bool
 	now     func() time.Time
 	dailyMu sync.Mutex
+
+	quoteMu          sync.Mutex
+	hasLastQuote     bool
+	lastQuote        domain.GoldQuote
+	anomalyThreshold float64
+	anomalyWindow    time.Duration
+	onAnomaly        func(ctx context.Context, prev, curr domain.GoldQuote)
 }
 
 func NewGoldCollector(source ports.GoldSource, store ports.GoldWriteStore) *GoldCollector {
-	return &GoldCollector{source: source, store: store, now: time.Now}
+	return &GoldCollector{
+		source:           source,
+		store:            store,
+		now:              time.Now,
+		anomalyThreshold: DefaultAnomalyThreshold,
+		anomalyWindow:    DefaultAnomalyWindow,
+	}
 }
 func NewNativeGoldCollector(source ports.GoldSource, store ports.GoldWriteStore) *GoldCollector {
 	c := NewGoldCollector(source, store)
 	c.native = true
 	return c
 }
+
+// SetAnomalyGuard 配置实时报价异常跳变护栏阈值、时间窗口及告警回调。
+func (c *GoldCollector) SetAnomalyGuard(threshold float64, window time.Duration, onAnomaly func(ctx context.Context, prev, curr domain.GoldQuote)) *GoldCollector {
+	if threshold <= 0 {
+		threshold = DefaultAnomalyThreshold
+	}
+	if window <= 0 {
+		window = DefaultAnomalyWindow
+	}
+	c.quoteMu.Lock()
+	c.anomalyThreshold = threshold
+	c.anomalyWindow = window
+	c.onAnomaly = onAnomaly
+	c.quoteMu.Unlock()
+	return c
+}
+
+// SetOnAnomaly 仅配置异常跳变告警回调，保留当前阈值与时间窗口。
+func (c *GoldCollector) SetOnAnomaly(fn func(ctx context.Context, prev, curr domain.GoldQuote)) *GoldCollector {
+	c.quoteMu.Lock()
+	c.onAnomaly = fn
+	c.quoteMu.Unlock()
+	return c
+}
+
+func (c *GoldCollector) checkQuoteAnomaly(ctx context.Context, curr domain.GoldQuote) error {
+	c.quoteMu.Lock()
+	hasPrev := c.hasLastQuote
+	prev := c.lastQuote
+	threshold := c.anomalyThreshold
+	window := c.anomalyWindow
+	onAnomaly := c.onAnomaly
+	c.quoteMu.Unlock()
+
+	if !hasPrev || prev.Price <= 0 {
+		return nil
+	}
+	if threshold <= 0 {
+		threshold = DefaultAnomalyThreshold
+	}
+	if window <= 0 {
+		window = DefaultAnomalyWindow
+	}
+	delta := curr.AsOf.Sub(prev.AsOf)
+	if delta < 0 {
+		delta = -delta
+	}
+	if delta > window {
+		return nil
+	}
+	ratio := math.Abs(curr.Price-prev.Price) / prev.Price
+	if ratio <= threshold {
+		return nil
+	}
+	if onAnomaly != nil {
+		onAnomaly(ctx, prev, curr)
+	}
+	return fmt.Errorf(
+		"quote anomaly rejected for %s: price %.4f deviates %.2f%% from prev %.4f within %s",
+		curr.Symbol, curr.Price, ratio*100, prev.Price, delta,
+	)
+}
+
+func (c *GoldCollector) recordSavedQuote(quote domain.GoldQuote) {
+	c.quoteMu.Lock()
+	c.hasLastQuote = true
+	c.lastQuote = quote
+	c.quoteMu.Unlock()
+}
+
 func (c *GoldCollector) Sample(ctx context.Context) error {
 	quote, err := c.source.FetchGoldQuote(ctx)
 	if err != nil {
@@ -38,9 +127,13 @@ func (c *GoldCollector) Sample(ctx context.Context) error {
 		return fmt.Errorf("invalid source quote")
 	}
 	quote.AsOf = domain.ClampSourceTime(quote.AsOf, now)
+	if err := c.checkQuoteAnomaly(ctx, quote); err != nil {
+		return err
+	}
 	if err := c.store.SaveQuote(ctx, quote); err != nil {
 		return err
 	}
+	c.recordSavedQuote(quote)
 	if domain.ValidRealtime(quote, now, c.native) {
 		point := domain.RealtimePoint{Time: domain.SampleTime(quote, now), SourceTime: quote.AsOf, Price: domain.RealtimePrice(quote, c.native)}
 		if err := c.store.SaveRealtime(ctx, point); err != nil {
