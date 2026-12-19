@@ -162,6 +162,15 @@ src/
   `clsx`、`tailwind-merge`，图标用 `lucide-react`。新增依赖前先确认现有能力不够用。
 - 提交信息用 `feat|fix|refactor|test|docs(admin): 说明`；`git add` 只写明确路径。
 
+## 生产部署架构（仅内网，不对外暴露）
+
+- 本管理台**禁止对外公网暴露**（公网 `jd` 网关对 `/sumly/admin` 与 `/sumly/api/v1/admin` 返回 `404`，`peiqian` 生产后端关闭 `ADMIN_STATIC_DIR`）。
+- 生产前端统一部署于内网 **`local233`**（`172.16.60.233`）：
+  - 访问入口：`http://172.16.60.233/sumly/admin/`（仅允许 `127.0.0.1` 与 `172.16.0.0/12` 访问）
+  - 静态产物目录：`~/.local/share/betalpha-admin-downloads/sumly/admin/`（由 `betalpha-internal-gateway` Docker Nginx 托管）
+  - API 代理：`/sumly/api/v1/admin/` 由内网 Nginx 转发至 `host.docker.internal:18190/api/v1/admin/`，再经用户级 systemd 持久 SSH 隧道 `sumly-peiqian-api-tunnel.service` 连接到 `peiqian` 生产后端（`10.8.10.2:18090`，读写生产 PostgreSQL）
+- 更新上线流程：在 `local233` 执行 `npm test && npm run typecheck && npm run build` 后将 `dist/` 原子替换到 `~/.local/share/betalpha-admin-downloads/sumly/admin/`；若涉及新增后端接口，需同步升级 `peiqian` 的 `sumly_go` 与数据库迁移。
+
 ## 本地联调
 
 - 后端按 `../sumly_go/README.md` 用本地测试库启动（`make migrate-up`、`make run`，默认监听 `:18090`），

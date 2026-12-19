@@ -11,7 +11,7 @@
   - 所有客户端统一对接 `sumly_go` 提供的 `/api/v1/app/*`（信封 `{ code, message, data }`），接口契约以 [`sumly_go/docs/openapi.yaml`](../sumly_go/docs/openapi.yaml)（由 `openapi_test.go` 自动校验 `router.Routes()` 全路由覆盖）与 [`sumly_go/docs/holdings-cloud.md`](../sumly_go/docs/holdings-cloud.md) 为准。
   - **管理台接口**：`sumly_admin` 对接 `sumly_go` 的 `/api/v1/admin/*`（同一信封，写操作全链路 fail-closed 强校验已改密并同事务记入 `admin_operation_logs`）；会员赠送规则见 [`sumly_go/docs/membership-grants.md`](../sumly_go/docs/membership-grants.md)。
   - **公共指标后端统一**：行情、人民币盘口（`quote.display`）、沪伦价差、日线技术指标（MA/BOLL/MACD/RSI/KDJ）、宏观全景顺风分位、贵金属动量、长期宏观正交五支柱与美债分档均由 `sumly_go` 统一计算，iOS 主应用与小组件消费同一契约，缺数明确占位不补算。
-  - **数据库与部署**：`sumly_go` 生产独占共享 PostgreSQL 的 `sumly` schema，部署于 `peiqian`（`/data/sumly/current`，公网基址 `https://oryjk.cn/sumly`，管理台 `/sumly/admin/`，隐私页 `/sumly/privacy`）；**测试与本地联调库**统一使用 `local233`（`172.16.60.233:5432`）的 `registration-system-go-postgres` 中独立数据库 `sumly_test`（严禁在本机安装/启动 PostgreSQL）。
+  - **数据库与部署**：`sumly_go` 生产独占共享 PostgreSQL 的 `sumly` schema，部署于 `peiqian`（`/data/sumly/current`，关闭 `ADMIN_STATIC_DIR`）；公网经 `jd` 仅暴露 `https://oryjk.cn/sumly` 下的 App 接口与隐私页（`/sumly/privacy`），`/sumly/admin` 与 `/sumly/api/v1/admin` 在公网返回 `404`。**运营管理台 `sumly_admin` 不对外暴露，仅部署于内网 `local233`**（入口 `http://172.16.60.233/sumly/admin/`，静态产物位于 `~/.local/share/betalpha-admin-downloads/sumly/admin/`，`/sumly/api/v1/admin/` 经 `sumly-peiqian-api-tunnel.service` 本地 `18190` 端口转发至 `peiqian` 生产后端与生产数据库）。**测试与本地联调库**统一使用 `local233`（`172.16.60.233:5432`）的 `registration-system-go-postgres` 中独立数据库 `sumly_test`（严禁在本机安装/启动 PostgreSQL）。
   - **外部联动（禅观免登）**：`sumly_go` 校验实时原生会话后向禅观后端申请 60s 一次性票据，客户端在独立 WebView 兑换 `HttpOnly` Cookie，数据按 `sumly:<user_id>` 隔离。
   - 产品交互与视觉基准以 `sumly_ios`（`GoldTheme.swift` 深炭黑+金金融风、红涨绿跌、三方合并云同步）为准。
 
@@ -40,8 +40,8 @@
 | 端 | 当前版本 / 提交 | 状态说明 | 追踪文档 |
 |---|---|---|---|
 | `sumly_ios` | 线上在售 **`1.0.7`**；App Store 待审 **`1.0.9 (79)`**；TestFlight 最新 **`1.0.10 (84)`**；主干含 P0/P1 修复与 `X-App-Channel` 上报待归档 | 主干已合入 `L10n` 缓存、`MembershipStore` `deinit`、统一 401 重试、`quote.display` 边界收口与 `SumlyAPITransport` 自动附带 `X-App-Channel`（6 语 1,965 键、Swift Package 39/39、Xcode 构建全绿）。`WidgetSnapshotBridge` 生产 0 调用且未配 App Group，待决策是否开通或清理 | [`sumly_ios/docs/testflight-1.0.10-84.md`](../sumly_ios/docs/testflight-1.0.10-84.md)<br>[`sumly_ios/docs/app-store-release-1.0.9-76.md`](../sumly_ios/docs/app-store-release-1.0.9-76.md) |
-| `sumly_go` | 生产运行 **`03da805`**（迁移已至 `00018`）；主干含迁移 `00019`–`00020`、数据源容灾、P0 安全治理、用户运营升级与数据管理后端接口待部署 | 主干已包含商业化开关、`admin_operation_logs`（`00019`）、`admin_user_profiles` + `user_client_channels`（`00020`）、用户运营接口、双源容灾+飞书告警、管理端行情健康（`/admin/data/market-status`）与宏观元数据/立即同步（`/admin/macro/sync-now`）、P0 安全加固及 OpenAPI 全路由守卫，待随管理台部署上线 | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md)<br>[`docs/compatibility.md`](./compatibility.md) |
-| `sumly_admin` | `1.0.0`（主干已含用户运营升级 + 完整数据管理模块，未发布） | 已完成登录、用户管理升级与「数据管理」模块（`/data`，默认异常优先总览 + 行情 9 链路 + 47 项宏观滞后看板 + 央行净购金维护 + 立即同步宏观，145/145 单测含 8 条样式规则全绿，Go 真实载荷联调通过），待部署；功能开关、审计日志查看、扩展配置、用户反馈待续做 | [`sumly_admin/AGENTS.md`](../sumly_admin/AGENTS.md) |
+| `sumly_go` | 生产运行 **`65587be`**（`/data/sumly/releases/20261219-65587be`，迁移已至 `00020`） | 已上线商业化开关、`admin_operation_logs`（`00019`）、`admin_user_profiles` + `user_client_channels`（`00020`）、用户运营接口、双源容灾+飞书告警、管理端行情健康（`/admin/data/market-status`）与宏观元数据/立即同步（`/admin/macro/sync-now`）、P0 安全加固及 OpenAPI 全路由守卫；已关闭 `ADMIN_STATIC_DIR`，`jd` 公网网关已阻断 `/sumly/admin` 与 `/sumly/api/v1/admin` | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md)<br>[`docs/compatibility.md`](./compatibility.md) |
+| `sumly_admin` | `1.0.0`（已部署 **`65587be`** 至内网 `local233`） | 仅内网运行于 `http://172.16.60.233/sumly/admin/`（经 `18190` 隧道对接 `peiqian` 生产后端与生产库）；已完成登录、用户管理升级与「数据管理」模块（`/data`，默认异常优先总览 + 行情 9 链路 + 47 项宏观滞后看板 + 央行净购金维护 + 立即同步宏观，145/145 单测全绿，实盘只读载荷联调通过）；功能开关、审计日志查看、扩展配置、用户反馈待续做 | [`sumly_admin/AGENTS.md`](../sumly_admin/AGENTS.md) |
 | `sumly_mini` / `sumly_android` | `0.1.0`（已停止开发） | 已冻结停更，仅保留源码参考；日常迭代与兼容退出不联动 | [`sumly_mini/AGENTS.md`](../sumly_mini/AGENTS.md) / [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
 
 ---
@@ -63,7 +63,7 @@ cd sumly_admin && npm test && npm run typecheck && npm run build
 ### 长期生效踩坑点
 
 1. **iOS 发布首选 Xcode Cloud**：`main` 上 iOS 代码变更自动触发 `Sumly / Default` 归档，推送后先查 GitHub check-runs 与 Apple `ciBuildRuns` 避免重复触发；**云端归档后仍须核实内部「测试」组是否实际包含新构建**。全量模拟器测试加 `-parallel-testing-enabled NO`；改文案必跑 `verify_i18n.py`。
-2. **Go 数据库与生产配置红线**：生产独占 `sumly` schema；**严禁在本机安装或启动临时 PostgreSQL**，PG 集成测试与本地联调统一使用 `local233`（`172.16.60.233:5432`）上的独立 `sumly_test` 库并通过显式 `TEST_DATABASE_URL` 传入；macOS 打包迁移脚本加 `COPYFILE_DISABLE=1 tar ...` 防 `._*`；`peiqian` 的 `/data/sumly/.env` 含未加引号的 `&`，勿直接 shell `source`；`APP_ENV=production`（或缺省）严禁开 `DEV_LOGIN_ENABLED=true`；东财实时 `push2.eastmoney.com` 易 WAF 断连，实时备源走集金号 + Yahoo FX，`push2his.eastmoney.com` 仅用于分时备源，均须列入 `NO_PROXY`。
+2. **Go 数据库与生产配置红线**：生产独占 `sumly` schema；**严禁在本机安装或启动临时 PostgreSQL**，PG 集成测试与本地联调统一使用 `local233`（`172.16.60.233:5432`）上的独立 `sumly_test` 库并通过显式 `TEST_DATABASE_URL` 传入；管理台不对外暴露（`peiqian` 不配置 `ADMIN_STATIC_DIR`，`jd` 公网网关阻断 `/sumly/admin` 与 `/sumly/api/v1/admin`，仅由 `local233` 内网网关托管）；macOS 打包迁移脚本加 `COPYFILE_DISABLE=1 tar ...` 防 `._*`；`peiqian` 的 `/data/sumly/.env` 含未加引号的 `&`，勿直接 shell `source`；`APP_ENV=production`（或缺省）严禁开 `DEV_LOGIN_ENABLED=true`；东财实时 `push2.eastmoney.com` 易 WAF 断连，实时备源走集金号 + Yahoo FX，`push2his.eastmoney.com` 仅用于分时备源，均须列入 `NO_PROXY`。
 3. **宏观数据 PIT 与架构红线**：低频与 COT 必须按官方发布日回算；`MacroQuery` / `Reader` 与 `Writer` / `ManualStore` 严格读写分离（受 `architecture_test.go` 双向守护）；新增路由必须同步更新 `docs/openapi.yaml`（受 `openapi_test.go` 守护）。
 4. **前后端联动与外部源改动必实测**：涉及跨端契约或外部数据源的改动，汇报前必跑真实外网冒烟 + 后端真实 JSON 喂前端守卫联调，并显式声明未覆盖项。
 
@@ -71,7 +71,6 @@ cd sumly_admin && npm test && npm run typecheck && npm run build
 
 ## 4. 近期活跃待办
 
-- [ ] **部署 `sumly_go` 与 `sumly_admin` 新主干上线**：核实 GitHub Actions CI（含 PG 16 集成测试）全绿后，生产执行迁移 `00019`–`00020` 并发布 `sumly_go` + `sumly_admin`（配置 `FEISHU_ALERT_WEBHOOK_URL`、`COMEX_GOLD_SYMBOL=GC=F` 与更新 `NO_PROXY`）。
 - [ ] **推进 App Store 正式提审 & App Group 拍板**：决定以 `1.0.9` 还是合入主干发 `1.0.11` 提审；确认 iOS 是否开通 App Group（开通则接入 `WidgetSnapshotBridge`，否则清理空桥）。
 - [ ] **管理台续做剩余 4 页 & `1.0.11` 兼容复查**：按新架构重做功能开关、审计日志、扩展配置、用户反馈，并复查 [`docs/compatibility.md`](./compatibility.md)。
 - [ ] **P2 渐进重构 & 内容宣发**：择机推进 iOS `SumlyHTTPClient`/大文件拆分、Go 拆分 `appconfig` 鉴权与 `temperature.go`、Admin 拆分 `App.tsx`，以及公众号《记金》系列宣发。
