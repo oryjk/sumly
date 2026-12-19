@@ -75,6 +75,7 @@ type Dependencies struct {
 	NativeAuth            *authhttp.NativeHandler
 	TrustedProxies        []string
 	GoldInstruments       *markethttp.InstrumentsHandler
+	MarketAdminStatus     *markethttp.AdminStatusHandler
 	AuthMiddleware        *authhttp.Middleware
 	UserAuth              *authhttp.Handler
 	AppUsers              *userhttp.AppHandler
@@ -251,21 +252,65 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	}
 	comexSymbol := config.ComexGoldSymbol
 	comexSource := &yahoo.Client{HTTP: &http.Client{Timeout: 10 * time.Second}, Symbol: comexSymbol, FX: londonQuote}
+	comexReader := marketpostgres.NewNativeReader(pool, comexSymbol)
 	au9999Reader := marketpostgres.NewNativeReader(pool, "AU9999")
 	xauusdReader := marketpostgres.NewNativeReader(pool, "XAUUSD")
+	comexInstrument := domain.Instrument{ID: "comex-gold", Name: "纽约黄金期货", Symbol: comexSymbol, Kind: "future", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "yahoo", DailySource: "yahoo", Exchange: "COMEX", Contract: config.ComexGoldContract, DelaySeconds: 1800}
+	au9999Instrument := domain.Instrument{ID: "au9999", Name: "国内黄金", Symbol: "AU9999", Kind: "spot", Currency: "CNY", Unit: "CNY/g", QuoteSource: "sina", DailySource: "sge", Exchange: "SGE"}
+	xauusdInstrument := domain.Instrument{ID: "xauusd", Name: "伦敦现货黄金", Symbol: "XAUUSD", Kind: "spot", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "sina", DailySource: "sina"}
 	markets := []marketapplication.InstrumentMarket{
-		{Instrument: domain.Instrument{ID: "comex-gold", Name: "纽约黄金期货", Symbol: comexSymbol, Kind: "future", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "yahoo", DailySource: "yahoo", Exchange: "COMEX", Contract: config.ComexGoldContract, DelaySeconds: 1800}, Service: marketapplication.NewNativeGoldQuery(marketpostgres.NewNativeReader(pool, comexSymbol))},
-		{Instrument: domain.Instrument{ID: "au9999", Name: "国内黄金", Symbol: "AU9999", Kind: "spot", Currency: "CNY", Unit: "CNY/g", QuoteSource: "sina", DailySource: "sge", Exchange: "SGE"}, Service: marketapplication.NewNativeGoldQuery(au9999Reader)},
-		{Instrument: domain.Instrument{ID: "xauusd", Name: "伦敦现货黄金", Symbol: "XAUUSD", Kind: "spot", Currency: "USD", Unit: "USD/troy_oz", QuoteSource: "sina", DailySource: "sina"}, Service: marketapplication.NewNativeGoldQuery(xauusdReader)},
+		{Instrument: comexInstrument, Service: marketapplication.NewNativeGoldQuery(comexReader)},
+		{Instrument: au9999Instrument, Service: marketapplication.NewNativeGoldQuery(au9999Reader)},
+		{Instrument: xauusdInstrument, Service: marketapplication.NewNativeGoldQuery(xauusdReader)},
 	}
 	instruments := marketapplication.NewInstruments(markets)
 	instrumentsHandler := markethttp.NewInstrumentsHandler(instruments)
+	comexCollector := marketapplication.NewNativeGoldCollector(comexSource, marketpostgres.NewNativeWriter(pool, comexSymbol))
+	au9999Collector := marketapplication.NewNativeGoldCollector(domesticSource, marketpostgres.NewNativeWriter(pool, "AU9999"))
+	xauusdCollector := marketapplication.NewNativeGoldCollector(londonSource, marketpostgres.NewNativeWriter(pool, "XAUUSD"))
 	collectors := []*marketapplication.GoldCollector{
 		goldCollector,
-		marketapplication.NewNativeGoldCollector(comexSource, marketpostgres.NewNativeWriter(pool, comexSymbol)),
-		marketapplication.NewNativeGoldCollector(domesticSource, marketpostgres.NewNativeWriter(pool, "AU9999")),
-		marketapplication.NewNativeGoldCollector(londonSource, marketpostgres.NewNativeWriter(pool, "XAUUSD")),
+		comexCollector,
+		au9999Collector,
+		xauusdCollector,
 	}
+	marketAdminStatusHandler := markethttp.NewAdminStatusHandler(marketapplication.NewAdminMarketStatusService([]marketapplication.MarketInstrumentProbe{
+		{
+			Instrument:        au9999Instrument,
+			UsedByIOS:         true,
+			HasIntraday:       true,
+			PrimaryQuote:      "sina",
+			SecondaryQuote:    "jijinhao",
+			PrimaryIntraday:   "jijinhao",
+			SecondaryIntraday: "eastmoney",
+			DailySourceName:   "sge",
+			Reader:            au9999Reader,
+			CollectorHealth:   au9999Collector.Health,
+			QuoteFailover:     domesticQuote.Status,
+			IntradayFailover:  domesticIntraday.Status,
+		},
+		{
+			Instrument:      xauusdInstrument,
+			UsedByIOS:       true,
+			HasIntraday:     true,
+			PrimaryQuote:    "sina",
+			SecondaryQuote:  "jijinhao",
+			PrimaryIntraday: "sina",
+			DailySourceName: "sina",
+			Reader:          xauusdReader,
+			CollectorHealth: xauusdCollector.Health,
+			QuoteFailover:   londonQuote.Status,
+		},
+		{
+			Instrument:      comexInstrument,
+			UsedByIOS:       false,
+			HasIntraday:     false,
+			PrimaryQuote:    "yahoo",
+			DailySourceName: "yahoo",
+			Reader:          comexReader,
+			CollectorHealth: comexCollector.Health,
+		},
+	}))
 	for _, collector := range collectors {
 		collector.SetOnAnomaly(func(anomalyCtx context.Context, prev, curr domain.GoldQuote) {
 			title := fmt.Sprintf("行情异常跳变拦截：%s", curr.Symbol)
@@ -332,7 +377,11 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		}()
 	}
 	macroManualStore := macropostgres.NewManualStore(pool)
-	macroAdminSvc := macroapplication.NewMacroAdminService(macroReader, macroManualStore, macroSyncer.Recompute)
+	macroAdminSvc := macroapplication.NewMacroAdminService(macroReader, macroManualStore, macroSyncer.Recompute).
+		WithSyncControls(macroapplication.SyncControls{
+			TriggerSync: macroSyncer.TriggerSyncAsync,
+			SyncRuntime: macroSyncer.RuntimeState,
+		})
 	macroAdminHandler := macrohttp.NewAdminHandler(macroAdminSvc)
 
 	closeAll := func() { stopSampler(); workers.Wait(); closePool() }
@@ -419,6 +468,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		NativeAuth:            nativeHandler,
 		TrustedProxies:        config.Native.TrustedProxies,
 		GoldInstruments:       instrumentsHandler,
+		MarketAdminStatus:     marketAdminStatusHandler,
 		AuthMiddleware:        &authMiddleware,
 		UserAuth:              userAuthHandler,
 		AppUsers:              appUserHandler,

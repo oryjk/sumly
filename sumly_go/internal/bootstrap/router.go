@@ -14,6 +14,7 @@ import (
 	feedbackhttp "gitee.com/oryjk/sumly/sumly_go/internal/feedback/adapters/http"
 	macrohttp "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/http"
 	macroports "gitee.com/oryjk/sumly/sumly_go/internal/macro/ports"
+	markethttp "gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/http"
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
 	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
@@ -64,6 +65,13 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		dependencies.Macro.RegisterInternalRoutes(v1.Group("/internal"))
 	}
 	admin := v1.Group("/admin")
+	if dependencies.MarketAdminStatus != nil {
+		marketAdminCfg := markethttp.AdminStatusRouteConfig{}
+		if dependencies.AppConfig != nil {
+			marketAdminCfg.AuthMiddleware = dependencies.AppConfig.AdminAuthMiddleware()
+		}
+		dependencies.MarketAdminStatus.RegisterAdminRoutes(admin, marketAdminCfg)
+	}
 	if dependencies.MacroAdmin != nil {
 		macroAdminCfg := macrohttp.AdminRouteConfig{}
 		if dependencies.AppConfig != nil {

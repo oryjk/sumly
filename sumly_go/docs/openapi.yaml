@@ -23,6 +23,7 @@ tags:
   - name: Admin Feedback
   - name: Admin Analytics
   - name: Admin Users
+  - name: Admin Data
   - name: Admin Macro
 
 x-bearer-security: &bearerSecurity
@@ -2073,7 +2074,7 @@ paths:
       summary: 管理端宏观数据源同步状态总览
       description: |
         需要 Bearer 管理员会话，不要求已修改初始密码。所有响应均带 Cache-Control: no-store。
-        返回与公开 /api/v1/app/macro/sync/status 一致的同步状态总览，包含 degraded_count 等状态计数及全部序列同步详情。
+        返回全部 47 项宏观序列同步状态、中文名、板块、频率、核心用途标签、滞后天数与 5 档分频滞后阈值，以及后台同步运行态（syncing / last_triggered_at）。
       security: *bearerSecurity
       responses:
         "200":
@@ -2085,6 +2086,72 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/MacroSyncStatusResponse"}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: 未配置管理员鉴权
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/macro/sync-now:
+    post:
+      operationId: triggerAdminMacroSyncNow
+      tags: [Admin Macro]
+      summary: 手动立即触发一次宏观全量后台同步
+      description: "需要 Bearer 管理员会话且已修改初始密码（未改密返回 403/40301），内置防重入与 60 秒冷却（冷却期内返回 429 与 Retry-After）。"
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 已触发或正在同步中
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data:
+                    type: object
+                    properties:
+                      triggered: {type: boolean}
+                      syncing: {type: boolean}
+                      message: {type: string}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          description: 处于 60 秒触发冷却期
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "503":
+          description: 未配置管理员鉴权或同步器不可用
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+
+  /api/v1/admin/data/market-status:
+    get:
+      operationId: getAdminMarketDataStatus
+      tags: [Admin Data]
+      summary: 管理端行情数据源健康与主备运行状态总览
+      description: "需要 Bearer 管理员会话，响应带 Cache-Control: no-store。聚合 au9999 / xauusd / comex-gold 实时、分时、日线链路以及百年历史年线静态基线，结合交易时段/休市规则与主备切换状态判定是否滞后。"
+      security: *bearerSecurity
+      responses:
+        "200":
+          description: 行情数据运行健康总览
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {type: object}
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
