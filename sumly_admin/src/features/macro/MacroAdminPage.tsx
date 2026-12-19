@@ -1,30 +1,13 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  AlertCircle,
-  AlertTriangle,
-  Database,
-  Info,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  SearchX,
-  Trash2,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Play, RefreshCw } from "lucide-react";
 
+import { fetchMarketStatus, type MarketStatusResponse } from "@/api/adminData";
 import {
   deleteManualObservation,
   fetchMacroSyncStatus,
   fetchManualSeries,
+  triggerMacroSyncNow,
   upsertManualObservation,
-  type MacroSyncSeriesState,
   type MacroSyncStatusResponse,
   type ManualObservation,
   type ManualSeriesItem,
@@ -32,32 +15,31 @@ import {
 } from "@/api/adminMacro";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { ToastType } from "@/components/ui/toast";
 import { AdminApiError } from "@/lib/apiClient";
-import { formatBeijingTime } from "@/lib/format";
-import { macroPath } from "@/lib/routes";
+import { dataPath } from "@/lib/routes";
 import type { NavigateOptions } from "@/lib/useAdminRoute";
+import { DataOverviewTab, type LoadableState } from "./DataOverviewTab";
 import { DeleteObservationDialog } from "./DeleteObservationDialog";
+import { MacroSyncTab } from "./MacroSyncTab";
 import { ManualObservationDialog } from "./ManualObservationDialog";
+import { ManualSeriesTab } from "./ManualSeriesTab";
+import { MarketDataTab } from "./MarketDataTab";
+import {
+  buildDataAnomalies,
+  buildGlobalHealthSummary,
+  buildSourceIntegrationGroups,
+  parseDataAdminTab,
+  toDataAdminSearchParams,
+  type DataAdminTab,
+} from "./dataOverviewModel";
 import {
   MANUAL_SERIES_TABS,
   formatTons,
   parseMacroSeriesParam,
-  sortObservationsDesc,
-  toMacroSearchParams,
   type ManualSeriesTabId,
 } from "./macroForm";
-import {
-  attentionCount,
-  filterAndSortSyncStates,
-  syncStatusMeta,
-  type SyncStatusFilter,
-} from "./syncStatusModel";
+import type { MacroCoreFilter, SyncStatusFilter } from "./syncStatusModel";
 
 export interface MacroAdminPageProps {
   apiBase: string;
@@ -69,17 +51,8 @@ export interface MacroAdminPageProps {
   onToast: (type: ToastType, title: string, description?: string) => void;
 }
 
-type ManualState =
-  | { status: "loading" }
-  | { status: "success"; series: ManualSeriesItem[] }
-  | { status: "error"; message: string };
-
-type SyncState =
-  | { status: "loading" }
-  | { status: "success"; data: MacroSyncStatusResponse }
-  | { status: "error"; message: string };
-
 const TOAST_SAVED_TITLE = "已保存并重算黄金温度";
+const POST_SYNC_REFRESH_DELAY_MS = 4500;
 
 export function MacroAdminPage({
   apiBase,
@@ -90,15 +63,29 @@ export function MacroAdminPage({
   onMustChangePassword,
   onToast,
 }: MacroAdminPageProps) {
+  const activeTab = useMemo(() => parseDataAdminTab(routeSearch), [routeSearch]);
   const activeSeriesId = useMemo(() => parseMacroSeriesParam(routeSearch), [routeSearch]);
 
-  const [manualState, setManualState] = useState<ManualState>({ status: "loading" });
-  const [syncState, setSyncState] = useState<SyncState>({ status: "loading" });
-  const [refreshingManual, setRefreshingManual] = useState(false);
-  const [refreshingSync, setRefreshingSync] = useState(false);
+  const [marketState, setMarketState] = useState<LoadableState<MarketStatusResponse>>({
+    status: "loading",
+  });
+  const [syncState, setSyncState] = useState<LoadableState<MacroSyncStatusResponse>>({
+    status: "loading",
+  });
+  const [manualState, setManualState] = useState<LoadableState<ManualSeriesItem[]>>({
+    status: "loading",
+  });
 
-  const [syncFilter, setSyncFilter] = useState<SyncStatusFilter>("all");
-  const [syncKeyword, setSyncKeyword] = useState("");
+  const [refreshingMarket, setRefreshingMarket] = useState(false);
+  const [refreshingSync, setRefreshingSync] = useState(false);
+  const [refreshingManual, setRefreshingManual] = useState(false);
+  const [triggeringSync, setTriggeringSync] = useState(false);
+
+  // 宏观指标 Tab 筛选状态
+  const [macroStatusFilter, setMacroStatusFilter] = useState<SyncStatusFilter>("all");
+  const [macroSourceFilter, setMacroSourceFilter] = useState<string>("all");
+  const [macroCoreFilter, setMacroCoreFilter] = useState<MacroCoreFilter>("all");
+  const [macroKeyword, setMacroKeyword] = useState("");
 
   // 受控弹层状态：每次打开递增 key 重建实例，首帧即预填当前记录且无残留输入。
   const [editOpen, setEditOpen] = useState(false);
@@ -115,14 +102,20 @@ export function MacroAdminPage({
   const [formError, setFormError] = useState<string | undefined>(undefined);
 
   const manualTitleRef = useRef<HTMLHeadingElement | null>(null);
-  const manualRequestSeq = useRef(0);
+  const marketRequestSeq = useRef(0);
   const syncRequestSeq = useRef(0);
+  const manualRequestSeq = useRef(0);
+  const syncRefreshTimerRef = useRef<number | null>(null);
 
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (syncRefreshTimerRef.current !== null) {
+        window.clearTimeout(syncRefreshTimerRef.current);
+        syncRefreshTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -158,24 +151,24 @@ export function MacroAdminPage({
     return false;
   }, []);
 
-  const loadManualSeries = useCallback(
+  const loadMarketStatus = useCallback(
     (showSkeleton: boolean): Promise<void> => {
-      const seq = manualRequestSeq.current + 1;
-      manualRequestSeq.current = seq;
-      setRefreshingManual(true);
+      const seq = marketRequestSeq.current + 1;
+      marketRequestSeq.current = seq;
+      setRefreshingMarket(true);
       if (showSkeleton) {
-        setManualState({ status: "loading" });
+        setMarketState({ status: "loading" });
       }
 
-      return fetchManualSeries(apiBase, token)
+      return fetchMarketStatus(apiBase, token)
         .then((data) => {
-          if (seq !== manualRequestSeq.current) {
+          if (seq !== marketRequestSeq.current) {
             return;
           }
-          setManualState({ status: "success", series: data.series });
+          setMarketState({ status: "success", data });
         })
         .catch((error: unknown) => {
-          if (seq !== manualRequestSeq.current) {
+          if (seq !== marketRequestSeq.current) {
             return;
           }
           if (error instanceof AdminApiError && handOffSessionError(error)) {
@@ -184,12 +177,12 @@ export function MacroAdminPage({
           const message =
             error instanceof AdminApiError
               ? error.message
-              : "央行净购金数据加载失败，请稍后重试";
-          setManualState({ status: "error", message });
+              : "行情数据健康状态加载失败，请稍后重试";
+          setMarketState({ status: "error", message });
         })
         .finally(() => {
-          if (seq === manualRequestSeq.current && mountedRef.current) {
-            setRefreshingManual(false);
+          if (seq === marketRequestSeq.current && mountedRef.current) {
+            setRefreshingMarket(false);
           }
         });
     },
@@ -234,22 +227,173 @@ export function MacroAdminPage({
     [apiBase, token, handOffSessionError],
   );
 
+  const loadManualSeries = useCallback(
+    (showSkeleton: boolean): Promise<void> => {
+      const seq = manualRequestSeq.current + 1;
+      manualRequestSeq.current = seq;
+      setRefreshingManual(true);
+      if (showSkeleton) {
+        setManualState({ status: "loading" });
+      }
+
+      return fetchManualSeries(apiBase, token)
+        .then((data) => {
+          if (seq !== manualRequestSeq.current) {
+            return;
+          }
+          setManualState({ status: "success", data: data.series });
+        })
+        .catch((error: unknown) => {
+          if (seq !== manualRequestSeq.current) {
+            return;
+          }
+          if (error instanceof AdminApiError && handOffSessionError(error)) {
+            return;
+          }
+          const message =
+            error instanceof AdminApiError
+              ? error.message
+              : "央行净购金数据加载失败，请稍后重试";
+          setManualState({ status: "error", message });
+        })
+        .finally(() => {
+          if (seq === manualRequestSeq.current && mountedRef.current) {
+            setRefreshingManual(false);
+          }
+        });
+    },
+    [apiBase, token, handOffSessionError],
+  );
+
   useEffect(() => {
-    void loadManualSeries(true);
+    void loadMarketStatus(true);
     void loadSyncStatus(true);
+    void loadManualSeries(true);
     return () => {
-      manualRequestSeq.current += 1;
+      marketRequestSeq.current += 1;
       syncRequestSeq.current += 1;
+      manualRequestSeq.current += 1;
     };
-  }, [loadManualSeries, loadSyncStatus]);
+  }, [loadMarketStatus, loadSyncStatus, loadManualSeries]);
 
   function handleRefreshAll() {
-    void loadManualSeries(manualState.status !== "success");
+    void loadMarketStatus(marketState.status !== "success");
     void loadSyncStatus(syncState.status !== "success");
+    void loadManualSeries(manualState.status !== "success");
   }
 
-  function handleSelectTab(seriesId: ManualSeriesTabId) {
-    onNavigateRef.current(`${macroPath()}${toMacroSearchParams(seriesId)}`);
+  async function handleTriggerSyncNow() {
+    if (triggeringSync || isBackendSyncing) {
+      return;
+    }
+    setTriggeringSync(true);
+    try {
+      const result = await triggerMacroSyncNow(apiBase, token);
+      if (!mountedRef.current) {
+        return;
+      }
+
+      setSyncState((previous) =>
+        previous.status === "success"
+          ? {
+              status: "success",
+              data: { ...previous.data, syncing: result.syncing },
+            }
+          : previous,
+      );
+
+      if (result.triggered) {
+        onToastRef.current(
+          "success",
+          "已触发宏观同步",
+          result.message || "后端正在同步宏观数据源，数秒后可刷新查看最新结果",
+        );
+      } else {
+        onToastRef.current(
+          "info",
+          "宏观同步进行中",
+          result.message || "当前已有同步任务在运行，请稍后刷新查看结果",
+        );
+      }
+
+      if (syncRefreshTimerRef.current !== null) {
+        window.clearTimeout(syncRefreshTimerRef.current);
+      }
+      syncRefreshTimerRef.current = window.setTimeout(() => {
+        syncRefreshTimerRef.current = null;
+        if (mountedRef.current) {
+          void loadSyncStatus(false);
+        }
+      }, POST_SYNC_REFRESH_DELAY_MS);
+    } catch (error) {
+      if (!mountedRef.current) {
+        return;
+      }
+      if (error instanceof AdminApiError && handOffSessionError(error)) {
+        return;
+      }
+      if (error instanceof AdminApiError && error.status === 429) {
+        onToastRef.current(
+          "info",
+          "触发过于频繁（冷却中）",
+          error.message || "刚触发过宏观同步，请稍后再试",
+        );
+        return;
+      }
+      const message = error instanceof AdminApiError ? error.message : "请稍后重试";
+      onToastRef.current("error", "触发宏观同步失败", message);
+    } finally {
+      if (mountedRef.current) {
+        setTriggeringSync(false);
+      }
+    }
+  }
+
+  function handleSelectMainTab(tab: DataAdminTab) {
+    const nextSearch =
+      tab === "manual"
+        ? toDataAdminSearchParams("manual", activeSeriesId)
+        : toDataAdminSearchParams(tab);
+    onNavigateRef.current(`${dataPath()}${nextSearch}`);
+  }
+
+  function handleSelectManualSeries(seriesId: ManualSeriesTabId) {
+    onNavigateRef.current(`${dataPath()}${toDataAdminSearchParams("manual", seriesId)}`);
+  }
+
+  function handleJumpFromOverview(
+    tab: DataAdminTab,
+    options?: {
+      seriesId?: ManualSeriesTabId;
+      macroSourceKey?: string;
+      macroAttentionOnly?: boolean;
+    },
+  ) {
+    if (tab === "macro") {
+      if (options?.macroSourceKey) {
+        setMacroStatusFilter("all");
+        setMacroSourceFilter(options.macroSourceKey);
+        setMacroCoreFilter("all");
+        setMacroKeyword("");
+      } else if (options?.macroAttentionOnly) {
+        setMacroStatusFilter("attention");
+        setMacroSourceFilter("all");
+        setMacroCoreFilter("all");
+        setMacroKeyword("");
+      }
+    }
+    const nextSearch =
+      tab === "manual"
+        ? toDataAdminSearchParams("manual", options?.seriesId ?? activeSeriesId)
+        : toDataAdminSearchParams(tab);
+    onNavigateRef.current(`${dataPath()}${nextSearch}`);
+  }
+
+  function handleResetMacroFilters() {
+    setMacroStatusFilter("all");
+    setMacroSourceFilter("all");
+    setMacroCoreFilter("all");
+    setMacroKeyword("");
   }
 
   function clearDialogErrors() {
@@ -381,240 +525,224 @@ export function MacroAdminPage({
     }
   }
 
-  const activeTab =
-    MANUAL_SERIES_TABS.find((tab) => tab.seriesId === activeSeriesId) ?? MANUAL_SERIES_TABS[0];
+  const marketData = marketState.status === "success" ? marketState.data : null;
+  const syncData = syncState.status === "success" ? syncState.data : null;
+  const manualData = manualState.status === "success" ? manualState.data : null;
 
-  const activeSeries: ManualSeriesItem | null =
-    manualState.status === "success"
-      ? (manualState.series.find((item) => item.series_id === activeSeriesId) ?? null)
-      : null;
-
-  const activeSeriesName = activeSeries?.name_zh || activeTab.label;
-
-  const sortedObservations = useMemo(
-    () => (activeSeries ? sortObservationsDesc(activeSeries.observations) : []),
-    [activeSeries],
+  const summary = useMemo(
+    () => buildGlobalHealthSummary(marketData, syncData, manualData),
+    [marketData, syncData, manualData],
   );
 
-  const filteredSyncStates = useMemo(() => {
-    if (syncState.status !== "success") {
-      return [];
-    }
-    return filterAndSortSyncStates(syncState.data.states, syncFilter, syncKeyword);
-  }, [syncState, syncFilter, syncKeyword]);
+  const anomalies = useMemo(
+    () => buildDataAnomalies(marketData, syncData, manualData),
+    [marketData, syncData, manualData],
+  );
 
-  const syncAttentionTotal =
-    syncState.status === "success" ? attentionCount(syncState.data) : 0;
+  const sourceGroups = useMemo(
+    () => buildSourceIntegrationGroups(marketData, syncData, manualData),
+    [marketData, syncData, manualData],
+  );
 
-  const refreshing = refreshingManual || refreshingSync;
+  const activeSeriesTab =
+    MANUAL_SERIES_TABS.find((tab) => tab.seriesId === activeSeriesId) ?? MANUAL_SERIES_TABS[0];
+  const activeManualSeries = manualData?.find((item) => item.series_id === activeSeriesId) ?? null;
+  const activeSeriesName = activeManualSeries?.name_zh || activeSeriesTab.label;
+
+  const isBackendSyncing = Boolean(syncData?.syncing);
+  const syncActionBusy = triggeringSync || isBackendSyncing;
+  const refreshing = refreshingMarket || refreshingSync || refreshingManual;
   const mutationBusy = saving || deleting;
+
+  const hasLoadedAnySummary = marketData !== null || syncData !== null;
+
+  const mainTabs: ReadonlyArray<{
+    id: DataAdminTab;
+    label: string;
+    badgeCount: number;
+    badgeVariant: "destructive" | "warning";
+  }> = [
+    {
+      id: "overview",
+      label: "异常优先总览",
+      badgeCount: summary.totalAnomalyCount,
+      badgeVariant: summary.errorCount > 0 ? "destructive" : "warning",
+    },
+    {
+      id: "market",
+      label: "行情数据",
+      badgeCount: summary.marketAnomalyCount,
+      badgeVariant: summary.marketErrorCount > 0 ? "destructive" : "warning",
+    },
+    {
+      id: "macro",
+      label: "宏观指标",
+      badgeCount: summary.macroAnomalyCount,
+      badgeVariant: summary.macroErrorCount > 0 ? "destructive" : "warning",
+    },
+    {
+      id: "manual",
+      label: "手工维护",
+      badgeCount: summary.manualStaleCount,
+      badgeVariant: "warning",
+    },
+  ];
 
   return (
     <div className="macro-page">
+      {/* 顶部操作栏 */}
       <div className="macro-page-bar">
         <p className="macro-page-intro">
-          手工维护央行净购金数据并即时重算黄金温度，同时监控各宏观指标数据源的抓取健康状态。
+          统一监控实时行情、分时日线、宏观指标与手工序列的抓取健康、备源切换与新鲜度状态。
         </p>
-        <Button
-          variant="secondary"
-          disabled={refreshing || mutationBusy}
-          onClick={handleRefreshAll}
-        >
-          <RefreshCw className={refreshing ? "icon-spin" : undefined} />
-          刷新
-        </Button>
-      </div>
-
-      {/* 区块 A：央行净购金手工维护 */}
-      <Card className="macro-section-card">
-        <div className="macro-section-header">
-          <div className="macro-section-heading">
-            <h2 ref={manualTitleRef} tabIndex={-1}>
-              央行净购金手工维护
-            </h2>
-            <p className="macro-section-subtitle">
-              录入或修订世界黄金协会（WGC）央行净购金数据，变更后自动触发黄金温度重算。
-            </p>
-          </div>
+        <div className="data-page-actions">
           <Button
-            variant="primary"
-            disabled={mutationBusy || manualState.status !== "success"}
-            onClick={openCreateDialog}
+            type="button"
+            variant="secondary"
+            disabled={refreshing || mutationBusy}
+            onClick={handleRefreshAll}
           >
-            <Plus />
-            新增记录
+            <RefreshCw className={refreshing ? "icon-spin" : undefined} />
+            刷新全部
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={syncActionBusy || mutationBusy}
+            aria-busy={syncActionBusy || undefined}
+            onClick={() => void handleTriggerSyncNow()}
+          >
+            {syncActionBusy ? <Loader2 className="icon-spin" /> : <Play />}
+            {syncActionBusy ? "同步中…" : "立即同步宏观"}
           </Button>
         </div>
+      </div>
 
-        <div className="macro-tab-group" role="group" aria-label="选择央行净购金序列">
-          {MANUAL_SERIES_TABS.map((tab) => (
+      {/* 常驻全局健康总览 4 卡 */}
+      <dl className="data-global-summary" aria-label="全站数据健康总览">
+        <div className="macro-stat-card">
+          <dt className="macro-stat-label">已集成数据总数</dt>
+          <dd className="macro-stat-value">
+            {hasLoadedAnySummary ? summary.totalCount : "—"}
+          </dd>
+          <dd className="data-stat-sub">
+            {hasLoadedAnySummary
+              ? `行情 ${summary.marketTotal} 项 · 宏观 ${summary.macroTotal} 项`
+              : "正在加载统计…"}
+          </dd>
+        </div>
+
+        <div className="macro-stat-card">
+          <dt className="macro-stat-label">更新正常</dt>
+          <dd className="macro-stat-value" data-tone="success">
+            {hasLoadedAnySummary ? summary.healthyCount : "—"}
+          </dd>
+          <dd className="data-stat-sub">
+            {hasLoadedAnySummary && summary.totalCount > 0
+              ? `健康率 ${Math.round((summary.healthyCount / summary.totalCount) * 100)}%`
+              : "含休市与静态基线"}
+          </dd>
+        </div>
+
+        <div
+          className="macro-stat-card data-stat-card-alert"
+          data-alert={summary.warningCount > 0 ? "warning" : undefined}
+        >
+          <dt className="macro-stat-label">滞后 / 降级</dt>
+          <dd
+            className="macro-stat-value"
+            data-tone={summary.warningCount > 0 ? "warning" : undefined}
+          >
+            {hasLoadedAnySummary ? summary.warningCount : "—"}
+          </dd>
+          <dd className="data-stat-sub">含切备源、数据滞后与待同步</dd>
+        </div>
+
+        <div
+          className="macro-stat-card data-stat-card-alert"
+          data-alert={summary.errorCount > 0 ? "destructive" : undefined}
+        >
+          <dt className="macro-stat-label">故障 / 报错</dt>
+          <dd
+            className="macro-stat-value"
+            data-tone={summary.errorCount > 0 ? "destructive" : undefined}
+          >
+            {hasLoadedAnySummary ? summary.errorCount : "—"}
+          </dd>
+          <dd className="data-stat-sub">需优先排查上游接口或网络</dd>
+        </div>
+      </dl>
+
+      {/* 4 个主 Tab 导航条 */}
+      <div className="data-main-tabs" role="tablist" aria-label="数据管理分类">
+        {mainTabs.map((tab) => {
+          const selected = activeTab === tab.id;
+          return (
             <Button
-              key={tab.seriesId}
+              key={tab.id}
               type="button"
+              role="tab"
               variant="secondary"
-              aria-pressed={activeSeriesId === tab.seriesId}
-              disabled={mutationBusy}
-              onClick={() => handleSelectTab(tab.seriesId)}
+              aria-selected={selected}
+              aria-pressed={selected}
+              className="data-main-tab-btn"
+              onClick={() => handleSelectMainTab(tab.id)}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {tab.badgeCount > 0 ? (
+                <Badge variant={tab.badgeVariant}>{tab.badgeCount}</Badge>
+              ) : null}
             </Button>
-          ))}
-        </div>
+          );
+        })}
+      </div>
 
-        {manualState.status === "loading" ? (
-          <ManualSeriesSkeleton />
-        ) : manualState.status === "error" ? (
-          <div className="macro-state-box macro-state-error" role="alert">
-            <EmptyState
-              icon={
-                <span className="macro-state-icon" aria-hidden="true">
-                  <AlertCircle />
-                </span>
-              }
-              title="央行净购金序列加载失败"
-              description={manualState.message}
-              action={
-                <Button variant="secondary" onClick={() => void loadManualSeries(true)}>
-                  <RefreshCw />
-                  重试
-                </Button>
-              }
-            />
-          </div>
-        ) : !activeSeries ? (
-          <div className="macro-state-box">
-            <EmptyState
-              icon={
-                <span className="macro-state-icon" aria-hidden="true">
-                  <Database />
-                </span>
-              }
-              title="未找到对应序列"
-              description={`后端未返回 ${activeSeriesId} 的配置记录`}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="macro-series-meta">
-              <div className="macro-series-meta-main">
-                <span className="macro-series-name">{activeSeries.name_zh || activeSeries.series_id}</span>
-                <span className="macro-mono-muted">
-                  最新观测日：{activeSeries.latest_obs_date || "暂无"}
-                </span>
-                <span className="macro-mono-muted">
-                  共 {activeSeries.observations.length} 条 · 单位：{activeSeries.unit || "吨"}
-                </span>
-              </div>
-              <div className="macro-series-meta-status">
-                {activeSeries.stale ? (
-                  <Badge variant="warning">
-                    <AlertTriangle aria-hidden="true" />
-                    数据陈旧
-                  </Badge>
-                ) : (
-                  <Badge variant="success">数据正常</Badge>
-                )}
-              </div>
-            </div>
-
-            {activeSeries.stale && activeSeries.stale_reason ? (
-              <div className="macro-stale-banner" role="status">
-                <AlertTriangle className="macro-stale-banner-icon" aria-hidden="true" />
-                <p className="macro-stale-banner-text">{activeSeries.stale_reason}</p>
-              </div>
-            ) : null}
-
-            <Separator />
-
-            {sortedObservations.length === 0 ? (
-              <div className="macro-state-box">
-                <EmptyState
-                  icon={
-                    <span className="macro-state-icon" aria-hidden="true">
-                      <Database />
-                    </span>
-                  }
-                  title="还没有手工录入记录"
-                  description="点击右上角「新增记录」录入第一条央行净购金数据"
-                />
-              </div>
-            ) : (
-              <div className="macro-obs-list">
-                <div className="macro-obs-header" aria-hidden="true">
-                  <span>观测日</span>
-                  <span>发布日</span>
-                  <span>净购金</span>
-                  <span className="macro-obs-header-actions">操作</span>
-                </div>
-                {sortedObservations.map((observation) => (
-                  <div key={observation.obs_date} className="macro-obs-row">
-                    <div className="macro-obs-cell-date">
-                      <span className="macro-cell-label">观测日</span>
-                      <span className="macro-obs-date-primary">{observation.obs_date}</span>
-                      {observation.period_end && observation.period_end !== observation.obs_date ? (
-                        <span className="macro-mono-muted">周期末 {observation.period_end}</span>
-                      ) : null}
-                    </div>
-                    <div className="macro-obs-cell-release">
-                      <span className="macro-cell-label">发布日</span>
-                      <span className="macro-mono-text">{observation.release_date || "—"}</span>
-                    </div>
-                    <div className="macro-obs-cell-value">
-                      <span className="macro-cell-label">净购金</span>
-                      <span className="macro-obs-tons">{formatTons(observation.value)}</span>
-                    </div>
-                    <div className="macro-obs-cell-actions">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={mutationBusy}
-                        onClick={() => openEditDialog(observation)}
-                      >
-                        <Pencil />
-                        编辑
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={mutationBusy}
-                        onClick={() => openDeleteDialog(observation)}
-                      >
-                        <Trash2 />
-                        删除
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </Card>
-
-      {/* 区块 B：宏观抓取健康看板 */}
-      <Card className="macro-section-card">
-        <div className="macro-section-header">
-          <div className="macro-section-heading">
-            <h2>宏观抓取健康看板</h2>
-            <p className="macro-section-subtitle">
-              按异常优先排序，展示各宏观指标最近一次抓取状态、覆盖样本行数与失败原因。
-            </p>
-          </div>
-        </div>
-
-        <SyncHealthSection
+      {/* Tab 内容区 */}
+      {activeTab === "overview" ? (
+        <DataOverviewTab
+          marketState={marketState}
+          syncState={syncState}
+          manualState={manualState}
+          summary={summary}
+          anomalies={anomalies}
+          sourceGroups={sourceGroups}
+          onRetryMarket={() => void loadMarketStatus(true)}
+          onRetrySync={() => void loadSyncStatus(true)}
+          onRetryManual={() => void loadManualSeries(true)}
+          onJumpToTab={handleJumpFromOverview}
+        />
+      ) : activeTab === "market" ? (
+        <MarketDataTab
+          state={marketState}
+          onRetry={() => void loadMarketStatus(true)}
+        />
+      ) : activeTab === "macro" ? (
+        <MacroSyncTab
           state={syncState}
-          filter={syncFilter}
-          keyword={syncKeyword}
-          attentionTotal={syncAttentionTotal}
-          filteredStates={filteredSyncStates}
-          onFilterChange={setSyncFilter}
-          onKeywordChange={setSyncKeyword}
+          statusFilter={macroStatusFilter}
+          sourceFilter={macroSourceFilter}
+          coreFilter={macroCoreFilter}
+          keyword={macroKeyword}
+          onStatusFilterChange={setMacroStatusFilter}
+          onSourceFilterChange={setMacroSourceFilter}
+          onCoreFilterChange={setMacroCoreFilter}
+          onKeywordChange={setMacroKeyword}
+          onResetFilters={handleResetMacroFilters}
           onRetry={() => void loadSyncStatus(true)}
         />
-      </Card>
+      ) : (
+        <ManualSeriesTab
+          state={manualState}
+          activeSeriesId={activeSeriesId}
+          mutationBusy={mutationBusy}
+          titleRef={manualTitleRef}
+          onSelectSeries={handleSelectManualSeries}
+          onCreate={openCreateDialog}
+          onEdit={openEditDialog}
+          onDelete={openDeleteDialog}
+          onRetry={() => void loadManualSeries(true)}
+        />
+      )}
 
       <ManualObservationDialog
         key={editSeq}
@@ -642,260 +770,6 @@ export function MacroAdminPage({
         formError={formError}
         returnFocusTo={manualTitleRef}
       />
-    </div>
-  );
-}
-
-function SyncHealthSection({
-  state,
-  filter,
-  keyword,
-  attentionTotal,
-  filteredStates,
-  onFilterChange,
-  onKeywordChange,
-  onRetry,
-}: {
-  state: SyncState;
-  filter: SyncStatusFilter;
-  keyword: string;
-  attentionTotal: number;
-  filteredStates: MacroSyncSeriesState[];
-  onFilterChange: (next: SyncStatusFilter) => void;
-  onKeywordChange: (next: string) => void;
-  onRetry: () => void;
-}) {
-  if (state.status === "loading") {
-    return <SyncHealthSkeleton />;
-  }
-
-  if (state.status === "error") {
-    return (
-      <div className="macro-state-box macro-state-error" role="alert">
-        <EmptyState
-          icon={
-            <span className="macro-state-icon" aria-hidden="true">
-              <AlertCircle />
-            </span>
-          }
-          title="宏观抓取健康状态加载失败"
-          description={state.message}
-          action={
-            <Button variant="secondary" onClick={onRetry}>
-              <RefreshCw />
-              重试
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-
-  const { data } = state;
-
-  const filterOptions: ReadonlyArray<{ value: SyncStatusFilter; label: string }> = [
-    { value: "all", label: `全部 (${data.total_series})` },
-    {
-      value: "attention",
-      label: attentionTotal > 0 ? `仅异常与降级 (${attentionTotal})` : "仅异常与降级",
-    },
-    { value: "ok", label: `正常 (${data.ok_count})` },
-  ];
-
-  let listContent: ReactNode;
-  if (data.states.length === 0) {
-    listContent = (
-      <div className="macro-state-box">
-        <EmptyState
-          icon={
-            <span className="macro-state-icon" aria-hidden="true">
-              <Database />
-            </span>
-          }
-          title="暂无同步状态记录"
-          description="后端尚未产生宏观序列抓取记录"
-        />
-      </div>
-    );
-  } else if (filteredStates.length === 0) {
-    listContent = (
-      <div className="macro-state-box">
-        <EmptyState
-          icon={
-            <span className="macro-state-icon" aria-hidden="true">
-              <SearchX />
-            </span>
-          }
-          title="没有符合条件的宏观指标"
-          description="试试切换状态筛选或清空搜索关键词"
-        />
-      </div>
-    );
-  } else {
-    listContent = (
-      <div className="macro-sync-list">
-        <div className="macro-sync-header" aria-hidden="true">
-          <span>指标 ID</span>
-          <span>数据源</span>
-          <span>状态</span>
-          <span>最新观测日</span>
-          <span className="macro-sync-header-rows">样本行数</span>
-        </div>
-        {filteredStates.map((item) => {
-          const meta = syncStatusMeta(item.status);
-          const errorText = item.last_error.trim();
-          return (
-            <div key={item.series_id} className="macro-sync-row">
-              <div className="macro-sync-row-main">
-                <div className="macro-sync-cell-series">
-                  <span className="macro-sync-series-id">{item.series_id}</span>
-                  {item.last_synced_at ? (
-                    <span className="macro-mono-muted">
-                      同步于 {formatBeijingTime(item.last_synced_at)}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="macro-sync-cell-source">
-                  <Badge variant="secondary">{item.source || "—"}</Badge>
-                </div>
-                <div className="macro-sync-cell-status">
-                  <Badge variant={meta.variant}>{meta.label}</Badge>
-                </div>
-                <div className="macro-sync-cell-date">
-                  <span className="macro-cell-label">最新观测日</span>
-                  <span className="macro-mono-text">{item.latest_obs_date || "—"}</span>
-                </div>
-                <div className="macro-sync-cell-rows">
-                  <span className="macro-cell-label">样本行数</span>
-                  <span className="macro-mono-text">{item.row_count} 行</span>
-                </div>
-              </div>
-              {errorText ? (
-                <div className="macro-sync-error-box">
-                  <AlertCircle className="macro-sync-error-icon" aria-hidden="true" />
-                  <span className="macro-sync-error-text">{errorText}</span>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <dl className="macro-sync-summary">
-        <div className="macro-stat-card">
-          <dt className="macro-stat-label">总指标数</dt>
-          <dd className="macro-stat-value">{data.total_series}</dd>
-        </div>
-        <div className="macro-stat-card">
-          <dt className="macro-stat-label">正常</dt>
-          <dd className="macro-stat-value" data-tone="success">
-            {data.ok_count}
-          </dd>
-        </div>
-        <div className="macro-stat-card">
-          <dt className="macro-stat-label">降级</dt>
-          <dd className="macro-stat-value" data-tone={data.degraded_count > 0 ? "warning" : undefined}>
-            {data.degraded_count}
-          </dd>
-        </div>
-        <div className="macro-stat-card">
-          <dt className="macro-stat-label">错误</dt>
-          <dd className="macro-stat-value" data-tone={data.error_count > 0 ? "destructive" : undefined}>
-            {data.error_count}
-          </dd>
-        </div>
-        <div className="macro-stat-card macro-stat-card-time">
-          <dt className="macro-stat-label">最近同步时间</dt>
-          <dd className="macro-stat-value macro-stat-value-time">
-            {formatBeijingTime(data.last_synced_at)}
-          </dd>
-        </div>
-      </dl>
-
-      {data.pending_count > 0 || data.skipped_count > 0 ? (
-        <p className="macro-sync-footnote">
-          <Info aria-hidden="true" />
-          <span>
-            另有待同步 {data.pending_count} 项、已跳过 {data.skipped_count} 项。
-          </span>
-        </p>
-      ) : null}
-
-      <div className="macro-sync-toolbar">
-        <div className="macro-filter-group" role="group" aria-label="按抓取状态筛选">
-          {filterOptions.map((option) => (
-            <Button
-              key={option.value}
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-pressed={filter === option.value}
-              onClick={() => onFilterChange(option.value)}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </div>
-
-        <div className="macro-search-wrap">
-          <Search className="macro-search-icon" aria-hidden="true" />
-          <Input
-            className="macro-search-input"
-            type="text"
-            inputMode="search"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="搜索 series_id 或数据源"
-            aria-label="搜索 series_id 或数据源"
-            value={keyword}
-            onChange={(event) => onKeywordChange(event.target.value)}
-          />
-        </div>
-      </div>
-
-      {listContent}
-    </>
-  );
-}
-
-function ManualSeriesSkeleton() {
-  return (
-    <div className="macro-skeleton-block" role="status" aria-label="正在加载央行净购金序列">
-      <div className="macro-skeleton-meta" aria-hidden="true">
-        <Skeleton className="macro-skeleton-line-lg" />
-        <Skeleton className="macro-skeleton-badge" />
-      </div>
-      {[0, 1, 2, 3].map((index) => (
-        <div key={index} className="macro-skeleton-row" aria-hidden="true">
-          <Skeleton className="macro-skeleton-line-md" />
-          <Skeleton className="macro-skeleton-line-sm" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function SyncHealthSkeleton() {
-  return (
-    <div className="macro-skeleton-block" role="status" aria-label="正在加载宏观抓取健康状态">
-      <div className="macro-sync-summary" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map((index) => (
-          <div key={index} className="macro-stat-card">
-            <Skeleton className="macro-skeleton-line-sm" />
-            <Skeleton className="macro-skeleton-line-md" />
-          </div>
-        ))}
-      </div>
-      {[0, 1, 2, 3].map((index) => (
-        <div key={index} className="macro-skeleton-row" aria-hidden="true">
-          <Skeleton className="macro-skeleton-line-lg" />
-          <Skeleton className="macro-skeleton-badge" />
-        </div>
-      ))}
     </div>
   );
 }

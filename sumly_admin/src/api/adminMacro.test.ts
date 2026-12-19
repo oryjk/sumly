@@ -6,6 +6,7 @@ import {
   deleteManualObservation,
   fetchMacroSyncStatus,
   fetchManualSeries,
+  triggerMacroSyncNow,
   upsertManualObservation,
 } from "./adminMacro.ts";
 
@@ -24,13 +25,15 @@ interface RecordedRequest {
 
 interface StubbedFetch {
   requests: RecordedRequest[];
-  respond(data: unknown): void;
-  respondRaw(body: string): void;
+  respond(data: unknown, status?: number): void;
+  respondError(status: number, code: number, message: string): void;
+  respondRaw(body: string, status?: number): void;
 }
 
 function stubFetch(t: TestContext): StubbedFetch {
   const requests: RecordedRequest[] = [];
   let body = "";
+  let status = 200;
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     requests.push({
       url: String(input),
@@ -38,17 +41,23 @@ function stubFetch(t: TestContext): StubbedFetch {
       headers: new Headers(init?.headers),
       body: typeof init?.body === "string" ? init.body : null,
     });
-    return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(body, { status, headers: { "content-type": "application/json" } });
   };
   t.after(() => {
     globalThis.fetch = realFetch;
   });
   return {
     requests,
-    respond(data) {
+    respond(data, nextStatus = 200) {
+      status = nextStatus;
       body = JSON.stringify({ code: 0, message: "ok", data });
     },
-    respondRaw(nextBody) {
+    respondError(nextStatus, code, message) {
+      status = nextStatus;
+      body = JSON.stringify({ code, message });
+    },
+    respondRaw(nextBody, nextStatus = 200) {
+      status = nextStatus;
       body = nextBody;
     },
   };
@@ -89,12 +98,26 @@ function validSyncStatusResponse(): Record<string, unknown> {
     error_count: 1,
     skipped_count: 0,
     pending_count: 0,
+    fresh_count: 2,
+    stale_count: 1,
+    syncing: false,
     last_synced_at: "2026-12-19T02:00:00Z",
+    last_triggered_at: "2026-12-19T01:55:00Z",
     states: [
       {
-        series_id: "FRED_DFII10",
+        series_id: "DFII10",
+        name_zh: "10年期美债实际收益率",
+        section: "opportunity_cost",
+        section_name_zh: "利率与机会成本",
+        frequency: "daily",
+        unit: "percent",
+        usage_tags: ["短期温度", "长期五支柱"],
+        is_core: true,
         source: "fred",
         status: "ok",
+        freshness: "fresh",
+        lag_days: 1,
+        stale_threshold_days: 5,
         last_synced_at: "2026-12-19T02:00:00Z",
         last_success_at: "2026-12-19T02:00:00Z",
         last_error: "",
@@ -102,9 +125,19 @@ function validSyncStatusResponse(): Record<string, unknown> {
         latest_obs_date: "2026-12-18",
       },
       {
-        series_id: "IMF_GOLD_RESERVES",
+        series_id: "USD_RESERVE_SHARE",
+        name_zh: "全球外储美元占比",
+        section: "treasury_fiscal",
+        section_name_zh: "美债与财政信用",
+        frequency: "quarterly",
+        unit: "percent",
+        usage_tags: ["长期五支柱"],
+        is_core: true,
         source: "imf",
         status: "error",
+        freshness: "error",
+        lag_days: null,
+        stale_threshold_days: 150,
         last_synced_at: "2026-12-19T02:00:00Z",
         last_success_at: null,
         last_error: "upstream 503",
@@ -248,7 +281,7 @@ test("deleteManualObservation sends DELETE with note body and validates response
   );
 });
 
-test("fetchMacroSyncStatus returns valid data and rejects malformed payloads", async (t) => {
+test("fetchMacroSyncStatus returns valid enriched data and rejects malformed payloads", async (t) => {
   const stub = stubFetch(t);
   const expected = validSyncStatusResponse();
   stub.respond(expected);
@@ -264,15 +297,65 @@ test("fetchMacroSyncStatus returns valid data and rejects malformed payloads", a
     {},
     { ...expected, total_series: -1 },
     { ...expected, ok_count: 1.5 },
+    { ...expected, fresh_count: -1 },
+    { ...expected, stale_count: "1" },
+    { ...expected, syncing: "false" },
     { ...expected, last_synced_at: 123 },
+    { ...expected, last_triggered_at: 456 },
     { ...expected, states: null },
     { ...expected, states: [{ ...validState, row_count: -2 }] },
     { ...expected, states: [{ ...validState, status: "" }] },
     { ...expected, states: [{ ...validState, latest_obs_date: 2026 }] },
+    { ...expected, states: [{ ...validState, usage_tags: "短期温度" }] },
+    { ...expected, states: [{ ...validState, is_core: 1 }] },
+    { ...expected, states: [{ ...validState, lag_days: "3" }] },
+    { ...expected, states: [{ ...validState, stale_threshold_days: -5 }] },
   ];
 
   for (const payload of badPayloads) {
     stub.respond(payload);
     await expectFormatError(fetchMacroSyncStatus(BASE, TOKEN), "宏观抓取状态数据格式异常，请稍后重试");
   }
+});
+
+test("triggerMacroSyncNow sends POST and handles success, 429 cooldown, 40301 and malformed data", async (t) => {
+  const stub = stubFetch(t);
+  const expected = {
+    triggered: true,
+    syncing: true,
+    message: "已触发全量宏观同步",
+  };
+  stub.respond(expected);
+
+  const actual = await triggerMacroSyncNow(BASE, TOKEN);
+  assert.deepEqual(actual, expected);
+  assert.equal(stub.requests[0]?.url, `${BASE}/admin/macro/sync-now`);
+  assert.equal(stub.requests[0]?.method, "POST");
+  assert.equal(stub.requests[0]?.headers.get("Authorization"), "Bearer t0ken");
+
+  // 429 cooldown
+  stub.respondError(429, 42900, "触发过于频繁，请 5 分钟后再试");
+  const cooldownErr = await triggerMacroSyncNow(BASE, TOKEN).then(
+    () => null,
+    (err: unknown) => err,
+  );
+  assert.ok(cooldownErr instanceof AdminApiError);
+  assert.equal(cooldownErr.status, 429);
+  assert.equal(cooldownErr.message, "触发过于频繁，请 5 分钟后再试");
+
+  // 40301 must change password
+  stub.respondError(403, 40301, "请先修改初始密码");
+  const pwdErr = await triggerMacroSyncNow(BASE, TOKEN).then(
+    () => null,
+    (err: unknown) => err,
+  );
+  assert.ok(pwdErr instanceof AdminApiError);
+  assert.equal(pwdErr.isMustChangePassword, true);
+
+  // Malformed response
+  stub.respond({ triggered: "yes", syncing: true, message: "ok" });
+  await expectFormatError(
+    triggerMacroSyncNow(BASE, TOKEN),
+    "触发宏观同步结果格式异常，请稍后重试",
+  );
 });

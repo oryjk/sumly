@@ -190,10 +190,14 @@ export function fieldErrorMessage(
 export function parseMacroSeriesParam(search: string): ManualSeriesTabId {
   const params = new URLSearchParams(search);
   const raw = params.get("series")?.trim();
-  if (raw === ANNUAL_SERIES_ID) {
+  if (raw === ANNUAL_SERIES_ID || raw?.toLowerCase() === "annual") {
     return ANNUAL_SERIES_ID;
   }
   return QUARTERLY_SERIES_ID;
+}
+
+export function manualSeriesQueryAlias(seriesId: ManualSeriesTabId): "quarterly" | "annual" {
+  return seriesId === ANNUAL_SERIES_ID ? "annual" : "quarterly";
 }
 
 export function toMacroSearchParams(seriesId: ManualSeriesTabId): string {

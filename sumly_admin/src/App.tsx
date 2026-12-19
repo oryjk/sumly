@@ -393,7 +393,7 @@ export default function App() {
               onUnauthorized={handleUnauthorized}
               onMustChangePassword={handleMustChangePasswordRequired}
             />
-          ) : route.name === "macro" ? (
+          ) : route.name === "data" ? (
             <MacroAdminPage
               apiBase={session.apiBase}
               token={session.token}

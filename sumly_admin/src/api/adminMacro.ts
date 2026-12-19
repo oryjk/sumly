@@ -49,10 +49,22 @@ export interface DeleteManualObservationResponse {
   recomputed: boolean;
 }
 
+export type MacroFreshness = 'fresh' | 'stale' | 'error' | 'pending' | 'skipped' | (string & {});
+
 export interface MacroSyncSeriesState {
   series_id: string;
+  name_zh: string;
+  section: string;
+  section_name_zh: string;
+  frequency: string;
+  unit: string;
+  usage_tags: string[];
+  is_core: boolean;
   source: string;
   status: string;
+  freshness: MacroFreshness;
+  lag_days: number | null;
+  stale_threshold_days: number;
   last_synced_at: string | null;
   last_success_at: string | null;
   last_error: string;
@@ -67,8 +79,18 @@ export interface MacroSyncStatusResponse {
   error_count: number;
   skipped_count: number;
   pending_count: number;
+  fresh_count: number;
+  stale_count: number;
+  syncing: boolean;
   last_synced_at: string | null;
+  last_triggered_at: string | null;
   states: MacroSyncSeriesState[];
+}
+
+export interface TriggerMacroSyncResponse {
+  triggered: boolean;
+  syncing: boolean;
+  message: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,8 +109,16 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || isFiniteNumber(value);
+}
+
 function isNonNegativeInt(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 export function isManualObservation(value: unknown): value is ManualObservation {
@@ -154,8 +184,18 @@ export function isMacroSyncSeriesState(value: unknown): value is MacroSyncSeries
   return (
     isRecord(value) &&
     isNonEmptyString(value.series_id) &&
+    typeof value.name_zh === 'string' &&
+    typeof value.section === 'string' &&
+    typeof value.section_name_zh === 'string' &&
+    typeof value.frequency === 'string' &&
+    typeof value.unit === 'string' &&
+    isStringArray(value.usage_tags) &&
+    typeof value.is_core === 'boolean' &&
     typeof value.source === 'string' &&
     isNonEmptyString(value.status) &&
+    typeof value.freshness === 'string' &&
+    isNullableFiniteNumber(value.lag_days) &&
+    isNonNegativeInt(value.stale_threshold_days) &&
     isNullableString(value.last_synced_at) &&
     isNullableString(value.last_success_at) &&
     typeof value.last_error === 'string' &&
@@ -173,9 +213,22 @@ export function isMacroSyncStatusResponse(value: unknown): value is MacroSyncSta
     isNonNegativeInt(value.error_count) &&
     isNonNegativeInt(value.skipped_count) &&
     isNonNegativeInt(value.pending_count) &&
+    isNonNegativeInt(value.fresh_count) &&
+    isNonNegativeInt(value.stale_count) &&
+    typeof value.syncing === 'boolean' &&
     isNullableString(value.last_synced_at) &&
+    isNullableString(value.last_triggered_at) &&
     Array.isArray(value.states) &&
     value.states.every(isMacroSyncSeriesState)
+  );
+}
+
+export function isTriggerMacroSyncResponse(value: unknown): value is TriggerMacroSyncResponse {
+  return (
+    isRecord(value) &&
+    typeof value.triggered === 'boolean' &&
+    typeof value.syncing === 'boolean' &&
+    typeof value.message === 'string'
   );
 }
 
@@ -250,6 +303,19 @@ export async function fetchMacroSyncStatus(
   });
   if (!isMacroSyncStatusResponse(data)) {
     throw new AdminApiError('宏观抓取状态数据格式异常，请稍后重试', { status: 502 });
+  }
+  return data;
+}
+
+export async function triggerMacroSyncNow(
+  apiBase: string,
+  token: string,
+): Promise<TriggerMacroSyncResponse> {
+  const data: unknown = await adminRequest<unknown>(apiBase, token, '/admin/macro/sync-now', {
+    method: 'POST',
+  });
+  if (!isTriggerMacroSyncResponse(data)) {
+    throw new AdminApiError('触发宏观同步结果格式异常，请稍后重试', { status: 502 });
   }
   return data;
 }

@@ -11,6 +11,7 @@ import {
   initialObservationFormValues,
   isValidCalendarDate,
   locateMacroServerError,
+  manualSeriesQueryAlias,
   parseMacroSeriesParam,
   sortObservationsDesc,
   toMacroSearchParams,
@@ -195,10 +196,15 @@ test("fieldErrorMessage combines local and server messages", () => {
   assert.equal(fieldErrorMessage(null, undefined), undefined);
 });
 
-test("series URL query helpers default to quarterly and round-trip annual", () => {
+test("series URL query helpers default to quarterly and accept both aliases and series ids", () => {
   assert.equal(parseMacroSeriesParam(""), QUARTERLY_SERIES_ID);
   assert.equal(parseMacroSeriesParam("?series=unknown"), QUARTERLY_SERIES_ID);
+  assert.equal(parseMacroSeriesParam("?series=quarterly"), QUARTERLY_SERIES_ID);
+  assert.equal(parseMacroSeriesParam("?series=CB_GOLD_NET_QUARTERLY"), QUARTERLY_SERIES_ID);
+  assert.equal(parseMacroSeriesParam("?series=annual"), ANNUAL_SERIES_ID);
   assert.equal(parseMacroSeriesParam("?series=CB_GOLD_NET"), ANNUAL_SERIES_ID);
+  assert.equal(manualSeriesQueryAlias(QUARTERLY_SERIES_ID), "quarterly");
+  assert.equal(manualSeriesQueryAlias(ANNUAL_SERIES_ID), "annual");
   assert.equal(toMacroSearchParams(QUARTERLY_SERIES_ID), "");
   assert.equal(toMacroSearchParams(ANNUAL_SERIES_ID), "?series=CB_GOLD_NET");
 });
