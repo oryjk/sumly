@@ -23,20 +23,24 @@ const (
 	fxFields             = "f43,f59"
 	maxScaleDecimals     = 12
 
-	SecIDAU9999 = "118.AU9999"
-	SecIDXAUUSD = "122.XAU"
-	SecIDUSDCNY = "133.USDCNY"
+	SecIDAU9999  = "118.AU9999"
+	SecIDXAUUSD  = "122.XAU"
+	SecIDUSDCNH  = "133.USDCNH"
+	SecIDUSDCNYC = "120.USDCNYC"
+	// SecIDUSDCNY 保留兼容别名，指向东财真实可用的离岸人民币实时代码 133.USDCNH。
+	SecIDUSDCNY = SecIDUSDCNH
 )
 
-// QuoteClient 从东方财富实时行情接口拉取单品种报价（可选附加在岸汇率）。
+// QuoteClient 从东方财富实时行情接口拉取单品种报价（可选附加汇率，支持备选汇率代码回退）。
 type QuoteClient struct {
-	HTTP     *http.Client
-	Endpoint string
-	SecID    string
-	Symbol   string
-	Currency string
-	FXSecID  string
-	Now      func() time.Time
+	HTTP            *http.Client
+	Endpoint        string
+	SecID           string
+	Symbol          string
+	Currency        string
+	FXSecID         string
+	FallbackFXSecID string
+	Now             func() time.Time
 }
 
 var _ ports.GoldQuoteSource = (*QuoteClient)(nil)
@@ -45,14 +49,20 @@ func NewQuoteClient(httpClient *http.Client, secID, symbol, currency, fxSecID st
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: defaultTimeout}
 	}
+	trimmedFX := strings.TrimSpace(fxSecID)
+	fallbackFX := ""
+	if trimmedFX != "" && trimmedFX != SecIDUSDCNYC {
+		fallbackFX = SecIDUSDCNYC
+	}
 	return &QuoteClient{
-		HTTP:     httpClient,
-		Endpoint: defaultQuoteEndpoint,
-		SecID:    strings.TrimSpace(secID),
-		Symbol:   strings.TrimSpace(symbol),
-		Currency: strings.TrimSpace(currency),
-		FXSecID:  strings.TrimSpace(fxSecID),
-		Now:      time.Now,
+		HTTP:            httpClient,
+		Endpoint:        defaultQuoteEndpoint,
+		SecID:           strings.TrimSpace(secID),
+		Symbol:          strings.TrimSpace(symbol),
+		Currency:        strings.TrimSpace(currency),
+		FXSecID:         trimmedFX,
+		FallbackFXSecID: fallbackFX,
+		Now:             time.Now,
 	}
 }
 
@@ -75,10 +85,14 @@ func (c *QuoteClient) FetchGoldQuote(ctx context.Context) (domain.GoldQuote, err
 		return domain.GoldQuote{}, err
 	}
 
-	if fxSecID := strings.TrimSpace(c.FXSecID); fxSecID != "" {
-		if fxBody, fxErr := c.fetch(ctx, fxSecID, fxFields); fxErr == nil {
+	for _, fxID := range []string{strings.TrimSpace(c.FXSecID), strings.TrimSpace(c.FallbackFXSecID)} {
+		if fxID == "" {
+			continue
+		}
+		if fxBody, fxErr := c.fetch(ctx, fxID, fxFields); fxErr == nil {
 			if rate, rateErr := parseFXRate(fxBody); rateErr == nil {
 				quote.USDCNY = rate
+				break
 			}
 		}
 	}

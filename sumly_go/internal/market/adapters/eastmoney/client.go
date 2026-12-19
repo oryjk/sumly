@@ -23,7 +23,7 @@ const (
 	defaultLimit    = 480
 	defaultTimeout  = 10 * time.Second
 	maxBodyBytes    = 8 << 20
-	userAgent       = "Mozilla/5.0"
+	userAgent       = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 	referer         = "https://quote.eastmoney.com/"
 )
 

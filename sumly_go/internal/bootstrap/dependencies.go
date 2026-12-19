@@ -199,14 +199,15 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	}
 	historyHandler := markethttp.NewHistoryHandler(marketapplication.NewStoredGoldHistory(goldQuery, goldReader))
 
+	fallbackFX := jijinhao.NewCachedYahooFXProvider(&http.Client{Timeout: 10 * time.Second}, "", time.Minute)
 	domesticQuotePrimary := sina.NewInstrumentClient(sinaClient, "gds_AU9999", "AU9999", "CNY")
-	domesticQuoteSecondary := eastmoney.NewQuoteClient(&http.Client{Timeout: 10 * time.Second}, eastmoney.SecIDAU9999, "AU9999", "CNY", eastmoney.SecIDUSDCNY)
+	domesticQuoteSecondary := jijinhao.NewQuoteClient(&http.Client{Timeout: 10 * time.Second}, jijinhao.CodeAU9999, "AU9999", "CNY", fallbackFX)
 	domesticQuote := &feed.FallbackQuoteSource{
 		Name:          "au9999-quote",
 		Primary:       domesticQuotePrimary,
 		Secondary:     domesticQuoteSecondary,
 		PrimaryName:   "sina",
-		SecondaryName: "eastmoney",
+		SecondaryName: "jijinhao",
 		OnSwitch:      onFeedSwitch,
 	}
 	domesticIntraday := &feed.FallbackIntradaySource{
@@ -218,13 +219,13 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		OnSwitch:      onFeedSwitch,
 	}
 	londonPrimary := sina.NewInstrumentClient(sinaClient, "hf_XAU", "XAUUSD", "USD")
-	londonSecondary := eastmoney.NewQuoteClient(&http.Client{Timeout: 10 * time.Second}, eastmoney.SecIDXAUUSD, "XAUUSD", "USD", eastmoney.SecIDUSDCNY)
+	londonSecondary := jijinhao.NewQuoteClient(&http.Client{Timeout: 10 * time.Second}, jijinhao.CodeXAUUSD, "XAUUSD", "USD", fallbackFX)
 	londonQuote := &feed.FallbackQuoteSource{
 		Name:          "xauusd-quote",
 		Primary:       londonPrimary,
 		Secondary:     londonSecondary,
 		PrimaryName:   "sina",
-		SecondaryName: "eastmoney",
+		SecondaryName: "jijinhao",
 		OnSwitch:      onFeedSwitch,
 	}
 	londonSource := feed.Source{
