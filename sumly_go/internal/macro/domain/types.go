@@ -72,14 +72,24 @@ type SectionMeta struct {
 }
 
 type SyncState struct {
-	SeriesID      string
-	Source        string
-	Status        string
-	LastSyncedAt  *time.Time
-	LastSuccessAt *time.Time
-	LastError     string
-	RowCount      int
-	LatestObsDate *time.Time
+	SeriesID           string
+	NameZh             string
+	Section            string
+	SectionNameZh      string
+	Frequency          string
+	Unit               string
+	Source             string
+	UsageTags          []string
+	IsCore             bool
+	Status             string
+	Freshness          string
+	LagDays            *int
+	StaleThresholdDays int
+	LastSyncedAt       *time.Time
+	LastSuccessAt      *time.Time
+	LastError          string
+	RowCount           int
+	LatestObsDate      *time.Time
 }
 
 type ChangePeriod struct {
@@ -166,14 +176,18 @@ type CotDashboard struct {
 }
 
 type SyncStatusOverview struct {
-	DegradedCount int
-	TotalSeries   int
-	OKCount       int
-	ErrorCount    int
-	SkippedCount  int
-	PendingCount  int
-	LastSyncedAt  *time.Time
-	States        []SyncState
+	DegradedCount   int
+	TotalSeries     int
+	OKCount         int
+	ErrorCount      int
+	SkippedCount    int
+	PendingCount    int
+	FreshCount      int
+	StaleCount      int
+	Syncing         bool
+	LastSyncedAt    *time.Time
+	LastTriggeredAt *time.Time
+	States          []SyncState
 }
 
 func NormalizeDate(t time.Time) time.Time {

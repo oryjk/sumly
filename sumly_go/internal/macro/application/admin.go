@@ -129,13 +129,28 @@ type DeleteManualObservationResult struct {
 	Recomputed bool
 }
 
+// SyncControls optionally wires live background sync triggering and runtime status into MacroAdminService.
+type SyncControls struct {
+	TriggerSync func() (triggered bool, syncing bool, retryAfter time.Duration)
+	SyncRuntime func() (syncing bool, lastTriggeredAt *time.Time)
+}
+
+type TriggerSyncResult struct {
+	Configured bool
+	Triggered  bool
+	Syncing    bool
+	RetryAfter time.Duration
+}
+
 // MacroAdminService encapsulates admin-only manual macro series maintenance and sync status queries.
 // It is kept strictly separate from read-only MacroQuery.
 type MacroAdminService struct {
-	reader    ports.MacroReadStore
-	store     ports.MacroManualStore
-	recompute func(ctx context.Context)
-	now       func() time.Time
+	reader      ports.MacroReadStore
+	store       ports.MacroManualStore
+	recompute   func(ctx context.Context)
+	triggerSync func() (triggered bool, syncing bool, retryAfter time.Duration)
+	syncRuntime func() (syncing bool, lastTriggeredAt *time.Time)
+	now         func() time.Time
 }
 
 func NewMacroAdminService(reader ports.MacroReadStore, store ports.MacroManualStore, recompute func(ctx context.Context)) *MacroAdminService {
@@ -145,6 +160,13 @@ func NewMacroAdminService(reader ports.MacroReadStore, store ports.MacroManualSt
 		recompute: recompute,
 		now:       time.Now,
 	}
+}
+
+// WithSyncControls attaches optional async sync trigger and runtime inspection callbacks.
+func (s *MacroAdminService) WithSyncControls(controls SyncControls) *MacroAdminService {
+	s.triggerSync = controls.TriggerSync
+	s.syncRuntime = controls.SyncRuntime
+	return s
 }
 
 func (s *MacroAdminService) ListManualSeries(ctx context.Context) ([]ManualSeriesView, error) {
@@ -296,7 +318,20 @@ func (s *MacroAdminService) DeleteManualObservation(ctx context.Context, actor p
 }
 
 func (s *MacroAdminService) GetSyncStatus(ctx context.Context) (domain.SyncStatusOverview, error) {
-	return buildSyncStatusOverview(ctx, s.reader)
+	return buildSyncStatusOverview(ctx, s.reader, s.now().UTC(), s.syncRuntime)
+}
+
+func (s *MacroAdminService) TriggerSyncNow(_ context.Context) TriggerSyncResult {
+	if s.triggerSync == nil {
+		return TriggerSyncResult{Configured: false}
+	}
+	triggered, syncing, retryAfter := s.triggerSync()
+	return TriggerSyncResult{
+		Configured: true,
+		Triggered:  triggered,
+		Syncing:    syncing,
+		RetryAfter: retryAfter,
+	}
 }
 
 func parseStrictDate(raw, field string) (time.Time, error) {

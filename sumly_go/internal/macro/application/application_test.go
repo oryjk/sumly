@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 )
 
 type memMacroStore struct {
+	mu     sync.Mutex
 	series map[string]domain.SeriesMeta
 	obs    map[string][]domain.Observation
 	cot    map[string][]domain.CotObservation
@@ -34,6 +37,8 @@ var _ ports.MacroReadStore = (*memMacroStore)(nil)
 var _ ports.MacroWriteStore = (*memMacroStore)(nil)
 
 func (m *memMacroStore) SeedSeries(_ context.Context, catalog []domain.SeriesMeta) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, s := range catalog {
 		m.series[s.SeriesID] = s
 	}
@@ -41,11 +46,15 @@ func (m *memMacroStore) SeedSeries(_ context.Context, catalog []domain.SeriesMet
 }
 
 func (m *memMacroStore) UpsertObservations(_ context.Context, seriesID string, observations []domain.Observation) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.obs[seriesID] = domain.SanitizeObservations(append(m.obs[seriesID], observations...))
 	return nil
 }
 
 func (m *memMacroStore) SeedObservationsIfMissing(_ context.Context, seriesID string, observations []domain.Observation) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	existing := domain.SanitizeObservations(m.obs[seriesID])
 	seen := make(map[string]struct{}, len(existing))
 	for _, o := range existing {
@@ -62,6 +71,8 @@ func (m *memMacroStore) SeedObservationsIfMissing(_ context.Context, seriesID st
 }
 
 func (m *memMacroStore) PruneObservationsSince(_ context.Context, seriesID string, since time.Time, keepDates []time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if len(keepDates) == 0 {
 		return nil
 	}
@@ -90,21 +101,29 @@ func (m *memMacroStore) PruneObservationsSince(_ context.Context, seriesID strin
 }
 
 func (m *memMacroStore) UpsertCotObservations(_ context.Context, seriesID string, observations []domain.CotObservation) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.cot[seriesID] = domain.SanitizeCotObservations(append(m.cot[seriesID], observations...))
 	return nil
 }
 
 func (m *memMacroStore) UpsertTemperatureDaily(_ context.Context, _ string, points []domain.TemperatureDailyPoint) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.temp = append([]domain.TemperatureDailyPoint(nil), points...)
 	return nil
 }
 
 func (m *memMacroStore) UpsertSyncState(_ context.Context, state domain.SyncState) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.states[state.SeriesID] = state
 	return nil
 }
 
 func (m *memMacroStore) ListSeries(_ context.Context, section string) ([]domain.SeriesMeta, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	out := make([]domain.SeriesMeta, 0, len(m.series))
 	for _, s := range domain.Catalog() {
 		if stored, ok := m.series[s.SeriesID]; ok {
@@ -117,31 +136,43 @@ func (m *memMacroStore) ListSeries(_ context.Context, section string) ([]domain.
 }
 
 func (m *memMacroStore) GetSeries(_ context.Context, seriesID string) (domain.SeriesMeta, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	s, ok := m.series[seriesID]
 	return s, ok, nil
 }
 
 func (m *memMacroStore) LoadObservations(_ context.Context, seriesID string) ([]domain.Observation, error) {
-	return m.obs[seriesID], nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]domain.Observation(nil), m.obs[seriesID]...), nil
 }
 
 func (m *memMacroStore) LoadObservationsBySeries(_ context.Context, seriesIDs []string) (map[string][]domain.Observation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	out := make(map[string][]domain.Observation, len(seriesIDs))
 	for _, id := range seriesIDs {
-		out[id] = m.obs[id]
+		out[id] = append([]domain.Observation(nil), m.obs[id]...)
 	}
 	return out, nil
 }
 
 func (m *memMacroStore) LoadCotObservations(_ context.Context, seriesID string) ([]domain.CotObservation, error) {
-	return m.cot[seriesID], nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]domain.CotObservation(nil), m.cot[seriesID]...), nil
 }
 
 func (m *memMacroStore) LoadTemperatureHistory(_ context.Context, _ string) ([]domain.TemperatureDailyPoint, error) {
-	return m.temp, nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]domain.TemperatureDailyPoint(nil), m.temp...), nil
 }
 
 func (m *memMacroStore) GetLatestTemperature(_ context.Context, _ string) (domain.TemperatureDailyPoint, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if len(m.temp) == 0 {
 		return domain.TemperatureDailyPoint{}, false, nil
 	}
@@ -149,6 +180,8 @@ func (m *memMacroStore) GetLatestTemperature(_ context.Context, _ string) (domai
 }
 
 func (m *memMacroStore) ListSyncStates(_ context.Context) ([]domain.SyncState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	out := make([]domain.SyncState, 0, len(m.states))
 	for _, st := range m.states {
 		out = append(out, st)
@@ -157,12 +190,16 @@ func (m *memMacroStore) ListSyncStates(_ context.Context) ([]domain.SyncState, e
 }
 
 func (m *memMacroStore) GetSyncState(_ context.Context, seriesID string) (domain.SyncState, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	st, ok := m.states[seriesID]
 	return st, ok, nil
 }
 
 func (m *memMacroStore) LoadSGEAU9999Daily(_ context.Context) ([]domain.Observation, error) {
-	return m.sge, nil
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]domain.Observation(nil), m.sge...), nil
 }
 
 type stubTreasury struct {
@@ -456,6 +493,46 @@ func TestRecordSuccessStalenessDetection(t *testing.T) {
 			t.Fatalf("expected degraded for 17-day stale weekly series, got %+v", st)
 		}
 	})
+
+	t.Run("monthly, quarterly, and annual thresholds match domain.StaleThresholdDays", func(t *testing.T) {
+		store := newMemMacroStore()
+		syncer := NewMacroSyncer(store, store, SyncSources{})
+		syncer.now = func() time.Time { return now }
+
+		// Monthly: 65d fresh, 66d stale
+		syncer.recordSuccess(ctx, domain.SeriesCPIAUCSL, domain.SourceFRED, []domain.Observation{{Date: now.AddDate(0, 0, -65), Value: 315}})
+		if st := store.states[domain.SeriesCPIAUCSL]; st.Status != "ok" {
+			t.Fatalf("expected monthly 65d ok, got %+v", st)
+		}
+		syncer.recordSuccess(ctx, domain.SeriesCPIAUCSL, domain.SourceFRED, []domain.Observation{{Date: now.AddDate(0, 0, -66), Value: 315}})
+		if st := store.states[domain.SeriesCPIAUCSL]; st.Status != "degraded" || !strings.HasPrefix(st.LastError, "stale monthly observation:") {
+			t.Fatalf("expected monthly 66d degraded, got %+v", st)
+		}
+
+		// Quarterly: 135d fresh, 136d stale (including internal CB_GOLD_NET_QUARTERLY)
+		syncer.recordSuccess(ctx, domain.SeriesGFDEGDQ188S, domain.SourceFRED, []domain.Observation{{Date: now.AddDate(0, 0, -135), Value: 122}})
+		if st := store.states[domain.SeriesGFDEGDQ188S]; st.Status != "ok" {
+			t.Fatalf("expected quarterly 135d ok, got %+v", st)
+		}
+		syncer.recordSuccess(ctx, domain.SeriesGFDEGDQ188S, domain.SourceFRED, []domain.Observation{{Date: now.AddDate(0, 0, -136), Value: 122}})
+		if st := store.states[domain.SeriesGFDEGDQ188S]; st.Status != "degraded" || !strings.HasPrefix(st.LastError, "stale quarterly observation:") {
+			t.Fatalf("expected quarterly 136d degraded, got %+v", st)
+		}
+		syncer.recordSuccess(ctx, domain.SeriesCBGoldQuarterly, domain.SourceSeedCSV, []domain.Observation{{Date: now.AddDate(0, 0, -136), Value: 220}})
+		if st := store.states[domain.SeriesCBGoldQuarterly]; st.Status != "degraded" || !strings.HasPrefix(st.LastError, "stale quarterly observation:") {
+			t.Fatalf("expected internal quarterly 136d degraded, got %+v", st)
+		}
+
+		// Annual: 450d fresh, 451d stale
+		syncer.recordSuccess(ctx, domain.SeriesFYOINT, domain.SourceFRED, []domain.Observation{{Date: now.AddDate(0, 0, -450), Value: 1000}})
+		if st := store.states[domain.SeriesFYOINT]; st.Status != "ok" {
+			t.Fatalf("expected annual 450d ok, got %+v", st)
+		}
+		syncer.recordSuccess(ctx, domain.SeriesFYOINT, domain.SourceFRED, []domain.Observation{{Date: now.AddDate(0, 0, -451), Value: 1000}})
+		if st := store.states[domain.SeriesFYOINT]; st.Status != "degraded" || !strings.HasPrefix(st.LastError, "stale annual observation:") {
+			t.Fatalf("expected annual 451d degraded, got %+v", st)
+		}
+	})
 }
 
 func TestCBGoldDBFirstSeedDoesNotOverwriteAndStaleAlert(t *testing.T) {
@@ -646,5 +723,255 @@ func TestMacroAdminServiceCRUDAndValidation(t *testing.T) {
 	}
 	if len(manualStore.logs) != 2 || manualStore.logs[1].action != ActionManualObservationDelete {
 		t.Fatalf("unexpected delete audit log: %+v", manualStore.logs)
+	}
+}
+
+type blockingTreasury struct {
+	calls   atomic.Int32
+	started chan struct{}
+	release chan struct{}
+	obs     []domain.Observation
+}
+
+func (b *blockingTreasury) FetchUSDebtDaily(context.Context) ([]domain.Observation, error) {
+	b.calls.Add(1)
+	select {
+	case b.started <- struct{}{}:
+	default:
+	}
+	<-b.release
+	return b.obs, nil
+}
+
+func TestMacroSyncerTriggerAsyncReentrancyAndCooldown(t *testing.T) {
+	store := newMemMacroStore()
+	var clockMu sync.Mutex
+	currentTime := time.Date(2026, 4, 15, 10, 0, 0, 0, time.UTC)
+	getNow := func() time.Time {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		return currentTime
+	}
+	advance := func(d time.Duration) {
+		clockMu.Lock()
+		currentTime = currentTime.Add(d)
+		clockMu.Unlock()
+	}
+
+	bt := &blockingTreasury{
+		started: make(chan struct{}, 4),
+		release: make(chan struct{}),
+		obs:     []domain.Observation{{Date: time.Date(2026, 4, 14, 0, 0, 0, 0, time.UTC), Value: 36.5}},
+	}
+	syncer := NewMacroSyncer(store, store, SyncSources{Treasury: bt})
+	syncer.now = getNow
+
+	// Initial runtime state is idle with nil lastTriggeredAt.
+	if syncing, last := syncer.RuntimeState(); syncing || last != nil {
+		t.Fatalf("expected initial idle state, got syncing=%v last=%v", syncing, last)
+	}
+
+	// 1. Trigger async sync -> returns (true, true, 0).
+	triggered, syncing, retryAfter := syncer.TriggerSyncAsync()
+	if !triggered || !syncing || retryAfter != 0 {
+		t.Fatalf("expected (true, true, 0), got (%v, %v, %v)", triggered, syncing, retryAfter)
+	}
+
+	// Wait until background sync enters Treasury fetch.
+	select {
+	case <-bt.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for background sync to start")
+	}
+
+	// RuntimeState reports syncing=true and lastTriggeredAt=currentTime.
+	rtSyncing, rtLast := syncer.RuntimeState()
+	if !rtSyncing || rtLast == nil || !rtLast.Equal(getNow()) {
+		t.Fatalf("unexpected runtime state while syncing: syncing=%v last=%v", rtSyncing, rtLast)
+	}
+
+	// 2. Concurrent TriggerSyncAsync calls and SyncAll while running must not re-enter.
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tr, sy, ra := syncer.TriggerSyncAsync()
+			if tr || !sy || ra != 0 {
+				t.Errorf("concurrent trigger expected (false, true, 0), got (%v, %v, %v)", tr, sy, ra)
+			}
+		}()
+	}
+	syncer.SyncAll(context.Background())
+	wg.Wait()
+
+	if calls := bt.calls.Load(); calls != 1 {
+		t.Fatalf("expected exactly 1 underlying fetch call during concurrent triggers, got %d", calls)
+	}
+
+	// Release first sync and wait for completion.
+	close(bt.release)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		sy, _ := syncer.RuntimeState()
+		if !sy {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if sy, _ := syncer.RuntimeState(); sy {
+		t.Fatal("expected syncing=false after background sync completed")
+	}
+
+	// 3. Within 60s cooldown (advance 25s) -> returns (false, false, 35s).
+	advance(25 * time.Second)
+	triggered, syncing, retryAfter = syncer.TriggerSyncAsync()
+	if triggered || syncing || retryAfter != 35*time.Second {
+		t.Fatalf("expected cooldown (false, false, 35s), got (%v, %v, %v)", triggered, syncing, retryAfter)
+	}
+
+	// 4. Advance past 60s cooldown -> triggers second run.
+	advance(36 * time.Second)
+	bt2 := &blockingTreasury{
+		started: make(chan struct{}, 2),
+		release: make(chan struct{}),
+		obs:     bt.obs,
+	}
+	close(bt2.release)
+	syncer.sources.Treasury = bt2
+	triggered, syncing, retryAfter = syncer.TriggerSyncAsync()
+	if !triggered || !syncing || retryAfter != 0 {
+		t.Fatalf("expected post-cooldown trigger (true, true, 0), got (%v, %v, %v)", triggered, syncing, retryAfter)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		sy, _ := syncer.RuntimeState()
+		if !sy && bt2.calls.Load() == 1 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if sy, last := syncer.RuntimeState(); sy || last == nil || !last.Equal(getNow()) {
+		t.Fatalf("unexpected runtime state after second sync: syncing=%v last=%v", sy, last)
+	}
+}
+
+func TestMacroAdminServiceEnhancedSyncStatusAndTriggerSync(t *testing.T) {
+	ctx := context.Background()
+	mem := newMemMacroStore()
+	now := time.Date(2026, 4, 15, 12, 0, 0, 0, time.UTC)
+	triggeredAt := now.Add(-10 * time.Second)
+
+	freshObs := time.Date(2026, 4, 14, 0, 0, 0, 0, time.UTC) // lag 1d <= 5d -> fresh
+	staleObs := time.Date(2026, 4, 5, 0, 0, 0, 0, time.UTC)  // lag 10d > 5d -> stale even if status=="ok"
+	degradedObs := time.Date(2026, 4, 14, 0, 0, 0, 0, time.UTC)
+
+	_ = mem.UpsertSyncState(ctx, domain.SyncState{
+		SeriesID:      domain.SeriesUSDebtDaily,
+		Source:        domain.SourceTreasury,
+		Status:        "ok",
+		LastSyncedAt:  &now,
+		LastSuccessAt: &now,
+		RowCount:      100,
+		LatestObsDate: &freshObs,
+	})
+	_ = mem.UpsertSyncState(ctx, domain.SyncState{
+		SeriesID:      domain.SeriesDFII10,
+		Source:        domain.SourceFRED,
+		Status:        "ok",
+		LastSyncedAt:  &now,
+		LastSuccessAt: &now,
+		RowCount:      100,
+		LatestObsDate: &staleObs,
+	})
+	_ = mem.UpsertSyncState(ctx, domain.SyncState{
+		SeriesID:      domain.SeriesUSDReserveShare,
+		Source:        domain.SourceIMF,
+		Status:        "degraded",
+		LastSyncedAt:  &now,
+		LastError:     "fallback csv",
+		RowCount:      20,
+		LatestObsDate: &degradedObs,
+	})
+	_ = mem.UpsertSyncState(ctx, domain.SyncState{
+		SeriesID:     domain.SeriesGLD,
+		Source:       domain.SourceSPDR,
+		Status:       "error",
+		LastSyncedAt: &now,
+		LastError:    "spdr 503",
+	})
+	_ = mem.UpsertSyncState(ctx, domain.SyncState{
+		SeriesID:     domain.SeriesDGS10,
+		Source:       domain.SourceFRED,
+		Status:       "skipped",
+		LastSyncedAt: &now,
+		LastError:    "FRED_API_KEY not configured",
+	})
+
+	svc := NewMacroAdminService(mem, &memManualStore{store: mem}, nil)
+	svc.now = func() time.Time { return now }
+
+	// Unconfigured trigger reports Configured=false.
+	if res := svc.TriggerSyncNow(ctx); res.Configured {
+		t.Fatalf("expected Configured=false when TriggerSync not wired, got %+v", res)
+	}
+
+	svc.WithSyncControls(SyncControls{
+		TriggerSync: func() (bool, bool, time.Duration) {
+			return true, true, 0
+		},
+		SyncRuntime: func() (bool, *time.Time) {
+			return true, &triggeredAt
+		},
+	})
+
+	res := svc.TriggerSyncNow(ctx)
+	if !res.Configured || !res.Triggered || !res.Syncing || res.RetryAfter != 0 {
+		t.Fatalf("unexpected TriggerSyncNow result: %+v", res)
+	}
+
+	overview, err := svc.GetSyncStatus(ctx)
+	if err != nil {
+		t.Fatalf("GetSyncStatus failed: %v", err)
+	}
+	if overview.TotalSeries != 47 {
+		t.Fatalf("expected 47 total series, got %d", overview.TotalSeries)
+	}
+	if !overview.Syncing || overview.LastTriggeredAt == nil || !overview.LastTriggeredAt.Equal(triggeredAt) {
+		t.Fatalf("expected syncing=true and lastTriggeredAt=%v, got syncing=%v last=%v", triggeredAt, overview.Syncing, overview.LastTriggeredAt)
+	}
+	// US_DEBT_DAILY -> fresh (1); DFII10 (ok + lag 10 > 5) + USD_RESERVE_SHARE (degraded) -> stale (2)
+	if overview.FreshCount != 1 || overview.StaleCount != 2 || overview.OKCount != 2 || overview.DegradedCount != 1 || overview.ErrorCount != 1 || overview.SkippedCount != 1 || overview.PendingCount != 42 {
+		t.Fatalf("unexpected overview counts: %+v", overview)
+	}
+
+	byID := make(map[string]domain.SyncState, len(overview.States))
+	for _, st := range overview.States {
+		byID[st.SeriesID] = st
+	}
+
+	debt := byID[domain.SeriesUSDebtDaily]
+	if debt.NameZh == "" || debt.SectionNameZh == "" || debt.Freshness != "fresh" || debt.LagDays == nil || *debt.LagDays != 1 || debt.StaleThresholdDays != 5 || !debt.IsCore || len(debt.UsageTags) != 2 {
+		t.Fatalf("unexpected US_DEBT_DAILY state: %+v", debt)
+	}
+	dfii := byID[domain.SeriesDFII10]
+	if dfii.Freshness != "stale" || dfii.LagDays == nil || *dfii.LagDays != 10 || !dfii.IsCore {
+		t.Fatalf("expected DFII10 freshness=stale lag=10, got %+v", dfii)
+	}
+	imf := byID[domain.SeriesUSDReserveShare]
+	if imf.Freshness != "stale" || imf.StaleThresholdDays != 135 {
+		t.Fatalf("expected USD_RESERVE_SHARE freshness=stale, got %+v", imf)
+	}
+	gld := byID[domain.SeriesGLD]
+	if gld.Freshness != "error" || gld.LagDays != nil {
+		t.Fatalf("expected GLD freshness=error lag=nil, got %+v", gld)
+	}
+	dgs10 := byID[domain.SeriesDGS10]
+	if dgs10.Freshness != "skipped" || dgs10.IsCore {
+		t.Fatalf("expected DGS10 freshness=skipped isCore=false, got %+v", dgs10)
+	}
+	btc := byID[domain.SeriesBTCUSD]
+	if btc.Freshness != "pending" || btc.UsageTags == nil || len(btc.UsageTags) != 0 {
+		t.Fatalf("expected BTC_USD freshness=pending non-nil empty usage tags, got %+v", btc)
 	}
 }

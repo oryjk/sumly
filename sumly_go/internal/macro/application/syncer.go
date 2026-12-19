@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/macro/domain"
@@ -11,10 +12,9 @@ import (
 )
 
 const (
-	dailyStaleThreshold  = 5 * 24 * time.Hour
-	weeklyStaleThreshold = 16 * 24 * time.Hour
-	cbGoldStaleThreshold = 135 * 24 * time.Hour
-	cbGoldAlertKey       = "macro_cb_gold_stale"
+	defaultTriggerCooldown = 60 * time.Second
+	cbGoldStaleThreshold   = 135 * 24 * time.Hour
+	cbGoldAlertKey         = "macro_cb_gold_stale"
 )
 
 type SyncSources struct {
@@ -32,18 +32,23 @@ type SyncSources struct {
 // MacroSyncer orchestrates background data ingestion, derived calculation, and temperature computation.
 // It must never be invoked from HTTP GET handlers.
 type MacroSyncer struct {
-	reader  ports.MacroReadStore
-	writer  ports.MacroWriteStore
-	sources SyncSources
-	now     func() time.Time
+	reader          ports.MacroReadStore
+	writer          ports.MacroWriteStore
+	sources         SyncSources
+	now             func() time.Time
+	syncMu          sync.Mutex
+	syncing         bool
+	lastTriggeredAt *time.Time
+	triggerCooldown time.Duration
 }
 
 func NewMacroSyncer(reader ports.MacroReadStore, writer ports.MacroWriteStore, sources SyncSources) *MacroSyncer {
 	return &MacroSyncer{
-		reader:  reader,
-		writer:  writer,
-		sources: sources,
-		now:     time.Now,
+		reader:          reader,
+		writer:          writer,
+		sources:         sources,
+		now:             time.Now,
+		triggerCooldown: defaultTriggerCooldown,
 	}
 }
 
@@ -62,7 +67,68 @@ func (s *MacroSyncer) Seed(ctx context.Context) error {
 }
 
 // SyncAll fetches all external sources independently, recalculates derived indicators, and updates daily temperature.
+// Concurrent invocations while a sync is already in progress are skipped cleanly.
 func (s *MacroSyncer) SyncAll(ctx context.Context) {
+	s.syncMu.Lock()
+	if s.syncing {
+		s.syncMu.Unlock()
+		slog.Info("macro sync skipped because another sync is already in progress")
+		return
+	}
+	s.syncing = true
+	s.syncMu.Unlock()
+
+	defer s.finishSync()
+	s.syncAllBody(ctx)
+}
+
+func (s *MacroSyncer) finishSync() {
+	s.syncMu.Lock()
+	s.syncing = false
+	s.syncMu.Unlock()
+}
+
+// TriggerSyncAsync triggers a background full sync with reentrancy and cooldown protection.
+func (s *MacroSyncer) TriggerSyncAsync() (triggered bool, syncing bool, retryAfter time.Duration) {
+	s.syncMu.Lock()
+	if s.syncing {
+		s.syncMu.Unlock()
+		return false, true, 0
+	}
+	now := s.now().UTC()
+	if s.triggerCooldown > 0 && s.lastTriggeredAt != nil {
+		elapsed := now.Sub(*s.lastTriggeredAt)
+		if elapsed >= 0 && elapsed < s.triggerCooldown {
+			remaining := s.triggerCooldown - elapsed
+			s.syncMu.Unlock()
+			return false, false, remaining
+		}
+	}
+	triggeredAt := now
+	s.syncing = true
+	s.lastTriggeredAt = &triggeredAt
+	s.syncMu.Unlock()
+
+	go func() {
+		defer s.finishSync()
+		s.syncAllBody(context.Background())
+	}()
+	return true, true, 0
+}
+
+// RuntimeState returns whether a sync is currently running and when an async sync was last triggered.
+func (s *MacroSyncer) RuntimeState() (syncing bool, lastTriggeredAt *time.Time) {
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	var triggered *time.Time
+	if s.lastTriggeredAt != nil {
+		t := *s.lastTriggeredAt
+		triggered = &t
+	}
+	return s.syncing, triggered
+}
+
+func (s *MacroSyncer) syncAllBody(ctx context.Context) {
 	if err := s.writer.SeedSeries(ctx, domain.SeedCatalog()); err != nil {
 		slog.Warn("macro seed catalog failed during sync", "err", err)
 		return
@@ -462,18 +528,11 @@ func (s *MacroSyncer) recordSuccess(ctx context.Context, seriesID, source string
 	status := "ok"
 	lastErr := ""
 	if latest != nil {
-		if meta, ok := domain.FindSeries(seriesID); ok {
-			age := now.Sub(*latest)
-			switch meta.Frequency {
-			case "daily":
-				if age > dailyStaleThreshold {
+		if meta, ok := domain.FindAnySeries(seriesID); ok {
+			if thresholdDays := domain.StaleThresholdDays(meta.Frequency); thresholdDays > 0 {
+				if domain.NormalizeDate(now).Sub(*latest) > time.Duration(thresholdDays)*24*time.Hour {
 					status = "degraded"
-					lastErr = fmt.Sprintf("stale daily observation: latest %s", domain.FormatDate(*latest))
-				}
-			case "weekly":
-				if age > weeklyStaleThreshold {
-					status = "degraded"
-					lastErr = fmt.Sprintf("stale weekly observation: latest %s", domain.FormatDate(*latest))
+					lastErr = fmt.Sprintf("stale %s observation: latest %s", meta.Frequency, domain.FormatDate(*latest))
 				}
 			}
 		}

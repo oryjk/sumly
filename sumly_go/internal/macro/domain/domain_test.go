@@ -586,3 +586,119 @@ func TestStrategyMappingAllCombinationsAndBriefGeneration(t *testing.T) {
 		t.Fatalf("expected non-empty cold-start templates")
 	}
 }
+
+func TestCatalogMetadataThresholdsUsageTagsCoreAndSections(t *testing.T) {
+	// 1. StaleThresholdDays covers all 5 frequencies and unknown fallback.
+	thresholdCases := []struct {
+		freq string
+		want int
+	}{
+		{"daily", 5},
+		{"DAILY", 5},
+		{"weekly", 16},
+		{"monthly", 65},
+		{"quarterly", 135},
+		{"annual", 450},
+		{"intraday", 0},
+		{"", 0},
+	}
+	for _, tc := range thresholdCases {
+		if got := StaleThresholdDays(tc.freq); got != tc.want {
+			t.Errorf("StaleThresholdDays(%q) = %d, want %d", tc.freq, got, tc.want)
+		}
+	}
+
+	// 2. SectionNameZh covers all 6 public sections + internal + unknown.
+	for _, sec := range Sections() {
+		if got := SectionNameZh(sec.ID); got != sec.NameZh || got == "" {
+			t.Errorf("SectionNameZh(%q) = %q, want %q", sec.ID, got, sec.NameZh)
+		}
+	}
+	if got := SectionNameZh(SectionInternal); got == "" {
+		t.Errorf("expected non-empty SectionNameZh for internal section")
+	}
+	if got := SectionNameZh("nonexistent"); got != "" {
+		t.Errorf("expected empty SectionNameZh for unknown section, got %q", got)
+	}
+
+	// 3. Every catalog series has valid metadata, non-nil UsageTags, and valid threshold.
+	catalog := Catalog()
+	if len(catalog) != 47 {
+		t.Fatalf("expected 47 public catalog series, got %d", len(catalog))
+	}
+	for _, meta := range SeedCatalog() {
+		if meta.NameZh == "" || meta.Frequency == "" || meta.Unit == "" || meta.Source == "" {
+			t.Errorf("series %s missing required metadata: %+v", meta.SeriesID, meta)
+		}
+		if StaleThresholdDays(meta.Frequency) <= 0 {
+			t.Errorf("series %s has unexpected frequency %q with threshold 0", meta.SeriesID, meta.Frequency)
+		}
+		if SectionNameZh(meta.Section) == "" {
+			t.Errorf("series %s section %q has empty SectionNameZh", meta.SeriesID, meta.Section)
+		}
+		tags := UsageTags(meta.SeriesID)
+		if tags == nil {
+			t.Errorf("UsageTags(%s) returned nil, expected non-nil slice", meta.SeriesID)
+		}
+		if _, ok := FindAnySeries(meta.SeriesID); !ok {
+			t.Errorf("FindAnySeries(%s) returned false", meta.SeriesID)
+		}
+	}
+
+	// 4. Verify key usage tags and core flags.
+	assertTags := func(seriesID string, wantCore bool, wantTags ...string) {
+		t.Helper()
+		got := UsageTags(seriesID)
+		if len(got) != len(wantTags) {
+			t.Errorf("UsageTags(%s) = %v, want %v", seriesID, got, wantTags)
+		} else {
+			for i := range wantTags {
+				if got[i] != wantTags[i] {
+					t.Errorf("UsageTags(%s)[%d] = %q, want %q", seriesID, i, got[i], wantTags[i])
+				}
+			}
+		}
+		if core := IsCoreSeries(seriesID); core != wantCore {
+			t.Errorf("IsCoreSeries(%s) = %v, want %v", seriesID, core, wantCore)
+		}
+	}
+
+	assertTags(SeriesUSDebtDaily, true, "首页美债卡", "美债专题")
+	assertTags(SeriesGFDEBTN, true, "首页美债卡", "美债专题")
+	assertTags(SeriesDFII10, true, "首页美债卡", "短期温度", "长期五支柱")
+	assertTags(SeriesGoldUSD, true, "首页年线偏离", "短期温度")
+	assertTags(SeriesGoldMA, true, "首页年线偏离", "短期温度")
+	assertTags(SeriesGoldCOT, true, "短期温度")
+	assertTags(SeriesShanghaiPremium, true, "短期温度")
+	assertTags(SeriesGLD, true, "短期温度")
+	assertTags(SeriesGLDPrice, true, "短期温度")
+	assertTags(SeriesGoldSilverRatio, true, "短期温度")
+	assertTags(SeriesDTWEXBGS, true, "短期温度")
+	assertTags(SeriesGVZCLS, true, "波动率预警")
+	assertTags(SeriesGFDEGDQ188S, true, "长期五支柱", "美债专题")
+	assertTags(SeriesFYFSGDA188S, true, "长期五支柱", "美债专题")
+	assertTags(SeriesFYOINT, true, "长期五支柱", "美债专题")
+	assertTags(SeriesFYFR, true, "长期五支柱", "美债专题")
+	assertTags(SeriesInterestRatio, true, "长期五支柱", "美债专题")
+	assertTags(SeriesCBGoldNet, true, "长期五支柱")
+	assertTags(SeriesCBGoldQuarterly, true, "长期五支柱")
+	assertTags(SeriesUSDReserveShare, true, "长期五支柱")
+	assertTags(SeriesDGS10, false, "美债专题")
+	assertTags(SeriesDGS2, false, "美债专题")
+	assertTags(SeriesTreasury10Y2YSpread, false, "美债专题")
+	assertTags(SeriesT10YIE, false, "美债专题")
+	assertTags(SeriesTLT, false, "美债专题")
+	assertTags(SeriesIEF, false, "美债专题")
+	assertTags(SeriesSHV, false, "美债专题")
+	assertTags(SeriesFiscalStress, false, "美债专题")
+	assertTags(SeriesWALCL, false)
+	assertTags(SeriesBTCUSD, false)
+	assertTags("UNKNOWN_SERIES", false)
+
+	// Defensive copy check: mutating returned slice must not affect subsequent calls.
+	tags := UsageTags(SeriesDFII10)
+	tags[0] = "MUTATED"
+	if got := UsageTags(SeriesDFII10); got[0] != "首页美债卡" {
+		t.Fatalf("UsageTags did not return defensive copy: %v", got)
+	}
+}

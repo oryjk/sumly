@@ -349,10 +349,15 @@ func (q *MacroQuery) GetGoldCot(ctx context.Context, rawRange string) (domain.Co
 }
 
 func (q *MacroQuery) GetSyncStatus(ctx context.Context) (domain.SyncStatusOverview, error) {
-	return buildSyncStatusOverview(ctx, q.reader)
+	return buildSyncStatusOverview(ctx, q.reader, time.Now().UTC(), nil)
 }
 
-func buildSyncStatusOverview(ctx context.Context, reader ports.MacroReadStore) (domain.SyncStatusOverview, error) {
+func buildSyncStatusOverview(
+	ctx context.Context,
+	reader ports.MacroReadStore,
+	now time.Time,
+	runtimeFn func() (syncing bool, lastTriggeredAt *time.Time),
+) (domain.SyncStatusOverview, error) {
 	states, err := reader.ListSyncStates(ctx)
 	if err != nil {
 		return domain.SyncStatusOverview{}, err
@@ -362,10 +367,19 @@ func buildSyncStatusOverview(ctx context.Context, reader ports.MacroReadStore) (
 		byID[st.SeriesID] = st
 	}
 
+	today := domain.NormalizeDate(now)
 	catalog := domain.Catalog()
 	overview := domain.SyncStatusOverview{
 		TotalSeries: len(catalog),
 		States:      make([]domain.SyncState, 0, len(catalog)),
+	}
+	if runtimeFn != nil {
+		syncing, lastTriggered := runtimeFn()
+		overview.Syncing = syncing
+		if lastTriggered != nil {
+			t := lastTriggered.UTC()
+			overview.LastTriggeredAt = &t
+		}
 	}
 	for _, meta := range catalog {
 		st, ok := byID[meta.SeriesID]
@@ -376,6 +390,32 @@ func buildSyncStatusOverview(ctx context.Context, reader ports.MacroReadStore) (
 				Status:   "pending",
 			}
 		}
+		if st.Source == "" {
+			st.Source = meta.Source
+		}
+		thresholdDays := domain.StaleThresholdDays(meta.Frequency)
+		var lagDays *int
+		if st.LatestObsDate != nil && !st.LatestObsDate.IsZero() {
+			obsDate := domain.NormalizeDate(*st.LatestObsDate)
+			days := int(today.Sub(obsDate) / (24 * time.Hour))
+			if days < 0 {
+				days = 0
+			}
+			lagDays = &days
+		}
+		freshness := computeFreshness(st.Status, lagDays, thresholdDays)
+
+		st.NameZh = meta.NameZh
+		st.Section = meta.Section
+		st.SectionNameZh = domain.SectionNameZh(meta.Section)
+		st.Frequency = meta.Frequency
+		st.Unit = meta.Unit
+		st.UsageTags = domain.UsageTags(meta.SeriesID)
+		st.IsCore = domain.IsCoreSeries(meta.SeriesID)
+		st.Freshness = freshness
+		st.LagDays = lagDays
+		st.StaleThresholdDays = thresholdDays
+
 		switch st.Status {
 		case "ok":
 			overview.OKCount++
@@ -388,6 +428,12 @@ func buildSyncStatusOverview(ctx context.Context, reader ports.MacroReadStore) (
 		default:
 			overview.PendingCount++
 		}
+		switch freshness {
+		case "fresh":
+			overview.FreshCount++
+		case "stale":
+			overview.StaleCount++
+		}
 		if st.LastSyncedAt != nil {
 			if overview.LastSyncedAt == nil || st.LastSyncedAt.After(*overview.LastSyncedAt) {
 				t := *st.LastSyncedAt
@@ -397,6 +443,22 @@ func buildSyncStatusOverview(ctx context.Context, reader ports.MacroReadStore) (
 		overview.States = append(overview.States, st)
 	}
 	return overview, nil
+}
+
+func computeFreshness(status string, lagDays *int, thresholdDays int) string {
+	switch status {
+	case "error":
+		return "error"
+	case "skipped":
+		return "skipped"
+	case "ok", "degraded":
+		if status == "degraded" || (lagDays != nil && thresholdDays > 0 && *lagDays > thresholdDays) {
+			return "stale"
+		}
+		return "fresh"
+	default:
+		return "pending"
+	}
 }
 
 func latestDatePtr(rows []domain.Observation) *time.Time {

@@ -217,5 +217,165 @@ func TestAdminMacroHTTPHandlersContract(t *testing.T) {
 		if err := json.Unmarshal(recSync.Body.Bytes(), &syncEnv); err != nil || syncEnv.Code != 0 || syncEnv.Data.DegradedCount != 1 || len(syncEnv.Data.States) != len(domain.Catalog()) {
 			t.Fatalf("unexpected sync-status response: err=%v env=%+v", err, syncEnv)
 		}
+		if syncEnv.Data.StaleCount != 1 || syncEnv.Data.FreshCount != 0 || syncEnv.Data.Syncing {
+			t.Fatalf("unexpected enhanced sync-status summary: %+v", syncEnv.Data)
+		}
+		// Ensure usage_tags never serializes as JSON null.
+		if strings.Contains(recSync.Body.String(), `"usage_tags":null`) {
+			t.Fatalf("usage_tags must serialize as [] instead of null: %s", recSync.Body.String())
+		}
+		foundDFII := false
+		for _, st := range syncEnv.Data.States {
+			if st.SeriesID == domain.SeriesDFII10 {
+				foundDFII = true
+				if st.NameZh == "" || st.Section != domain.SectionOpportunityCost || st.SectionNameZh == "" || st.Frequency != "daily" || st.Unit != "percent" || !st.IsCore || st.Freshness != "stale" || st.StaleThresholdDays != 5 || st.LagDays == nil || len(st.UsageTags) != 3 {
+					t.Fatalf("unexpected enriched DFII10 state: %+v", st)
+				}
+			}
+		}
+		if !foundDFII {
+			t.Fatal("DFII10 missing from sync-status states")
+		}
+	})
+}
+
+func TestAdminMacroSyncNowHTTPContract(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	store := &adminTestStore{
+		obs:    map[string][]domain.Observation{},
+		states: map[string]domain.SyncState{},
+	}
+
+	authOK := func(c *gin.Context) { c.Next() }
+
+	t.Run("fail closed 503 when auth or password-changed middleware missing", func(t *testing.T) {
+		svc := application.NewMacroAdminService(store, store, nil).WithSyncControls(application.SyncControls{
+			TriggerSync: func() (bool, bool, time.Duration) { return true, true, 0 },
+		})
+		h := NewAdminHandler(svc)
+
+		rNoAuth := gin.New()
+		h.RegisterAdminRoutes(rNoAuth.Group("/api/v1/admin"), AdminRouteConfig{})
+		rec := httptest.NewRecorder()
+		rNoAuth.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/admin/macro/sync-now", nil))
+		if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("expected 503 with no-store when auth missing, got %d", rec.Code)
+		}
+
+		rNoPwd := gin.New()
+		h.RegisterAdminRoutes(rNoPwd.Group("/api/v1/admin"), AdminRouteConfig{AuthMiddleware: authOK})
+		rec2 := httptest.NewRecorder()
+		rNoPwd.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, "/api/v1/admin/macro/sync-now", nil))
+		if rec2.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 when RequirePasswordChanged missing, got %d", rec2.Code)
+		}
+	})
+
+	t.Run("returns 503 when TriggerSync is not injected", func(t *testing.T) {
+		svc := application.NewMacroAdminService(store, store, nil)
+		h := NewAdminHandler(svc)
+		r := gin.New()
+		h.RegisterAdminRoutes(r.Group("/api/v1/admin"), AdminRouteConfig{
+			AuthMiddleware:         authOK,
+			RequirePasswordChanged: authOK,
+		})
+
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/admin/macro/sync-now", nil))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 when TriggerSync nil, got %d body=%s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("handles triggered, already syncing, cooldown 429 with Retry-After, and runtime status", func(t *testing.T) {
+		triggeredAt := time.Date(2026, 4, 15, 9, 30, 0, 0, time.UTC)
+		var mode string
+		svc := application.NewMacroAdminService(store, store, nil).WithSyncControls(application.SyncControls{
+			TriggerSync: func() (bool, bool, time.Duration) {
+				switch mode {
+				case "triggered":
+					return true, true, 0
+				case "syncing":
+					return false, true, 0
+				case "cooldown":
+					return false, false, 41*time.Second + 200*time.Millisecond
+				default:
+					return false, false, 0
+				}
+			},
+			SyncRuntime: func() (bool, *time.Time) {
+				return true, &triggeredAt
+			},
+		})
+		h := NewAdminHandler(svc)
+		r := gin.New()
+		h.RegisterAdminRoutes(r.Group("/api/v1/admin"), AdminRouteConfig{
+			AuthMiddleware:         authOK,
+			RequirePasswordChanged: authOK,
+		})
+
+		// 1. Triggered -> 200
+		mode = "triggered"
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/admin/macro/sync-now", nil))
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("expected 200 triggered, got %d body=%s", rec.Code, rec.Body.String())
+		}
+		var env struct {
+			Code    int                 `json:"code"`
+			Message string              `json:"message"`
+			Data    TriggerSyncResponse `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil || env.Code != 0 || env.Message != "ok" || !env.Data.Triggered || !env.Data.Syncing || env.Data.Message != "已触发后台宏观全量同步，预计 20–40 秒完成" {
+			t.Fatalf("unexpected triggered response: err=%v env=%+v", err, env)
+		}
+
+		// 2. Already syncing -> 200
+		mode = "syncing"
+		recSyncing := httptest.NewRecorder()
+		r.ServeHTTP(recSyncing, httptest.NewRequest(http.MethodPost, "/api/v1/admin/macro/sync-now", nil))
+		if recSyncing.Code != http.StatusOK {
+			t.Fatalf("expected 200 already syncing, got %d body=%s", recSyncing.Code, recSyncing.Body.String())
+		}
+		var envSyncing struct {
+			Code int                 `json:"code"`
+			Data TriggerSyncResponse `json:"data"`
+		}
+		if err := json.Unmarshal(recSyncing.Body.Bytes(), &envSyncing); err != nil || envSyncing.Code != 0 || envSyncing.Data.Triggered || !envSyncing.Data.Syncing || envSyncing.Data.Message != "宏观数据正在同步中，请稍后刷新查看最新结果" {
+			t.Fatalf("unexpected already-syncing response: err=%v env=%+v", err, envSyncing)
+		}
+
+		// 3. Cooldown -> 429 + Retry-After ceil(41.2s)=42
+		mode = "cooldown"
+		recCool := httptest.NewRecorder()
+		r.ServeHTTP(recCool, httptest.NewRequest(http.MethodPost, "/api/v1/admin/macro/sync-now", nil))
+		if recCool.Code != http.StatusTooManyRequests {
+			t.Fatalf("expected 429 cooldown, got %d body=%s", recCool.Code, recCool.Body.String())
+		}
+		if got := recCool.Header().Get("Retry-After"); got != "42" {
+			t.Fatalf("expected Retry-After=42, got %q", got)
+		}
+		var envCool struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+			Data    any    `json:"data"`
+		}
+		if err := json.Unmarshal(recCool.Body.Bytes(), &envCool); err != nil || envCool.Code != 429 || envCool.Data != nil || envCool.Message != "触发过于频繁，请 42 秒后再试" {
+			t.Fatalf("unexpected cooldown response: err=%v env=%+v", err, envCool)
+		}
+
+		// 4. GET /sync-status reflects runtime syncing & last_triggered_at
+		recStatus := httptest.NewRecorder()
+		r.ServeHTTP(recStatus, httptest.NewRequest(http.MethodGet, "/api/v1/admin/macro/sync-status", nil))
+		if recStatus.Code != http.StatusOK {
+			t.Fatalf("GET sync-status failed: %d body=%s", recStatus.Code, recStatus.Body.String())
+		}
+		var statusEnv struct {
+			Code int                `json:"code"`
+			Data SyncStatusResponse `json:"data"`
+		}
+		if err := json.Unmarshal(recStatus.Body.Bytes(), &statusEnv); err != nil || !statusEnv.Data.Syncing || statusEnv.Data.LastTriggeredAt == nil || *statusEnv.Data.LastTriggeredAt != "2026-04-15T09:30:00Z" {
+			t.Fatalf("unexpected runtime sync-status: err=%v data=%+v", err, statusEnv.Data)
+		}
 	})
 }

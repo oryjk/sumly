@@ -1,5 +1,7 @@
 package domain
 
+import "strings"
+
 const (
 	SectionTreasuryFiscal  = "treasury_fiscal"
 	SectionOpportunityCost = "opportunity_cost"
@@ -687,9 +689,120 @@ func FindSeries(seriesID string) (SeriesMeta, bool) {
 	return SeriesMeta{}, false
 }
 
+// FindAnySeries looks up a series across both the public catalog and internal backing series.
+func FindAnySeries(seriesID string) (SeriesMeta, bool) {
+	if s, ok := FindSeries(seriesID); ok {
+		return s, true
+	}
+	for _, s := range internalCatalog {
+		if s.SeriesID == seriesID {
+			return s, true
+		}
+	}
+	return SeriesMeta{}, false
+}
+
 func IsValidSection(sectionID string) bool {
 	for _, s := range defaultSections {
 		if s.ID == sectionID {
+			return true
+		}
+	}
+	return false
+}
+
+// SectionNameZh returns the Chinese display name of a catalog section.
+func SectionNameZh(sectionID string) string {
+	for _, s := range defaultSections {
+		if s.ID == sectionID {
+			return s.NameZh
+		}
+	}
+	switch sectionID {
+	case SectionInternal:
+		return "内部基础指标"
+	case "cross_asset":
+		return "跨资产比较"
+	default:
+		return ""
+	}
+}
+
+// StaleThresholdDays returns the staleness threshold in calendar days for an indicator frequency.
+func StaleThresholdDays(frequency string) int {
+	switch strings.ToLower(strings.TrimSpace(frequency)) {
+	case "daily":
+		return 5
+	case "weekly":
+		return 16
+	case "monthly":
+		return 65
+	case "quarterly":
+		return 135
+	case "annual":
+		return 450
+	default:
+		return 0
+	}
+}
+
+var seriesUsageTags = map[string][]string{
+	// 首页摘要卡 + 美债专题
+	SeriesUSDebtDaily: {"首页美债卡", "美债专题"},
+	SeriesGFDEBTN:     {"首页美债卡", "美债专题"},
+	SeriesDFII10:      {"首页美债卡", "短期温度", "长期五支柱"},
+
+	// 首页年线偏离 + 短期温度
+	SeriesGoldUSD: {"首页年线偏离", "短期温度"},
+	SeriesGoldMA:  {"首页年线偏离", "短期温度"},
+
+	// 短期温度与波动率预警
+	SeriesGoldCOT:         {"短期温度"},
+	SeriesShanghaiPremium: {"短期温度"},
+	SeriesGLD:             {"短期温度"},
+	SeriesGLDPrice:        {"短期温度"},
+	SeriesGoldSilverRatio: {"短期温度"},
+	SeriesDTWEXBGS:        {"短期温度"},
+	SeriesGVZCLS:          {"波动率预警"},
+
+	// 长期五支柱（含美债专题复用项）
+	SeriesGFDEGDQ188S:     {"长期五支柱", "美债专题"},
+	SeriesFYFSGDA188S:     {"长期五支柱", "美债专题"},
+	SeriesFYOINT:          {"长期五支柱", "美债专题"},
+	SeriesFYFR:            {"长期五支柱", "美债专题"},
+	SeriesInterestRatio:   {"长期五支柱", "美债专题"},
+	SeriesCBGoldNet:       {"长期五支柱"},
+	SeriesCBGoldQuarterly: {"长期五支柱"},
+	SeriesUSDReserveShare: {"长期五支柱"},
+
+	// 美债专题
+	SeriesDGS10:               {"美债专题"},
+	SeriesDGS2:                {"美债专题"},
+	SeriesTreasury10Y2YSpread: {"美债专题"},
+	SeriesT10YIE:              {"美债专题"},
+	SeriesTLT:                 {"美债专题"},
+	SeriesIEF:                 {"美债专题"},
+	SeriesSHV:                 {"美债专题"},
+	SeriesFiscalStress:        {"美债专题"},
+}
+
+// UsageTags returns a non-nil slice of business usage labels for a series.
+func UsageTags(seriesID string) []string {
+	tags, ok := seriesUsageTags[seriesID]
+	if !ok || len(tags) == 0 {
+		return []string{}
+	}
+	out := make([]string, len(tags))
+	copy(out, tags)
+	return out
+}
+
+// IsCoreSeries reports whether a series participates in home summary cards,
+// short-term temperature, long-term five pillars, or volatility alert.
+func IsCoreSeries(seriesID string) bool {
+	for _, tag := range seriesUsageTags[seriesID] {
+		switch tag {
+		case "首页美债卡", "首页年线偏离", "短期温度", "长期五支柱", "波动率预警":
 			return true
 		}
 	}

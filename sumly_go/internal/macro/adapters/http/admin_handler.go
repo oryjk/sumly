@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/macro/application"
@@ -25,6 +28,7 @@ type AdminUseCase interface {
 	UpsertManualObservation(ctx context.Context, actor ports.AdminActor, cmd application.UpsertManualObservationCommand) (application.ManualObservationResult, error)
 	DeleteManualObservation(ctx context.Context, actor ports.AdminActor, cmd application.DeleteManualObservationCommand) (application.DeleteManualObservationResult, error)
 	GetSyncStatus(ctx context.Context) (domain.SyncStatusOverview, error)
+	TriggerSyncNow(ctx context.Context) application.TriggerSyncResult
 }
 
 // AdminRouteConfig provides admin auth middleware, password-changed gate, and actor extractor.
@@ -58,6 +62,7 @@ func (h *AdminHandler) RegisterAdminRoutes(group *gin.RouterGroup, cfg AdminRout
 	writeGroup.Use(adminMiddlewareOrUnavailable(cfg.RequirePasswordChanged))
 	writeGroup.PUT("/manual-series/:series_id/observations", h.upsertManualObservation(cfg.AdminFromContext))
 	writeGroup.DELETE("/manual-series/:series_id/observations/:obs_date", h.deleteManualObservation(cfg.AdminFromContext))
+	writeGroup.POST("/sync-now", h.syncNow)
 }
 
 func adminMiddlewareOrUnavailable(middleware gin.HandlerFunc) gin.HandlerFunc {
@@ -122,6 +127,12 @@ type DeleteManualObservationResponse struct {
 	ObsDate    string `json:"obs_date"`
 	Deleted    bool   `json:"deleted"`
 	Recomputed bool   `json:"recomputed"`
+}
+
+type TriggerSyncResponse struct {
+	Triggered bool   `json:"triggered"`
+	Syncing   bool   `json:"syncing"`
+	Message   string `json:"message"`
 }
 
 func (h *AdminHandler) listManualSeries(c *gin.Context) {
@@ -230,6 +241,44 @@ func (h *AdminHandler) syncStatus(c *gin.Context) {
 		return
 	}
 	sharedhttpapi.WriteSuccess(c, toSyncStatusResponse(status))
+}
+
+func (h *AdminHandler) syncNow(c *gin.Context) {
+	result := h.service.TriggerSyncNow(c.Request.Context())
+	if !result.Configured {
+		c.JSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
+			Code:    http.StatusServiceUnavailable,
+			Message: "macro sync trigger is not configured",
+			Data:    nil,
+		})
+		return
+	}
+	if result.RetryAfter > 0 {
+		seconds := int(math.Ceil(result.RetryAfter.Seconds()))
+		if seconds < 1 {
+			seconds = 1
+		}
+		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.JSON(http.StatusTooManyRequests, sharedhttp.Response[any]{
+			Code:    http.StatusTooManyRequests,
+			Message: fmt.Sprintf("触发过于频繁，请 %d 秒后再试", seconds),
+			Data:    nil,
+		})
+		return
+	}
+	if !result.Triggered && result.Syncing {
+		sharedhttpapi.WriteSuccess(c, TriggerSyncResponse{
+			Triggered: false,
+			Syncing:   true,
+			Message:   "宏观数据正在同步中，请稍后刷新查看最新结果",
+		})
+		return
+	}
+	sharedhttpapi.WriteSuccess(c, TriggerSyncResponse{
+		Triggered: result.Triggered,
+		Syncing:   result.Syncing,
+		Message:   "已触发后台宏观全量同步，预计 20–40 秒完成",
+	})
 }
 
 func adminActor(c *gin.Context, adminFromContext func(*gin.Context) (ports.AdminActor, bool)) ports.AdminActor {

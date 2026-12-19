@@ -359,25 +359,39 @@ type GoldCotResponse struct {
 }
 
 type SyncStateResponse struct {
-	SeriesID      string  `json:"series_id"`
-	Source        string  `json:"source"`
-	Status        string  `json:"status"`
-	LastSyncedAt  *string `json:"last_synced_at"`
-	LastSuccessAt *string `json:"last_success_at"`
-	LastError     string  `json:"last_error"`
-	RowCount      int     `json:"row_count"`
-	LatestObsDate *string `json:"latest_obs_date"`
+	SeriesID           string   `json:"series_id"`
+	NameZh             string   `json:"name_zh"`
+	Section            string   `json:"section"`
+	SectionNameZh      string   `json:"section_name_zh"`
+	Frequency          string   `json:"frequency"`
+	Unit               string   `json:"unit"`
+	Source             string   `json:"source"`
+	UsageTags          []string `json:"usage_tags"`
+	IsCore             bool     `json:"is_core"`
+	Status             string   `json:"status"`
+	Freshness          string   `json:"freshness"`
+	LagDays            *int     `json:"lag_days"`
+	StaleThresholdDays int      `json:"stale_threshold_days"`
+	LastSyncedAt       *string  `json:"last_synced_at"`
+	LastSuccessAt      *string  `json:"last_success_at"`
+	LastError          string   `json:"last_error"`
+	RowCount           int      `json:"row_count"`
+	LatestObsDate      *string  `json:"latest_obs_date"`
 }
 
 type SyncStatusResponse struct {
-	DegradedCount int                 `json:"degraded_count"`
-	TotalSeries   int                 `json:"total_series"`
-	OKCount       int                 `json:"ok_count"`
-	ErrorCount    int                 `json:"error_count"`
-	SkippedCount  int                 `json:"skipped_count"`
-	PendingCount  int                 `json:"pending_count"`
-	LastSyncedAt  *string             `json:"last_synced_at"`
-	States        []SyncStateResponse `json:"states"`
+	TotalSeries     int                 `json:"total_series"`
+	OKCount         int                 `json:"ok_count"`
+	DegradedCount   int                 `json:"degraded_count"`
+	ErrorCount      int                 `json:"error_count"`
+	SkippedCount    int                 `json:"skipped_count"`
+	PendingCount    int                 `json:"pending_count"`
+	FreshCount      int                 `json:"fresh_count"`
+	StaleCount      int                 `json:"stale_count"`
+	Syncing         bool                `json:"syncing"`
+	LastSyncedAt    *string             `json:"last_synced_at"`
+	LastTriggeredAt *string             `json:"last_triggered_at"`
+	States          []SyncStateResponse `json:"states"`
 }
 
 func (h *Handler) Temperature(c *gin.Context) {
@@ -683,26 +697,44 @@ func (h *Handler) SyncStatus(c *gin.Context) {
 func toSyncStatusResponse(status domain.SyncStatusOverview) SyncStatusResponse {
 	states := make([]SyncStateResponse, 0, len(status.States))
 	for _, st := range status.States {
+		usageTags := st.UsageTags
+		if usageTags == nil {
+			usageTags = []string{}
+		}
 		states = append(states, SyncStateResponse{
-			SeriesID:      st.SeriesID,
-			Source:        st.Source,
-			Status:        st.Status,
-			LastSyncedAt:  formatRFC3339Ptr(st.LastSyncedAt),
-			LastSuccessAt: formatRFC3339Ptr(st.LastSuccessAt),
-			LastError:     st.LastError,
-			RowCount:      st.RowCount,
-			LatestObsDate: formatDatePtr(st.LatestObsDate),
+			SeriesID:           st.SeriesID,
+			NameZh:             st.NameZh,
+			Section:            st.Section,
+			SectionNameZh:      st.SectionNameZh,
+			Frequency:          st.Frequency,
+			Unit:               st.Unit,
+			Source:             st.Source,
+			UsageTags:          usageTags,
+			IsCore:             st.IsCore,
+			Status:             st.Status,
+			Freshness:          st.Freshness,
+			LagDays:            st.LagDays,
+			StaleThresholdDays: st.StaleThresholdDays,
+			LastSyncedAt:       formatRFC3339Ptr(st.LastSyncedAt),
+			LastSuccessAt:      formatRFC3339Ptr(st.LastSuccessAt),
+			LastError:          st.LastError,
+			RowCount:           st.RowCount,
+			LatestObsDate:      formatDatePtr(st.LatestObsDate),
 		})
 	}
 	return SyncStatusResponse{
-		TotalSeries:   status.TotalSeries,
-		DegradedCount: status.DegradedCount,
-		OKCount:       status.OKCount,
-		ErrorCount:    status.ErrorCount,
-		SkippedCount:  status.SkippedCount,
-		PendingCount:  status.PendingCount,
-		LastSyncedAt:  formatRFC3339Ptr(status.LastSyncedAt),
-		States:        states,
+		TotalSeries:     status.TotalSeries,
+		OKCount:         status.OKCount,
+		DegradedCount:   status.DegradedCount,
+		ErrorCount:      status.ErrorCount,
+		SkippedCount:    status.SkippedCount,
+		PendingCount:    status.PendingCount,
+		FreshCount:      status.FreshCount,
+		StaleCount:      status.StaleCount,
+		Syncing:         status.Syncing,
+		LastSyncedAt:    formatRFC3339Ptr(status.LastSyncedAt),
+		LastTriggeredAt: formatRFC3339Ptr(status.LastTriggeredAt),
+		States:          states,
 	}
 }
 
