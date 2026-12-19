@@ -76,39 +76,62 @@ import Observation
     }
 
     func authorized<T: Decodable & Sendable>(_ type: T.Type, request: (String) -> AuthRequest) async throws -> T {
-        try await withAuthorization { token in
+        try await performAuthorized { token in
             try await service.fetch(type, request(token))
         }
     }
 
-    private func withAuthorization<T: Sendable>(expected: AppleEmailLinkScope? = nil, execute: (String) async throws -> T) async throws -> T {
-        if let expected { try requireAppleEmailScope(expected) }
+    /// 统一的带自动 401 刷新与单次重试的鉴权执行入口（供 `AuthSession` 与 `HoldingsCloud` 共用）。
+    /// - Parameters:
+    ///   - validate: 可选的调用方前置/后置上下文校验（如 Apple 绑定 scope 或工作区代际/存活校验）。
+    ///   - operation: 使用有效 access token 执行的异步操作。
+    func performAuthorized<T: Sendable>(
+        validate: (() throws -> Void)? = nil,
+        _ operation: (String) async throws -> T
+    ) async throws -> T {
+        if let validate { try validate() }
         guard let current = stored else { throw AuthError.unauthorized }
         let stamp = generation
         let refreshedForExpiry = current.expiresAt <= Date()
         if refreshedForExpiry { try await refresh() }
         guard stamp == generation, let token = stored?.result.token else { throw AuthError.stale }
-        if let expected { try requireAppleEmailScope(expected) }
+        if let validate { try validate() }
         do {
-            let result = try await execute(token)
+            let result = try await operation(token)
             guard stamp == generation else { throw AuthError.stale }
+            if let validate { try validate() }
             return result
         } catch AuthError.unauthorized {
             guard stamp == generation else { throw AuthError.stale }
-            if refreshedForExpiry { clearLocal(); throw AuthError.unauthorized }
+            if let validate { try validate() }
+            if refreshedForExpiry {
+                clearLocal()
+                throw AuthError.unauthorized
+            }
             // Another authorized request may already have rotated this access token.
             if stored?.result.token == token { try await refresh() }
             guard stamp == generation, let retryToken = stored?.result.token else { throw AuthError.stale }
-            if let expected { try requireAppleEmailScope(expected) }
+            if let validate { try validate() }
             do {
-                let result = try await execute(retryToken)
+                let result = try await operation(retryToken)
                 guard stamp == generation else { throw AuthError.stale }
+                if let validate { try validate() }
                 return result
             } catch AuthError.unauthorized {
-                if stamp == generation { clearLocal() }
+                if stamp == generation {
+                    if let validate { try validate() }
+                    clearLocal()
+                }
                 throw AuthError.unauthorized
             }
         }
+    }
+
+    private func withAuthorization<T: Sendable>(expected: AppleEmailLinkScope? = nil, execute: (String) async throws -> T) async throws -> T {
+        let validate: (() throws -> Void)? = expected.map { scope in
+            { try self.requireAppleEmailScope(scope) }
+        }
+        return try await performAuthorized(validate: validate, execute)
     }
 
     var appleEmailLinkScope: AppleEmailLinkScope? {

@@ -31,7 +31,7 @@ extension Notification.Name {
     private var conflictLocal: HoldingDocument?
     @ObservationIgnored private var lastObservedBooksRaw: String?
     @ObservationIgnored private var isApplyingInternalSave = false
-    @ObservationIgnored private var pendingRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private nonisolated(unsafe) var pendingRefreshTask: Task<Void, Never>?
     @ObservationIgnored private nonisolated(unsafe) var notificationObservers: [NSObjectProtocol] = []
 
     init(session: AuthSession, guestContainer: ModelContainer, service: any HoldingCloudServicing = HoldingCloudService(baseURL: BackendGoldPriceService.defaultBaseURL), directory: URL? = nil) throws {
@@ -58,6 +58,7 @@ extension Notification.Name {
     }
 
     deinit {
+        pendingRefreshTask?.cancel()
         for observer in notificationObservers {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -205,30 +206,7 @@ extension Notification.Name {
     }
     private func authorized<T: Sendable>(_ operation: (String) async throws -> T) async throws -> T {
         let generation = session.sessionGeneration
-        try ensureCurrent(generation)
-        guard let stored = session.stored else { throw AuthError.unauthorized }
-        if stored.expiresAt <= .now { try await session.refresh() }
-        try ensureCurrent(generation)
-        guard let token = session.stored?.result.token else { throw AuthError.unauthorized }
-        do {
-            let result = try await operation(token)
-            try ensureCurrent(generation)
-            return result
-        } catch AuthError.unauthorized {
-            try ensureCurrent(generation)
-            if session.stored?.result.token == token { try await session.refresh() }
-            try ensureCurrent(generation)
-            guard let next = session.stored?.result.token else { throw AuthError.unauthorized }
-            do {
-                let result = try await operation(next)
-                try ensureCurrent(generation)
-                return result
-            } catch AuthError.unauthorized {
-                try ensureCurrent(generation)
-                session.clearLocal()
-                throw AuthError.unauthorized
-            }
-        }
+        return try await session.performAuthorized(validate: { try self.ensureCurrent(generation) }, operation)
     }
     /// Apply cache first and then advance the merge base. Crashes cannot mark unsaved changes as synced.
     private func accept(_ remote: HoldingCloudSnapshot, against ancestor: HoldingDocument, choice: HoldingCloudMerge.Choice?) throws -> Bool {

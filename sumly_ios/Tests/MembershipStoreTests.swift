@@ -19,6 +19,7 @@ private actor MockMembershipStoreKitClient: MembershipStoreKitClient {
     private(set) var syncCallCount = 0
     private(set) var loadProductsCallCount = 0
     private(set) var purchasedProductIDs: [String] = []
+    private(set) var updatesTerminated = false
     private var updateContinuation: AsyncStream<MembershipTransactionRecord>.Continuation?
 
     func setProductsResult(_ result: Result<[MembershipProductInfo], any Error>) {
@@ -68,12 +69,20 @@ private actor MockMembershipStoreKitClient: MembershipStoreKitClient {
 
     nonisolated func observeTransactionUpdates() -> AsyncStream<MembershipTransactionRecord> {
         AsyncStream { continuation in
+            continuation.onTermination = { _ in
+                Task { await self.markUpdatesTerminated() }
+            }
             Task { await self.registerUpdateContinuation(continuation) }
         }
     }
 
     private func registerUpdateContinuation(_ continuation: AsyncStream<MembershipTransactionRecord>.Continuation) {
         updateContinuation = continuation
+    }
+
+    private func markUpdatesTerminated() {
+        updatesTerminated = true
+        updateContinuation = nil
     }
 }
 
@@ -1192,4 +1201,17 @@ private actor GrantProfileService: AuthServicing {
     #expect(membership.isActive)
     auth.clearLocal()
     #expect(!membership.isActive && paid.entitlement == apple)
+}
+
+@MainActor @Test func membershipStoreDeinitCancelsTransactionUpdatesTask() async throws {
+    let client = MockMembershipStoreKitClient()
+    do {
+        let store = MembershipStore(client: client)
+        await store.start()
+        #expect(await client.updatesTerminated == false)
+    }
+    for _ in 0..<50 where await !client.updatesTerminated {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(await client.updatesTerminated == true)
 }

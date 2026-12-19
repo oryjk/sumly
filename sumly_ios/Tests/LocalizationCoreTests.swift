@@ -88,6 +88,56 @@ struct LocalizationCoreTests {
         }
     }
 
+    @Test func lprojBundleLookupCachesAndRespondsToLanguageSwitch() async {
+        L10n.resetBundleCacheForTesting()
+        #expect(L10n.cachedBundleCountForTesting == 0)
+
+        let enFirst = L10n.bundle(for: "en")
+        #expect(L10n.cachedBundleCountForTesting == 1)
+        let enSecond = L10n.bundle(for: "en")
+        #expect(enFirst === enSecond)
+        #expect(L10n.cachedBundleCountForTesting == 1)
+
+        // 语言热切应立即返回对应语言的 bundle，并各自独立命中缓存
+        let jaBundle = AppLanguage.$taskOverrideForTesting.withValue(.ja) {
+            let resolved = L10n.bundle()
+            #expect(L10n.tr("行情") == "相場")
+            return resolved
+        }
+        #expect(jaBundle.bundlePath.hasSuffix("ja.lproj"))
+        #expect(jaBundle !== enFirst)
+        #expect(L10n.cachedBundleCountForTesting == 2)
+
+        let zhBundle = AppLanguage.$taskOverrideForTesting.withValue(.zhHans) {
+            let resolved = L10n.bundle()
+            #expect(L10n.tr("行情") == "行情")
+            return resolved
+        }
+        #expect(zhBundle.bundlePath.hasSuffix("zh-Hans.lproj"))
+        #expect(zhBundle !== jaBundle)
+        #expect(L10n.cachedBundleCountForTesting == 3)
+
+        // 并发高频读取全部 6 种语言验证线程安全与一致性
+        let expectedPaths = await withTaskGroup(of: (String, String).self) { group in
+            for _ in 0..<24 {
+                for code in AppLanguage.supportedCodes {
+                    group.addTask {
+                        (code, L10n.bundle(for: code).bundlePath)
+                    }
+                }
+            }
+            var seen: [String: Set<String>] = [:]
+            for await (code, path) in group {
+                seen[code, default: []].insert(path)
+            }
+            return seen
+        }
+        for code in AppLanguage.supportedCodes {
+            #expect(expectedPaths[code]?.count == 1)
+            #expect(expectedPaths[code]?.first?.hasSuffix(".lproj") == true)
+        }
+    }
+
     // MARK: - 4. `InfoPlist.strings` 与 `Localizable.strings` 6 语打包与语法校验
 
     @Test func allSixLprojInfoPlistAndLocalizableStringsArePackagedAndValid() throws {

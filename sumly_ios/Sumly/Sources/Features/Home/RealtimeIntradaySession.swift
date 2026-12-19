@@ -220,12 +220,29 @@ struct RealtimeIntradayAxis: Sendable, Equatable {
     }
 
     /// 解析用于当日分时图 `0.00%` 水平虚线与红涨绿跌分色的昨收基准价。
+    /// 优先直接消费后端统一提供的 `quote.display`；仅在旧接口/旧缓存缺 `display` 时走最小兼容降级（登记于 `docs/compatibility.md`）。
     static func resolveReferenceClose(
         basis: GoldMarketBasis,
         quote: GoldQuote?,
         points: [MarketChartPoint],
         daily: [GoldDailyPrice]
     ) -> Double? {
+        if let display = quote?.display {
+            let move: QuoteDisplay.Move?
+            switch basis {
+            case .domestic:
+                let fullDay = domesticDayPlusNightAnchor(for: points) != nil
+                move = fullDay ? display.day : display.session
+            case .international:
+                move = display.session ?? display.day
+            }
+            if let close = move?.close, close.isFinite, close > 0 {
+                return close
+            }
+            return nil
+        }
+
+        // 旧接口/旧缓存缺 `display` 时的最小兼容降级（登记于 docs/compatibility.md）。
         switch basis {
         case .international:
             guard let quote, quote.prevClose.isFinite, quote.prevClose > 0,
@@ -234,9 +251,6 @@ struct RealtimeIntradayAxis: Sendable, Equatable {
             }
             return quote.prevClose * quote.usdCNY / 31.1034768
         case .domestic:
-            // 当国内当日曲线同时包含今天白天日盘（09:00–15:30）与当晚夜盘（>=20:00 或次日 <=02:30）时，
-            // 新浪实时报价在 20:00 后已把 prevClose 切换为今日日盘收盘价；
-            // 为保证整条日+夜连贯曲线的「昨收基准线」与顶部「今日涨跌」一致，优先采用日盘前一个交易日的收盘价。
             if let dayAnchor = domesticDayPlusNightAnchor(for: points),
                let priorClose = priorTradingDayClose(before: dayAnchor, in: daily) {
                 return priorClose

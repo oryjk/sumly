@@ -67,11 +67,25 @@ final class HoldingsViewModel {
     }
 
     func returns(for records: [HoldingRecord]) -> GoldPortfolioReturn? {
-        let previous = quote.flatMap { q in
-            q.price > 0 && q.prevClose > 0 ? q.cnyPerGram * q.prevClose / q.price : nil
-        }
+        let previous = quote.flatMap(Self.resolvePreviousCNYPerGram(for:))
         return GoldReturnCalculator.aggregate(records.filter { $0.disposition == "holding" }.map(\.returnInput),
                                               referencePrice: quote?.cnyPerGram, previousPrice: previous)
+    }
+
+    /// 解析用于个人持仓「今日变化」试算的昨收人民币/克价格。
+    /// 优先直接消费后端统一提供的 `quote.display`；仅在旧接口/旧缓存缺 `display` 时走最小兼容降级（登记于 `docs/compatibility.md`）。
+    static func resolvePreviousCNYPerGram(for quote: GoldQuote) -> Double? {
+        if let display = quote.display {
+            let close = display.day?.close ?? display.session?.close
+            return close.flatMap(GoldReturnCalculator.validPrice)
+        }
+        // 旧接口/旧缓存缺 `display` 时的最小兼容降级（登记于 docs/compatibility.md）。
+        guard quote.price.isFinite, quote.price > 0,
+              quote.prevClose.isFinite, quote.prevClose > 0,
+              quote.cnyPerGram.isFinite, quote.cnyPerGram > 0 else {
+            return nil
+        }
+        return GoldReturnCalculator.validPrice(quote.cnyPerGram * quote.prevClose / quote.price)
     }
 
     func stats(for records: [HoldingRecord]) -> HoldingsStats {

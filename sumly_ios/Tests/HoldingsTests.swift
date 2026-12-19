@@ -64,3 +64,44 @@ import SwiftData
     descriptor.predicate = #Predicate { $0.note == "金条" }
     #expect(try context.fetch(descriptor).count == 1)
 }
+
+@MainActor
+@Test func holdingsViewModelPreviousPriceUsesQuoteDisplayWithoutRecalculation() {
+    let now = Date()
+
+    // 1. 有 display 时优先使用服务端统一的 display.day.close，忽略原始 prevClose
+    let withDayDisplay = GoldQuote(
+        symbol: "AU9999", price: 779.0, open: 785.0, high: 787.5, low: 778.0,
+        prevClose: 784.0, usdCNY: 7.2, cnyPerGram: 779.0, asOf: now,
+        display: QuoteDisplay(
+            session: .init(close: 784.0, change: -5.0, percent: -0.64),
+            day: .init(close: 764.5, change: 14.5, percent: 1.90)
+        )
+    )
+    #expect(HoldingsViewModel.resolvePreviousCNYPerGram(for: withDayDisplay) == 764.5)
+
+    // 2. display.day 缺省时读取 display.session.close
+    let withSessionDisplay = GoldQuote(
+        symbol: "XAUUSD", price: 3600.0, open: 3550.0, high: 3620.0, low: 3540.0,
+        prevClose: 3500.0, usdCNY: 7.2, cnyPerGram: 833.35, asOf: now,
+        display: QuoteDisplay(session: .init(close: 810.20, change: 23.15, percent: 2.86))
+    )
+    #expect(HoldingsViewModel.resolvePreviousCNYPerGram(for: withSessionDisplay) == 810.20)
+
+    // 3. display 存在但 close 明确缺失时返回 nil，不自行补算
+    let missingCloseInDisplay = GoldQuote(
+        symbol: "XAUUSD", price: 3600.0, open: 3550.0, high: 3620.0, low: 3540.0,
+        prevClose: 3500.0, usdCNY: 7.2, cnyPerGram: 833.35, asOf: now,
+        display: QuoteDisplay()
+    )
+    #expect(HoldingsViewModel.resolvePreviousCNYPerGram(for: missingCloseInDisplay) == nil)
+
+    // 4. 旧接口缺 display（display == nil）时保留最小兼容降级
+    let legacyQuote = GoldQuote(
+        symbol: "XAUUSD", price: 3600.0, open: 3550.0, high: 3620.0, low: 3540.0,
+        prevClose: 3500.0, usdCNY: 7.2, cnyPerGram: 833.35, asOf: now,
+        display: nil
+    )
+    let fallback = HoldingsViewModel.resolvePreviousCNYPerGram(for: legacyQuote)
+    #expect(abs((fallback ?? 0) - (833.35 * 3500.0 / 3600.0)) < 1e-6)
+}

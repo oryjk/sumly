@@ -21,6 +21,15 @@
 - iOS 1.0.10（81）起，主应用和小组件读取报价的 display 字段。保留原始报价和原币涨跌，旧版仍使用这些字段，原币字段也有独立业务含义。美债接口新增 fiscal_level 和 real_yield_level。
 - 准备 1.0.11 时复查。此处采用增量字段，没有保留两份算法。原生报价不随旧版本退出而删除。继续保留缺失占位，以支持离线缓存和上游缺数。检查代码时禁止把业务公式重新写回客户端。
 
+### 旧接口缺 `quote.display` 时的客户端最小兼容降级
+
+- **状态**：待清理。2026-12-19 收口并登记，引入于 iOS 1.0.10（84+）。当 `quote.display` 字段存在时，客户端严格以服务端 `display` 为准，缺数时直接返回 `nil` 展示缺失，绝不补算；仅在 `quote.display == nil`（旧后端接口或旧本地缓存缺少 `display` 字段）时保留最小降级分支。
+- **调用方**：
+  - `HoldingsViewModel.resolvePreviousCNYPerGram(for:)`（`sumly_ios/Sumly/Sources/Features/Holdings/HoldingsViewModel.swift`）：优先读取 `quote.display?.day?.close ?? quote.display?.session?.close`；仅 `quote.display == nil` 时降级按 `cnyPerGram * prevClose / price` 估算昨收人民币/克用于个人持仓今日变化试算。
+  - `RealtimeIntradayAxis.resolveReferenceClose(basis:quote:points:daily:)`（`sumly_ios/Sumly/Sources/Features/Home/RealtimeIntradaySession.swift`）：优先读取 `quote.display`（国内全天日+夜读 `display.day?.close`，国内单时段读 `display.session?.close`，国际读 `display.session?.close ?? display.day?.close`）；仅 `quote?.display == nil` 时降级保留旧版原币汇率换算（国际 `prevClose * usdCNY / 31.1034768`）与日线前收查找（国内日+夜 `priorTradingDayClose` / `quote.prevClose`）。
+- **复查版本**：准备 iOS 1.0.11 时复查。
+- **移除条件**：确认所有生产后端实例均已稳定下发 `quote.display` 字段，且旧版无 `display` 的本地磁盘行情缓存（`MarketHistoryCache`）已过期或被新版覆盖后，删除上述两处 `quote.display == nil` 的兼容降级分支及相关旧契约降级测试，仅保留 `quote.display` 读取与缺数 `nil` 占位逻辑。
+
 ## 宏观指标增量字段与历史可见性
 
 - 2026-12-18 引入。保留 iOS 1.0.7 至 1.0.10（83）使用的旧字段、无 view 全量六板块、section 查询与详情。准备 1.0.11 时按上方退出检查表复查，所有受支持构建均已使用新契约后再移除旧协议专用分支。尚无旧版退出支持的证据。

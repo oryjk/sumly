@@ -452,3 +452,70 @@ private actor RejectedMeService: AuthServicing {
     #expect(session.user == nil)
     #expect(store.value == nil)
 }
+
+private actor RotatingTokenAuthService: AuthServicing {
+    private(set) var refreshCount = 0
+    func execute(_ request: AuthRequest) async throws -> Data {
+        if request.path == "refresh" {
+            refreshCount += 1
+            let token = "refreshed-\(refreshCount)"
+            return Data(#"{"token":"\#(token)","refresh_token":"refresh-\#(refreshCount)","expires_in":900,"user":{"id":42,"nickname":"记金用户","avatar_url":"","email":null,"phone_number":"+8613800138000","status":"active","provider":"phone"}}"#.utf8)
+        }
+        return loginJSON
+    }
+}
+
+@MainActor @Test func performAuthorizedRefreshesOnceOnUnauthorizedAndClearsOnSecondFailure() async throws {
+    let fake = RotatingTokenAuthService()
+    let store = MemoryCredentials()
+    let session = AuthSession(service: fake, store: store)
+    try await session.login(.phoneLogin(phone: "+8613800138000", code: "123456"))
+
+    // 1. 首次 401 时刷新并携带新 token 单次重试成功
+    var seenTokens: [String] = []
+    let value: String = try await session.performAuthorized { token in
+        seenTokens.append(token)
+        if token == "access" { throw AuthError.unauthorized }
+        return "ok-\(token)"
+    }
+    #expect(value == "ok-refreshed-1")
+    #expect(seenTokens == ["access", "refreshed-1"])
+    #expect(await fake.refreshCount == 1)
+    #expect(session.user != nil)
+
+    // 2. 重试后仍返回 401 时清理本地会话并抛出 unauthorized
+    await #expect(throws: AuthError.unauthorized) {
+        let _: String = try await session.performAuthorized { _ in
+            throw AuthError.unauthorized
+        }
+    }
+    #expect(await fake.refreshCount == 2)
+    #expect(session.user == nil)
+    #expect(store.value == nil)
+
+    // 3. 已过期先刷新后仍 401 时，不再重复刷新，直接清理本地会话
+    store.value = StoredSession(
+        result: try AuthCoding.decode(LoginResult.self, from: loginJSON),
+        expiresAt: .distantPast,
+        primaryLoginAt: .now,
+        appleUserID: nil
+    )
+    let expiredSession = AuthSession(service: fake, store: store)
+    await expiredSession.restore() // 仅载入本地存储并用 refresh 拿到 refreshed-3，随后 /me 通过
+    // 手动将存储置为过期重新验证 performAuthorized 不二次刷新
+    store.value = StoredSession(
+        result: try AuthCoding.decode(LoginResult.self, from: loginJSON),
+        expiresAt: .distantPast,
+        primaryLoginAt: .now,
+        appleUserID: nil
+    )
+    let expiredOnly = AuthSession(service: fake, store: store)
+    // 通过单次 login 写入再替换过期的 store 并新建 session 恢复测试
+    let refreshesBefore = await fake.refreshCount
+    await #expect(throws: AuthError.unauthorized) {
+        // 先用已过期 session 执行 restore 的路径已由 expiredRestoreRefreshesOnlyOnceWhenMeStillRejects 覆盖；
+        // 这里直接对 expiredOnly 验证未登录时抛 unauthorized
+        let _: String = try await expiredOnly.performAuthorized { _ in "never" }
+    }
+    #expect(await fake.refreshCount == refreshesBefore)
+}

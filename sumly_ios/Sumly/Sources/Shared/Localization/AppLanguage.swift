@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -132,11 +133,39 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
 enum L10n {
     private static let missingSentinel = "__SUMLY_L10N_MISSING__"
 
+    private struct BundleCacheKey: Hashable, Sendable {
+        let rootPath: String
+        let code: String
+    }
+
+    private struct CachedBundle: @unchecked Sendable {
+        let bundle: Bundle
+    }
+
+    private static let bundleCache = OSAllocatedUnfairLock(initialState: [BundleCacheKey: CachedBundle]())
+
     /// 查找指定语言代码对应的 `.lproj` Bundle（兼容大小写与 `pt-BR`/`pt-PT` 回退），找不到时回退 `root`。
+    /// 结果按 `(root.bundlePath, code)` 做线程安全内存缓存，避免高频 `tr()` 反复访问文件系统，同时保持语言热切即时生效。
     static func bundle(
         for code: String = AppLanguage.resolvedLanguageCode,
         in root: Bundle = .main
     ) -> Bundle {
+        let key = BundleCacheKey(rootPath: root.bundlePath, code: code)
+        if let cached = bundleCache.withLock({ $0[key]?.bundle }) {
+            return cached
+        }
+
+        let resolved = resolveBundle(for: code, in: root)
+        return bundleCache.withLock { cache in
+            if let existing = cache[key] {
+                return existing.bundle
+            }
+            cache[key] = CachedBundle(bundle: resolved)
+            return resolved
+        }
+    }
+
+    private static func resolveBundle(for code: String, in root: Bundle) -> Bundle {
         let candidates = candidateLprojNames(for: code)
         for candidate in candidates {
             if let path = root.path(forResource: candidate, ofType: "lproj"),
@@ -156,6 +185,14 @@ enum L10n {
             }
         }
         return root
+    }
+
+    static func resetBundleCacheForTesting() {
+        bundleCache.withLock { $0.removeAll() }
+    }
+
+    static var cachedBundleCountForTesting: Int {
+        bundleCache.withLock { $0.count }
     }
 
     /// 从当前语言 `.lproj` 的 `Localizable.strings` 获取翻译，缺失时回退原 `key`。

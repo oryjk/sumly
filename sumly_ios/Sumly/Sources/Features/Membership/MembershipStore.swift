@@ -376,7 +376,7 @@ final class MembershipStore {
     var errorMessage: String?
 
     @ObservationIgnored private var hasStarted = false
-    @ObservationIgnored private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored private nonisolated(unsafe) var updatesTask: Task<Void, Never>?
 
     init(
         session: AuthSession? = nil,
@@ -390,6 +390,10 @@ final class MembershipStore {
         self.nowProvider = now
         self.storeEntitlement = initialEntitlement
         self.products = initialProducts
+    }
+
+    deinit {
+        updatesTask?.cancel()
     }
 
     var isActive: Bool {

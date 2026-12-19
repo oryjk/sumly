@@ -189,10 +189,55 @@ struct RealtimeIntradaySessionTests {
         let resolved = RealtimeIntradayAxis.resolveReferenceClose(basis: .domestic, quote: nightQuote, points: dayPoints, daily: daily)
         #expect(resolved == 764.5)
 
-        // 国际直接用 prevClose * usdCNY / 31.1034768
+        // 国际直接用 prevClose * usdCNY / 31.1034768（旧接口缺 display 的兼容降级路径）
         let intlQuote = GoldQuote(symbol: "XAUUSD", price: 3636.88, open: 3566.84, high: 3685.11, low: 3557.8, prevClose: 3566.26, usdCNY: 6.6547, cnyPerGram: 778.12, asOf: Self.bjDate(2026, 11, 27, 22, 30))
         let intlRef = RealtimeIntradayAxis.resolveReferenceClose(basis: .international, quote: intlQuote, points: [], daily: [])
         #expect(abs((intlRef ?? 0) - 3566.26 * 6.6547 / 31.1034768) < 1e-6)
+    }
+
+    @Test func referenceClosePrefersQuoteDisplayAndDoesNotSynthesizeWhenMissing() {
+        let now = Self.bjDate(2026, 11, 27, 22, 30)
+        let fullDayPoints = [
+            MarketChartPoint(date: Self.bjDate(2026, 11, 27, 9, 0), price: 765.8, intervalSeconds: 60),
+            MarketChartPoint(date: Self.bjDate(2026, 11, 27, 15, 30), price: 784.0, intervalSeconds: 60),
+            MarketChartPoint(date: now, price: 779.0, intervalSeconds: 60)
+        ]
+        let nightOnlyPoints = [
+            MarketChartPoint(date: Self.bjDate(2026, 11, 27, 20, 5), price: 785.0, intervalSeconds: 60),
+            MarketChartPoint(date: now, price: 779.0, intervalSeconds: 60)
+        ]
+        let unrelatedDaily = [
+            GoldDailyPrice(date: Self.bjDate(2026, 11, 26, 12, 0), open: 700, high: 710, low: 690, close: 701.0)
+        ]
+
+        // 1. 国内带 display：全天读 display.day.close，仅夜盘读 display.session.close，不被本地 daily 覆盖
+        let domesticWithDisplay = GoldQuote(
+            symbol: "AU9999", price: 779.0, open: 785.0, high: 787.5, low: 778.0,
+            prevClose: 784.0, usdCNY: 6.6547, cnyPerGram: 779.0, asOf: now,
+            display: QuoteDisplay(
+                session: .init(close: 784.2, change: -5.2, percent: -0.66),
+                day: .init(close: 764.8, change: 14.2, percent: 1.86)
+            )
+        )
+        #expect(RealtimeIntradayAxis.resolveReferenceClose(basis: .domestic, quote: domesticWithDisplay, points: fullDayPoints, daily: unrelatedDaily) == 764.8)
+        #expect(RealtimeIntradayAxis.resolveReferenceClose(basis: .domestic, quote: domesticWithDisplay, points: nightOnlyPoints, daily: unrelatedDaily) == 784.2)
+
+        // 2. 国际带 display：直接采用服务端 display.session.close，不重复用原币换算
+        let intlWithDisplay = GoldQuote(
+            symbol: "XAUUSD", price: 3636.88, open: 3566.84, high: 3685.11, low: 3557.8,
+            prevClose: 3566.26, usdCNY: 6.6547, cnyPerGram: 778.12, asOf: now,
+            display: QuoteDisplay(session: .init(close: 762.95, change: 15.17, percent: 1.99))
+        )
+        #expect(RealtimeIntradayAxis.resolveReferenceClose(basis: .international, quote: intlWithDisplay, points: [], daily: []) == 762.95)
+
+        // 3. display 存在但 close 缺失时直接返回 nil，不自行补算
+        let emptyDisplay = GoldQuote(
+            symbol: "XAUUSD", price: 3636.88, open: 3566.84, high: 3685.11, low: 3557.8,
+            prevClose: 3566.26, usdCNY: 6.6547, cnyPerGram: 778.12, asOf: now,
+            display: QuoteDisplay()
+        )
+        #expect(RealtimeIntradayAxis.resolveReferenceClose(basis: .international, quote: emptyDisplay, points: fullDayPoints, daily: unrelatedDaily) == nil)
+        #expect(RealtimeIntradayAxis.resolveReferenceClose(basis: .domestic, quote: emptyDisplay, points: fullDayPoints, daily: unrelatedDaily) == nil)
     }
 
     @Test func splitSegmentsInterpolatesExactReferenceCrossingsAndDomainEnforcesFloor() {

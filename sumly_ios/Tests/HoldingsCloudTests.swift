@@ -290,3 +290,80 @@ private actor CloudServerFixture: HoldingCloudServicing {
     #expect(!cloud.hasPendingLocalChanges)
     #expect(AccountCloudStatusBadge.from(session: session, cloud: cloud).tone == .synced)
 }
+
+private actor RefreshTrackingAuthFixture: AuthServicing {
+    let userID: Int64
+    private(set) var refreshCount = 0
+    init(userID: Int64) { self.userID = userID }
+    func execute(_ request: AuthRequest) async throws -> Data {
+        let token: String
+        if request.path == "refresh" {
+            refreshCount += 1
+            token = "refreshed-access-\(refreshCount)"
+        } else {
+            token = "initial-access"
+        }
+        return try JSONEncoder().encode(LoginResult(
+            token: token,
+            refreshToken: "fixture-refresh",
+            expiresIn: 3600,
+            user: NativeUser(id: userID, nickname: "测试", avatarURL: "", email: "fixture@example.invalid", phoneNumber: nil, status: "active", provider: .email)
+        ))
+    }
+}
+
+private actor UnauthorizedCloudServerFixture: HoldingCloudServicing {
+    var acceptedToken: String?
+    private(set) var receivedTokens: [String] = []
+    var snapshot: HoldingCloudSnapshot
+
+    init(acceptedToken: String?, snapshot: HoldingCloudSnapshot = .empty) {
+        self.acceptedToken = acceptedToken
+        self.snapshot = snapshot
+    }
+
+    func setAcceptedToken(_ token: String?) { acceptedToken = token }
+
+    func fetch(token: String) async throws -> HoldingCloudSnapshot {
+        receivedTokens.append(token)
+        guard token == acceptedToken else { throw AuthError.unauthorized }
+        return snapshot
+    }
+
+    func put(_ document: HoldingDocument, revision: Int64, token: String) async throws -> HoldingCloudSnapshot {
+        receivedTokens.append(token)
+        guard token == acceptedToken else { throw AuthError.unauthorized }
+        snapshot = .init(revision: revision + 1, document: document)
+        return snapshot
+    }
+}
+
+@MainActor @Test func cloudSyncReusesAuthSessionUnauthorizedRefreshAndClearsOnRetryFailure() async throws {
+    let userID = Int64.random(in: 1_000_000...9_999_999_999)
+    let authService = RefreshTrackingAuthFixture(userID: userID)
+    let session = AuthSession(service: authService, store: CloudCredentials())
+    try await session.login(.emailLogin(email: "fixture@example.invalid", password: "fixture-only-password"))
+    let guest = try ModelContainer(for: HoldingRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-401-tests-" + UUID().uuidString)
+    let record = HoldingRecord(grams: 8, unitPriceCNY: 820, timestamp: .now)
+    let server = UnauthorizedCloudServerFixture(
+        acceptedToken: "refreshed-access-1",
+        snapshot: .init(revision: 1, document: .init(books: ["默认账本"], records: [HoldingCloudRecord(record)]))
+    )
+    let cloud = try HoldingsCloud(session: session, guestContainer: guest, service: server, directory: directory)
+    defer { try? cloud.eraseDeletedAccountCache() }
+
+    // 1. 首次 401 自动通过 AuthSession 刷新并单次重试成功
+    await cloud.sync()
+    #expect(await authService.refreshCount == 1)
+    #expect(await server.receivedTokens == ["initial-access", "refreshed-access-1"])
+    #expect(cloud.base.revision == 1)
+    #expect(try cloud.document().records.count == 1)
+    #expect(session.user != nil)
+
+    // 2. 刷新后重试仍 401，清理本地会话
+    await server.setAcceptedToken(nil)
+    await cloud.sync()
+    #expect(await authService.refreshCount == 2)
+    #expect(session.user == nil)
+}
