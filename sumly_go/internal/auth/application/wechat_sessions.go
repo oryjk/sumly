@@ -9,9 +9,9 @@ import (
 )
 
 // WechatSubject 以 appid + openid 编码微信身份。
-// 同一 openid 在不同小程序下并不相同，缺少 appid 会造成跨应用误绑定。
+// 保留透传导出函数以兼容既有调用方，核心定义位于 auth/domain。
 func WechatSubject(appID, openID string) string {
-	return "wechat:" + appID + ":" + openID
+	return domain.WechatSubject(appID, openID)
 }
 
 // WechatSessions 用微信 code 换取身份，并签发与手机号/邮箱同结构的会话。

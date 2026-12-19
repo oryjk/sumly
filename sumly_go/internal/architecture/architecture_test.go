@@ -182,3 +182,75 @@ func TestHexagonalCoreImportsAndMarketDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAdapterDependenciesRespectHexagonalBoundaries(t *testing.T) {
+	_, source, _, _ := runtime.Caller(0)
+	root := filepath.Dir(filepath.Dir(source))
+	const internalPrefix = "gitee.com/oryjk/sumly/sumly_go/internal/"
+
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		if len(parts) < 4 || parts[1] != "adapters" {
+			return nil
+		}
+		module := parts[0]
+		adapterKind := parts[2]
+		isHTTPAdapter := adapterKind == "http" || (module == "shared" && adapterKind == "httpapi")
+		isPostgresAdapter := adapterKind == "postgres"
+
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			return err
+		}
+		for _, imp := range file.Imports {
+			name, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				return err
+			}
+			// 任何 adapter 均不得反向依赖 bootstrap 组装层
+			if strings.HasPrefix(name, internalPrefix+"bootstrap") {
+				t.Errorf("adapter dependency violation %s -> %s (adapters must not depend on bootstrap)", rel, name)
+			}
+			// 非 HTTP（出站）adapter 不得反向依赖任何模块的 application 层或 Gin
+			if !isHTTPAdapter {
+				if strings.HasPrefix(name, internalPrefix) && strings.Contains(name, "/application") {
+					t.Errorf("outbound adapter dependency violation %s -> %s (outbound adapters must not depend on application)", rel, name)
+				}
+				if name == "github.com/gin-gonic/gin" || strings.HasPrefix(name, "github.com/gin-gonic/gin/") {
+					t.Errorf("non-HTTP adapter dependency violation %s -> %s (gin is restricted to HTTP adapters)", rel, name)
+				}
+			} else {
+				// HTTP（入站）adapter 只能依赖本模块的 application，不得跨模块依赖其他模块的 application，也不得直接依赖 postgres/pgx/sqlc
+				if strings.HasPrefix(name, internalPrefix) {
+					impParts := strings.Split(strings.TrimPrefix(name, internalPrefix), "/")
+					if len(impParts) >= 2 && impParts[1] == "application" && impParts[0] != module {
+						t.Errorf("HTTP adapter cross-module application violation %s -> %s", rel, name)
+					}
+					if len(impParts) >= 3 && impParts[1] == "adapters" && impParts[2] == "postgres" {
+						t.Errorf("HTTP adapter persistence violation %s -> %s", rel, name)
+					}
+				}
+			}
+			// pgx 与 sqlc 只能出现在 postgres adapter 中
+			if !isPostgresAdapter {
+				if strings.HasPrefix(name, "github.com/jackc/pgx") || strings.Contains(name, "/sqlc") {
+					t.Errorf("non-postgres adapter dependency violation %s -> %s (pgx/sqlc restricted to postgres adapters)", rel, name)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

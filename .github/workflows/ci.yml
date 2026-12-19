@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go-test:
+    name: Go Backend Test & Build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sumly
+          POSTGRES_PASSWORD: sumly_ci_password
+          POSTGRES_DB: sumly_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: sumly_go
+    env:
+      DATABASE_URL: postgres://sumly:sumly_ci_password@localhost:5432/sumly_test?sslmode=disable
+      TEST_DATABASE_URL: postgres://sumly:sumly_ci_password@localhost:5432/sumly_test?sslmode=disable
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: sumly_go/go.sum
+
+      - name: Run database migrations
+        run: go run ./cmd/dbmigrate
+
+      - name: Run Go tests (unit + PostgreSQL integration) with race detector
+        run: go test -race ./...
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Build API binary
+        run: go build -o /tmp/sumly-go-api ./cmd/api
+
+  admin-test:
+    name: Admin Console Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sumly_admin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: sumly_admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests, typecheck, and build
+        run: npm test && npm run typecheck && npm run build
+
+  ios-i18n:
+    name: iOS Localization Verification
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify 6-language Localizable.strings
+        run: python3 sumly_ios/scripts/verify_i18n.py

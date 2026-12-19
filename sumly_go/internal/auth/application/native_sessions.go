@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/auth/domain"
@@ -58,24 +59,35 @@ func (s Sessions) Delete(ctx context.Context, token, confirmation string) error 
 	if e != nil {
 		return domain.ErrCredentials
 	}
-	ss, _, e := s.Store.Session(ctx, id)
+	ss, u, e := s.Store.Session(ctx, id)
 	if e != nil {
 		return e
 	}
 	if time.Since(ss.AuthenticatedAt) > 5*time.Minute {
 		return domain.ErrReauthenticate
 	}
-	return s.Store.Delete(ctx, id, func(ctx context.Context, encrypted []byte) error {
+	appleIdentity, e := s.Store.FindIdentityByUser(ctx, ss.UserID, "apple")
+	if e != nil && !errors.Is(e, domain.ErrCredentials) {
+		return e
+	}
+	if errors.Is(e, domain.ErrCredentials) && u.Provider == "apple" {
+		return domain.ErrCredentials
+	}
+	// Consent revocation clears the token. Linked email can still be used to delete
+	// the Sumly account after that event, without attempting a second Apple revocation.
+	if e == nil && (u.Provider == "apple" || len(appleIdentity.AppleRefresh) > 0) {
 		if s.Apple == nil || !s.Apple.Enabled() {
 			return domain.ErrUnavailable
 		}
-		r, e := s.Crypto.Open(encrypted)
+		r, e := s.Crypto.Open(appleIdentity.AppleRefresh)
 		if e != nil {
 			return domain.ErrUnavailable
 		}
+		// 在开启 DB 删除事务之前执行外部 Apple HTTP 吊销，避免长网络调用长期持有数据库行锁；
+		// 吊销失败立即返回错误不删账号（fail-closed）。
 		if e = s.Apple.Revoke(ctx, r); e != nil {
 			return domain.ErrUnavailable
 		}
-		return nil
-	})
+	}
+	return s.Store.Delete(ctx, id, nil)
 }

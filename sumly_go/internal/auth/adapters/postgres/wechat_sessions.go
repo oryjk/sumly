@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	q "gitee.com/oryjk/sumly/sumly_go/internal/auth/adapters/postgres/sqlc"
-	"gitee.com/oryjk/sumly/sumly_go/internal/auth/application"
 	"gitee.com/oryjk/sumly/sumly_go/internal/auth/domain"
 	"github.com/jackc/pgx/v5"
 )
@@ -17,7 +16,7 @@ func (s *NativeStore) LoginWechat(ctx context.Context, appID, legacyAppID, openI
 	if appID == "" || openID == "" {
 		return u, domain.ErrInvalid
 	}
-	subject := application.WechatSubject(appID, openID)
+	subject := domain.WechatSubject(appID, openID)
 	// 旧版本以裸 openid 作为 subject；只有 appid 已确认一致才迁移。
 	migrateLegacy := legacyAppID != "" && legacyAppID == appID
 	legacySubject := openID

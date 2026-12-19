@@ -100,6 +100,12 @@ func LinkedEmailCodeKey(userID int64, email string) string {
 	return "email:link:" + strconv.FormatInt(userID, 10) + ":" + email
 }
 
+// WechatSubject 以 appid + openid 编码微信身份。
+// 同一 openid 在不同小程序下并不相同，缺少 appid 会造成跨应用误绑定。
+func WechatSubject(appID, openID string) string {
+	return "wechat:" + appID + ":" + openID
+}
+
 type LoginResult struct {
 	Token        string `json:"token"`
 	RefreshToken string `json:"refresh_token"`

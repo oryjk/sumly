@@ -25,6 +25,17 @@ func (q *Queries) GetHoldingsSnapshot(ctx context.Context, userID int64) (GetHol
 	return i, err
 }
 
+const getHoldingsUserStatus = `-- name: GetHoldingsUserStatus :one
+SELECT status FROM users WHERE id = $1
+`
+
+func (q *Queries) GetHoldingsUserStatus(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, getHoldingsUserStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const insertHoldingsSnapshot = `-- name: InsertHoldingsSnapshot :one
 INSERT INTO holdings_snapshots (user_id, revision, document)
 VALUES ($1, 1, $2)

@@ -36,3 +36,12 @@ func TestNormalizationAndPasswordPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestWechatSubjectScopesByAppID(t *testing.T) {
+	if got := WechatSubject("wx-app-1", "openid-1"); got != "wechat:wx-app-1:openid-1" {
+		t.Fatalf("WechatSubject = %q, want wechat:wx-app-1:openid-1", got)
+	}
+	if WechatSubject("wx-app-1", "openid-1") == WechatSubject("wx-app-2", "openid-1") {
+		t.Fatal("same openid across different appids must not collide")
+	}
+}

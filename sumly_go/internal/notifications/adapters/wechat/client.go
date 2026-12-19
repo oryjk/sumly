@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,16 +17,19 @@ import (
 // 微信订阅消息相关端点。真实字段名由部署方在配置里提供映射，
 // 这里只负责按契约调用，不猜测模板结构。
 const (
-	code2SessionEndpoint = "https://api.weixin.qq.com/sns/jscode2session"
-	tokenEndpoint        = "https://api.weixin.qq.com/cgi-bin/token"
-	sendMessageEndpoint  = "https://api.weixin.qq.com/cgi-bin/message/subscribe/send"
+	defaultCode2SessionEndpoint = "https://api.weixin.qq.com/sns/jscode2session"
+	defaultTokenEndpoint        = "https://api.weixin.qq.com/cgi-bin/token"
+	defaultSendMessageEndpoint  = "https://api.weixin.qq.com/cgi-bin/message/subscribe/send"
 )
 
 // Client 实现订阅消息发送与 code 换取 openid。
 type Client struct {
-	httpClient *http.Client
-	appID      string
-	appSecret  string
+	httpClient           *http.Client
+	appID                string
+	appSecret            string
+	code2SessionEndpoint string
+	tokenEndpoint        string
+	sendMessageEndpoint  string
 
 	mu        sync.Mutex
 	token     string
@@ -39,7 +41,14 @@ func New(httpClient *http.Client, appID, appSecret string) *Client {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &Client{httpClient: httpClient, appID: appID, appSecret: appSecret}
+	return &Client{
+		httpClient:           httpClient,
+		appID:                appID,
+		appSecret:            appSecret,
+		code2SessionEndpoint: defaultCode2SessionEndpoint,
+		tokenEndpoint:        defaultTokenEndpoint,
+		sendMessageEndpoint:  defaultSendMessageEndpoint,
+	}
 }
 
 // Enabled 报告是否配置了 appid。
@@ -58,7 +67,7 @@ func (c *Client) ExchangeCode(ctx context.Context, code string) (string, error) 
 	query.Set("js_code", code)
 	query.Set("grant_type", "authorization_code")
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, code2SessionEndpoint+"?"+query.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.code2SessionEndpoint+"?"+query.Encode(), nil)
 	if err != nil {
 		return "", err
 	}
@@ -102,7 +111,7 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	query.Set("grant_type", "client_credential")
 	query.Set("appid", c.appID)
 	query.Set("secret", c.appSecret)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, tokenEndpoint+"?"+query.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.tokenEndpoint+"?"+query.Encode(), nil)
 	if err != nil {
 		return "", err
 	}
@@ -114,6 +123,9 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
 		return "", err
+	}
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("wechat token returned HTTP %d", response.StatusCode)
 	}
 	var payload struct {
 		AccessToken string `json:"access_token"`
@@ -127,12 +139,20 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("wechat token error %d", payload.ErrCode)
 	}
 	c.token = payload.AccessToken
-	// 提前 5 分钟过期，避免边界失效
-	c.tokenTill = time.Now().Add(time.Duration(payload.ExpiresIn-300) * time.Second)
+	// 提前 5 分钟过期，避免边界失效；短有效期令牌按一半缓存，避免负 TTL。
+	ttlSeconds := payload.ExpiresIn - 300
+	if payload.ExpiresIn > 0 && ttlSeconds <= 0 {
+		ttlSeconds = payload.ExpiresIn / 2
+	}
+	if ttlSeconds < 0 {
+		ttlSeconds = 0
+	}
+	c.tokenTill = time.Now().Add(time.Duration(ttlSeconds) * time.Second)
 	return c.token, nil
 }
 
 // Send 发送订阅消息。收件人由服务端指定，客户端无法干预。
+// fields 为「模板字段名 -> 实际值」映射（例如 {"thing1": "price", "amount2": "605"}）。
 func (c *Client) Send(ctx context.Context, recipient, template string, fields map[string]string) error {
 	if !c.Enabled() {
 		return errors.New("wechat not configured")
@@ -148,11 +168,12 @@ func (c *Client) Send(ctx context.Context, recipient, template string, fields ma
 	// 字段名由配置提供；未在 fields 中出现的键不参与构造，
 	// 避免把任意客户端文本当作模板内容。
 	data := map[string]any{}
-	for key, name := range fields {
-		if name == "" {
+	for fieldName, val := range fields {
+		fieldName = strings.TrimSpace(fieldName)
+		if fieldName == "" {
 			continue
 		}
-		data[name] = map[string]any{"value": fields[key]}
+		data[fieldName] = map[string]any{"value": val}
 	}
 	payload := map[string]any{
 		"touser":            recipient,
@@ -164,7 +185,7 @@ func (c *Client) Send(ctx context.Context, recipient, template string, fields ma
 	if err != nil {
 		return err
 	}
-	endpoint := sendMessageEndpoint + "?access_token=" + url.QueryEscape(token)
+	endpoint := c.sendMessageEndpoint + "?access_token=" + url.QueryEscape(token)
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(encoded))
 	if err != nil {
 		return err
@@ -179,6 +200,9 @@ func (c *Client) Send(ctx context.Context, recipient, template string, fields ma
 	if err != nil {
 		return err
 	}
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("wechat send returned HTTP %d", response.StatusCode)
+	}
 	var result struct {
 		ErrCode int    `json:"errcode"`
 		Msg     string `json:"errmsg"`
@@ -187,9 +211,16 @@ func (c *Client) Send(ctx context.Context, recipient, template string, fields ma
 		return err
 	}
 	if result.ErrCode != 0 {
+		// access_token 失效时立即清缓存，避免后续发送长时间复用失效凭证
+		if result.ErrCode == 40001 || result.ErrCode == 42001 {
+			c.mu.Lock()
+			if c.token == token {
+				c.token = ""
+				c.tokenTill = time.Time{}
+			}
+			c.mu.Unlock()
+		}
 		return fmt.Errorf("wechat send error %d", result.ErrCode)
 	}
 	return nil
 }
-
-var _ = strconv.Itoa

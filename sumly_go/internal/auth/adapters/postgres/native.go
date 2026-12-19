@@ -308,14 +308,8 @@ func (s *NativeStore) Logout(ctx context.Context, hash string) error {
 }
 
 func (s *NativeStore) Delete(ctx context.Context, id string, revoke func(context.Context, []byte) error) error {
-	return s.transaction(ctx, func(db *q.Queries) error {
-		ss, _, e := session(ctx, db, id)
-		if e != nil {
-			return e
-		}
-		if e = userLock(ctx, db, ss.UserID); e != nil {
-			return e
-		}
+	if revoke != nil {
+		db := q.New(s.pool)
 		ss, u, e := session(ctx, db, id)
 		if e != nil {
 			return e
@@ -335,13 +329,27 @@ func (s *NativeStore) Delete(ctx context.Context, id string, revoke func(context
 			// Consent revocation clears the token. Linked email can still be used to delete
 			// the Sumly account after that event, without attempting a second Apple revocation.
 			if u.Provider == "apple" || len(i.AppleRefresh) > 0 {
-				if revoke == nil {
-					return domain.ErrUnavailable
-				}
+				// 事务外执行外部吊销回调，避免网络 I/O 持有数据库行锁；失败时 fail-closed 不删账号。
 				if e = revoke(ctx, i.AppleRefresh); e != nil {
 					return e
 				}
 			}
+		}
+	}
+	return s.transaction(ctx, func(db *q.Queries) error {
+		ss, _, e := session(ctx, db, id)
+		if e != nil {
+			return e
+		}
+		if e = userLock(ctx, db, ss.UserID); e != nil {
+			return e
+		}
+		ss, u, e := session(ctx, db, id)
+		if e != nil {
+			return e
+		}
+		if time.Since(ss.AuthenticatedAt) > 5*time.Minute {
+			return domain.ErrReauthenticate
 		}
 		var subject string
 		if u.Email != nil {

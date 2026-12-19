@@ -17,7 +17,10 @@ import (
 
 // GrantHeader 承载订阅授权令牌。刻意不复用登录 token——
 // 授权只允许发消息，不授予任何账户访问权。
-const GrantHeader = "X-Holding-Notification-Grant"
+const (
+	GrantHeader       = "X-Holding-Notification-Grant"
+	maxGrantBodyBytes = 16 * 1024
+)
 
 type Handler struct {
 	alerts application.HoldingAlerts
@@ -86,6 +89,7 @@ func (h *Handler) capabilities(c *gin.Context) {
 func (h *Handler) grants(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
 	defer cancel()
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxGrantBodyBytes)
 	var req grantsRequest
 	if !decode(c, &req) {
 		return
@@ -161,10 +165,20 @@ func decode(c *gin.Context, target any) bool {
 	decoder := json.NewDecoder(c.Request.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(c, domain.ErrPayloadTooLarge)
+			return false
+		}
 		writeError(c, domain.ErrInvalid)
 		return false
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(c, domain.ErrPayloadTooLarge)
+			return false
+		}
 		writeError(c, domain.ErrInvalid)
 		return false
 	}

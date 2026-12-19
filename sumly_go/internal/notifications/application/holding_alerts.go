@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"time"
 
@@ -34,10 +35,24 @@ type HoldingAlerts struct {
 
 // Capability 报告是否具备真实发送能力。
 func (h HoldingAlerts) Capability() domain.Capability {
-	if h.Template.TemplateID == "" || h.Wechat == nil || len(h.Template.Fields) == 0 {
+	templateID := strings.TrimSpace(h.Template.TemplateID)
+	if templateID == "" || h.Wechat == nil {
 		return domain.Capability{Available: false}
 	}
-	return domain.Capability{Available: true, TemplateID: h.Template.TemplateID}
+	hasConfiguredField := false
+	for _, name := range h.Template.Fields {
+		if strings.TrimSpace(name) != "" {
+			hasConfiguredField = true
+			break
+		}
+	}
+	if !hasConfiguredField {
+		return domain.Capability{Available: false}
+	}
+	if enabler, ok := h.Wechat.(interface{ Enabled() bool }); ok && !enabler.Enabled() {
+		return domain.Capability{Available: false}
+	}
+	return domain.Capability{Available: true, TemplateID: templateID}
 }
 
 func (h HoldingAlerts) now() time.Time {
@@ -217,6 +232,9 @@ func (h HoldingAlerts) Evaluate(ctx context.Context, in EvaluateInput) (Evaluate
 			// 只有成功才消耗基线与冷却；失败保留可重试状态
 			if status == domain.EventDelivered {
 				baselines[hash] = next
+				if err := h.Store.PutBaseline(ctx, deviceID, in.Workspace, hash, next); err != nil {
+					return EvaluateResult{}, err
+				}
 			}
 			event := domain.Event{
 				ID:        newEventID(h.Crypto.Random()),
@@ -239,19 +257,32 @@ func (h HoldingAlerts) Evaluate(ctx context.Context, in EvaluateInput) (Evaluate
 	return EvaluateResult{Events: events}, nil
 }
 
+type timeoutError interface {
+	Timeout() bool
+}
+
 // deliver 尝试发送；结果未知时记 unknown，不盲目重发。
 func (h HoldingAlerts) deliver(ctx context.Context, grant ports.Grant, config domain.ValidatedRecord, alert domain.Alert, price float64) domain.EventStatus {
-	fields := map[string]string{
+	values := map[string]string{
 		"kind":      string(alert.Kind),
 		"threshold": formatFloat(alert.Threshold),
 		"price":     formatFloat(price),
 		"record":    config.RecordID,
 	}
-	for key, name := range h.Template.Fields {
-		fields[key] = name
+	fields := make(map[string]string, len(h.Template.Fields))
+	for key, templateField := range h.Template.Fields {
+		templateField = strings.TrimSpace(templateField)
+		if templateField == "" {
+			continue
+		}
+		if val, ok := values[key]; ok {
+			fields[templateField] = val
+		}
 	}
 	if err := h.Wechat.Send(ctx, grant.OpenID, grant.TemplateID, fields); err != nil {
-		if err == context.DeadlineExceeded || err == context.Canceled {
+		var te timeoutError
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) ||
+			(errors.As(err, &te) && te.Timeout()) || ctx.Err() != nil {
 			return domain.EventUnknown
 		}
 		return domain.EventFailed
@@ -260,11 +291,14 @@ func (h HoldingAlerts) deliver(ctx context.Context, grant ports.Grant, config do
 }
 
 // Event 按 ID 查询单次事件。未知结果不得当成失败自动重发。
-// Event 按 ID 查询单次事件。未知结果不得当成失败自动重发。
 func (h HoldingAlerts) Event(ctx context.Context, grantToken, deviceID, workspace, eventID string) (domain.Event, error) {
 	normalized, ok := domain.NormalizeDeviceID(deviceID)
 	if !ok {
 		return domain.Event{}, domain.ErrInvalidDeviceID
+	}
+	normalizedEventID, ok := domain.NormalizeDeviceID(eventID)
+	if !ok {
+		return domain.Event{}, domain.ErrInvalid
 	}
 	g, err := h.Store.Grant(ctx, digest(grantToken), h.now())
 	if err != nil {
@@ -274,7 +308,7 @@ func (h HoldingAlerts) Event(ctx context.Context, grantToken, deviceID, workspac
 	if g.DeviceID != normalized || g.Workspace != workspace {
 		return domain.Event{}, domain.ErrGrantNotFound
 	}
-	event, found, err := h.Store.EventByID(ctx, normalized, workspace, eventID)
+	event, found, err := h.Store.EventByID(ctx, normalized, workspace, normalizedEventID)
 	if err != nil {
 		return domain.Event{}, err
 	}
@@ -289,6 +323,9 @@ func (h HoldingAlerts) configurations(ctx context.Context, grant ports.Grant) (d
 	if grant.UserID == 0 {
 		return nil, nil
 	}
+	if h.Holdings == nil {
+		return nil, domain.ErrUnavailable
+	}
 	doc, err := h.Holdings.Read(ctx, grant.UserID)
 	if err != nil {
 		return nil, err
@@ -301,12 +338,13 @@ func digest(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// newEventID 基于高熵种子生成严格符合 RFC 4122 UUIDv4 十六进制格式的事件 ID，
+// 避免 base64url 随机串直接拼接导致 PostgreSQL UUID 列写入失败。
 func newEventID(seed string) string {
-	raw := strings.ReplaceAll(seed, "-", "")
-	if len(raw) < 32 {
-		raw += strings.Repeat("0", 32-len(raw))
-	}
-	raw = raw[:32]
+	sum := sha256.Sum256([]byte(seed))
+	sum[6] = (sum[6] & 0x0f) | 0x40
+	sum[8] = (sum[8] & 0x3f) | 0x80
+	raw := hex.EncodeToString(sum[:16])
 	return strings.Join([]string{raw[0:8], raw[8:12], raw[12:16], raw[16:20], raw[20:32]}, "-")
 }
 

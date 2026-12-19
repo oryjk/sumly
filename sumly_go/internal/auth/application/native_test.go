@@ -68,48 +68,185 @@ func (deletionTokens) ParseNative(context.Context, string) (string, error) { ret
 
 type deletionStore struct {
 	ports.NativeStore
-	deleted bool
+	user         domain.User
+	appleID      domain.Identity
+	appleErr     error
+	deleted      bool
+	deleteRevoke func(context.Context, []byte) error
+	events       *[]string
 }
 
 func (d *deletionStore) Session(context.Context, string) (domain.Session, domain.User, error) {
-	return domain.Session{AuthenticatedAt: time.Now()}, domain.User{ID: 1, Provider: "apple"}, nil
-}
-func (d *deletionStore) FindIdentityByUser(context.Context, int64, string) (domain.Identity, error) {
-	return domain.Identity{}, errors.New("identity must be read inside deletion transaction")
-}
-func (d *deletionStore) Delete(ctx context.Context, id string, revoke func(context.Context, []byte) error) error {
-	if e := revoke(ctx, []byte("encrypted")); e != nil {
-		return e
+	u := d.user
+	if u.ID == 0 {
+		u = domain.User{ID: 1, Provider: "apple"}
 	}
+	return domain.Session{ID: "sid", UserID: u.ID, Provider: u.Provider, AuthenticatedAt: time.Now()}, u, nil
+}
+func (d *deletionStore) FindIdentityByUser(_ context.Context, _ int64, provider string) (domain.Identity, error) {
+	if d.events != nil {
+		*d.events = append(*d.events, "find_identity:"+provider)
+	}
+	if d.appleErr != nil {
+		return domain.Identity{}, d.appleErr
+	}
+	if len(d.appleID.AppleRefresh) == 0 && d.appleID.Subject == "" {
+		return domain.Identity{Subject: "apple-sub", AppleRefresh: []byte("encrypted")}, nil
+	}
+	return d.appleID, nil
+}
+func (d *deletionStore) Delete(_ context.Context, _ string, revoke func(context.Context, []byte) error) error {
+	if d.events != nil {
+		*d.events = append(*d.events, "store_delete")
+	}
+	d.deleteRevoke = revoke
 	d.deleted = true
 	return nil
 }
 
-type deletionCrypto struct{ ports.Cryptography }
+type deletionCrypto struct {
+	ports.Cryptography
+	openErr error
+}
 
-func (deletionCrypto) Open([]byte) (string, error) { return "refresh", nil }
+func (c deletionCrypto) Open(b []byte) (string, error) {
+	if c.openErr != nil {
+		return "", c.openErr
+	}
+	if len(b) == 0 {
+		return "", domain.ErrCredentials
+	}
+	return "refresh", nil
+}
 
 type deletionApple struct {
 	ports.AppleGateway
-	fail bool
+	disabled bool
+	fail     bool
+	revoked  *int
+	events   *[]string
 }
 
-func (deletionApple) Enabled() bool { return true }
+func (a deletionApple) Enabled() bool { return !a.disabled }
 func (a deletionApple) Revoke(context.Context, string) error {
+	if a.revoked != nil {
+		*a.revoked++
+	}
+	if a.events != nil {
+		*a.events = append(*a.events, "apple_revoke")
+	}
 	if a.fail {
 		return domain.ErrUnavailable
 	}
 	return nil
 }
-func TestDeletionRevokesInsideTransactionAndFailsClosed(t *testing.T) {
-	for _, fail := range []bool{false, true} {
-		store := &deletionStore{}
-		s := Sessions{Store: store, Tokens: deletionTokens{}, Crypto: deletionCrypto{}, Apple: deletionApple{fail: fail}}
-		e := s.Delete(context.Background(), "token", "DELETE")
-		if (e == nil) == fail || store.deleted == fail {
-			t.Fatalf("atomic deletion: fail=%v err=%v deleted=%v", fail, e, store.deleted)
+
+func TestDeletionRevokesOutsideTransactionAndFailsClosed(t *testing.T) {
+	t.Run("revokes Apple before Store.Delete on success", func(t *testing.T) {
+		var events []string
+		revoked := 0
+		store := &deletionStore{events: &events}
+		s := Sessions{
+			Store:  store,
+			Tokens: deletionTokens{},
+			Crypto: deletionCrypto{},
+			Apple:  deletionApple{revoked: &revoked, events: &events},
 		}
-	}
+		if err := s.Delete(context.Background(), "token", "DELETE"); err != nil {
+			t.Fatalf("Delete failed: %v", err)
+		}
+		if !store.deleted || revoked != 1 || store.deleteRevoke != nil {
+			t.Fatalf("unexpected state: deleted=%v revoked=%d callbackNil=%v", store.deleted, revoked, store.deleteRevoke == nil)
+		}
+		gotOrder := strings.Join(events, "->")
+		if gotOrder != "find_identity:apple->apple_revoke->store_delete" {
+			t.Fatalf("call order = %q, want find_identity:apple->apple_revoke->store_delete", gotOrder)
+		}
+	})
+
+	t.Run("fails closed without deleting when Apple revoke fails", func(t *testing.T) {
+		var events []string
+		revoked := 0
+		store := &deletionStore{events: &events}
+		s := Sessions{
+			Store:  store,
+			Tokens: deletionTokens{},
+			Crypto: deletionCrypto{},
+			Apple:  deletionApple{fail: true, revoked: &revoked, events: &events},
+		}
+		if err := s.Delete(context.Background(), "token", "DELETE"); !errors.Is(err, domain.ErrUnavailable) {
+			t.Fatalf("err = %v, want ErrUnavailable", err)
+		}
+		if store.deleted || revoked != 1 {
+			t.Fatalf("fail-closed violated: deleted=%v revoked=%d", store.deleted, revoked)
+		}
+	})
+
+	t.Run("fails closed when Apple gateway disabled or refresh decrypt fails", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			apple  ports.AppleGateway
+			crypto ports.Cryptography
+		}{
+			{"apple disabled", deletionApple{disabled: true}, deletionCrypto{}},
+			{"apple nil", nil, deletionCrypto{}},
+			{"decrypt error", deletionApple{}, deletionCrypto{openErr: errors.New("corrupt")}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				store := &deletionStore{}
+				s := Sessions{Store: store, Tokens: deletionTokens{}, Crypto: tc.crypto, Apple: tc.apple}
+				if err := s.Delete(context.Background(), "token", "DELETE"); !errors.Is(err, domain.ErrUnavailable) {
+					t.Fatalf("err = %v, want ErrUnavailable", err)
+				}
+				if store.deleted {
+					t.Fatal("account was deleted despite revocation precondition failure")
+				}
+			})
+		}
+	})
+
+	t.Run("skips Apple revoke for non-Apple user without Apple identity", func(t *testing.T) {
+		revoked := 0
+		store := &deletionStore{
+			user:     domain.User{ID: 2, Provider: "email"},
+			appleErr: domain.ErrCredentials,
+		}
+		s := Sessions{Store: store, Tokens: deletionTokens{}, Crypto: deletionCrypto{}, Apple: deletionApple{revoked: &revoked}}
+		if err := s.Delete(context.Background(), "token", "DELETE"); err != nil {
+			t.Fatalf("Delete failed: %v", err)
+		}
+		if !store.deleted || revoked != 0 {
+			t.Fatalf("deleted=%v revoked=%d, want true and 0", store.deleted, revoked)
+		}
+	})
+
+	t.Run("linked email revokes Apple when refresh token exists and skips after consent-revoked", func(t *testing.T) {
+		revoked := 0
+		storeWithToken := &deletionStore{
+			user:    domain.User{ID: 3, Provider: "email"},
+			appleID: domain.Identity{Subject: "apple-linked", AppleRefresh: []byte("encrypted")},
+		}
+		s1 := Sessions{Store: storeWithToken, Tokens: deletionTokens{}, Crypto: deletionCrypto{}, Apple: deletionApple{revoked: &revoked}}
+		if err := s1.Delete(context.Background(), "token", "DELETE"); err != nil {
+			t.Fatalf("Delete linked email with active Apple token failed: %v", err)
+		}
+		if !storeWithToken.deleted || revoked != 1 {
+			t.Fatalf("deleted=%v revoked=%d, want true and 1", storeWithToken.deleted, revoked)
+		}
+
+		revoked = 0
+		storeCleared := &deletionStore{
+			user:    domain.User{ID: 3, Provider: "email"},
+			appleID: domain.Identity{Subject: "apple-linked", AppleRefresh: nil},
+		}
+		s2 := Sessions{Store: storeCleared, Tokens: deletionTokens{}, Crypto: deletionCrypto{}, Apple: deletionApple{fail: true, revoked: &revoked}}
+		if err := s2.Delete(context.Background(), "token", "DELETE"); err != nil {
+			t.Fatalf("Delete linked email after consent-revoked failed: %v", err)
+		}
+		if !storeCleared.deleted || revoked != 0 {
+			t.Fatalf("deleted=%v revoked=%d, want true and 0", storeCleared.deleted, revoked)
+		}
+	})
 }
 
 type challengeStore struct {

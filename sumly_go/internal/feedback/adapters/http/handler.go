@@ -85,17 +85,24 @@ func (h *Handler) RegisterAppRoutes(group *gin.RouterGroup) {
 	group.GET("/feedback/mine", h.ListMine)
 }
 
+func adminNotConfigured(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
+		Code:    http.StatusServiceUnavailable,
+		Message: "admin api is not configured",
+		Data:    nil,
+	})
+}
+
 func (h *Handler) RegisterAdminRoutes(group *gin.RouterGroup, cfg AdminRouteConfig) {
 	authMW := cfg.AuthMiddleware
 	if authMW == nil {
 		// Fail-closed：未提供管理员鉴权中间件时明确返回 503，绝不裸奔放行。
-		authMW = func(c *gin.Context) {
-			c.AbortWithStatusJSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
-				Code:    http.StatusServiceUnavailable,
-				Message: "admin api is not configured",
-				Data:    nil,
-			})
-		}
+		authMW = adminNotConfigured
+	}
+	passwordGateMW := cfg.RequirePasswordChanged
+	if passwordGateMW == nil {
+		// Fail-closed：写接口未注入「已改密」闸门中间件时明确返回 503，绝不静默跳过校验。
+		passwordGateMW = adminNotConfigured
 	}
 	operatorFn := cfg.OperatorFromContext
 	if operatorFn == nil {
@@ -105,11 +112,7 @@ func (h *Handler) RegisterAdminRoutes(group *gin.RouterGroup, cfg AdminRouteConf
 	protected := group.Group("")
 	protected.Use(authMW)
 	protected.GET("/feedbacks", h.ListAdmin)
-	if cfg.RequirePasswordChanged != nil {
-		protected.PATCH("/feedbacks/:id", cfg.RequirePasswordChanged, h.updateAdminWithOperator(operatorFn))
-	} else {
-		protected.PATCH("/feedbacks/:id", h.updateAdminWithOperator(operatorFn))
-	}
+	protected.PATCH("/feedbacks/:id", passwordGateMW, h.updateAdminWithOperator(operatorFn))
 }
 
 type attachmentDTO struct {

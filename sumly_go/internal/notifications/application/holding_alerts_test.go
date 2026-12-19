@@ -105,14 +105,19 @@ func (q fakeQuotes) Read(context.Context, string) (float64, time.Time, error) {
 }
 
 type fakeWechat struct {
-	openID  string
-	sent    int
-	err     error
-	codeErr error
+	openID     string
+	sent       int
+	lastFields map[string]string
+	err        error
+	codeErr    error
 }
 
-func (w *fakeWechat) Send(context.Context, string, string, map[string]string) error {
+func (w *fakeWechat) Send(_ context.Context, _ string, _ string, fields map[string]string) error {
 	w.sent++
+	w.lastFields = make(map[string]string, len(fields))
+	for k, v := range fields {
+		w.lastFields[k] = v
+	}
 	return w.err
 }
 
@@ -207,7 +212,10 @@ func TestGrantsIssueShortLivedToken(t *testing.T) {
 		t.Fatal("expected non-empty grant token")
 	}
 	// 令牌本身不应等于存储的 hash
-	stored := store.grants["sha256:"+result.Grant]
+	stored, ok := store.grants[digest(result.Grant)]
+	if !ok {
+		t.Fatal("expected grant stored by sha256 digest")
+	}
 	if stored.Hash == result.Grant {
 		t.Fatal("grant must not be stored in plaintext")
 	}
@@ -609,6 +617,165 @@ func TestGuestConfigurationValidatesBasis(t *testing.T) {
 	bad.Alerts = []domain.Alert{{ID: alertID, Kind: domain.AlertPrice, Threshold: 600, Basis: "arbitrary-text"}}
 	if err := (domain.GuestConfiguration{bad}).Validate(); err == nil {
 		t.Fatal("expected rejection of invalid alert basis")
+	}
+}
+
+type toggleWechat struct {
+	fakeWechat
+	enabled bool
+}
+
+func (w *toggleWechat) Enabled() bool { return w.enabled }
+
+func TestCapabilityChecksNonEmptyFieldsAndWechatEnabled(t *testing.T) {
+	store := newFakeStore()
+
+	// All-empty field values (like bootstrap when env vars are unset) must report unavailable
+	emptyFields := newAlerts(store, &fakeWechat{openID: "o"}, fakeQuotes{})
+	emptyFields.Template.Fields = map[string]string{"price": "", "kind": "  ", "threshold": ""}
+	if emptyFields.Capability().Available {
+		t.Fatal("expected unavailable when all template field mappings are empty")
+	}
+
+	// Disabled WeChat client must report unavailable
+	disabledWechat := newAlerts(store, &toggleWechat{enabled: false}, fakeQuotes{})
+	if disabledWechat.Capability().Available {
+		t.Fatal("expected unavailable when wechat client reports Enabled()==false")
+	}
+
+	enabledWechat := newAlerts(store, &toggleWechat{enabled: true}, fakeQuotes{})
+	if !enabledWechat.Capability().Available {
+		t.Fatal("expected available when template fields and wechat client are both configured")
+	}
+}
+
+type wrappedTimeoutErr struct{}
+
+func (wrappedTimeoutErr) Error() string   { return "i/o timeout" }
+func (wrappedTimeoutErr) Timeout() bool   { return true }
+func (wrappedTimeoutErr) Temporary() bool { return true }
+
+func TestDeliverMapsTemplateFieldsAndDetectsWrappedTimeoutAsUnknown(t *testing.T) {
+	store := newFakeStore()
+	wechat := &fakeWechat{openID: "openid-1"}
+	clock := baseTime
+	quotes := &basisQuotes{
+		prices: map[string]float64{"international": 590},
+		asOf:   clock,
+	}
+	alerts := HoldingAlerts{
+		Store:  store,
+		Quotes: quotes,
+		Wechat: wechat,
+		Crypto: &fakeCrypto{},
+		Template: TemplateConfig{
+			TemplateID: "tmpl-1",
+			Fields: map[string]string{
+				"kind":      "thing1",
+				"price":     "amount2",
+				"threshold": "amount3",
+			},
+		},
+		Now:      func() time.Time { return clock },
+		GrantTTL: 15 * time.Minute,
+	}
+	issued, err := alerts.Grants(context.Background(), "code", deviceID, "tmpl-1", 0, "guest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := domain.GuestConfiguration{{
+		RecordID: recordID,
+		Input:    domain.GoldInput{Grams: 10, Purity: 1, UnitPrice: 500},
+		Alerts:   []domain.Alert{{ID: alertID, Kind: domain.AlertPrice, Threshold: 600}},
+	}}
+
+	// Arm baseline
+	if _, err := alerts.Evaluate(context.Background(), EvaluateInput{
+		DeviceID: deviceID, RequestID: "req-arm", Grant: issued.Grant, Workspace: "guest", Guest: cfg,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Trigger with wrapped DeadlineExceeded -> must record EventUnknown and NOT consume baseline/cooldown
+	clock = baseTime.Add(5 * time.Second)
+	quotes.asOf = clock
+	quotes.prices["international"] = 605
+	wechat.err = errors.Join(errors.New("Post https://api.weixin.qq.com: "), context.DeadlineExceeded)
+
+	resUnknown, err := alerts.Evaluate(context.Background(), EvaluateInput{
+		DeviceID: deviceID, RequestID: "req-timeout", Grant: issued.Grant, Workspace: "guest", Guest: cfg,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resUnknown.Events) != 1 || resUnknown.Events[0].Status != domain.EventUnknown {
+		t.Fatalf("expected EventUnknown on wrapped DeadlineExceeded, got %+v", resUnknown.Events)
+	}
+	if _, ok := domain.NormalizeDeviceID(resUnknown.Events[0].ID); !ok {
+		t.Fatalf("event ID %q is not a valid UUID", resUnknown.Events[0].ID)
+	}
+	// Verify mapped template field values were sent (NOT template field names as values!)
+	if wechat.lastFields["thing1"] != "price" || wechat.lastFields["amount2"] != "605" || wechat.lastFields["amount3"] != "600" {
+		t.Fatalf("unexpected template fields sent to WeChat: %+v", wechat.lastFields)
+	}
+	if len(wechat.lastFields) != 3 {
+		t.Fatalf("unexpected extra unconfigured fields sent to WeChat: %+v", wechat.lastFields)
+	}
+
+	// Trigger with net timeout error -> also EventUnknown
+	wechat.err = wrappedTimeoutErr{}
+	resNetTimeout, err := alerts.Evaluate(context.Background(), EvaluateInput{
+		DeviceID: deviceID, RequestID: "req-net-timeout", Grant: issued.Grant, Workspace: "guest", Guest: cfg,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resNetTimeout.Events) != 1 || resNetTimeout.Events[0].Status != domain.EventUnknown {
+		t.Fatalf("expected EventUnknown on net timeout, got %+v", resNetTimeout.Events)
+	}
+
+	// Event lookup rejects malformed non-UUID eventID cleanly with ErrInvalid
+	if _, err := alerts.Event(context.Background(), issued.Grant, deviceID, "guest", "not-a-uuid"); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("Event(non-uuid) err = %v, want ErrInvalid", err)
+	}
+	// Event lookup by valid UUID returns the recorded unknown event
+	gotEvent, err := alerts.Event(context.Background(), issued.Grant, deviceID, "guest", resUnknown.Events[0].ID)
+	if err != nil || gotEvent.Status != domain.EventUnknown {
+		t.Fatalf("Event(valid) = %+v err=%v", gotEvent, err)
+	}
+
+	// Subsequent retry with new requestID succeeds because unknown did not consume cooldown
+	wechat.err = nil
+	resOK, err := alerts.Evaluate(context.Background(), EvaluateInput{
+		DeviceID: deviceID, RequestID: "req-success", Grant: issued.Grant, Workspace: "guest", Guest: cfg,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resOK.Events) != 1 || resOK.Events[0].Status != domain.EventDelivered {
+		t.Fatalf("expected EventDelivered after unknown, got %+v", resOK.Events)
+	}
+}
+
+func TestNewEventIDProducesValidUUIDFromBase64URLSeed(t *testing.T) {
+	id := newEventID("Z9_kLmN-opQr+stUvWxyz0123456789+/==")
+	if _, ok := domain.NormalizeDeviceID(id); !ok {
+		t.Fatalf("newEventID returned invalid UUID %q", id)
+	}
+}
+
+func TestEvaluateAccountModeReturnsUnavailableWhenHoldingsNil(t *testing.T) {
+	store := newFakeStore()
+	alerts := newAlerts(store, &fakeWechat{openID: "o"}, fakeQuotes{price: 600, asOf: baseTime})
+	alerts.Holdings = nil
+	issued, err := alerts.Grants(context.Background(), "code", deviceID, "template-1", 42, "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := alerts.Evaluate(context.Background(), EvaluateInput{
+		DeviceID: deviceID, RequestID: "req-1", Grant: issued.Grant, Workspace: "user",
+	}); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("err = %v, want ErrUnavailable", err)
 	}
 }
 

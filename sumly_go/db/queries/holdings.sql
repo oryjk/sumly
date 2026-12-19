@@ -1,3 +1,6 @@
+-- name: GetHoldingsUserStatus :one
+SELECT status FROM users WHERE id = $1;
+
 -- name: LockHoldingsUser :one
 SELECT status FROM users WHERE id = $1 FOR UPDATE;
 

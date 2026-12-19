@@ -121,15 +121,29 @@ func (s *Store) PutBaseline(ctx context.Context, deviceID, workspace, configHash
 	return err
 }
 
+const (
+	baselineRetentionPeriod = 7 * 24 * time.Hour
+	baselineCooldownPeriod  = 24 * time.Hour
+)
+
 func (s *Store) Purge(ctx context.Context, now time.Time) error {
 	for _, query := range []string{
 		`DELETE FROM notification_grants WHERE expires_at <= $1`,
 		`DELETE FROM notification_events WHERE expires_at <= $1`,
-		`DELETE FROM notification_device_baselines WHERE previous_as_of <= $1`,
 	} {
 		if _, err := s.pool.Exec(ctx, query, now); err != nil {
 			return err
 		}
+	}
+	// 基线承担设备 armed 状态与 24h 冷却，只清理超过保留期且冷却已结束的陈旧记录，
+	// 不能按 previous_as_of <= now 直接清表。
+	baselineCutoff := now.Add(-baselineRetentionPeriod)
+	cooldownCutoff := now.Add(-baselineCooldownPeriod)
+	if _, err := s.pool.Exec(ctx, `
+		DELETE FROM notification_device_baselines
+		WHERE previous_as_of <= $1 AND (last_triggered_at IS NULL OR last_triggered_at <= $2)`,
+		baselineCutoff, cooldownCutoff); err != nil {
+		return err
 	}
 	return nil
 }

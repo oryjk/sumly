@@ -8,6 +8,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminOperationLog struct {
+	ID            int64
+	AdminUserID   pgtype.Int8
+	AdminUsername string
+	Action        string
+	TargetType    string
+	TargetID      int64
+	BeforeJson    []byte
+	AfterJson     []byte
+	Note          string
+	CreatedAt     pgtype.Timestamptz
+}
+
 type AdminSession struct {
 	TokenHash   string
 	AdminUserID int64

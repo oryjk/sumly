@@ -269,6 +269,7 @@ func TestHandlerSubmitMineAndAdminFlow(t *testing.T) {
 			c.Set("admin_user", "superadmin")
 			c.Next()
 		},
+		RequirePasswordChanged: func(c *gin.Context) { c.Next() },
 		OperatorFromContext: func(c *gin.Context) string {
 			v, _ := c.Get("admin_user")
 			s, _ := v.(string)
@@ -357,5 +358,40 @@ func TestHandlerSubmitMineAndAdminFlow(t *testing.T) {
 	}
 	if repo.lastUpdate.UpdatedBy != "superadmin" || !strings.Contains(patchRec.Body.String(), `"replied_at":"2026-11-23T16:00:00Z"`) {
 		t.Fatalf("unexpected admin patch result: updatedBy=%q body=%s", repo.lastUpdate.UpdatedBy, patchRec.Body.String())
+	}
+}
+
+func TestAdminPatchFailsClosedWithoutPasswordGate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := &fakeRepo{}
+	_, _ = repo.Create(context.Background(), ports.CreateFeedbackParams{
+		DeviceHash: "dev-1",
+		Category:   domain.CategoryBug,
+		Content:    "test feedback content",
+	})
+	svc := application.NewService(repo, nil, nil, application.ServiceOptions{})
+	h := NewHandler(svc, HandlerOptions{})
+
+	router := gin.New()
+	h.RegisterAdminRoutes(router.Group("/api/v1/admin"), AdminRouteConfig{
+		AuthMiddleware:         func(c *gin.Context) { c.Next() },
+		RequirePasswordChanged: nil,
+	})
+
+	// Read route still succeeds when AuthMiddleware is provided
+	listRec := httptest.NewRecorder()
+	router.ServeHTTP(listRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/feedbacks", nil))
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("GET feedbacks status=%d want 200 body=%s", listRec.Code, listRec.Body.String())
+	}
+
+	// Write route must fail-closed with 503 when RequirePasswordChanged is nil
+	patchRec := httptest.NewRecorder()
+	router.ServeHTTP(patchRec, httptest.NewRequest(http.MethodPatch, "/api/v1/admin/feedbacks/1", strings.NewReader(`{"status":"resolved"}`)))
+	if patchRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("PATCH feedbacks without password gate status=%d want 503 body=%s", patchRec.Code, patchRec.Body.String())
+	}
+	if repo.lastUpdate.Status != nil {
+		t.Fatalf("PATCH must not reach repository when password gate is missing, got %+v", repo.lastUpdate)
 	}
 }

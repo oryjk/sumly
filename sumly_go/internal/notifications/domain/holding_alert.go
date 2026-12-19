@@ -129,6 +129,9 @@ func (g GoldInput) Valid() bool {
 	if purity == 0 {
 		purity = 1
 	}
+	if g.TotalCostOverride != nil && (!finite(*g.TotalCostOverride) || *g.TotalCostOverride < 0) {
+		return false
+	}
 	grams := g.Grams
 	return finite(grams) && grams > 0 &&
 		finite(purity) && purity > 0 && purity <= 1 &&

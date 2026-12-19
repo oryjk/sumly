@@ -13,6 +13,7 @@ import (
 	"gitee.com/oryjk/sumly/sumly_go/internal/analytics/application"
 	"gitee.com/oryjk/sumly/sumly_go/internal/analytics/domain"
 	"gitee.com/oryjk/sumly/sumly_go/internal/analytics/ports"
+	sharedhttpapi "gitee.com/oryjk/sumly/sumly_go/internal/shared/adapters/httpapi"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
 	"github.com/gin-gonic/gin"
 )
@@ -156,6 +157,18 @@ func TestHandlerGetSummaryAndAdminAuth(t *testing.T) {
 		t.Fatalf("fail-closed status=%d want 503 body=%s", rec.Code, rec.Body.String())
 	}
 
+	// Fail-closed when RequirePasswordChanged is nil
+	noPwGate := gin.New()
+	h.RegisterAdminRoutes(noPwGate.Group("/api/v1/admin"), AdminRouteConfig{
+		AuthMiddleware:         func(c *gin.Context) { c.Next() },
+		RequirePasswordChanged: nil,
+	})
+	rec = httptest.NewRecorder()
+	noPwGate.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/analytics/summary", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("fail-closed without password gate status=%d want 503 body=%s", rec.Code, rec.Body.String())
+	}
+
 	// Protected with auth + password-change gate
 	authMW := func(c *gin.Context) {
 		switch c.GetHeader("Authorization") {
@@ -273,5 +286,47 @@ func TestHandlerGetSummaryAndAdminAuth(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"by_event":[]`) {
 		t.Fatalf("empty summary status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerTrackEventRateLimit(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := &fakeRepo{}
+	svc := application.NewService(repo, application.ServiceOptions{})
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	h := NewHandlerWithOptions(svc, HandlerOptions{
+		EventRateLimiter: sharedhttpapi.NewRateLimiter(sharedhttpapi.RateLimitOptions{
+			Limit:  2,
+			Window: time.Minute,
+			Now:    func() time.Time { return now },
+		}),
+	})
+
+	router := gin.New()
+	h.RegisterPublicRoutes(router.Group("/api/v1/app"))
+
+	const body = `{"install_id":"550e8400-e29b-41d4-a716-446655440001","event":"app_open","platform":"ios"}`
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/app/events", strings.NewReader(body))
+		req.RemoteAddr = "198.51.100.22:9999"
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("req %d status=%d want 200 body=%s", i+1, rec.Code, rec.Body.String())
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/app/events", strings.NewReader(body))
+	req.RemoteAddr = "198.51.100.22:9999"
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("3rd req status=%d want 429 body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Fatal("expected Retry-After header on 429")
+	}
+	if !strings.Contains(rec.Body.String(), `"code":429`) || !strings.Contains(rec.Body.String(), `"too many requests"`) {
+		t.Fatalf("unexpected 429 body: %s", rec.Body.String())
 	}
 }

@@ -1,17 +1,15 @@
 package domain
 
-import "strings"
+import (
+	"math"
+	"strings"
+)
 
 func trim(value string) string  { return strings.TrimSpace(value) }
 func lower(value string) string { return strings.ToLower(value) }
 func finite(value float64) bool {
-	return !isNaN(value) && !isInf(value, 0)
-}
-
-func isNaN(value float64) bool { return value != value }
-func isInf(value float64, sign int) bool {
-	return sign > 0 && value > MaxFloat64 || sign < 0 && value < -MaxFloat64
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
 // MaxFloat64 是 float64 上界。
-const MaxFloat64 = 1.7976931348623157e308
+const MaxFloat64 = math.MaxFloat64

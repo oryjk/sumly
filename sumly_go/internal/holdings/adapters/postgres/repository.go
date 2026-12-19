@@ -47,17 +47,31 @@ func (r *Repository) transaction(ctx context.Context, id int64, f func(*q.Querie
 	}
 	return got, nil
 }
+
+// Get checks account status and loads the snapshot via read-only queries without
+// acquiring a FOR UPDATE row lock on users. Write paths still lock via transaction().
 func (r *Repository) Get(ctx context.Context, id int64) (domain.Snapshot, error) {
-	return r.transaction(ctx, id, func(db *q.Queries) (domain.Snapshot, error) {
-		got, err := db.GetHoldingsSnapshot(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Snapshot{Revision: 0, Document: domain.EmptyDocument()}, nil
-		}
-		if err != nil {
-			return domain.Snapshot{}, err
-		}
-		return decode(got.Revision, got.Document)
-	})
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return domain.Snapshot{}, err
+	}
+	defer tx.Rollback(ctx)
+	db := q.New(tx)
+	status, err := db.GetHoldingsUserStatus(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && status != "active" {
+		return domain.Snapshot{}, errs.ErrUnauthorized
+	}
+	if err != nil {
+		return domain.Snapshot{}, err
+	}
+	got, err := db.GetHoldingsSnapshot(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Snapshot{Revision: 0, Document: domain.EmptyDocument()}, nil
+	}
+	if err != nil {
+		return domain.Snapshot{}, err
+	}
+	return decode(got.Revision, got.Document)
 }
 func (r *Repository) Put(ctx context.Context, id, expected int64, d domain.Document) (domain.Snapshot, error) {
 	if expected < 0 || expected == math.MaxInt64 {

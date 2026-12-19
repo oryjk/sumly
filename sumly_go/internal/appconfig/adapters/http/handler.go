@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	maxUpdateRequestBodyBytes = 64 * 1024
-	maxAuthRequestBodyBytes   = 16 * 1024
+	maxUpdateRequestBodyBytes   = 64 * 1024
+	maxAuthRequestBodyBytes     = 16 * 1024
+	defaultAdminLoginRateLimit  = 10
+	defaultAdminLoginRateWindow = time.Minute
 
 	codeMustChangePassword = 40301
 	adminIdentityCtxKey    = "sumly_admin_identity"
@@ -51,16 +53,18 @@ type AdminAuthUseCase interface {
 }
 
 type HandlerOptions struct {
-	AdminAuth   AdminAuthUseCase
-	AdminToken  string
-	CORSOrigins []string
+	AdminAuth        AdminAuthUseCase
+	AdminToken       string
+	CORSOrigins      []string
+	LoginRateLimiter *sharedhttpapi.RateLimiter
 }
 
 type Handler struct {
-	useCase     UseCase
-	adminAuth   AdminAuthUseCase
-	adminToken  string
-	corsOrigins map[string]struct{}
+	useCase          UseCase
+	adminAuth        AdminAuthUseCase
+	adminToken       string
+	corsOrigins      map[string]struct{}
+	loginRateLimiter *sharedhttpapi.RateLimiter
 }
 
 func NewHandler(useCase UseCase, opts HandlerOptions) *Handler {
@@ -75,11 +79,19 @@ func NewHandler(useCase UseCase, opts HandlerOptions) *Handler {
 			allowed[normalized] = struct{}{}
 		}
 	}
+	loginRateLimiter := opts.LoginRateLimiter
+	if loginRateLimiter == nil {
+		loginRateLimiter = sharedhttpapi.NewRateLimiter(sharedhttpapi.RateLimitOptions{
+			Limit:  defaultAdminLoginRateLimit,
+			Window: defaultAdminLoginRateWindow,
+		})
+	}
 	return &Handler{
-		useCase:     useCase,
-		adminAuth:   opts.AdminAuth,
-		adminToken:  strings.TrimSpace(opts.AdminToken),
-		corsOrigins: allowed,
+		useCase:          useCase,
+		adminAuth:        opts.AdminAuth,
+		adminToken:       strings.TrimSpace(opts.AdminToken),
+		corsOrigins:      allowed,
+		loginRateLimiter: loginRateLimiter,
 	}
 }
 
@@ -93,7 +105,7 @@ func (h *Handler) RegisterAdminRoutes(group *gin.RouterGroup) {
 		c.AbortWithStatus(http.StatusNoContent)
 	})
 
-	group.POST("/auth/login", h.Login)
+	group.POST("/auth/login", h.loginRateLimiter.Middleware(), h.Login)
 
 	protected := group.Group("")
 	protected.Use(h.AdminAuthMiddleware())
@@ -181,7 +193,15 @@ func (h *Handler) AdminAuthMiddleware() gin.HandlerFunc {
 func (h *Handler) RequirePasswordChangedMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		identity, ok := adminIdentityFromContext(c)
-		if ok && identity.MustChangePassword {
+		if !ok {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, sharedhttp.Response[any]{
+				Code:    http.StatusUnauthorized,
+				Message: "unauthorized",
+				Data:    nil,
+			})
+			return
+		}
+		if identity.MustChangePassword {
 			c.AbortWithStatusJSON(http.StatusForbidden, sharedhttp.Response[any]{
 				Code:    codeMustChangePassword,
 				Message: "请先修改初始密码后再变更配置",
@@ -251,7 +271,6 @@ type AuditLogResponse struct {
 type updateConfigRequest struct {
 	Value       json.RawMessage `json:"value"`
 	Description *string         `json:"description"`
-	Operator    string          `json:"operator"`
 	Note        string          `json:"note"`
 }
 
@@ -396,11 +415,14 @@ func (h *Handler) UpdateConfig(c *gin.Context) {
 		return
 	}
 
-	operator := strings.TrimSpace(req.Operator)
-	if operator == "" {
-		if identity, ok := adminIdentityFromContext(c); ok {
-			operator = identity.Username
-		}
+	identity, ok := adminIdentityFromContext(c)
+	if !ok {
+		sharedhttpapi.WriteError(c, sharederror.ErrUnauthorized)
+		return
+	}
+	operator := strings.TrimSpace(identity.Username)
+	if operator == "" && identity.IsStaticToken {
+		operator = "api-token"
 	}
 
 	updated, err := h.useCase.UpdateConfig(c.Request.Context(), application.UpdateConfigCommand{

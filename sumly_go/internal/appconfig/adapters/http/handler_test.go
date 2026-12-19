@@ -15,6 +15,7 @@ import (
 	"gitee.com/oryjk/sumly/sumly_go/internal/appconfig/application"
 	"gitee.com/oryjk/sumly/sumly_go/internal/appconfig/domain"
 	"gitee.com/oryjk/sumly/sumly_go/internal/appconfig/ports"
+	sharedhttpapi "gitee.com/oryjk/sumly/sumly_go/internal/shared/adapters/httpapi"
 	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
 	"github.com/gin-gonic/gin"
 )
@@ -249,8 +250,8 @@ func TestAdminUpdateConfigWritesAuditAndUpdatesPublicConfig(t *testing.T) {
 	if err := json.Unmarshal(listRec.Body.Bytes(), &listEnv); err != nil {
 		t.Fatalf("unmarshal configs: %v", err)
 	}
-	if len(listEnv.Data) != 1 || listEnv.Data[0].Key != "membership_paywall" || listEnv.Data[0].UpdatedBy != "admin" {
-		t.Fatalf("unexpected configs list: %+v", listEnv.Data)
+	if len(listEnv.Data) != 1 || listEnv.Data[0].Key != "membership_paywall" || listEnv.Data[0].UpdatedBy != domain.StaticTokenAdminUsername {
+		t.Fatalf("unexpected configs list (expected server-derived operator %q): %+v", domain.StaticTokenAdminUsername, listEnv.Data)
 	}
 
 	// Verify GET /api/v1/admin/configs/audit-logs
@@ -268,7 +269,7 @@ func TestAdminUpdateConfigWritesAuditAndUpdatesPublicConfig(t *testing.T) {
 	if err := json.Unmarshal(auditRec.Body.Bytes(), &auditEnv); err != nil {
 		t.Fatalf("unmarshal audit logs: %v", err)
 	}
-	if len(auditEnv.Data) != 1 || auditEnv.Data[0].ConfigKey != "membership_paywall" || auditEnv.Data[0].Note != "切换为限时免费" {
+	if len(auditEnv.Data) != 1 || auditEnv.Data[0].ConfigKey != "membership_paywall" || auditEnv.Data[0].Operator != domain.StaticTokenAdminUsername || auditEnv.Data[0].Note != "切换为限时免费" {
 		t.Fatalf("unexpected audit logs: %+v", auditEnv.Data)
 	}
 	if string(auditEnv.Data[0].OldValue) != "null" {
@@ -821,5 +822,134 @@ func TestAdminAuthWorksWithoutStaticAPITokenAndCORSOnAuthRoutes(t *testing.T) {
 		if rec.Code != http.StatusNoContent || rec.Header().Get("Access-Control-Allow-Origin") != "https://oryjk.cn" {
 			t.Fatalf("OPTIONS %s status=%d allow-origin=%q", p, rec.Code, rec.Header().Get("Access-Control-Allow-Origin"))
 		}
+	}
+}
+
+func TestUpdateConfigIgnoresSpoofedOperatorAndRequiresIdentity(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const payload = `{"value":{"chanlun_requires_membership":false,"membership_entry_visible":true},"operator":"evil-spoofed-actor","note":"audit test"}`
+
+	t.Run("missing identity in context returns 401", func(t *testing.T) {
+		repo := newStubRepo()
+		h := NewHandler(application.NewService(repo), HandlerOptions{})
+		r := gin.New()
+		r.PUT("/configs/:key", h.UpdateConfig)
+
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/configs/membership_paywall", strings.NewReader(payload)))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status=%d want 401 body=%s", rec.Code, rec.Body.String())
+		}
+		if len(repo.logs) != 0 {
+			t.Fatalf("expected no audit logs on 401, got %d", len(repo.logs))
+		}
+	})
+
+	t.Run("session user identity overrides request body operator", func(t *testing.T) {
+		repo := newStubRepo()
+		h := NewHandler(application.NewService(repo), HandlerOptions{})
+		r := gin.New()
+		r.PUT("/configs/:key", func(c *gin.Context) {
+			c.Set(adminIdentityCtxKey, domain.AdminIdentity{
+				UserID:   9,
+				Username: "ops-real",
+			})
+			c.Next()
+		}, h.UpdateConfig)
+
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/configs/membership_paywall", strings.NewReader(payload)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d want 200 body=%s", rec.Code, rec.Body.String())
+		}
+		if len(repo.logs) != 1 || repo.logs[0].Operator != "ops-real" {
+			t.Fatalf("expected audit operator 'ops-real', got %+v", repo.logs)
+		}
+		if repo.entries["membership_paywall"].UpdatedBy != "ops-real" {
+			t.Fatalf("expected UpdatedBy 'ops-real', got %q", repo.entries["membership_paywall"].UpdatedBy)
+		}
+	})
+
+	t.Run("static token with empty username falls back to api-token", func(t *testing.T) {
+		repo := newStubRepo()
+		h := NewHandler(application.NewService(repo), HandlerOptions{})
+		r := gin.New()
+		r.PUT("/configs/:key", func(c *gin.Context) {
+			c.Set(adminIdentityCtxKey, domain.AdminIdentity{
+				Username:      "",
+				IsStaticToken: true,
+			})
+			c.Next()
+		}, h.UpdateConfig)
+
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/configs/membership_paywall", strings.NewReader(payload)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d want 200 body=%s", rec.Code, rec.Body.String())
+		}
+		if len(repo.logs) != 1 || repo.logs[0].Operator != "api-token" {
+			t.Fatalf("expected audit operator 'api-token', got %+v", repo.logs)
+		}
+	})
+}
+
+func TestRequirePasswordChangedMiddlewareFailClosedWithoutIdentity(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewHandler(application.NewService(newStubRepo()), HandlerOptions{})
+	reached := false
+	r := gin.New()
+	r.POST("/protected", h.RequirePasswordChangedMiddleware(), func(c *gin.Context) {
+		reached = true
+		c.Status(http.StatusOK)
+	})
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/protected", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status=%d want 401 body=%s", rec.Code, rec.Body.String())
+	}
+	if reached {
+		t.Fatal("handler must not be reached when admin identity is missing")
+	}
+}
+
+func TestAdminLoginRateLimit(t *testing.T) {
+	authRepo := newStubAdminAuthRepo()
+	authSvc := application.NewAdminAuthService(authRepo, password.NewBcryptHasher(), "")
+	if err := authSvc.EnsureBootstrapAdmin(context.Background(), "admin", "RateLimitPass#1"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	router := newTestRouter(newStubRepo(), HandlerOptions{
+		AdminAuth: authSvc,
+		LoginRateLimiter: sharedhttpapi.NewRateLimiter(sharedhttpapi.RateLimitOptions{
+			Limit:  2,
+			Window: time.Minute,
+			Now:    func() time.Time { return now },
+		}),
+	})
+
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/auth/login", strings.NewReader(`{"username":"admin","password":"wrong"}`))
+		req.RemoteAddr = "198.51.100.7:4321"
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d status=%d want 401 body=%s", i+1, rec.Code, rec.Body.String())
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/auth/login", strings.NewReader(`{"username":"admin","password":"RateLimitPass#1"}`))
+	req.RemoteAddr = "198.51.100.7:4321"
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("3rd attempt status=%d want 429 body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Retry-After") == "" {
+		t.Fatal("expected Retry-After header on 429")
+	}
+	if !strings.Contains(rec.Body.String(), `"code":429`) || !strings.Contains(rec.Body.String(), `"too many requests"`) {
+		t.Fatalf("unexpected 429 body: %s", rec.Body.String())
 	}
 }

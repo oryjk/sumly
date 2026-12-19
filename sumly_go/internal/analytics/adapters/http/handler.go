@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"gitee.com/oryjk/sumly/sumly_go/internal/analytics/application"
 	"gitee.com/oryjk/sumly/sumly_go/internal/analytics/domain"
@@ -16,7 +17,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const maxEventRequestBodyBytes = 4 * 1024
+const (
+	maxEventRequestBodyBytes = 4 * 1024
+	defaultEventRateLimit    = 120
+	defaultEventRateWindow   = time.Minute
+)
 
 type UseCase interface {
 	TrackEvent(ctx context.Context, cmd application.TrackEventCommand) error
@@ -28,38 +33,60 @@ type AdminRouteConfig struct {
 	RequirePasswordChanged gin.HandlerFunc
 }
 
+type HandlerOptions struct {
+	EventRateLimiter *sharedhttpapi.RateLimiter
+}
+
 type Handler struct {
-	useCase UseCase
+	useCase          UseCase
+	eventRateLimiter *sharedhttpapi.RateLimiter
 }
 
 func NewHandler(useCase UseCase) *Handler {
-	return &Handler{useCase: useCase}
+	return NewHandlerWithOptions(useCase, HandlerOptions{})
+}
+
+func NewHandlerWithOptions(useCase UseCase, opts HandlerOptions) *Handler {
+	limiter := opts.EventRateLimiter
+	if limiter == nil {
+		limiter = sharedhttpapi.NewRateLimiter(sharedhttpapi.RateLimitOptions{
+			Limit:  defaultEventRateLimit,
+			Window: defaultEventRateWindow,
+		})
+	}
+	return &Handler{
+		useCase:          useCase,
+		eventRateLimiter: limiter,
+	}
 }
 
 func (h *Handler) RegisterPublicRoutes(group *gin.RouterGroup) {
-	group.POST("/events", h.TrackEvent)
+	group.POST("/events", h.eventRateLimiter.Middleware(), h.TrackEvent)
+}
+
+func adminNotConfigured(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
+		Code:    http.StatusServiceUnavailable,
+		Message: "admin api is not configured",
+		Data:    nil,
+	})
 }
 
 func (h *Handler) RegisterAdminRoutes(group *gin.RouterGroup, cfg AdminRouteConfig) {
 	authMW := cfg.AuthMiddleware
 	if authMW == nil {
 		// Fail-closed：未提供管理员鉴权中间件时明确返回 503，绝不裸奔放行。
-		authMW = func(c *gin.Context) {
-			c.AbortWithStatusJSON(http.StatusServiceUnavailable, sharedhttp.Response[any]{
-				Code:    http.StatusServiceUnavailable,
-				Message: "admin api is not configured",
-				Data:    nil,
-			})
-		}
+		authMW = adminNotConfigured
+	}
+	passwordGateMW := cfg.RequirePasswordChanged
+	if passwordGateMW == nil {
+		// Fail-closed：未提供「已改密」闸门中间件时明确返回 503，绝不静默跳过校验。
+		passwordGateMW = adminNotConfigured
 	}
 
 	protected := group.Group("")
 	protected.Use(authMW)
-	if cfg.RequirePasswordChanged != nil {
-		protected.GET("/analytics/summary", cfg.RequirePasswordChanged, h.GetSummary)
-	} else {
-		protected.GET("/analytics/summary", h.GetSummary)
-	}
+	protected.GET("/analytics/summary", passwordGateMW, h.GetSummary)
 }
 
 type trackEventRequest struct {

@@ -184,3 +184,32 @@ func TestFailedAppleDeletionRetainsSnapshotAndAccountDeletedEventCleansIt(t *tes
 		t.Fatal("Apple account deleted left holdings", count, e)
 	}
 }
+
+func TestGetDoesNotBlockOnUserForUpdateLock(t *testing.T) {
+	p := testsupport.OpenTestPostgres(t)
+	ctx := context.Background()
+	r := postgres.NewRepository(p)
+	var id int64
+	if e := p.QueryRow(ctx, "INSERT INTO users(openid) VALUES('holdings-readonly') RETURNING id").Scan(&id); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := r.Put(ctx, id, 0, domain.EmptyDocument()); e != nil {
+		t.Fatal(e)
+	}
+	tx, e := p.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer tx.Rollback(ctx)
+	var status string
+	if e = tx.QueryRow(ctx, "SELECT status FROM users WHERE id=$1 FOR UPDATE", id).Scan(&status); e != nil {
+		t.Fatal(e)
+	}
+
+	readCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	got, e := r.Get(readCtx, id)
+	if e != nil || got.Revision != 1 {
+		t.Fatalf("read-only Get blocked or failed under FOR UPDATE lock: got=%+v err=%v", got, e)
+	}
+}
