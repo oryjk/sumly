@@ -31,6 +31,16 @@ type GoldCollector struct {
 	anomalyThreshold float64
 	anomalyWindow    time.Duration
 	onAnomaly        func(ctx context.Context, prev, curr domain.GoldQuote)
+
+	healthMu          sync.Mutex
+	lastSampleAt      *time.Time
+	lastSampleErr     string
+	lastAnomalyAt     *time.Time
+	lastAnomalyDetail string
+	lastIntradayAt    *time.Time
+	lastIntradayErr   string
+	lastDailyAt       *time.Time
+	lastDailyErr      string
 }
 
 func NewGoldCollector(source ports.GoldSource, store ports.GoldWriteStore) *GoldCollector {
@@ -72,6 +82,73 @@ func (c *GoldCollector) SetOnAnomaly(fn func(ctx context.Context, prev, curr dom
 	return c
 }
 
+// Health 返回采集器进程内的只读运行健康状态快照。
+func (c *GoldCollector) Health() domain.CollectorHealth {
+	c.healthMu.Lock()
+	defer c.healthMu.Unlock()
+	cloneTime := func(src *time.Time) *time.Time {
+		if src == nil {
+			return nil
+		}
+		t := *src
+		return &t
+	}
+	return domain.CollectorHealth{
+		LastSampleAt:      cloneTime(c.lastSampleAt),
+		LastSampleErr:     c.lastSampleErr,
+		LastAnomalyAt:     cloneTime(c.lastAnomalyAt),
+		LastAnomalyDetail: c.lastAnomalyDetail,
+		LastIntradayAt:    cloneTime(c.lastIntradayAt),
+		LastIntradayErr:   c.lastIntradayErr,
+		LastDailyAt:       cloneTime(c.lastDailyAt),
+		LastDailyErr:      c.lastDailyErr,
+	}
+}
+
+func (c *GoldCollector) recordSampleOutcome(now time.Time, err error) {
+	c.healthMu.Lock()
+	defer c.healthMu.Unlock()
+	if err == nil {
+		t := now
+		c.lastSampleAt = &t
+		c.lastSampleErr = ""
+		return
+	}
+	c.lastSampleErr = err.Error()
+}
+
+func (c *GoldCollector) recordAnomaly(now time.Time, detail string) {
+	c.healthMu.Lock()
+	t := now
+	c.lastAnomalyAt = &t
+	c.lastAnomalyDetail = detail
+	c.healthMu.Unlock()
+}
+
+func (c *GoldCollector) recordIntradayOutcome(now time.Time, err error) {
+	c.healthMu.Lock()
+	defer c.healthMu.Unlock()
+	if err == nil {
+		t := now
+		c.lastIntradayAt = &t
+		c.lastIntradayErr = ""
+		return
+	}
+	c.lastIntradayErr = err.Error()
+}
+
+func (c *GoldCollector) recordDailyOutcome(now time.Time, err error) {
+	c.healthMu.Lock()
+	defer c.healthMu.Unlock()
+	if err == nil {
+		t := now
+		c.lastDailyAt = &t
+		c.lastDailyErr = ""
+		return
+	}
+	c.lastDailyErr = err.Error()
+}
+
 func (c *GoldCollector) checkQuoteAnomaly(ctx context.Context, curr domain.GoldQuote) error {
 	c.quoteMu.Lock()
 	hasPrev := c.hasLastQuote
@@ -104,10 +181,12 @@ func (c *GoldCollector) checkQuoteAnomaly(ctx context.Context, curr domain.GoldQ
 	if onAnomaly != nil {
 		onAnomaly(ctx, prev, curr)
 	}
-	return fmt.Errorf(
+	detail := fmt.Sprintf(
 		"quote anomaly rejected for %s: price %.4f deviates %.2f%% from prev %.4f within %s",
 		curr.Symbol, curr.Price, ratio*100, prev.Price, delta,
 	)
+	c.recordAnomaly(c.now(), detail)
+	return fmt.Errorf("%s", detail)
 }
 
 func (c *GoldCollector) recordSavedQuote(quote domain.GoldQuote) {
@@ -117,7 +196,10 @@ func (c *GoldCollector) recordSavedQuote(quote domain.GoldQuote) {
 	c.quoteMu.Unlock()
 }
 
-func (c *GoldCollector) Sample(ctx context.Context) error {
+func (c *GoldCollector) Sample(ctx context.Context) (retErr error) {
+	defer func() {
+		c.recordSampleOutcome(c.now(), retErr)
+	}()
 	quote, err := c.source.FetchGoldQuote(ctx)
 	if err != nil {
 		return err
@@ -156,11 +238,14 @@ func (c *GoldCollector) SyncIntraday(ctx context.Context) error {
 	return err
 }
 
-func (c *GoldCollector) syncIntraday(ctx context.Context) (time.Time, error) {
+func (c *GoldCollector) syncIntraday(ctx context.Context) (latest time.Time, retErr error) {
 	source, ok := c.source.(ports.GoldIntradaySource)
 	if !ok {
 		return time.Time{}, nil
 	}
+	defer func() {
+		c.recordIntradayOutcome(c.now(), retErr)
+	}()
 	points, err := source.FetchGoldIntraday(ctx)
 	if err != nil {
 		return time.Time{}, err

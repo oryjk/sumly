@@ -61,6 +61,10 @@ func (f *FallbackQuoteSource) FetchGoldQuote(ctx context.Context) (domain.GoldQu
 	)
 }
 
+func (f *FallbackQuoteSource) Status() domain.FeedFailoverStatus {
+	return f.state.snapshot(f.config().normalized())
+}
+
 func (f *FallbackQuoteSource) config() failoverConfig {
 	return failoverConfig{
 		name:          f.Name,
@@ -107,6 +111,10 @@ func (f *FallbackIntradaySource) FetchGoldIntraday(ctx context.Context) ([]domai
 		f.Primary.FetchGoldIntraday,
 		f.Secondary.FetchGoldIntraday,
 	)
+}
+
+func (f *FallbackIntradaySource) Status() domain.FeedFailoverStatus {
+	return f.state.snapshot(f.config().normalized())
 }
 
 func (f *FallbackIntradaySource) config() failoverConfig {
@@ -156,6 +164,39 @@ type failoverState struct {
 	probing             bool
 	consecutiveFailures int
 	cooldownUntil       time.Time
+	lastSwitchAt        *time.Time
+	lastSwitchReason    string
+	lastError           string
+	lastErrorAt         *time.Time
+}
+
+func (s *failoverState) snapshot(cfg failoverConfig) domain.FeedFailoverStatus {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	active := cfg.primaryName
+	if s.usingSecondary {
+		active = cfg.secondaryName
+	}
+	var switchAt, errAt *time.Time
+	if s.lastSwitchAt != nil {
+		t := *s.lastSwitchAt
+		switchAt = &t
+	}
+	if s.lastErrorAt != nil {
+		t := *s.lastErrorAt
+		errAt = &t
+	}
+	return domain.FeedFailoverStatus{
+		PrimaryName:         cfg.primaryName,
+		SecondaryName:       cfg.secondaryName,
+		ActiveSource:        active,
+		InFallback:          s.usingSecondary,
+		ConsecutiveFailures: s.consecutiveFailures,
+		LastSwitchAt:        switchAt,
+		LastSwitchReason:    s.lastSwitchReason,
+		LastError:           s.lastError,
+		LastErrorAt:         errAt,
+	}
 }
 
 type routeDecision int
@@ -189,6 +230,10 @@ func (s *failoverState) onPrimarySuccess(cfg failoverConfig, wasProbe bool) *Swi
 	}
 	if s.usingSecondary {
 		s.usingSecondary = false
+		now := cfg.now()
+		s.lastSwitchAt = &now
+		s.lastSwitchReason = "primary probe recovered"
+		s.lastError = ""
 		return &SwitchEvent{
 			Name:                cfg.name,
 			From:                cfg.secondaryName,
@@ -204,6 +249,11 @@ func (s *failoverState) onPrimaryFailure(cfg failoverConfig, now time.Time, prim
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.consecutiveFailures++
+	if primaryErr != nil {
+		s.lastError = primaryErr.Error()
+		t := now
+		s.lastErrorAt = &t
+	}
 	if wasProbe {
 		s.probing = false
 		s.usingSecondary = true
@@ -216,6 +266,9 @@ func (s *failoverState) onPrimaryFailure(cfg failoverConfig, now time.Time, prim
 	if s.consecutiveFailures >= cfg.failThreshold {
 		s.usingSecondary = true
 		s.cooldownUntil = now.Add(cfg.cooldown)
+		t := now
+		s.lastSwitchAt = &t
+		s.lastSwitchReason = primaryErr.Error()
 		return true, &SwitchEvent{
 			Name:                cfg.name,
 			From:                cfg.primaryName,
