@@ -62,14 +62,14 @@ struct GoldKnowledgeHubView: View {
     private var searchBox: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.subheadline)
+                .font(.body)
                 .foregroundStyle(GoldTheme.textSecondary)
 
             TextField(
                 L10n.tr("搜索指标或关键词，如 CFTC、MACD、沪伦价差…"),
                 text: $query
             )
-            .font(.subheadline)
+            .font(.body)
             .foregroundStyle(GoldTheme.text)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -80,7 +80,7 @@ struct GoldKnowledgeHubView: View {
                     query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 .buttonStyle(.plain)
@@ -88,7 +88,7 @@ struct GoldKnowledgeHubView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
         .background(GoldTheme.card, in: GoldTheme.subCardShape)
         .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
@@ -97,18 +97,18 @@ struct GoldKnowledgeHubView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Text(L10n.tr("热搜"))
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(GoldTheme.textFaint)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(GoldTheme.textSecondary)
 
                 ForEach(GoldKnowledgeCatalog.hotKeywords, id: \.self) { word in
                     Button {
                         query = word
                     } label: {
                         Text(word)
-                            .font(.caption2.weight(.medium))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(GoldTheme.goldSoft)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
                             .background(GoldTheme.gold.opacity(0.10), in: GoldTheme.capsuleShape)
                     }
                     .buttonStyle(.plain)
@@ -135,10 +135,10 @@ struct GoldKnowledgeHubView: View {
     private func categoryChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
                 .background(
                     isSelected ? GoldTheme.gold : GoldTheme.card,
                     in: GoldTheme.capsuleShape
@@ -162,17 +162,17 @@ struct GoldKnowledgeHubView: View {
                     .font(.title2)
                     .foregroundStyle(GoldTheme.textFaint)
                 Text(L10n.tr("没有找到相关知识文章"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.headline.weight(.medium))
                     .foregroundStyle(GoldTheme.textSecondary)
                 Text(L10n.tr("试试搜索 CFTC、MACD、RSI、沪伦价差、实际利率或保本价"))
-                    .font(.caption)
-                    .foregroundStyle(GoldTheme.textFaint)
+                    .font(.subheadline)
+                    .foregroundStyle(GoldTheme.textSecondary)
                     .multilineTextAlignment(.center)
                 Button(L10n.tr("清空筛选")) {
                     query = ""
                     selectedCategory = nil
                 }
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(GoldTheme.gold)
                 .padding(.top, 4)
             }
@@ -180,7 +180,7 @@ struct GoldKnowledgeHubView: View {
             .padding(.vertical, 36)
             .goldCard(padding: 16)
         } else {
-            LazyVStack(spacing: 10) {
+            LazyVStack(spacing: 12) {
                 ForEach(items) { article in
                     NavigationLink(value: article) {
                         GoldKnowledgeArticleRow(article: article)
@@ -199,47 +199,48 @@ private struct GoldKnowledgeArticleRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: article.systemImage)
-                .font(.subheadline.weight(.semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(GoldTheme.gold)
-                .frame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
                 .background(GoldTheme.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(article.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline)
                         .foregroundStyle(GoldTheme.text)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
 
                 Text(article.subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
-                    .lineLimit(2)
+                    .lineSpacing(3)
+                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
 
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Text(article.category.localizedTitle)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
                         .background(GoldTheme.gold.opacity(0.10), in: GoldTheme.capsuleShape)
 
                     if let badge = article.exampleBadge {
                         Text(badge)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption.weight(.medium))
                             .monospacedDigit()
-                            .foregroundStyle(GoldTheme.textFaint)
+                            .foregroundStyle(GoldTheme.textSecondary)
                     }
                 }
             }
         }
-        .goldCard(padding: 14)
+        .goldCard(padding: 16)
         .contentShape(Rectangle())
     }
 }
@@ -293,24 +294,24 @@ struct GoldKnowledgeSheet: View {
                     Button {
                         showingHub = true
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             Image(systemName: "book.pages.fill")
-                                .font(.subheadline)
+                                .font(.callout)
                                 .foregroundStyle(GoldTheme.gold)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(L10n.tr("进入黄金课堂，搜索更多知识"))
-                                    .font(.caption.weight(.semibold))
+                                    .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(GoldTheme.text)
                                 Text(L10n.tr("涵盖行情价差、技术指标、宏观美债与记账回本"))
-                                    .font(.caption2)
+                                    .font(.footnote)
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
-                        .goldCard(padding: 13)
+                        .goldCard(padding: 15)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("knowledge.sheet.openHubButton")
@@ -358,24 +359,24 @@ private struct GoldKnowledgeHubContentView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(GoldTheme.textSecondary)
                     TextField(L10n.tr("搜索指标或关键词，如 CFTC、MACD、沪伦价差…"), text: $query)
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(GoldTheme.text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.subheadline)
+                                .font(.body)
                                 .foregroundStyle(GoldTheme.textSecondary)
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+                .padding(.vertical, 11)
                 .background(GoldTheme.card, in: GoldTheme.subCardShape)
                 .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
@@ -390,7 +391,7 @@ private struct GoldKnowledgeHubContentView: View {
                     }
                 }
 
-                LazyVStack(spacing: 10) {
+                LazyVStack(spacing: 12) {
                     ForEach(filteredArticles) { item in
                         NavigationLink(value: item) {
                             GoldKnowledgeArticleRow(article: item)
@@ -416,10 +417,10 @@ private struct GoldKnowledgeHubContentView: View {
     private func chip(_ title: String, _ isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
                 .background(isSelected ? GoldTheme.gold : GoldTheme.card, in: GoldTheme.capsuleShape)
         }
         .buttonStyle(.plain)
@@ -434,125 +435,125 @@ struct GoldKnowledgeArticleBody: View {
     var disclaimer: String = MacroPresentation.defaultDisclaimer
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 Label(article.whatTitle, systemImage: article.systemImage)
-                    .font(.subheadline.bold())
+                    .font(.headline)
                     .foregroundStyle(GoldTheme.gold)
 
                 Text(article.whatItIs)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(GoldTheme.text)
-                    .lineSpacing(3)
+                    .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .goldCard(padding: 14)
+            .goldCard(padding: 16)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Label(article.exampleTitle, systemImage: "lightbulb.fill")
-                        .font(.subheadline.bold())
+                        .font(.headline)
                         .foregroundStyle(GoldTheme.gold)
                     Spacer(minLength: 4)
                     if let badge = article.exampleBadge {
                         Text(badge)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.goldSoft)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
                             .background(GoldTheme.gold.opacity(0.12), in: GoldTheme.capsuleShape)
                     }
                 }
 
                 Text(dynamicExample ?? article.defaultExample)
-                    .font(.caption)
-                    .foregroundStyle(GoldTheme.textSecondary)
-                    .lineSpacing(3)
+                    .font(.callout)
+                    .foregroundStyle(GoldTheme.text)
+                    .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(10)
+                    .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(GoldTheme.calendarCell, in: GoldTheme.subCardShape)
             }
-            .goldCard(padding: 14)
+            .goldCard(padding: 16)
 
             if !article.points.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     if let title = article.pointsTitle {
                         Label(title, systemImage: "list.bullet.rectangle")
-                            .font(.subheadline.bold())
+                            .font(.headline)
                             .foregroundStyle(GoldTheme.gold)
                     }
                     ForEach(article.points) { point in
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: 10) {
                             Circle()
                                 .fill(point.color)
                                 .frame(width: 8, height: 8)
-                                .padding(.top, 5)
-                            VStack(alignment: .leading, spacing: 3) {
+                                .padding(.top, 6)
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(point.title)
-                                    .font(.caption.weight(.semibold))
+                                    .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(GoldTheme.text)
                                 Text(point.detail)
-                                    .font(.caption)
+                                    .font(.callout)
                                     .foregroundStyle(GoldTheme.textSecondary)
-                                    .lineSpacing(3)
+                                    .lineSpacing(5)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
                 }
-                .goldCard(padding: 14)
+                .goldCard(padding: 16)
             }
 
             if !article.bands.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     if let title = article.bandsTitle {
                         Label(title, systemImage: "gauge.with.dots.needle.67percent")
-                            .font(.subheadline.bold())
+                            .font(.headline)
                             .foregroundStyle(GoldTheme.gold)
                     }
                     if let intro = article.bandsIntro {
                         Text(intro)
-                            .font(.caption)
+                            .font(.callout)
                             .foregroundStyle(GoldTheme.text)
-                            .lineSpacing(3)
+                            .lineSpacing(5)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(article.bands) { band in
                             let isCurrent = currentBandID == band.id
-                            HStack(alignment: .top, spacing: 8) {
+                            HStack(alignment: .top, spacing: 10) {
                                 Text(band.range)
-                                    .font(.caption2.weight(.semibold))
+                                    .font(.footnote.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(band.color)
-                                    .frame(width: 56, alignment: .leading)
+                                    .frame(minWidth: 64, alignment: .leading)
                                     .padding(.top, 2)
 
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     HStack(spacing: 6) {
                                         Text(band.title)
-                                            .font(.caption.weight(.semibold))
+                                            .font(.subheadline.weight(.semibold))
                                             .foregroundStyle(band.color)
                                         if isCurrent {
                                             Text(L10n.tr("当前"))
-                                                .font(.system(size: 10, weight: .semibold))
+                                                .font(.caption.weight(.semibold))
                                                 .foregroundStyle(GoldTheme.background)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 1)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 2)
                                                 .background(band.color, in: GoldTheme.capsuleShape)
                                         }
                                     }
                                     Text(band.note)
-                                        .font(.caption2)
+                                        .font(.subheadline)
                                         .foregroundStyle(GoldTheme.textSecondary)
-                                        .lineSpacing(2)
+                                        .lineSpacing(4)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 8)
+                            .padding(.vertical, 8)
+                            .padding(.horizontal, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
                                 isCurrent ? band.color.opacity(0.10) : GoldTheme.calendarCell.opacity(0.65),
@@ -561,18 +562,18 @@ struct GoldKnowledgeArticleBody: View {
                         }
                     }
                 }
-                .goldCard(padding: 14)
+                .goldCard(padding: 16)
             }
 
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle")
-                    .font(.caption2)
-                    .foregroundStyle(GoldTheme.textFaint)
+                    .font(.caption)
+                    .foregroundStyle(GoldTheme.textSecondary)
                     .padding(.top, 2)
                 Text(resolvedDisclaimer)
-                    .font(.caption2)
-                    .foregroundStyle(GoldTheme.textFaint)
-                    .lineSpacing(3)
+                    .font(.caption)
+                    .foregroundStyle(GoldTheme.textSecondary)
+                    .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 4)

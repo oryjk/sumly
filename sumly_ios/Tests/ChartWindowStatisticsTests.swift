@@ -39,3 +39,36 @@ import Testing
         #expect(low - high >= 46)
     }
 }
+
+@Test func pointerExtremaLabelsPointTowardPeakAndStayInsidePlot() {
+    let leftPeak = ChartExtremaLabelLayout.pointer(
+        x: 40, y: 12, priceText: "820.00", width: 320, height: 200, above: true
+    )
+    #expect(leftPeak.side == .trailingOfPoint)
+    #expect(leftPeak.text == "←820.00")
+    #expect(leftPeak.centerX > 40)
+
+    let rightLow = ChartExtremaLabelLayout.pointer(
+        x: 295, y: 188, priceText: "736.51", width: 320, height: 200, above: false
+    )
+    #expect(rightLow.side == .leadingOfPoint)
+    #expect(rightLow.text == "736.51→")
+    #expect(rightLow.centerX < 295)
+
+    // 紧挨一起的高低点自动纵向错开，避免重叠。
+    let clusteredHigh = ChartExtremaLabelLayout.pointer(
+        x: 120, y: 100, priceText: "700.00", width: 320, height: 200, above: true, otherX: 122, otherY: 102
+    )
+    let clusteredLow = ChartExtremaLabelLayout.pointer(
+        x: 122, y: 102, priceText: "699.50", width: 320, height: 200, above: false, otherX: 120, otherY: 100
+    )
+    #expect(clusteredLow.centerY - clusteredHigh.centerY >= 16)
+
+    // 右侧紧挨买入红点时自动翻转至左侧避让。
+    let flipped = ChartExtremaLabelLayout.pointer(
+        x: 120, y: 50, priceText: "800.00", width: 320, height: 200, above: true,
+        avoidPoints: [(x: 145, y: 50)]
+    )
+    #expect(flipped.side == .leadingOfPoint)
+    #expect(flipped.text == "800.00→")
+}

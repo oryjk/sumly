@@ -388,37 +388,58 @@ struct RealtimeIntradayChartView: View {
         xForSlot: (Double) -> CGFloat,
         yForPrice: (Double) -> CGFloat
     ) -> some View {
-        if let hi = highPoint {
-            let hx = min(max(xForSlot(hi.slot), plot.minX + 46), plot.maxX - 46)
-            let hy = max(plot.minY + 18, yForPrice(hi.price) - 11)
-            HStack(spacing: 3) {
-                Circle().fill(GoldTheme.goldSoft).frame(width: 4.5, height: 4.5)
-                Text(L10n.fmt("高 %@", hi.price.moneyText))
-                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(GoldTheme.goldSoft)
-            }
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(GoldTheme.card.opacity(0.86), in: GoldTheme.rangeShape)
-            .position(x: hx, y: hy)
-            .allowsHitTesting(false)
+        let hi = highPoint
+        let lo = (lowPoint?.price != hi?.price) ? lowPoint : nil
+        let hiX = hi.map { Double(xForSlot($0.slot) - plot.minX) }
+        let hiY = hi.map { Double(yForPrice($0.price) - plot.minY) }
+        let loX = lo.map { Double(xForSlot($0.slot) - plot.minX) }
+        let loY = lo.map { Double(yForPrice($0.price) - plot.minY) }
+
+        if let hi, let hiX, let hiY {
+            let placement = ChartExtremaLabelLayout.pointer(
+                x: hiX,
+                y: hiY,
+                priceText: hi.price.moneyText,
+                width: Double(plot.width),
+                height: Double(plot.height),
+                above: true,
+                otherX: loX,
+                otherY: loY,
+                minYInset: 18,
+                maxYInset: 18
+            )
+            Text(placement.text)
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(GoldTheme.text)
+                .shadow(color: GoldTheme.background.opacity(0.95), radius: 1.5, x: 0, y: 0)
+                .position(x: plot.minX + placement.centerX, y: plot.minY + placement.centerY)
+                .allowsHitTesting(false)
         }
-        if let lo = lowPoint, lo.price != highPoint?.price {
-            let lx = min(max(xForSlot(lo.slot), plot.minX + 76), plot.maxX - 66)
-            let ly = min(plot.maxY - 22, yForPrice(lo.price) + 11)
-            HStack(spacing: 3) {
-                Circle().fill(GoldTheme.textSecondary).frame(width: 4.5, height: 4.5)
-                Text(L10n.fmt("低 %@", lo.price.moneyText))
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(GoldTheme.textSecondary)
-            }
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(GoldTheme.card.opacity(0.86), in: GoldTheme.rangeShape)
-            .position(x: lx, y: ly)
-            .allowsHitTesting(false)
+        if let lo, let loX, let loY {
+            let placement = ChartExtremaLabelLayout.pointer(
+                x: loX,
+                y: loY,
+                priceText: lo.price.moneyText,
+                width: Double(plot.width),
+                height: Double(plot.height),
+                above: false,
+                otherX: hiX,
+                otherY: hiY,
+                minYInset: 18,
+                maxYInset: 18
+            )
+            Text(placement.text)
+                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(GoldTheme.goldSoft)
+                .shadow(color: GoldTheme.background.opacity(0.95), radius: 1.5, x: 0, y: 0)
+                .position(x: plot.minX + placement.centerX, y: plot.minY + placement.centerY)
+                .allowsHitTesting(false)
         }
     }
 

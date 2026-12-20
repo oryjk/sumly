@@ -920,50 +920,31 @@ struct MarketHomeChartContent: View {
     ) -> some View {
         if let value = model.priceScale.value(point.price),
            let x = proxy.position(forX: point.date), let y = proxy.position(forY: value) {
-            let width = min(126.0, frame.width)
-            let labelHeight: CGFloat = 40
-            let baseCenterX = min(max(frame.minX + x, frame.minX + width / 2), frame.maxX - width / 2)
-            let otherY = other.flatMap { model.priceScale.value($0.price) }.flatMap { proxy.position(forY: $0) }
-            let centerY = frame.minY + ChartExtremaLabelLayout.y(point: y, other: otherY.map { Double($0) }, height: frame.height, above: above)
-            let centerX: CGFloat = {
-                let clearance: CGFloat = 15
-                let proposedRect = CGRect(
-                    x: baseCenterX - width / 2,
-                    y: centerY - labelHeight / 2,
-                    width: width,
-                    height: labelHeight
-                )
-                let overlapping = markerPoints.filter { mp in
-                    let markerCenter = CGPoint(x: frame.minX + mp.point.x, y: frame.minY + mp.point.y)
-                    return proposedRect.insetBy(dx: -clearance, dy: -clearance).contains(markerCenter)
-                }
-                guard !overlapping.isEmpty else { return baseCenterX }
-                if let minMarkerX = overlapping.map({ frame.minX + $0.point.x }).min() {
-                    let leftCandidate = minMarkerX - clearance - width / 2
-                    if leftCandidate >= frame.minX + width / 2 {
-                        return leftCandidate
-                    }
-                }
-                if let maxMarkerX = overlapping.map({ frame.minX + $0.point.x }).max() {
-                    let rightCandidate = maxMarkerX + clearance + width / 2
-                    if rightCandidate <= frame.maxX - width / 2 {
-                        return rightCandidate
-                    }
-                }
-                return baseCenterX
-            }()
-            VStack(spacing: 3) {
-                Text(L10n.fmt("%@ ¥%@", title, point.price.formatted(.number.precision(.fractionLength(2)))))
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(GoldTheme.goldSoft)
-                Text(pointLabel(point))
-                    .font(.system(size: 9)).foregroundStyle(GoldTheme.textSecondary)
-            }
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                .frame(width: width, height: labelHeight)
-                .background(GoldTheme.card.opacity(0.95), in: GoldTheme.rangeShape)
-                .position(x: centerX, y: centerY)
+            let priceText = point.price.formatted(.number.precision(.fractionLength(2)).grouping(.never))
+            let otherX = other.flatMap { proxy.position(forX: $0.date) }.map(Double.init)
+            let otherY = other.flatMap { model.priceScale.value($0.price) }.flatMap { proxy.position(forY: $0) }.map(Double.init)
+            let avoid = markerPoints.map { (x: Double($0.point.x), y: Double($0.point.y)) }
+            let placement = ChartExtremaLabelLayout.pointer(
+                x: Double(x),
+                y: Double(y),
+                priceText: priceText,
+                width: Double(frame.width),
+                height: Double(frame.height),
+                above: above,
+                otherX: otherX,
+                otherY: otherY,
+                avoidPoints: avoid
+            )
+            Text(placement.text)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(above ? GoldTheme.text : GoldTheme.goldSoft)
+                .shadow(color: GoldTheme.background.opacity(0.95), radius: 1.5, x: 0, y: 0)
+                .position(x: frame.minX + placement.centerX, y: frame.minY + placement.centerY)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L10n.fmt("%@ %@ 元每克，%@", title, point.price.formatted(.number.precision(.fractionLength(2))), pointLabel(point)))
+                .accessibilityLabel(L10n.fmt("%@ %@ 元每克，%@", title, priceText, pointLabel(point)))
                 .allowsHitTesting(false)
         }
     }
