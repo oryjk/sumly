@@ -2,6 +2,7 @@
 ._*
 data/
 !sumly_go/internal/macro/adapters/seedcsv/data/
+!sumly_go/internal/knowledge/adapters/seed/data/
 
 # Xcode Cloud requires the XcodeGen project and shared scheme
 sumly_ios/Sumly.xcodeproj/project.xcworkspace/

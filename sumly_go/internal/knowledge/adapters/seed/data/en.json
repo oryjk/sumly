@@ -1,0 +1,624 @@
+{
+  "version": "2026-12-20.1",
+  "updated_at": "2026-12-20T05:00:00Z",
+  "articles": [
+    {
+      "id": "cftc-cot",
+      "category": "positioning",
+      "system_image": "chart.bar.doc.horizontal",
+      "title": "Understanding CFTC Gold COT",
+      "subtitle": "How big 1 contract is, who the red and blue lines represent, and how to read historical crowding",
+      "keywords": [
+        "CFTC",
+        "COT",
+        "COMEX",
+        "Managed Money",
+        "Swap",
+        "Futures",
+        "Positioning",
+        "Net Long",
+        "Contracts",
+        "Percentile"
+      ],
+      "what_title": "What is the weekly CFTC COT report?",
+      "what_it_is_md": "Every Friday, the U.S. Commodity Futures Trading Commission (**CFTC**) publishes COMEX gold futures positioning, with data **as of that Tuesday**.\n\nThink of it as a transparent positioning checkup. It mainly shows two things:\n\n- **Where institutions are betting**: whether speculative money is net bullish or bearish;\n- **How crowded sentiment is**: whether long positions have become overly concentrated.\n\n> The report describes positions that already exist. It is useful for gauging sentiment, but should not be used alone to judge short-term moves.",
+      "example_title": "How big is 100k or 200k contracts?",
+      "example_badge": "1 contract = 100 oz",
+      "default_example_md": "One COMEX gold futures contract equals **100 troy ounces**, or about **3.11 kg**.\n\nIf the chart shows a Managed Money net long of **+200k contracts**, convert it like this:\n\n1. **In ounces**: 200k contracts × 100 oz = `20 million oz`;\n2. **In metric tons**: 20 million oz × 31.1035 g ≈ **622 tons**.\n\n> In other words, speculative funds hold net bullish futures exposure equal to roughly 622 tons of gold.",
+      "points_title": "Why do the two lines mirror each other?",
+      "points": [
+        {
+          "id": "mm",
+          "accent": "up",
+          "title": "Managed Money Net Long",
+          "detail_md": "This is **long minus short** contracts held by hedge funds, CTAs and other trend followers. It is the main driver of short-term sentiment.\n\nThe higher the net long, the more crowded the bullish bets."
+        },
+        {
+          "id": "swap",
+          "accent": "secondary",
+          "title": "Swap Dealer Net (Banks / Market Makers)",
+          "detail_md": "Bullion banks and swap dealers sit on the other side of the funds' trades.\n\nWhen funds buy heavily, dealers sell contracts to absorb that demand. That is why this line usually stays **negative**, mirroring the red line."
+        }
+      ],
+      "bands_title": "How to read historical percentiles & weekly changes?",
+      "bands_intro_md": "Raw contract counts shift with the overall size of the market. A more useful reading takes two steps:\n\n1. **Check the percentile**: compute Managed Money net long ÷ open interest, and see where it ranks over the **past 3 years**;\n2. **Check the weekly change**: compare with last week to see whether sentiment is heating up or cooling down.",
+      "bands": [
+        {
+          "id": "extreme",
+          "range": "≥ 80%",
+          "title": "Extreme Crowding",
+          "note_md": "Bullish positions are heavily concentrated.\n\nA negative catalyst can trigger sharp profit-taking and volatility.",
+          "tone": "hot"
+        },
+        {
+          "id": "elevated",
+          "range": "65%–80%",
+          "title": "Crowded Long",
+          "note_md": "Bullish sentiment is warm and positioning is heavy, so chasing rallies offers less value.",
+          "tone": "warm"
+        },
+        {
+          "id": "neutral",
+          "range": "20%–65%",
+          "title": "Balanced",
+          "note_md": "Long and short positioning is fairly balanced, with no extreme short-term crowding.",
+          "tone": "neutral"
+        },
+        {
+          "id": "low",
+          "range": "< 20%",
+          "title": "Light Positioning",
+          "note_md": "Speculative longs are largely washed out. This often lines up with sentiment lows or easing selling pressure.",
+          "tone": "cool"
+        }
+      ]
+    },
+    {
+      "id": "shanghai-premium",
+      "category": "market",
+      "system_image": "arrow.left.arrow.right.circle",
+      "title": "SGE–London Spread & Shanghai Premium",
+      "subtitle": "Why does China gold sometimes trade several or even over ten yuan per gram above implied London Spot?",
+      "keywords": [
+        "Au99.99",
+        "SGE",
+        "XAUUSD",
+        "Premium",
+        "SGE–London Spread",
+        "Domestic Premium",
+        "Domestic Discount",
+        "Shanghai Gold Premium"
+      ],
+      "what_title": "What Is the SGE–London Spread?",
+      "what_it_is_md": "The spread is calculated as:\n\n`SGE Au99.99 spot price − London Spot converted to CNY/g at the live FX rate`\n\nIt shows directly whether physical demand in China is running hotter or cooler than the global market.",
+      "example_title": "A Real-World Example",
+      "example_badge": "Premium vs Discount",
+      "default_example_md": "Suppose, at the same moment:\n\n- **Implied London Spot**: `¥680/g`;\n- **Domestic Au99.99**: `¥692/g`.\n\nThe difference is a domestic premium of **+¥12/g**.\n\n> That means a 100 g bar in China costs **¥1,200** more than the global benchmark.",
+      "points_title": "Why Does a Spread Appear?",
+      "points": [
+        {
+          "id": "supply",
+          "accent": "up",
+          "title": "Domestic Premium (Positive)",
+          "detail_md": "It typically appears when:\n\n- **Wedding and holiday seasons** boost physical buying;\n- **Investment demand** pours in;\n- **Gold import quotas** are temporarily tight.\n\nIt signals that buying in China is stronger than overseas."
+        },
+        {
+          "id": "discount",
+          "accent": "down",
+          "title": "Domestic Discount (Negative)",
+          "detail_md": "It usually shows up in two situations:\n\n- Global gold **surges** faster than domestic buyers follow;\n- Local **profit-taking** clusters together.\n\nChina prices can then trade briefly below the implied global price."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "gold-units",
+      "category": "market",
+      "system_image": "scalemass.fill",
+      "title": "How to Convert London Spot Gold to CNY/g",
+      "subtitle": "Understand ounces, grams, USD/CNY exchange rates, and China gold prices in one minute",
+      "keywords": [
+        "oz",
+        "USD",
+        "CNY",
+        "31.1035",
+        "XAUUSD",
+        "Ounce",
+        "Gram",
+        "FX Rate",
+        "Conversion"
+      ],
+      "what_title": "Why Do Global News Outlets Quote USD/oz?",
+      "what_it_is_md": "Global gold markets price in **troy ounces**, and `1 troy ounce = 31.1034768 g`.\n\nConverting to CNY per gram takes just two steps:\n\n1. **Multiply by the FX rate**: USD/oz × USD/CNY;\n2. **Divide by grams**: then divide by `31.1035`.",
+      "example_title": "Walk Through the Math",
+      "example_badge": "1 oz = 31.1035 g",
+      "default_example_md": "Suppose:\n\n- **London Spot**: `$3,000/oz`;\n- **USD/CNY**: `7.20`.\n\nPlug in the numbers: `3000 × 7.20 ÷ 31.1035 ≈ 694.46`.\n\n> The implied price is about **¥694.46/g**.",
+      "points_title": "Two Things to Keep in Mind",
+      "points": [
+        {
+          "id": "fx",
+          "accent": "gold",
+          "title": "Exchange Rates Also Move Your Gold",
+          "detail_md": "Even if USD spot gold stays flat:\n\n- **A weaker CNY** lifts the CNY price of gold in China;\n- **A stronger CNY** pulls the CNY price down."
+        },
+        {
+          "id": "purity",
+          "accent": "secondary",
+          "title": "Purity & Craftsmanship Differences",
+          "detail_md": "**Au99.99** is the raw gold benchmark with 99.99% purity.\n\nRetail jewelry prices add **brand markup** and **craft fees** on top, so they usually sit well above the benchmark."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "tech-ma",
+      "category": "technical",
+      "system_image": "waveform.path",
+      "title": "Moving Averages (MA 5 / 10 / 20)",
+      "subtitle": "Average recent closing prices to spot trend direction, support, and resistance",
+      "keywords": [
+        "MA",
+        "MA5",
+        "MA10",
+        "MA20",
+        "Moving Average",
+        "Golden Cross",
+        "Death Cross",
+        "Trend"
+      ],
+      "what_title": "What Is a Moving Average (MA)?",
+      "what_it_is_md": "A moving average is the **simple average** of the last N closing prices. It roughly equals the average cost of buyers over those N days.\n\nThe three lines react at different speeds:\n\n- **MA5**: about 1 week, the most responsive;\n- **MA10**: about 2 weeks, in between;\n- **MA20**: about 1 month, the smoothest.",
+      "example_title": "A Plain-English Example",
+      "example_badge": "MA5 / MA10 / MA20",
+      "default_example_md": "Suppose the three averages are:\n\n- **MA5**: `705`\n- **MA10**: `698`\n- **MA20**: `688`\n\nAnd gold is trading above all three lines.\n\n> Buyers from the past week through the past month are broadly in profit, a sign of a steady short-term uptrend.",
+      "points_title": "What to Watch on the Chart",
+      "points": [
+        {
+          "id": "align",
+          "accent": "up",
+          "title": "Bullish Alignment & Golden Cross",
+          "detail_md": "Shorter averages above longer ones, all rising together, signal steady buying support.\n\nWhen **MA5 crosses above MA20**, it is called a golden cross. A cross in the other direction is called a death cross."
+        },
+        {
+          "id": "lag",
+          "accent": "secondary",
+          "title": "Limits in Sideways Markets",
+          "detail_md": "Moving averages always **lag** the latest price.\n\nIn sideways markets they cross back and forth often, so used alone they easily give false signals."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "tech-boll",
+      "category": "technical",
+      "system_image": "lines.measurement.horizontal",
+      "title": "Bollinger Bands (BOLL 20 / 2)",
+      "subtitle": "A statistical price channel measuring volatility width and short-term stretch",
+      "keywords": [
+        "BOLL",
+        "Bollinger",
+        "UP",
+        "MID",
+        "LOW",
+        "Bollinger Bands",
+        "Upper Band",
+        "Lower Band",
+        "Volatility"
+      ],
+      "what_title": "What Are Bollinger Bands (BOLL)?",
+      "what_it_is_md": "Bollinger Bands consist of three lines:\n\n- **Middle band (MID)**: the 20-day moving average;\n- **Upper band (UP)**: MID + 2 × the rolling 20-day standard deviation;\n- **Lower band (LOW)**: MID − 2 × the rolling 20-day standard deviation.\n\nThe standard deviation is recalculated every day from the last 20 trading days. It is not a fixed number.\n\n> That is why the lines are not parallel. They automatically **narrow** or **widen** as price swings calm down or intensify.",
+      "example_title": "A Visual Example",
+      "example_badge": "UP / MID / LOW",
+      "default_example_md": "Take a middle band of `¥700/g` and compare two markets:\n\n- **Squeeze**: 20 quiet days between ¥699 and ¥701, standard deviation about **¥1** → bands at ¥702 / ¥698, only **¥4** wide;\n- **Expansion**: gold then surges to ¥750, standard deviation jumps to **¥15** → bands open to MID ± ¥30, a full **¥60** wide.",
+      "points_title": "How to Read the Three Bands",
+      "points": [
+        {
+          "id": "mid",
+          "accent": "tertiary",
+          "title": "Middle Band (MID): Trend Line",
+          "detail_md": "Price holding between the middle and upper bands usually signals a **stronger** market.\n\nSlipping below the middle band points to fading short-term momentum."
+        },
+        {
+          "id": "edge",
+          "accent": "secondary",
+          "title": "Touching the Upper Band ≠ Instant Drop",
+          "detail_md": "In strong trends, gold can **hug the upper band for days** in a row.\n\nBollinger Bands work best for gauging stretch and volatility, not for blindly trading against the move."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "tech-macd",
+      "category": "technical",
+      "system_image": "chart.bar.xaxis",
+      "title": "MACD Momentum Oscillator",
+      "subtitle": "Track fast/slow lines and histogram bars to see whether upside or downside momentum is accelerating or fading",
+      "keywords": [
+        "MACD",
+        "DIF",
+        "DEA",
+        "Moving Average Convergence Divergence",
+        "Red Bars",
+        "Green Bars",
+        "Divergence",
+        "Momentum"
+      ],
+      "what_title": "What Is MACD?",
+      "what_it_is_md": "MACD has three parts:\n\n- **DIF (fast line)**: the gap between the 12-day and 26-day EMAs;\n- **DEA (slow line)**: a 9-day smoothing of DIF;\n- **Histogram**: the distance between the two lines, `2 × (DIF − DEA)`.\n\nIt measures the **acceleration** of a trend: whether momentum is building or fading.",
+      "example_title": "A Simple Analogy",
+      "example_badge": "DIF / DEA / MACD",
+      "default_example_md": "Think of driving uphill and compare two stages:\n\n- **Accelerating**: gold rises from ¥680 to ¥710/g, the lines pull apart and red bars grow from `+2` to `+6`, like pressing the gas;\n- **Fading**: gold reaches a new high of ¥725, yet red bars shrink back to `+2`, like easing off the gas.\n\n> A new price high with shorter red bars suggests upward momentum is slowing.",
+      "points_title": "What Do the Chart Elements Mean?",
+      "points": [
+        {
+          "id": "zero",
+          "accent": "gold",
+          "title": "Above Zero vs Below Zero",
+          "detail_md": "- **Above zero**: DIF and DEA above the zero line signal a stronger medium-term trend;\n- **Below zero**: both lines under zero suggest the market is still consolidating on the weak side."
+        },
+        {
+          "id": "hist",
+          "accent": "up",
+          "title": "Expanding Red / Shrinking Green Bars",
+          "detail_md": "- **Red bars**: the fast line is above the slow line and buyers lead; growing red bars mean momentum is building;\n- **Green bars**: the fast line is below the slow line and sellers lead; shrinking green bars mean selling momentum is easing."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "tech-rsi",
+      "category": "technical",
+      "system_image": "speedometer",
+      "title": "Relative Strength Index (RSI 14)",
+      "subtitle": "A 0-to-100 short-term momentum gauge comparing gains and losses over the past 14 days",
+      "keywords": [
+        "RSI",
+        "RSI14",
+        "Relative Strength",
+        "Overbought",
+        "Oversold",
+        "Overheated"
+      ],
+      "what_title": "What Is RSI?",
+      "what_it_is_md": "RSI14 measures cumulative gains as a share of total price movement over the past **14 trading days**.\n\nIt puts short-term momentum on a **0–100** scale, so today's reading is easy to compare with history.",
+      "example_title": "For Example",
+      "example_badge": "0 – 100",
+      "default_example_md": "Compare two situations:\n\n- **Sharp rally**: ¥32 of gains vs only ¥8 of dips over 14 days → `32 ÷ (32 + 8) = 80%`, RSI ≈ **80**, a fast climb;\n- **Balanced**: gains and dips of ¥15 each → RSI near **50**, with buyers and sellers roughly even.",
+      "points_title": null,
+      "points": [],
+      "bands_title": "How to Read Common Zones",
+      "bands_intro_md": "> Note: in strong bull runs, RSI can stay **above 70** for days.\n\nAlways read it alongside the broader trend. The common zones are:",
+      "bands": [
+        {
+          "id": "overbought",
+          "range": "≥ 70",
+          "title": "Short-Term Hot (Overbought)",
+          "note_md": "Gains have clustered over the past two weeks, so chasing near-term highs carries more pullback risk.",
+          "tone": "hot"
+        },
+        {
+          "id": "neutral",
+          "range": "30–70",
+          "title": "Normal Range",
+          "note_md": "Above 50 leans strong and below 50 leans weak, within a normal trading pace.",
+          "tone": "neutral"
+        },
+        {
+          "id": "oversold",
+          "range": "≤ 30",
+          "title": "Short-Term Cool (Oversold)",
+          "note_md": "After a steep run of declines and gloomy sentiment, short-term relief bounces are common.",
+          "tone": "cool"
+        }
+      ]
+    },
+    {
+      "id": "tech-kdj",
+      "category": "technical",
+      "system_image": "bolt.horizontal.circle",
+      "title": "Stochastic Oscillator (KDJ 9 / 3 / 3)",
+      "subtitle": "A fast oscillator showing where today's price sits within its 9-day high-low range",
+      "keywords": [
+        "KDJ",
+        "K",
+        "D",
+        "J",
+        "Stochastic Oscillator",
+        "Indicator Saturation",
+        "Overbought",
+        "Oversold"
+      ],
+      "what_title": "What Is KDJ?",
+      "what_it_is_md": "KDJ measures where the latest close sits within the high-low range of the past **9 trading days**.\n\nThe three lines move at different speeds:\n\n- **K line**: fast;\n- **D line**: slower, smoothing out K;\n- **J line**: the most sensitive, and it can even go above 100 or below 0.",
+      "example_title": "For Example",
+      "example_badge": "K / D / J",
+      "default_example_md": "Suppose gold traded between `¥680 and ¥700` over the past 9 days and closes at **¥699** today, right near the top of the range.\n\nKDJ jumps **above 85** right away.\n\n> It flags short-term heat faster than moving averages or MACD.",
+      "points_title": "Key Caveat to Keep in Mind",
+      "points": [
+        {
+          "id": "fast",
+          "accent": "tertiary",
+          "title": "Sharp in Ranges, Prone to Saturation in Trends",
+          "detail_md": "- **In range-bound markets**: the 80 / 20 levels are fairly informative;\n- **In steep one-way moves**: KDJ can stay pinned at the top or bottom, and its readings lose meaning.\n\nCheck the market regime first to see whether the market is ranging or trending."
+        }
+      ],
+      "bands_title": "Common Range Reference",
+      "bands_intro_md": null,
+      "bands": [
+        {
+          "id": "high",
+          "range": "≥ 80",
+          "title": "Short-Term High Zone",
+          "note_md": "The close sits near the top of the recent range, and short-term sentiment is frothy.",
+          "tone": "warm"
+        },
+        {
+          "id": "mid",
+          "range": "20–80",
+          "title": "Neutral Swing Zone",
+          "note_md": "Short-term buyers and sellers are roughly balanced, with no extreme stretch.",
+          "tone": "neutral"
+        },
+        {
+          "id": "low",
+          "range": "≤ 20",
+          "title": "Short-Term Low Zone",
+          "note_md": "The close sits near the bottom of the recent range, and short-term sentiment is cautious.",
+          "tone": "cool"
+        }
+      ]
+    },
+    {
+      "id": "market-regime",
+      "category": "technical",
+      "system_image": "arrow.left.and.right.square",
+      "title": "How to Identify Range-Bound vs Trending Markets",
+      "subtitle": "Use ADX trend strength and the 20-day efficiency ratio to gauge KDJ / RSI reliability",
+      "keywords": [
+        "ADX",
+        "DMI",
+        "+DI",
+        "-DI",
+        "Efficiency Ratio",
+        "ER",
+        "Range",
+        "Trend",
+        "Breakout",
+        "Box",
+        "Range-Bound",
+        "Trending",
+        "Indicator Saturation"
+      ],
+      "what_title": "What Are Range-Bound and Trending Regimes?",
+      "what_it_is_md": "Sumly measures the past **20 trading days** with two rulers:\n\n1. **ADX 14 (trend strength)**: from 0 to 100, it measures strength but not direction; whichever of +DI and −DI is on top shows which side leads.\n2. **20-day efficiency ratio (ER)**: net price change ÷ sum of absolute daily changes. Near 0 means choppy back-and-forth, near 1 means a straight move.\n\n> When both are low and there is no breakout, the market is labeled **range-bound**, and the box is drawn from the 20-day high and low.",
+      "example_title": "Compare with Gold Prices",
+      "example_badge": "ADX 14 + ER 20",
+      "default_example_md": "Compare two 20-day stretches of gold prices:\n\n- **Period A (range-bound)**: gold swings between ¥685 and ¥708/g, with **¥90** of total movement but only **¥12** net → efficiency ≈ `13%`, ADX `16`; KDJ / RSI extremes are more informative;\n- **Period B (uptrend)**: gold climbs from ¥680 to ¥740/g, with **¥92** of total movement and **¥60** net → efficiency ≈ `65%`, ADX `32`; KDJ can stay pinned above 80.",
+      "points_title": "Three Key Rules",
+      "points": [
+        {
+          "id": "adx",
+          "accent": "gold",
+          "title": "ADX 14: Trend Strength",
+          "detail_md": "- **Below 20**: usually choppy, directionless trading;\n- **25 or above**: a clear one-way trend.\n\nDirection comes from comparing +DI with −DI."
+        },
+        {
+          "id": "er",
+          "accent": "secondary",
+          "title": "20-Day Efficiency Ratio: Straight or Choppy",
+          "detail_md": "Efficiency ratio = **net change ÷ total path traveled**.\n\nWith ¥90 of total movement but only ¥12 of net change, most of the motion went back and forth. That is a classic range-bound signature."
+        },
+        {
+          "id": "breakout",
+          "accent": "up",
+          "title": "Breakout Invalidates Box",
+          "detail_md": "When the latest close **breaks above the prior 19-day high** or **below the prior 19-day low**, the range label expires immediately.\n\nThe regime shifts to transition or trending, and KDJ / RSI extremes become less reliable."
+        }
+      ],
+      "bands_title": "Four Market Regimes",
+      "bands_intro_md": "The numbers on the left are **ADX 14** readings.\n\n> Regimes are computed from closed daily bars. They describe only the past 20 trading days, not the future direction.",
+      "bands": [
+        {
+          "id": "ranging",
+          "range": "< 20",
+          "title": "Range-Bound",
+          "note_md": "ADX below **20** and efficiency ratio below **30%**: price swings back and forth between the box edges.\n\nKDJ / RSI overbought and oversold readings are more informative.",
+          "tone": "neutral"
+        },
+        {
+          "id": "transition",
+          "range": "20–25",
+          "title": "Transition",
+          "note_md": "Somewhere between ranging and trending, or the latest close has just broken out of the box.\n\nTreat KDJ / RSI readings with extra caution.",
+          "tone": "warm"
+        },
+        {
+          "id": "trending_up",
+          "range": "≥ 25 ↑",
+          "title": "Uptrend",
+          "note_md": "ADX at **25** or above (or ADX ≥ 20 with efficiency ratio ≥ **45%**) and +DI leading: price is trending up.\n\nKDJ / RSI can stay pinned in overbought zones.",
+          "tone": "hot"
+        },
+        {
+          "id": "trending_down",
+          "range": "≥ 25 ↓",
+          "title": "Downtrend",
+          "note_md": "ADX at **25** or above (or ADX ≥ 20 with efficiency ratio ≥ **45%**) and −DI leading: price is trending down.\n\nKDJ / RSI can stay pinned in oversold zones.",
+          "tone": "cool"
+        }
+      ]
+    },
+    {
+      "id": "real-yield-10y",
+      "category": "macro",
+      "system_image": "percent",
+      "title": "How 10Y Real Yields Drive Gold",
+      "subtitle": "Why macro analysts watch US real yields so closely: it's the opportunity cost of holding gold",
+      "keywords": [
+        "DFII10",
+        "TIPS",
+        "10Y",
+        "Real Yield",
+        "Nominal Yield",
+        "Inflation Expectations",
+        "US Treasuries",
+        "Opportunity Cost"
+      ],
+      "what_title": "What Is the 10-Year US Real Yield?",
+      "what_it_is_md": "The 10Y real yield is the yield on 10-year US **Treasury Inflation-Protected Securities (TIPS)**.\n\nIt roughly equals: `nominal Treasury yield − market-implied inflation`.\n\n> It represents the **real annual return** after inflation, with almost no default risk.",
+      "example_title": "A Savings-Account Analogy",
+      "example_badge": "Nominal − Inflation = Real",
+      "default_example_md": "Suppose:\n\n- **10Y nominal yield**: `4.2%`;\n- **Expected inflation**: `2.4%`.\n\nThe real yield is **+1.8%**. Treasuries beat inflation by 1.8%, while gold pays no interest at all.\n\n> Once real yields fall to **0% or below**, the opportunity cost of holding gold disappears, and its appeal often rises sharply.",
+      "points_title": "How to Compare the Two Curves",
+      "points": [
+        {
+          "id": "real",
+          "accent": "gold",
+          "title": "10Y Real Yield (Core Driver)",
+          "detail_md": "Generally **inversely correlated** with gold:\n\n- **Falling real yields**: usually a tailwind for gold;\n- **Rising real yields**: usually a headwind."
+        },
+        {
+          "id": "nominal",
+          "accent": "secondary",
+          "title": "10Y Nominal Yield & Breakeven Inflation",
+          "detail_md": "The gap between nominal and real yields is **market-expected inflation**, also called breakeven inflation.\n\nWhen inflation expectations rise faster than nominal yields, real yields fall, which tends to support gold."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "us-debt-fiscal",
+      "category": "macro",
+      "system_image": "building.columns",
+      "title": "US National Debt & Fiscal Stress",
+      "subtitle": "Why ballooning US debt and rising interest costs put gold's long-term store-of-value role in the spotlight",
+      "keywords": [
+        "US Debt",
+        "Fiscal",
+        "GDP",
+        "GFDEBTN",
+        "US Treasuries",
+        "Debt",
+        "Deficit",
+        "Interest Ratio"
+      ],
+      "what_title": "Why Does US Fiscal Health Matter for Gold?",
+      "what_it_is_md": "Gold is priced in US dollars worldwide, and the dollar's credibility rests on the US government's **ability to pay its debts**.\n\nMarkets start to worry about the long-term purchasing power of fiat money when:\n\n- **Federal debt / GDP** stays elevated;\n- **Interest payments** eat up a growing share of tax revenue every year.",
+      "example_title": "A Household Budget Analogy",
+      "example_badge": "Debt / Revenue / Interest",
+      "default_example_md": "Picture a household budget:\n\n- **Annual income**: `1 million`;\n- **Debt**: `1.2 million`;\n- **Interest alone each year**: `180k`.\n\nTo avoid default, it has to roll over its debt or let mild inflation erode it.\n\n> Gold, a physical asset that cannot be printed, becomes a long-term hedge.",
+      "points_title": "Two Key Metrics to Watch",
+      "points": [
+        {
+          "id": "debt",
+          "accent": "tertiary",
+          "title": "Federal Debt / GDP",
+          "detail_md": "Measures the stock of debt relative to the size of the economy.\n\nOnce it is above **100%**, deleveraging over the long run becomes much harder."
+        },
+        {
+          "id": "interest",
+          "accent": "up",
+          "title": "Interest Outlays / Fiscal Revenue",
+          "detail_md": "When rates are high, issuing new debt quickly becomes expensive.\n\nA rising interest-to-revenue ratio squeezes fiscal room, which in turn limits how long rates can stay high."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "gold-temperature",
+      "category": "macro",
+      "system_image": "thermometer.sun.fill",
+      "title": "Gold Thermometer & 5 Long-Term Macro Pillars",
+      "subtitle": "Separate short-term heat from long-term structural support so you avoid chasing highs or panic selling",
+      "keywords": [
+        "Temperature",
+        "Regime",
+        "CB",
+        "COFER",
+        "Thermometer",
+        "Five Pillars",
+        "Central Bank Buying",
+        "Tailwind",
+        "Long-Term Macro"
+      ],
+      "what_title": "Why Separate Short-Term Temp from Long-Term Macro?",
+      "what_it_is_md": "Gold often shows a mismatch: **the long-term backdrop is positive, but short-term gains run too hot and need a breather**.\n\nLooking at the two separately helps you avoid two common traps:\n\n- Abandoning a long-term view just because the short term is overheated;\n- Chasing an overcrowded short-term spike just because the long-term view is positive.",
+      "example_title": "Weather vs Season Analogy",
+      "example_badge": "Short-Term Weather vs Long-Term Season",
+      "default_example_md": "- **Long-term macro is like the season**: summer is warm overall;\n- **The short-term thermometer is like today's midday sun**: it shows how hot it is right now.\n\n> Even in a long-term tailwind for gold, a reading of **85°** in the overheated zone often calls for guarding against a sudden, shower-like pullback.",
+      "points_title": "What Each Dashboard Measures",
+      "points": [
+        {
+          "id": "short",
+          "accent": "up",
+          "title": "Short-Term 5-Factor Temp (0°–100°)",
+          "detail_md": "Combines five factors to gauge sentiment over the coming **weeks to months**:\n\n- MA stretch and RSI;\n- CFTC crowding;\n- Shanghai premium;\n- ETF flows;\n- Volatility."
+        },
+        {
+          "id": "long",
+          "accent": "gold",
+          "title": "Long-Term 5 Orthogonal Macro Pillars",
+          "detail_md": "Five independent pillars that track structural tailwinds over **several years**:\n\n- Debt / GDP;\n- Fiscal burden;\n- Net central bank gold buying;\n- USD share of FX reserves;\n- Average 10Y real yield."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    },
+    {
+      "id": "true-breakeven",
+      "category": "holdings",
+      "system_image": "banknote",
+      "title": "Gold Is Up, So Why Haven't You Broken Even?",
+      "subtitle": "Understand craft fees, buyback discounts, per-gram deductions, and true break-even math",
+      "keywords": [
+        "Breakeven",
+        "Fee",
+        "Break-even Price",
+        "Craft Fee",
+        "Buyback",
+        "Discount",
+        "Per-Gram Deduction",
+        "Purity",
+        "P&L"
+      ],
+      "what_title": "Why Can't You Just Subtract Buy Price from Spot Price?",
+      "what_it_is_md": "Physical gold carries two layers of real friction between buying and cashing out:\n\n1. **When buying**: craft fees and other charges;\n2. **When selling back**: purity adjustments, per-gram deductions (for example ¥10/g off) or a percentage haircut.\n\n> Simply subtracting your buy price from today's price overstates what you would actually take home.",
+      "example_title": "Run a Real-World Bill",
+      "example_badge": "True Buyback Break-even",
+      "default_example_md": "Suppose you buy **10 g** of jewelry at `¥680/g`:\n\n1. **Total buy cost**: plus a ¥300 craft fee, the total is **¥7,100**, or `¥710/g`;\n2. **Buyback deduction**: when you sell, the buyer deducts another **¥10/g**;\n3. **True break-even**: 710 + 10 = `¥720/g`.\n\n> Spot gold has to rise **above ¥720/g** before your cash-out truly breaks even.",
+      "points_title": "How Sumly Breaks Down Your Costs",
+      "points": [
+        {
+          "id": "buy",
+          "accent": "gold",
+          "title": "All-In Buy Cost",
+          "detail_md": "Includes the **bare gold price**, **craft fees** charged per gram or per piece, and any other charges.\n\nIt reflects every yuan that actually left your pocket."
+        },
+        {
+          "id": "sell",
+          "accent": "down",
+          "title": "Buyback Haircut & True Break-even",
+          "detail_md": "Combines **purity**, **per-gram deductions**, **discount rates** and **fixed fees** to work out the spot price you need to avoid a loss."
+        }
+      ],
+      "bands_title": null,
+      "bands_intro_md": null,
+      "bands": []
+    }
+  ]
+}
