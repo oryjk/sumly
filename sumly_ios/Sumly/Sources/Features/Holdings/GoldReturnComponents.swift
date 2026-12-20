@@ -221,7 +221,7 @@ struct GoldInputField: View {
     var placeholder = "0"
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(title).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             TextField(placeholder, text: $text).keyboardType(.decimalPad)
                 .font(.body).foregroundStyle(GoldTheme.text)
                 .padding(12).background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
@@ -238,7 +238,7 @@ struct GoldRecoveryFields: View {
             GoldInputField(title: L10n.tr("比例折价（%）"), text: $draft.discountText)
             GoldInputField(title: L10n.tr("固定卖出费用（元/次）"), text: $draft.fixedFeeText)
             Text(L10n.tr("留空或全部为 0 时，尚未计入回收费用。请按实际回收渠道填写，这不是渠道报价。"))
-                .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
         }
     }
 }
@@ -249,7 +249,7 @@ struct GoldResultMetric: View {
     var color = GoldTheme.text
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(title).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             Text(value).font(.system(.title3, design: .rounded).bold()).monospacedDigit()
                 .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
         }.frame(maxWidth: .infinity, alignment: .leading).goldCard()

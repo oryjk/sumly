@@ -505,20 +505,29 @@ struct TechnicalPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                Section(L10n.tr("主图叠加 · 单选")) { options([.ma,.boll]) }
+                Section {
+                    options([.ma,.boll])
+                } header: {
+                    TechnicalPickerSectionHeader(title: L10n.tr("主图叠加 · 单选"))
+                }
                 Section {
                     options([.macd,.rsi,.kdj])
                 } header: {
-                    Text(L10n.tr("副图指标 · 最多两个"))
+                    TechnicalPickerSectionHeader(title: L10n.tr("副图指标 · 最多两个"))
                 } footer: {
                     if let presentation {
                         Text(L10n.fmt("当前走势：%@ · %@", presentation.windowTitle, presentation.stateTitle))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
+                            .lineSpacing(3)
+                            .padding(.top, 4)
                     }
                 }
                 Text(L10n.tr("按已收盘日线计算，切换区间不改变指标周期。"))
-                    .font(.caption).foregroundStyle(GoldTheme.textSecondary).listRowBackground(Color.clear)
+                    .font(.footnote)
+                    .foregroundStyle(GoldTheme.textSecondary)
+                    .lineSpacing(3)
+                    .listRowBackground(Color.clear)
             }
             .scrollContentBackground(.hidden)
             .background(GoldTheme.background)
@@ -535,7 +544,7 @@ struct TechnicalPicker: View {
         }
         .tint(GoldTheme.gold)
         .preferredColorScheme(.dark)
-        .presentationDetents([.fraction(0.74),.large])
+        .presentationDetents([.fraction(0.78), .large])
         .presentationDragIndicator(.visible)
         .sheet(item: $guideKind) { kind in
             TechnicalGuideSheet(kind: kind, regime: regime, factor: factor)
@@ -549,31 +558,42 @@ struct TechnicalPicker: View {
             let badge = presentation?.oscillatorBadge(for: item)
             HStack(spacing: 8) {
                 Button { draft.toggle(item) } label: {
-                    HStack {
-                        Text(item.rawValue).bold().frame(width: 56, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    HStack(spacing: 10) {
+                        Text(item.rawValue)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(width: 64, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(item.title)
+                                .font(.subheadline)
+                                .foregroundStyle(GoldTheme.text.opacity(0.82))
+                                .fixedSize(horizontal: false, vertical: true)
                             if let badge {
                                 MarketRegimeBadgeLabel(badge: badge)
                             }
                         }
-                        Spacer()
+                        Spacer(minLength: 4)
                         Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
                             .foregroundStyle(on ? GoldTheme.gold : GoldTheme.textFaint)
                     }
+                    .padding(.vertical, 4)
                     .foregroundStyle(GoldTheme.text)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(disabled).opacity(disabled ? 0.45 : 1)
+                .disabled(disabled).opacity(disabled ? 0.58 : 1)
                 .accessibilityIdentifier("technical." + item.rawValue)
 
                 Button {
                     guideKind = item
                 } label: {
                     Image(systemName: "questionmark.circle")
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(GoldTheme.textSecondary)
+                        .frame(minWidth: 32, minHeight: 36)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.fmt("了解 %@", item.rawValue))
@@ -581,6 +601,19 @@ struct TechnicalPicker: View {
             }
             .listRowBackground(GoldTheme.card)
         }
+    }
+}
+
+/// 技术指标弹窗分组标题：15pt 半粗，避免系统默认小号灰字。
+private struct TechnicalPickerSectionHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(GoldTheme.textSecondary)
+            .textCase(nil)
+            .padding(.bottom, 2)
     }
 }
 
@@ -659,7 +692,9 @@ struct TechnicalTools: View {
                 Button(L10n.tr("完成")) { editor.choose(.inspect) }
             }
         }
-        .font(.caption.weight(.semibold))
+        .font(.footnote.weight(.semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
         .buttonStyle(.bordered).tint(GoldTheme.gold)
         .controlSize(.small)
         .sheet(isPresented: $state.showSettings) {
@@ -685,11 +720,11 @@ struct MarketRegimeBadgeLabel: View {
 
     var body: some View {
         Text(badge.text)
-            .font(.system(size: 10, weight: .semibold, design: .rounded))
+            .font(.system(.caption, design: .rounded).weight(.semibold))
             .foregroundStyle(badge.color)
             .lineLimit(1)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
             .background(badge.color.opacity(0.12), in: GoldTheme.capsuleShape)
             .fixedSize()
     }
@@ -716,17 +751,17 @@ struct MarketRegimeBanner: View {
             Button { showingGuide = true } label: {
                 HStack(spacing: 5) {
                     Image(systemName: presentation.systemImage)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(presentation.tint)
                     Text(heading)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
                         .foregroundStyle(GoldTheme.text)
                     Text(detail)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                     Image(systemName: "questionmark.circle")
-                        .font(.system(size: 11))
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 .lineLimit(1)
@@ -748,7 +783,7 @@ struct MarketRegimeBanner: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, canShowBox ? 3 : 10)
-        .frame(minHeight: 30)
+        .frame(minHeight: 34)
         .background(GoldTheme.card, in: GoldTheme.capsuleShape)
         .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .sheet(isPresented: $showingGuide) {
@@ -771,13 +806,13 @@ struct MarketRegimeBoxToggle: View {
         Button(action: action) {
             HStack(spacing: 3) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.caption2)
+                    .font(.caption)
                 Text(L10n.tr("箱体线"))
-                    .font(.system(.caption2, design: .rounded).weight(.semibold))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
             }
             .lineLimit(1)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 24)
+            .padding(.horizontal, 9)
+            .frame(minHeight: 28)
             .foregroundStyle(isOn ? GoldTheme.onGold : GoldTheme.goldSoft)
             .background(isOn ? GoldTheme.gold : GoldTheme.background, in: GoldTheme.capsuleShape)
             .opacity(dimmed ? 0.6 : 1)
@@ -815,7 +850,7 @@ struct MarketRegimeBoxOverlay: View {
             func label(_ text: String, edgeY: CGFloat, above: Bool) {
                 let resolved = context.resolve(
                     Text(text)
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(.caption2, design: .rounded).weight(.medium))
                         .foregroundStyle(GoldTheme.goldSoft.opacity(0.85))
                 )
                 let measured = resolved.measure(in: size)
@@ -863,7 +898,7 @@ struct IndicatorPlot {
                 MarketRegimeBadgeLabel(badge: badge)
             }
         }
-        .font(.system(size: 11, weight: .medium, design: .rounded))
+        .font(.system(.caption, design: .rounded).weight(.medium))
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 

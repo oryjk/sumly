@@ -67,7 +67,7 @@ struct GoldCalculatorSheet: View {
                         }.padding(.top, 12)
                     } label: {
                         Text(draft.input?.rule.isDefault == false ? L10n.tr("用户自定义回收估算 · 查看参数") : L10n.tr("当前使用 Sumly 默认回收估算"))
-                            .font(.caption).foregroundStyle(GoldTheme.gold)
+                            .font(.subheadline).foregroundStyle(GoldTheme.gold)
                     }
                     if let result {
                         GoldResultMetric(title: L10n.tr("预计总支出"), value: GoldReturnPresentation.money(result.totalCost, hidden: hidden), color: GoldTheme.gold)
@@ -79,8 +79,8 @@ struct GoldCalculatorSheet: View {
                         Text(hidden ? L10n.tr("回本所需涨幅 ••••") : result.requiredRisePercent.map { $0 > 0 ? L10n.fmt("当前参考价还需上涨约 %@%%", $0.moneyText) : L10n.tr("当前参考价已达到预计保本线") } ?? L10n.tr("暂无参考金价，保本价仍可计算"))
                             .font(.subheadline).foregroundStyle(GoldTheme.text)
                     } else { Text(L10n.tr("填写有效克重与报价，结果立即更新。")) .font(.footnote).foregroundStyle(GoldTheme.textSecondary) }
-                    Text(GoldReturnPresentation.quoteStatus(quote, basis: marketBasis, failed: quoteFailed)).font(.caption).foregroundStyle(GoldTheme.textSecondary)
-                    Text(L10n.tr("以上为估算，不代表渠道报价或购买建议。")) .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    Text(GoldReturnPresentation.quoteStatus(quote, basis: marketBasis, failed: quoteFailed)).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
+                    Text(L10n.tr("以上为估算，不代表渠道报价或购买建议。")) .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 }.padding(16)
             }.background(GoldTheme.background)
                 .goldKeyboardDismissable(showToolbar: false)

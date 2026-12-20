@@ -687,17 +687,17 @@ struct GoldCalculationSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(L10n.tr("当前参考金价"))
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text(basisBadge)
-                            .font(.caption2.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(GoldTheme.gold)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(GoldTheme.gold.opacity(0.14), in: GoldTheme.capsuleShape)
                     }
                     Text(basisDetail)
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -717,7 +717,7 @@ struct GoldCalculationSheet: View {
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.gold)
                             Text("/g")
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                     } else {
@@ -735,7 +735,7 @@ struct GoldCalculationSheet: View {
                     .fill(validPrice != nil && !quoteFailed ? GoldTheme.gold : GoldTheme.textFaint)
                     .frame(width: 6, height: 6)
                 Text(GoldReturnPresentation.quoteStatus(quote, basis: basis, failed: quoteFailed))
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(2)
             }
@@ -763,7 +763,7 @@ struct GoldCalculationSheet: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     Text(breakdown.isSummary ? L10n.fmt("全部 %lld 笔汇总对比", Int64(breakdown.recordCount)) : breakdown.title)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 Spacer(minLength: 8)
@@ -782,7 +782,7 @@ struct GoldCalculationSheet: View {
             compactLegendGrid(breakdown)
 
             Text(breakdown.barSummaryText(hidden: hideAmounts))
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.text)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -805,7 +805,7 @@ struct GoldCalculationSheet: View {
                     legendSwatch(for: entry.kind)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(entry.title)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
                         HStack(spacing: 4) {
@@ -817,7 +817,7 @@ struct GoldCalculationSheet: View {
                                 .minimumScaleFactor(0.75)
                             if let share = entry.shareText {
                                 Text(share)
-                                    .font(.caption2)
+                                    .font(.footnote)
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.textFaint)
                             }
@@ -903,7 +903,7 @@ struct GoldCalculationSheet: View {
                 Text(L10n.tr("每克保本价构成尺"))
                     .font(.headline)
                 Text(L10n.tr("同一克价比例尺对比，看清保本线为什么高于买价"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
 
@@ -961,7 +961,7 @@ struct GoldCalculationSheet: View {
             }
 
             Text(breakdown.breakEvenExplanationText(hidden: hideAmounts))
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -981,7 +981,7 @@ struct GoldCalculationSheet: View {
                     .fill(dotColor)
                     .frame(width: 6, height: 6)
                 Text(label)
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -1002,7 +1002,7 @@ struct GoldCalculationSheet: View {
     private func spreadCalloutCell(title: String, value: String, accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
             Text(value)
@@ -1056,7 +1056,7 @@ struct GoldCalculationSheet: View {
                         } else {
                             parameterRow(L10n.tr("总投入（手动）"), value: GoldCalculationFormatter.currency(breakdown.totalCost, hidden: hideAmounts), emphasized: true)
                             Text(L10n.tr("手动总价为最终现金支出，不再额外叠加工费与其他成本。"))
-                                .font(.caption2)
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
                         }
                     } else {
@@ -1088,10 +1088,10 @@ struct GoldCalculationSheet: View {
                         if single.rule.isDefault {
                             HStack(spacing: 6) {
                                 Image(systemName: "info.circle")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.gold)
                                 Text(L10n.tr("尚未计入回收费用"))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.gold)
                             }
                         } else {
@@ -1103,15 +1103,15 @@ struct GoldCalculationSheet: View {
                         if breakdown.allDefaultRecoveryRules {
                             HStack(spacing: 6) {
                                 Image(systemName: "info.circle")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.gold)
                                 Text(L10n.tr("尚未计入回收费用"))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.gold)
                             }
                         } else {
                             Text(L10n.tr("组合内各笔按各自回收规则分别计算；未配置回收费用的持仓不计扣费。"))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                             if let recoveryLoss = breakdown.recoveryLoss, recoveryLoss > 0.01 {
                                 parameterRow(L10n.tr("回收扣减估算合计"), value: GoldCalculationFormatter.currency(-recoveryLoss, hidden: hideAmounts))
@@ -1158,14 +1158,14 @@ struct GoldCalculationSheet: View {
                 // 4. 计算公式
                 parameterSection(title: L10n.tr("计算公式")) {
                     Text(L10n.tr("有效克重 = 克重 × 纯度\n总投入 = 裸金单价 × 克重 + 工费 + 其他成本（手动总价优先）\n预计回收单价 = max(参考金价 − 每克扣减, 0) × (1 − 比例折价)\n预计到手 = max(预计回收单价 × 有效克重 − 固定费用, 0)\n真实盈亏 = 预计到手 − 总投入\n真实收益率 = 真实盈亏 ÷ 总投入\n真实保本价 = (总投入 + 固定费用) ÷ [有效克重 × (1 − 折价)] + 每克扣减"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .lineSpacing(5)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                     if breakdown.isSummary {
                         Text(L10n.tr("组合金额逐笔求和；组合保本价按各笔独立规则反推，并非单笔保本价的简单平均。固定费用按每笔独立卖出估算。"))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textFaint)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1184,7 +1184,7 @@ struct GoldCalculationSheet: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.tr("买入成本 · 回收规则 · 计算结果 · 公式"))
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 Spacer()
@@ -1200,7 +1200,7 @@ struct GoldCalculationSheet: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.caption.weight(.bold))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(GoldTheme.gold)
             content()
         }
@@ -1214,7 +1214,7 @@ struct GoldCalculationSheet: View {
     ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.textSecondary)
             Spacer(minLength: 8)
             Text(value)
@@ -1241,7 +1241,7 @@ struct GoldCalculationSheet: View {
             Text(L10n.tr("暂无可拆解的持仓记录"))
                 .font(.subheadline.weight(.semibold))
             Text(L10n.tr("录入黄金持仓后，可在此查看总投入与预计到手的直观对比及每克保本价构成。"))
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1251,11 +1251,11 @@ struct GoldCalculationSheet: View {
     private var disclaimerFooter: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.shield")
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.gold)
                 .padding(.top, 1)
             Text(L10n.tr("当前结果仅为估算参考，真实成交价可能因渠道、纯度检测与手续费变化，不构成任何投资或买卖建议。"))
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -1323,11 +1323,11 @@ private struct GoldComparisonStackedChart: View {
             // X 轴柱名
             HStack(spacing: 24) {
                 Text(L10n.tr("总投入"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                     .frame(maxWidth: .infinity)
                 Text(L10n.tr("现在卖预计到手"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                     .frame(maxWidth: .infinity)
             }
@@ -1492,7 +1492,7 @@ private struct GoldComparisonStackedChart: View {
                                     if deficitHeight >= 38 {
                                         VStack(spacing: 2) {
                                             Text(L10n.tr("浮亏"))
-                                                .font(.caption2.weight(.semibold))
+                                                .font(.footnote.weight(.semibold))
                                                 .foregroundStyle(GoldTheme.down)
                                             Text(GoldCalculationFormatter.currency(breakdown.profit, signed: true))
                                                 .font(.system(.caption2, design: .rounded).weight(.bold))
@@ -1529,7 +1529,7 @@ private struct GoldComparisonStackedChart: View {
                                     if profitHeight >= 34 {
                                         VStack(spacing: 1) {
                                             Text(L10n.tr("浮盈"))
-                                                .font(.caption2.weight(.semibold))
+                                                .font(.footnote.weight(.semibold))
                                                 .foregroundStyle(GoldTheme.text)
                                             Text(GoldCalculationFormatter.currency(breakdown.profit, signed: true))
                                                 .font(.system(.caption2, design: .rounded).weight(.bold))
@@ -1598,7 +1598,7 @@ private struct GoldComparisonStackedChart: View {
                                 .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                             Text(L10n.tr("获取参考金价后\n显示预计到手对比"))
-                                .font(.caption2)
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 6)
@@ -1638,7 +1638,7 @@ private struct GoldBreakEvenRulerView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text(L10n.tr("保本价构成"))
-                        .font(.caption2.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.textSecondary)
                     Spacer()
                     Text(GoldCalculationFormatter.unitPrice(breakdown.breakEvenPrice, hidden: hidden))
@@ -1690,7 +1690,7 @@ private struct GoldBreakEvenRulerView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text(L10n.tr("当前金价对比"))
-                        .font(.caption2.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.textSecondary)
                     Spacer()
                     Text(

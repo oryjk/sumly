@@ -51,7 +51,7 @@ struct GoldScenarioSheet: View {
                     GoldResultMetric(title: L10n.tr("真实收益率"), value: GoldReturnPresentation.percent(result?.profitPercent, hidden: hidden))
                     Text(GoldReturnPresentation.status(price: price, breakEven: result?.breakEvenPrice, hidden: hidden)).font(.subheadline).foregroundStyle(GoldTheme.gold)
                     Text(L10n.tr("情景计算使用这笔持仓的纯度和回收规则，不改变实际持仓，也不预测未来金价。"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 }.padding(16)
             }.background(GoldTheme.background)
                 .goldKeyboardDismissable()

@@ -69,7 +69,7 @@ struct GoldCompanionView: View {
                 Text(detail).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+            Image(systemName: "chevron.right").font(.subheadline.weight(.semibold))
                 .foregroundStyle(GoldTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

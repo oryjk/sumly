@@ -384,7 +384,7 @@ struct ChartPurchaseMarkerSheet: View {
                             .fill(GoldTheme.up)
                             .frame(width: 8, height: 8)
                         Text(ChartPurchaseMarkerPresentation.fullDateText(marker.date))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.headline)
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                             .lineLimit(1)
@@ -393,15 +393,16 @@ struct ChartPurchaseMarkerSheet: View {
                     Spacer(minLength: 4)
 
                     Text(L10n.fmt("%lld 笔 · %@", Int64(marker.count), ChartPurchaseMarkerPresentation.gramsText(marker.totalGrams, hideAmounts: hideAmounts)))
-                        .font(.caption.weight(.medium))
+                        .font(.footnote.weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
 
                 if let statusBadge {
                     Text(statusBadge)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -413,7 +414,7 @@ struct ChartPurchaseMarkerSheet: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(marker.count >= 2 ? L10n.tr("当日买入加权成本") : L10n.tr("你的买入综合成本"))
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text("¥\(marker.averageUnitPrice.moneyText)")
@@ -423,12 +424,12 @@ struct ChartPurchaseMarkerSheet: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                         Text("/g")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     if marker.count >= 2 && abs(marker.maxUnitCost - marker.minUnitCost) >= 0.01 {
                         Text(L10n.fmt("单笔 ¥%@ ~ ¥%@", marker.minUnitCost.moneyText, marker.maxUnitCost.moneyText))
-                            .font(.caption2)
+                            .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
@@ -446,7 +447,7 @@ struct ChartPurchaseMarkerSheet: View {
                         isInterpolatedMarketAnchor: resolvedMarker.isInterpolatedMarketAnchor,
                         isPendingCloseAnchor: resolvedMarker.isPendingCloseAnchor
                     ))
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(resolvedMarker.marketAnchorPrice.map { "¥\($0.moneyText)" } ?? "—")
@@ -457,12 +458,12 @@ struct ChartPurchaseMarkerSheet: View {
                             .minimumScaleFactor(0.75)
                         if resolvedMarker.marketAnchorPrice != nil {
                             Text("/g")
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
                         }
                     }
                     Text(marketBasis == .domestic ? L10n.tr("国内 Au99.99") : L10n.tr("国际伦敦金折算"))
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(1)
                 }
@@ -473,9 +474,9 @@ struct ChartPurchaseMarkerSheet: View {
                 let tint = spreadColor(spread)
                 HStack(spacing: 6) {
                     Image(systemName: spread.sentiment.symbolName)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption.weight(.bold))
                     Text(spread.capsuleText)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -490,15 +491,16 @@ struct ChartPurchaseMarkerSheet: View {
 
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle")
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.top, 2)
                 Text(ChartPurchaseMarkerPresentation.explanationText(
                     isInterpolatedMarketAnchor: resolvedMarker.isInterpolatedMarketAnchor,
                     isPendingCloseAnchor: resolvedMarker.isPendingCloseAnchor
                 ))
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -511,12 +513,14 @@ struct ChartPurchaseMarkerSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(L10n.tr("当日买入清单"))
-                    .font(.subheadline.bold())
+                    .font(.headline)
                     .foregroundStyle(GoldTheme.text)
                 Spacer()
                 if hasNavigableRecord {
                     Text(L10n.tr("轻点单笔查看持仓详情"))
-                        .font(.caption2)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
             }
@@ -577,7 +581,7 @@ struct ChartPurchaseMarkerSheet: View {
                         .lineLimit(1)
                     if localizedType != localizedTitle, !localizedType.isEmpty {
                         Text(localizedType)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(GoldTheme.goldSoft)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -591,7 +595,7 @@ struct ChartPurchaseMarkerSheet: View {
                     Text("·")
                     Text(L10n.fmt("总投入 %@", ChartPurchaseMarkerPresentation.totalCostText(item.totalCost, hideAmounts: hideAmounts)))
                 }
-                .font(.caption)
+                .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
@@ -601,7 +605,7 @@ struct ChartPurchaseMarkerSheet: View {
                     HStack(spacing: 6) {
                         if let laborTag {
                             Text(laborTag)
-                                .font(.system(size: 10, weight: .medium))
+                                .font(.caption.weight(.medium))
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.goldSoft)
                                 .padding(.horizontal, 6)
@@ -611,7 +615,7 @@ struct ChartPurchaseMarkerSheet: View {
                         }
                         if !trimmedNote.isEmpty {
                             Text(trimmedNote)
-                                .font(.caption2)
+                                .font(.caption)
                                 .foregroundStyle(GoldTheme.textFaint)
                                 .lineLimit(1)
                         }
@@ -628,14 +632,14 @@ struct ChartPurchaseMarkerSheet: View {
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                         Text("/g")
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     .lineLimit(1)
 
                     if let itemSpread {
                         Text(itemSpread.compactText)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(spreadColor(itemSpread))
                             .lineLimit(1)
@@ -645,7 +649,7 @@ struct ChartPurchaseMarkerSheet: View {
 
                 if navigable {
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
             }

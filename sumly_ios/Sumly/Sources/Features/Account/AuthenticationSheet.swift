@@ -84,7 +84,7 @@ struct AuthenticationSheet: View {
                         }
                         if let message = model.message { Text(message).font(.footnote).foregroundStyle(GoldTheme.goldSoft) }
                         Text(L10n.tr("账户持仓与账本会保存至服务端，本机保留离线缓存。游客记录仅在你明确导入后上传。不同登录方式的账户不会自动合并。"))
-                            .font(.caption).foregroundStyle(GoldTheme.textSecondary).lineSpacing(4)
+                            .font(.subheadline).foregroundStyle(GoldTheme.textSecondary).lineSpacing(4)
                         if bottomKeyboardClearance > 0 {
                             Color.clear
                                 .frame(height: bottomKeyboardClearance)
@@ -187,9 +187,9 @@ struct AuthenticationSheet: View {
                         .onTapGesture { focusedField = .password }
                     if model.mode == .register || model.mode == .reset {
                         Text(L10n.tr("密码需 8–128 个 Unicode 字符，最多 512 字节；空格会保留。"))
-                            .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                            .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                         if !model.password.isEmpty && !AuthValidation.validPassword(model.password) {
-                            Text(L10n.tr("密码长度需为 8–128 个字符")).font(.caption).foregroundStyle(GoldTheme.up)
+                            Text(L10n.tr("密码长度需为 8–128 个字符")).font(.subheadline).foregroundStyle(GoldTheme.up)
                         }
                     }
                 }
@@ -205,7 +205,7 @@ struct AuthenticationSheet: View {
                             .authField(isFocused: focusedField == .confirmation)
                             .onTapGesture { focusedField = .confirmation }
                         if !model.confirmation.isEmpty && model.confirmation != model.password {
-                            Text(L10n.tr("两次密码不一致")).font(.caption).foregroundStyle(GoldTheme.up)
+                            Text(L10n.tr("两次密码不一致")).font(.subheadline).foregroundStyle(GoldTheme.up)
                         }
                     }
                     .id(AuthFocusField.confirmation)
@@ -275,7 +275,7 @@ struct AuthenticationSheet: View {
                 HStack(spacing: 6) {
                     Text(primarySwitchTitle)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                 }
             }
             .buttonStyle(AuthSecondaryCapsuleButtonStyle())
@@ -321,7 +321,7 @@ struct AuthenticationSheet: View {
                         .font(.footnote).foregroundStyle(GoldTheme.gold)
                 }
             }
-            Text(L10n.tr("首次 Apple 登录将创建账户")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(L10n.tr("首次 Apple 登录将创建账户")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
         }
     }
     private func completeApple(_ result: Result<ASAuthorization, any Error>) async {

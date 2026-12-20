@@ -127,8 +127,9 @@ struct GoldFloatingTabBar: View {
                         .frame(height: 20)
                 }
                 Text(tab.title)
-                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.textSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

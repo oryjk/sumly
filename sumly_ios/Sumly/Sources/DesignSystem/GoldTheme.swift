@@ -112,7 +112,9 @@ struct GoldCapsuleStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.footnote, design: .rounded).weight(isSelected ? .bold : .medium))
+            .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
             .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
@@ -134,7 +136,7 @@ struct GoldCapsuleStyle: ButtonStyle {
 struct GoldPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.subheadline, design: .rounded).weight(.bold))
+            .font(.system(.callout, design: .rounded).weight(.bold))
             .foregroundStyle(GoldTheme.onGold)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 13)

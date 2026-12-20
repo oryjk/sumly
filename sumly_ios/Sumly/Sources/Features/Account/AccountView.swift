@@ -122,7 +122,7 @@ struct AccountView: View {
                     .font(.title2.bold())
                     .foregroundStyle(GoldTheme.text)
                 Text(AccountProfileCopy.pageSubtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
             Spacer(minLength: 8)
@@ -235,7 +235,7 @@ struct AccountView: View {
                     HStack(spacing: 6) {
                         AccountCloudToneIndicator(tone: .guest)
                         Text(AccountProfileCopy.guestModeLabel)
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                 }
@@ -249,7 +249,7 @@ struct AccountView: View {
                             .fill(GoldTheme.gold)
                             .frame(width: 4, height: 4)
                         Text(tag)
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .font(.system(.footnote, design: .rounded).weight(.medium))
                             .foregroundStyle(GoldTheme.goldSoft)
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
@@ -310,7 +310,7 @@ struct AccountView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.text)
                         Text(AccountProfileCopy.privacyMaskSubtitle)
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     Spacer(minLength: 8)
@@ -345,7 +345,7 @@ struct AccountView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.text)
                             Text(AccountProfileCopy.cloudSettingsSubtitle)
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
@@ -353,7 +353,7 @@ struct AccountView: View {
                         Spacer(minLength: 8)
                         if let attention = badge.settingsAttention {
                             Text(attention.text)
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .font(.system(.caption, design: .rounded).weight(.semibold))
                                 .foregroundStyle(attention.isUrgent ? GoldTheme.up : GoldTheme.goldSoft)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
@@ -370,7 +370,7 @@ struct AccountView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.textFaint)
                     }
                     .padding(.horizontal, 14)
@@ -473,12 +473,12 @@ struct AccountView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.text)
                             Text(AccountProfileCopy.logoutSubtitle)
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                         }
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.textFaint)
                     }
                     .padding(.horizontal, 14)
@@ -500,7 +500,7 @@ struct AccountView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.up)
                             Text(AccountProfileCopy.deleteAccountSubtitle)
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                         }
                         Spacer(minLength: 8)
@@ -509,7 +509,7 @@ struct AccountView: View {
                                 .tint(GoldTheme.up)
                         } else {
                             Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.up.opacity(0.75))
                         }
                     }
@@ -565,11 +565,11 @@ struct AccountView: View {
     private var footerSection: some View {
         VStack(spacing: 5) {
             Text(AccountProfileCopy.disclaimer)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textFaint)
                 .multilineTextAlignment(.center)
             Text(AccountAppVersionFormatter.format())
-                .font(.caption2.monospacedDigit())
+                .font(.footnote.monospacedDigit())
                 .foregroundStyle(GoldTheme.textFaint)
         }
         .frame(maxWidth: .infinity)
@@ -594,7 +594,7 @@ struct AccountView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -603,9 +603,9 @@ struct AccountView: View {
             if isMemberActive {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption.weight(.bold))
                     Text(MembershipCopy.activeBadgeTitle)
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.bold))
                 }
                 .foregroundStyle(GoldTheme.down)
                 .padding(.horizontal, 8)
@@ -617,7 +617,7 @@ struct AccountView: View {
                 .fixedSize(horizontal: true, vertical: false)
             } else {
                 Text(priceBadge)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 8)
@@ -629,7 +629,7 @@ struct AccountView: View {
                     .fixedSize(horizontal: true, vertical: false)
             }
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(GoldTheme.textFaint)
         }
         .padding(.horizontal, 14)
@@ -654,7 +654,7 @@ struct AccountView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                 Text(AccountProfileCopy.chanlunSubtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
             }
@@ -662,10 +662,10 @@ struct AccountView: View {
             if showsLockBadge {
                 HStack(spacing: 3) {
                     Image(systemName: "crown.fill")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(GoldTheme.gold)
                     Text(AccountProfileCopy.chanlunMemberBadge)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
                 .padding(.horizontal, 7)
@@ -677,7 +677,7 @@ struct AccountView: View {
                 .fixedSize(horizontal: true, vertical: false)
             } else if !requiresMembership && !noticeBadge.isEmpty {
                 Text(noticeBadge)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -690,7 +690,7 @@ struct AccountView: View {
                     .frame(maxWidth: 120, alignment: .trailing)
             }
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(GoldTheme.textFaint)
         }
         .padding(.horizontal, 14)
@@ -711,13 +711,13 @@ struct AccountView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
             Image(systemName: trailingSymbol)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(GoldTheme.textFaint)
         }
         .padding(.horizontal, 14)
@@ -821,7 +821,7 @@ struct AccountSignedInHeroHeader: View {
                         .minimumScaleFactor(0.85)
                         .truncationMode(.tail)
                     Text(user.provider.loginPillTitle)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -930,7 +930,7 @@ struct AccountCloudSyncIconButton: View {
 
                     if let conflictText = badge.conflictBadgeText {
                         Text(conflictText)
-                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                             .padding(.horizontal, conflictText.count > 1 ? 4 : 0)
@@ -1009,19 +1009,19 @@ struct AccountGuestImportCallout: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: "tray.and.arrow.down.fill")
-                    .font(.caption.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(text)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 Text(L10n.tr("去导入"))
-                    .font(.caption2.bold())
+                    .font(.footnote.bold())
                     .foregroundStyle(GoldTheme.gold)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
             }
             .padding(.horizontal, 12)
@@ -1043,20 +1043,20 @@ struct AccountGoldProfileArchiveStrip: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                    .font(.caption2.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(AccountProfileCopy.profileSectionTitle)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.textSecondary)
                 Spacer(minLength: 4)
                 HStack(spacing: 4) {
                     if summary.hasUnlockedMilestone {
                         Image(systemName: "crown.fill")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(GoldTheme.gold)
                     }
                     Text(summary.milestoneTitle)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(summary.hasUnlockedMilestone ? GoldTheme.goldSoft : GoldTheme.textSecondary)
                 }
                 .padding(.horizontal, 9)
@@ -1109,7 +1109,7 @@ struct AccountGoldProfileArchiveStrip: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(label)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
         }
@@ -1122,7 +1122,7 @@ struct AccountSectionHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.caption.weight(.semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(GoldTheme.textSecondary)
             .padding(.leading, 4)
     }

@@ -81,12 +81,12 @@ struct AccountSettingsView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.text)
                         Text(L10n.tr("支持在 Android 等其他设备登录"))
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     Spacer(minLength: 6)
                     Text(linked ? L10n.tr("已绑定") : L10n.tr("未绑定"))
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(linked ? GoldTheme.down : GoldTheme.textSecondary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -124,7 +124,7 @@ struct AccountSettingsView: View {
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
                             Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                         }
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 14)
@@ -137,7 +137,7 @@ struct AccountSettingsView: View {
                     .accessibilityIdentifier("settings.appleEmailLink")
 
                     Text(L10n.tr("在 Android 使用绑定的邮箱，即可打开此账户的持仓和账本。"))
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
             }
@@ -165,7 +165,7 @@ struct AccountSettingsView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.text)
                         Text(languageStore.isChinese ? "Language" : L10n.tr("语言设置"))
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
                     }
@@ -175,7 +175,7 @@ struct AccountSettingsView: View {
                         .foregroundStyle(GoldTheme.goldSoft)
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
                 .padding(.horizontal, 14)
@@ -227,7 +227,7 @@ struct AccountSettingsView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.text)
                             Text(L10n.tr("仅清理本地行情历史"))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .lineLimit(1)
                         }
@@ -237,7 +237,7 @@ struct AccountSettingsView: View {
                                 .tint(GoldTheme.gold)
                         } else {
                             Text(L10n.tr("清除"))
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .font(.system(.subheadline, design: .rounded).weight(.semibold))
                                 .foregroundStyle(GoldTheme.goldSoft)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
@@ -252,7 +252,7 @@ struct AccountSettingsView: View {
                 .accessibilityIdentifier("settings.clearMarketCache")
 
                 Text(cacheNotice ?? L10n.tr("清除已下载的行情数据，保留持仓记录和登录状态。"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(cacheNotice == nil ? GoldTheme.textFaint : GoldTheme.goldSoft)
             }
             .padding(16)
@@ -279,14 +279,14 @@ struct AccountSettingsView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.text)
                         Text(FeedbackCopy.entrySubtitle)
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
                 .padding(.horizontal, 14)
@@ -332,12 +332,12 @@ struct AccountSettingsView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.text)
                             Text(AccountProfileCopy.icpNumber)
-                                .font(.caption.monospacedDigit())
+                                .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                         Spacer(minLength: 8)
                         Image(systemName: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.textFaint)
                     }
                     .padding(.horizontal, 14)
@@ -351,7 +351,7 @@ struct AccountSettingsView: View {
             .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
             Text(AccountProfileCopy.disclaimer)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textFaint)
                 .padding(.horizontal, 4)
                 .padding(.top, 2)
@@ -375,7 +375,7 @@ struct AccountSettingsView: View {
                                 .foregroundStyle(GoldTheme.text)
                             if showsLock {
                                 Text(MembershipCopy.chanlunMemberBadge)
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .font(.system(.caption, design: .rounded).weight(.semibold))
                                     .foregroundStyle(GoldTheme.gold)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
@@ -383,14 +383,14 @@ struct AccountSettingsView: View {
                             }
                         }
                         Text(L10n.tr("高阶多周期走势与个人复盘视图"))
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
                 .padding(.horizontal, 14)
@@ -443,7 +443,7 @@ private struct AccountSettingsCloudSyncSection: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.text)
                         Text(signedIn ? L10n.tr("离线可记录，联网自动合并") : L10n.tr("记录保存在当前设备"))
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     Spacer(minLength: 6)
@@ -487,7 +487,7 @@ private struct AccountSettingsCloudSyncSection: View {
                                         .font(.subheadline.weight(.semibold))
                                     Spacer()
                                     Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.semibold))
+                                        .font(.subheadline.weight(.semibold))
                                 }
                                 .foregroundStyle(GoldTheme.up)
                                 .padding(.horizontal, 14)
@@ -511,7 +511,7 @@ private struct AccountSettingsCloudSyncSection: View {
                                             .minimumScaleFactor(0.85)
                                         Spacer()
                                         Image(systemName: "chevron.right")
-                                            .font(.caption.weight(.semibold))
+                                            .font(.subheadline.weight(.semibold))
                                     }
                                     .foregroundStyle(GoldTheme.goldSoft)
                                     .padding(.horizontal, 14)
@@ -524,7 +524,7 @@ private struct AccountSettingsCloudSyncSection: View {
                                 .disabled(badge.isSyncing)
 
                                 Text(L10n.tr("游客记录不会自动归入账户；导入后原记录仍保留，重复导入会跳过相同记录。"))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.textFaint)
                                     .lineSpacing(3)
                             }
@@ -574,7 +574,7 @@ private struct AccountSettingsCloudSyncSection: View {
         return HStack(spacing: 5) {
             AccountCloudToneIndicator(tone: badge.tone)
             Text(badge.title)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .font(.system(.caption, design: .rounded).weight(.semibold))
                 .foregroundStyle(foreground)
                 .lineLimit(1)
         }
@@ -620,14 +620,14 @@ private struct AccountSettingsCSVExportRow: View {
                         .foregroundStyle(GoldTheme.text)
                     if case .openPaywall = csvAccessDecision {
                         Image(systemName: "crown.fill")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(GoldTheme.gold)
                     }
                 }
                 Text(records.isEmpty
                      ? L10n.tr("当前账本暂无可导出的持仓记录")
                      : L10n.fmt("共 %lld 条记录 · 兼容 Excel 与表格软件", Int64(records.count)))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -635,7 +635,7 @@ private struct AccountSettingsCSVExportRow: View {
             Spacer(minLength: 8)
             if records.isEmpty {
                 Text(L10n.tr("暂无记录"))
-                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .font(.system(.footnote, design: .rounded).weight(.medium))
                     .foregroundStyle(GoldTheme.textFaint)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -647,10 +647,10 @@ private struct AccountSettingsCSVExportRow: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "crown.fill")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption.weight(.bold))
                         Text(L10n.tr("导出"))
                     }
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundStyle(GoldTheme.onGold)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -664,7 +664,7 @@ private struct AccountSettingsCSVExportRow: View {
                     preview: SharePreview(csvFile.filename, icon: Image(systemName: "tablecells"))
                 ) {
                     Text(L10n.tr("导出"))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(GoldTheme.onGold)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -694,14 +694,14 @@ private struct AccountSettingsCSVExportRowPlaceholder: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                 Text(L10n.tr("当前账本暂无可导出的持仓记录"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
             Spacer(minLength: 8)
             Text(L10n.tr("暂无记录"))
-                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                .font(.system(.footnote, design: .rounded).weight(.medium))
                 .foregroundStyle(GoldTheme.textFaint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)

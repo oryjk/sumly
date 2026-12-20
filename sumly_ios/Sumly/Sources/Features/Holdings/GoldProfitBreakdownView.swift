@@ -29,7 +29,7 @@ struct GoldProfitBreakdownCard: View {
             HStack {
                 Label(L10n.tr("盈亏来源"), systemImage: "list.bullet.rectangle").font(.headline)
                 Spacer()
-                Text(actual ? L10n.tr("实际卖出") : L10n.tr("预计卖出")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                Text(actual ? L10n.tr("实际卖出") : L10n.tr("预计卖出")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             }
             if showTotal {
                 Text(GoldReturnPresentation.centsMoney(breakdown.map { Decimal($0.profitCents) }, hidden: hidden))
@@ -46,7 +46,7 @@ struct GoldProfitBreakdownCard: View {
                     sourceList(breakdown.components)
                 } else {
                     Text(L10n.tr("每项金额代表它对收益的影响，点选可查看逐笔明细"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     VStack(alignment: .leading, spacing: 22) {
                         ForEach(breakdown.groups) { group in
                             VStack(alignment: .leading, spacing: 6) {
@@ -57,24 +57,24 @@ struct GoldProfitBreakdownCard: View {
                     }
                 }
                 Text(L10n.tr("各项影响相加，即为上方盈亏。"))
-                    .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 HStack(alignment: .top, spacing: 16) {
                     referenceMetric(L10n.tr("总投入"), amount: breakdown.totalCost)
                     referenceMetric(actual ? L10n.tr("实际到手") : L10n.tr("预计到手"), amount: breakdown.proceeds)
                 }
                 Text(actual ? L10n.tr("实际到手 − 总投入 = 实际盈亏") : L10n.tr("预计到手 − 总投入 = 预计盈亏"))
-                    .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 if breakdown.hasUnconfiguredRecovery {
                     Text(L10n.tr("部分持仓尚未设置回收费用，这些记录未计入扣费；其余按已设规则估算。实际到手可能更低。"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 }
                 if breakdown.hasUnitemizedCost && !actual {
                     Text(L10n.tr("仅录总价的持仓合并展示差额，无法判断其中的金价、工费等具体影响。"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 }
                 if !actual {
                     Text(L10n.tr("当前为估算，成交以实际渠道报价为准。"))
-                        .font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
                 }
             }
         }.foregroundStyle(GoldTheme.text).frame(maxWidth: .infinity, alignment: .leading).goldCard()
@@ -82,7 +82,7 @@ struct GoldProfitBreakdownCard: View {
 
     private func referenceMetric(_ title: String, amount: Double?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(title).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             Text(GoldReturnPresentation.money(amount, hidden: hidden)).font(.system(.subheadline, design: .rounded))
                 .monospacedDigit().foregroundStyle(GoldTheme.text).lineLimit(1).minimumScaleFactor(0.5)
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -150,7 +150,7 @@ struct GoldProfitBreakdownCard: View {
 
     private func disclosureIcon(_ item: GoldProfitBreakdown.Component) -> some View {
         Image(systemName: selected == item.kind ? "chevron.up" : "chevron.down")
-            .font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+            .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
     }
 
 }
@@ -163,10 +163,10 @@ struct GoldProfitSourceDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(component.kind.explanation).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(component.kind.explanation).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !component.contributions.isEmpty && !records.isEmpty {
-                Text(L10n.tr("逐笔明细 · 对本项的影响")).font(.caption.weight(.semibold)).foregroundStyle(GoldTheme.gold)
+                Text(L10n.tr("逐笔明细 · 对本项的影响")).font(.subheadline.weight(.semibold)).foregroundStyle(GoldTheme.gold)
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(component.contributions) { contribution in
                         if records.indices.contains(contribution.recordIndex) {
@@ -198,10 +198,10 @@ struct GoldProfitSourceDetails: View {
                 }
             }.font(.subheadline.weight(.medium))
             Text(L10n.fmt("第%lld笔 · %@ 购入 · %@ g", Int64(contribution.recordIndex + 1), HoldingsSelection.dateText(record.timestamp), hidden ? "••••" : record.grams.moneyText))
-                .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             if record.purchaseTotalOverride != nil && component.kind == .unitemized {
-                Text(L10n.tr("按录入总价计算")).font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                Text(L10n.tr("按录入总价计算")).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
             }
         }.foregroundStyle(GoldTheme.text).accessibilityElement(children: .combine)
     }
@@ -224,7 +224,7 @@ struct GoldProfitBreakdownSheet: View {
                         .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     GoldProfitBreakdownCard(breakdown: GoldProfitBreakdown.estimate(holdingRecords.map(\.returnInput), referencePrice: quote?.cnyPerGram), records: holdingRecords, hidden: hidden, unconfiguredRecovery: holdingRecords.contains { $0.returnInput.rule.isDefault })
                     Text(GoldReturnPresentation.quoteStatus(quote, basis: basis, failed: quoteFailed))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     Button(L10n.tr("查看计算参数与公式"), systemImage: "info.circle") { calculation = true }
                         .font(.subheadline).foregroundStyle(GoldTheme.gold).frame(minHeight: 44)
                 }.padding(16)

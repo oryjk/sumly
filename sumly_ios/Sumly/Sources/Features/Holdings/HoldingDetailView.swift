@@ -68,10 +68,10 @@ struct HoldingDetailView: View {
                         }
                     }
                     Text(L10n.fmt("%@ · %@ 购入 · 持有 %lld 天", assetLabel, HoldingsSelection.dateText(record.timestamp), Int64(holdDays)))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack { Text(record.disposition == "sold" ? L10n.tr("实际盈亏") : record.disposition == "gift" ? L10n.tr("赠送成本") : L10n.tr("真实盈亏")); Spacer(); Text(record.disposition == "holding" ? L10n.tr("估算") : L10n.tr("已记录")).font(.caption).foregroundStyle(GoldTheme.textSecondary) }
+                    HStack { Text(record.disposition == "sold" ? L10n.tr("实际盈亏") : record.disposition == "gift" ? L10n.tr("赠送成本") : L10n.tr("真实盈亏")); Spacer(); Text(record.disposition == "holding" ? L10n.tr("估算") : L10n.tr("已记录")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary) }
                     Text(GoldReturnPresentation.money(displayedProfit, hidden: hidden, signed: record.disposition != "gift"))
                         .font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit()
                         .contentTransition(.numericText())
@@ -102,9 +102,9 @@ struct HoldingDetailView: View {
                         GoldResultMetric(title: L10n.tr("预计回收单价 / g"), value: GoldReturnPresentation.money(result?.recoveryUnitPrice, hidden: hidden))
                     }
                     Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     Text(L10n.tr("预计到手受纯度与回收规则影响，真实成交价以渠道报价为准。"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 }
                 if record.disposition != "holding" { Text(record.disposition == "sold" ? L10n.tr("这笔黄金已卖出，已从当前持仓中移除。") : L10n.tr("这笔黄金已赠送，已从当前持仓中移除。")).foregroundStyle(GoldTheme.gold) }
             }.padding(16).foregroundStyle(GoldTheme.text)

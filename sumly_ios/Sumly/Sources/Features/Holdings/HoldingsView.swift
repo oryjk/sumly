@@ -332,7 +332,7 @@ struct HoldingsView: View {
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text(L10n.tr("现在卖预计到手")).font(.subheadline)
-                Text(L10n.tr("估算")).font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                Text(L10n.tr("估算")).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
                 Spacer()
                 Button { hideAmounts.toggle() } label: { Image(systemName: hideAmounts ? "eye.slash" : "eye") }
                     .accessibilityLabel(hideAmounts ? L10n.tr("显示金额") : L10n.tr("隐藏金额")).frame(width: 44, height: 32)
@@ -349,7 +349,7 @@ struct HoldingsView: View {
                     Text(L10n.fmt("真实盈亏 %@", GoldReturnPresentation.money(stats?.profit, hidden: hideAmounts, signed: true)))
                     Spacer(minLength: 4)
                     Text(GoldReturnPresentation.percent(stats?.profitPercent, hidden: hideAmounts))
-                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(GoldTheme.textSecondary)
                 }.font(.subheadline).foregroundStyle(hideAmounts ? GoldTheme.text : (stats?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityHint(L10n.tr("查看盈亏来源拆解"))
@@ -357,7 +357,7 @@ struct HoldingsView: View {
                 Text(hideAmounts ? L10n.tr("总持有 •••• g") : L10n.fmt("总持有 %@ g", (stats?.grams ?? 0).moneyText))
                 Spacer()
                 Text(L10n.fmt("总投入 %@", GoldReturnPresentation.money(stats?.totalCost, hidden: hideAmounts)))
-            }.font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             if !activeRecords.isEmpty {
                 Button { explaining = true } label: {
                     VStack(alignment: .leading, spacing: 8) {
@@ -366,13 +366,13 @@ struct HoldingsView: View {
                             Spacer(minLength: 4); Image(systemName: "info.circle")
                         }.foregroundStyle(GoldTheme.gold)
                         Text(L10n.fmt("当前参考 %@ / g · 保本 %@ / g", GoldReturnPresentation.money(model.quote?.cnyPerGram, hidden: hideAmounts), GoldReturnPresentation.money(stats?.breakEvenPrice, hidden: hideAmounts)))
-                            .font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                            .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
                     }
                 }.buttonStyle(.plain)
                 Text(L10n.fmt("今日价格变化带来的持仓变化 %@", GoldReturnPresentation.money(stats?.todayChange, hidden: hideAmounts, signed: true)))
-                    .font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                    .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
             }
-            Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed)).font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+            Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed)).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
             HStack(spacing: 12) {
                 action(activeRecords.isEmpty ? L10n.tr("记第一笔黄金") : L10n.tr("记一笔"), filled: true) { requestAddHolding() }
                 action(L10n.tr("买前算一算"), filled: false) { sheet = .calculator }
@@ -384,7 +384,7 @@ struct HoldingsView: View {
                 }
                 Spacer()
                 Button(L10n.tr("赠卖记录"), systemImage: "clock") { sheet = .history }
-            }.font(.caption).foregroundStyle(GoldTheme.textSecondary).frame(minHeight: 32)
+            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary).frame(minHeight: 32)
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
             // Keep buttons independent within this List row.
@@ -393,7 +393,7 @@ struct HoldingsView: View {
     }
 
     private func action(_ title: String, filled: Bool, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) { Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 44)
+        Button(action: perform) { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72).frame(maxWidth: .infinity).frame(height: 44)
             .foregroundStyle(filled ? GoldTheme.onGold : GoldTheme.gold)
             .background(filled ? GoldTheme.gold : GoldTheme.card, in: GoldTheme.capsuleShape)
             .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold, lineWidth: 1)) }.buttonStyle(.plain)
@@ -412,7 +412,7 @@ struct HoldingsView: View {
                 }
             }
             Text(batch ? L10n.tr("勾选记录后，可批量迁移或删除") : L10n.tr("左滑单条记录，可赠卖、迁移或删除"))
-                .font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
         }.listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
     }
 
@@ -443,7 +443,7 @@ struct HoldingsView: View {
     }
 
     private func filterLabel(_ title: String) -> some View {
-        HStack(spacing: 6) { Text(title); Image(systemName: "chevron.down").font(.caption2) }
+        HStack(spacing: 6) { Text(title); Image(systemName: "chevron.down").font(.footnote) }
             .font(.system(.subheadline).weight(.medium)).foregroundStyle(GoldTheme.text)
             .padding(.horizontal, 13).frame(minHeight: 44)
             .background(GoldTheme.card, in: GoldTheme.capsuleShape)
@@ -453,13 +453,13 @@ struct HoldingsView: View {
         VStack(spacing: 10) {
             GoldMoneyBagShape().fill(GoldTheme.gold).frame(width: 30, height: 33)
             Text(activeRecords.isEmpty ? L10n.tr("还没有记金记录") : L10n.tr("没有符合条件的记录")).font(.subheadline).foregroundStyle(GoldTheme.text)
-            Text(activeRecords.isEmpty ? L10n.tr("从第一笔黄金开始，慢慢攒下你的底气") : L10n.tr("试试其他关键词或筛选条件")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(activeRecords.isEmpty ? L10n.tr("从第一笔黄金开始，慢慢攒下你的底气") : L10n.tr("试试其他关键词或筛选条件")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
         }.frame(maxWidth: .infinity).listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
     }
     private var batchBar: some View {
         HStack {
             Button(L10n.tr("全选")) { selection = Set(visibleRecords.map(\.id)) }
-            Text(L10n.fmt("已选 %lld 笔", Int64(selection.count))).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(L10n.fmt("已选 %lld 笔", Int64(selection.count))).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             Spacer()
             Button(L10n.tr("迁移")) { transferTargets = activeRecords.filter { selection.contains($0.id) }; showingTransfer = true }.disabled(selection.isEmpty)
             Button(L10n.tr("删除"), role: .destructive) { deleteTargets = activeRecords.filter { selection.contains($0.id) }; showingDelete = true }.disabled(selection.isEmpty)
@@ -506,7 +506,7 @@ private struct HoldingsCloudStatusRow: View {
 
     var body: some View {
         Text(cloud.status)
-            .font(.caption)
+            .font(.subheadline)
             .foregroundStyle(GoldTheme.textSecondary)
     }
 }
@@ -527,15 +527,15 @@ struct HoldingRowView: View {
                     HoldingHolderAvatar(holder: holder, size: 24, emphasized: true)
                 }
                 Spacer()
-                Text(HoldingsSelection.dateText(record.timestamp)).font(.caption).foregroundStyle(GoldTheme.textSecondary)
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                Text(HoldingsSelection.dateText(record.timestamp)).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
+                Image(systemName: "chevron.right").font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             }
             HStack {
                 Text(hideAmounts ? L10n.tr("•••• g · 总投入 ••••") : L10n.fmt("%@ g · 总投入 ¥%@", record.grams.moneyText, record.totalPurchaseCost.moneyText))
                 Spacer(minLength: 0)
-            }.font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             HStack {
-                Text(L10n.tr("现在卖预计到手")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                Text(L10n.tr("现在卖预计到手")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 Spacer(minLength: 4)
                 Text(GoldReturnPresentation.money(result?.proceeds, hidden: hideAmounts)).font(.subheadline.bold()).monospacedDigit()
             }
@@ -543,7 +543,7 @@ struct HoldingRowView: View {
                 Text(L10n.fmt("真实盈亏 %@", GoldReturnPresentation.money(result?.profit, hidden: hideAmounts, signed: true)))
                 Spacer(minLength: 4)
                 Text(GoldReturnPresentation.percent(result?.profitPercent, hidden: hideAmounts))
-            }.font(.caption).foregroundStyle((result?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
+            }.font(.subheadline).foregroundStyle((result?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
         }.foregroundStyle(GoldTheme.text).padding(16)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
     }

@@ -91,6 +91,12 @@ struct GoldTemperatureGauge: View {
         MacroPresentation.temperatureColor(for: level)
     }
 
+    /// 仪表盘内档位标签：紧凑版受圆环内径限制保留 caption2（配合 lineLimit + minimumScaleFactor）。
+    private var levelLabelFont: Font {
+        let style: Font.TextStyle = compact ? .caption2 : .footnote
+        return Font.system(style, design: .rounded).weight(.semibold)
+    }
+
     var body: some View {
         let g = geometry
 
@@ -148,14 +154,18 @@ struct GoldTemperatureGauge: View {
                     .foregroundStyle(GoldTheme.text)
                     .contentTransition(.numericText())
                 Text(resolvedLabel)
-                    .font(.system(size: compact ? 10.5 : 13, weight: .semibold, design: .rounded))
+                    .font(levelLabelFont)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(accentColor)
                     .padding(.horizontal, compact ? 6 : 10)
                     .padding(.vertical, compact ? 2 : 4)
                     .background(accentColor.opacity(0.14), in: GoldTheme.capsuleShape)
                 if !compact {
                     Text(L10n.tr("0° 极冷  ·  100° 极热"))
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(GoldTheme.textFaint)
                         .padding(.top, 2)
                 }
@@ -247,13 +257,14 @@ struct GoldTemperatureCard: View {
                 HStack(spacing: 4) {
                     if showsMembershipLock {
                         Image(systemName: "crown.fill")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(GoldTheme.gold)
                     }
                     Text(L10n.tr("宏观与美债"))
-                        .font(.caption.weight(.medium))
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(1)
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                 }
                 .foregroundStyle(showsMembershipLock ? GoldTheme.goldSoft : GoldTheme.textSecondary)
             }
@@ -271,7 +282,7 @@ struct GoldTemperatureCard: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(GoldTheme.text)
                 Text(L10n.tr("点击可进入宏观国债全景看板"))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
             Spacer()
@@ -289,7 +300,7 @@ struct GoldTemperatureCard: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(GoldTheme.text)
                 Text(L10n.tr("不影响行情查看，可点击重试或进入专题页"))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
             Spacer(minLength: 8)
@@ -310,14 +321,17 @@ struct GoldTemperatureCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.tr("待后端完成首次数据同步后将自动呈现 0~100° 市场温度，绝不展示估算假数据。"))
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
+                        .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Text(MacroPresentation.objectiveDisclaimer(for: report.actionGuide))
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textFaint)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 4)
     }
@@ -341,16 +355,17 @@ struct GoldTemperatureCard: View {
                         HStack(spacing: 6) {
                             horizonMicroTag(L10n.tr("短期热度"))
                             Text(dual.shortTermCompactTitle)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(.system(.subheadline, design: .rounded).weight(.bold))
                                 .foregroundStyle(shortTint)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.82)
                         }
 
                         Text(dual.shortTermPlainNote)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(2)
+                            .minimumScaleFactor(0.85)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
@@ -362,7 +377,7 @@ struct GoldTemperatureCard: View {
                         HStack(spacing: 6) {
                             horizonMicroTag(L10n.tr("长期宏观"))
                             Text(dual.longTermState)
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(.system(.subheadline, design: .rounded).weight(.bold))
                                 .foregroundStyle(longTint)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.82)
@@ -370,7 +385,7 @@ struct GoldTemperatureCard: View {
                             Spacer(minLength: 4)
 
                             Text(dual.longTermScoreText)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .font(.system(.caption, design: .rounded).weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.textFaint)
                                 .lineLimit(1)
@@ -378,9 +393,10 @@ struct GoldTemperatureCard: View {
                         }
 
                         Text(dual.longTermPlainNote)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(2)
+                            .minimumScaleFactor(0.85)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -391,7 +407,8 @@ struct GoldTemperatureCard: View {
                 HStack(spacing: 6) {
                     if report.volatilityAlert {
                         Label(L10n.tr("短期高波动"), systemImage: "waveform.path.ecg")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
                             .foregroundStyle(GoldTheme.up)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -400,7 +417,8 @@ struct GoldTemperatureCard: View {
 
                     if report.degraded {
                         Text(L10n.tr("部分因子降级"))
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.caption.weight(.medium))
+                            .lineLimit(1)
                             .foregroundStyle(GoldTheme.goldSoft)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -417,7 +435,8 @@ struct GoldTemperatureCard: View {
 
     private func horizonMicroTag(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 10, weight: .semibold, design: .rounded))
+            .font(.system(.caption, design: .rounded).weight(.semibold))
+            .lineLimit(1)
             .foregroundStyle(GoldTheme.textSecondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -448,11 +467,12 @@ struct GoldTemperatureCard: View {
     private func quickStatCell(title: String, value: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(size: 10.5))
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(value)
-                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)

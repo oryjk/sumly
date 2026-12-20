@@ -109,7 +109,7 @@ struct OnboardingSheetView: View {
                     ForEach(step.highlights, id: \.self) { point in
                         HStack(alignment: .center, spacing: 10) {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GoldTheme.gold)
                             Text(point)
                                 .font(.footnote.weight(.medium))
@@ -258,7 +258,7 @@ private struct HoldingsPreviewArtwork: View {
                                 .font(.system(.subheadline, design: .rounded).weight(.bold))
                                 .foregroundStyle(GoldTheme.text)
                             Text(type.quickTagline)
-                                .font(.caption2.weight(.medium))
+                                .font(.caption.weight(.medium))
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                         Spacer(minLength: 0)
@@ -274,7 +274,7 @@ private struct HoldingsPreviewArtwork: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(L10n.tr("3 秒极简入库 · 自动算清保本价"))
                     .font(.system(.caption, design: .rounded).weight(.semibold))
@@ -324,7 +324,7 @@ private struct MarketChartPreviewArtwork: View {
                         .fill(GoldTheme.gold)
                         .frame(width: 6, height: 6)
                     Text(L10n.tr("Au99.99 走势"))
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.text)
                 }
 
@@ -332,9 +332,9 @@ private struct MarketChartPreviewArtwork: View {
 
                 HStack(spacing: 4) {
                     Image(systemName: "thermometer.medium")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                     Text(L10n.tr("52° 温和"))
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .monospacedDigit()
                 }
                 .foregroundStyle(GoldTheme.tempNeutral)
@@ -344,7 +344,7 @@ private struct MarketChartPreviewArtwork: View {
                 .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.tempNeutral.opacity(0.32), lineWidth: 1))
 
                 Text(L10n.tr("美债压力"))
-                    .font(.caption2.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(GoldTheme.chartSecondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -451,7 +451,7 @@ private struct MarketChartPreviewArtwork: View {
 
                         if idx == 0 {
                             Text(L10n.tr("买入点"))
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(GoldTheme.up)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -463,7 +463,7 @@ private struct MarketChartPreviewArtwork: View {
 
                     // 保本线右侧微标签
                     Text(L10n.tr("保本虚线"))
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -502,7 +502,7 @@ private struct CalendarVaultPreviewArtwork: View {
                 HStack(spacing: 5) {
                     ForEach(Self.weekdays, id: \.self) { label in
                         Text(label)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(GoldTheme.textFaint)
                             .frame(maxWidth: .infinity)
                     }
@@ -533,10 +533,10 @@ private struct CalendarVaultPreviewArtwork: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         Text(L10n.tr("攒金盒里程碑"))
-                            .font(.caption.weight(.bold))
+                            .font(.footnote.weight(.bold))
                             .foregroundStyle(GoldTheme.text)
                         Text(L10n.tr("10g 初成"))
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(GoldTheme.goldSoft)
                     }
 
@@ -558,7 +558,7 @@ private struct CalendarVaultPreviewArtwork: View {
                 }
 
                 Text(L10n.tr("云同步可选"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)

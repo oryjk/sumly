@@ -179,9 +179,9 @@ struct AppleEmailLinkSheet: View {
                     .onTapGesture { focusedField = .password }
                     .accessibilityIdentifier("settings.appleEmailLink.password")
                 Text(L10n.tr("密码需 8–128 个 Unicode 字符，最多 512 字节。"))
-                    .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                    .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                 if !model.password.isEmpty && !AuthValidation.validPassword(model.password) {
-                    Text(L10n.tr("密码长度需为 8–128 个字符")).font(.caption).foregroundStyle(GoldTheme.up)
+                    Text(L10n.tr("密码长度需为 8–128 个字符")).font(.subheadline).foregroundStyle(GoldTheme.up)
                 }
             }
             .id(AuthFocusField.password)
@@ -200,7 +200,7 @@ struct AppleEmailLinkSheet: View {
                     .onTapGesture { focusedField = .confirmation }
                     .accessibilityIdentifier("settings.appleEmailLink.confirmation")
                 if !model.confirmation.isEmpty && model.confirmation != model.password {
-                    Text(L10n.tr("两次密码不一致")).font(.caption).foregroundStyle(GoldTheme.up)
+                    Text(L10n.tr("两次密码不一致")).font(.subheadline).foregroundStyle(GoldTheme.up)
                 }
             }
             .id(AuthFocusField.confirmation)

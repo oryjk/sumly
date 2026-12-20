@@ -31,7 +31,7 @@ struct LanguageSelectionView: View {
                 }
 
                 Text(L10n.tr("选择界面显示语言，切换后立即生效，无需重启应用。"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textFaint)
                     .padding(.horizontal, 4)
             }
@@ -57,7 +57,7 @@ struct LanguageSelectionView: View {
                         .font(.subheadline.weight(isSelected ? .bold : .semibold))
                         .foregroundStyle(isSelected ? GoldTheme.goldSoft : GoldTheme.text)
                     Text(language.localizedSubtitle)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
 

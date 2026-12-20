@@ -130,15 +130,15 @@ struct HoldingReceiptCardView: View {
             HStack(alignment: .center) {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkles")
-                        .font(.caption.weight(.bold))
+                        .font(.footnote.weight(.bold))
                         .foregroundStyle(GoldTheme.gold)
                     Text(L10n.tr("记金 · 入库纪念卡"))
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
                 Spacer(minLength: 8)
                 Text(L10n.fmt("第 %lld 次攒金", Int64(snapshot.purchaseSequence)))
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(.footnote, design: .rounded).weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.onGold)
                     .padding(.horizontal, 10)
@@ -199,7 +199,7 @@ struct HoldingReceiptCardView: View {
                     .minimumScaleFactor(0.7)
 
                 Text("\(snapshot.assetType.displayName) · \(HoldingsSelection.dateText(snapshot.timestamp)) · \(HoldingRecord.localizedBookName(snapshot.bookName))")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -207,9 +207,9 @@ struct HoldingReceiptCardView: View {
                 if let unlocked = snapshot.newlyUnlockedMilestone {
                     HStack(spacing: 5) {
                         Image(systemName: "crown.fill")
-                            .font(.caption2)
+                            .font(.caption)
                         Text(L10n.fmt("新解锁里程碑 · %@", unlocked.title))
-                            .font(.caption.weight(.bold))
+                            .font(.footnote.weight(.bold))
                     }
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 12)
@@ -244,7 +244,7 @@ struct HoldingReceiptCardView: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     Text(snapshot.milestoneCaption)
-                        .font(.caption.weight(.medium))
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -278,16 +278,16 @@ struct HoldingReceiptCardView: View {
             // 底部纪念铭文与品牌角标水印
             HStack {
                 Text(L10n.tr("慢慢攒金，稳稳发光"))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
                 Spacer()
                 if showWatermark {
                     HStack(spacing: 3) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 8, weight: .bold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(GoldTheme.gold.opacity(0.85))
                         Text(L10n.tr("记金 App"))
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
                             .foregroundStyle(GoldTheme.goldSoft.opacity(0.88))
                     }
                     .padding(.horizontal, 7)
@@ -323,7 +323,7 @@ struct HoldingReceiptCardView: View {
     private func receiptMetric(title: String, value: String, highlight: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
             Text(value)
                 .font(.system(.subheadline, design: .rounded).bold())
@@ -386,7 +386,7 @@ struct HoldingReceiptSheet: View {
                             .font(.title3.bold())
                             .foregroundStyle(GoldTheme.text)
                         Text(L10n.tr("这笔黄金已稳稳存入你的攒金盒"))
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     .padding(.top, 4)
@@ -407,7 +407,7 @@ struct HoldingReceiptSheet: View {
                     VStack(spacing: 0) {
                         HStack(spacing: 8) {
                             Image(systemName: maskSensitiveAmounts ? "eye.slash.fill" : "eye.fill")
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GoldTheme.goldSoft)
                             Text(L10n.tr("分享时隐藏投入金额"))
                                 .font(.footnote.weight(.medium))
@@ -427,7 +427,7 @@ struct HoldingReceiptSheet: View {
 
                         HStack(spacing: 8) {
                             Image(systemName: "crown.fill")
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GoldTheme.gold)
                             Text(L10n.tr("去水印（会员）"))
                                 .font(.footnote.weight(.medium))

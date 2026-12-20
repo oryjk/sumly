@@ -232,11 +232,11 @@ struct RealtimeIntradayChartView: View {
                         if slots.contains(divider.slot) {
                             let dx = xForSlot(divider.slot)
                             Text(divider.label)
-                                .font(.system(size: 9, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(GoldTheme.goldSoft.opacity(0.72))
                                 .lineLimit(1)
                                 .fixedSize()
-                                .offset(x: min(dx + 4, plot.maxX - 54), y: plot.minY + 14)
+                                .offset(x: min(dx + 4, plot.maxX - 64), y: plot.minY + 14)
                                 .allowsHitTesting(false)
                         }
                     }
@@ -247,7 +247,7 @@ struct RealtimeIntradayChartView: View {
                        domain.contains(scaledBE) {
                         let by = yForPrice(breakEven)
                         Text(L10n.fmt("保本 ¥%@", breakEven.moneyText))
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.onGold)
                             .padding(.horizontal, 6)
@@ -338,7 +338,7 @@ struct RealtimeIntradayChartView: View {
                             .fontWeight(.semibold)
                     }
                 }
-                .font(.system(size: 9.5, design: .rounded))
+                .font(.system(size: 11, design: .rounded))
                 .monospacedDigit()
                 .padding(.horizontal, 4)
                 .frame(width: plot.width)
@@ -354,7 +354,7 @@ struct RealtimeIntradayChartView: View {
                     Text("0.00%")
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
-                .font(.system(size: 9.5, design: .rounded))
+                .font(.system(size: 11, design: .rounded))
                 .monospacedDigit()
                 .padding(.horizontal, 4)
                 .frame(width: plot.width)
@@ -372,7 +372,7 @@ struct RealtimeIntradayChartView: View {
                             .fontWeight(.semibold)
                     }
                 }
-                .font(.system(size: 9.5, design: .rounded))
+                .font(.system(size: 11, design: .rounded))
                 .monospacedDigit()
                 .padding(.horizontal, 4)
                 .frame(width: plot.width)
@@ -409,7 +409,7 @@ struct RealtimeIntradayChartView: View {
                 maxYInset: 18
             )
             Text(placement.text)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -432,7 +432,7 @@ struct RealtimeIntradayChartView: View {
                 maxYInset: 18
             )
             Text(placement.text)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -450,29 +450,34 @@ struct RealtimeIntradayChartView: View {
         plot: CGRect,
         containerWidth: CGFloat
     ) -> some View {
-        let cardW: CGFloat = 158
+        let cardW: CGFloat = 172
         let rightCandidate = xInPlot + 10
         let left = (rightCandidate + cardW <= containerWidth - 4) ? rightCandidate : (xInPlot - 10 - cardW)
         let clampedLeft = min(max(left, 4), max(4, containerWidth - cardW - 4))
 
         VStack(alignment: .leading, spacing: 3) {
             Text("¥ " + point.price.moneyText)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(.callout, design: .rounded).weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.gold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             if let ref = referenceClose {
                 let diff = point.price - ref
                 let tint = diff > 0 ? GoldTheme.up : (diff < 0 ? GoldTheme.down : GoldTheme.textSecondary)
                 Text("\(signedMoney(diff)) (\(signedPercent(point.price, base: ref)))")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             Text(pointTimeLabel(point.date))
-                .font(.system(size: 10.5))
+                .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.goldSoft)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -499,7 +504,7 @@ struct RealtimeIntradayChartView: View {
                                 return min(max(rawX, 34), max(34, geo.size.width - 34))
                             }()
                             Text(tick.label)
-                                .font(.system(size: 10))
+                                .font(.system(size: 11))
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .position(x: clampedX, y: 7)
@@ -521,10 +526,11 @@ struct RealtimeIntradayChartView: View {
                         Text(pointTimeLabel(last.date))
                     }
                 }
-                .font(.system(size: 10))
+                .font(.system(size: 11))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(GoldTheme.textSecondary)
-                .frame(height: 15)
+                .frame(height: 16)
             }
         }
     }

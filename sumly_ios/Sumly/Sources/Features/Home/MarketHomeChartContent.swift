@@ -125,7 +125,7 @@ struct MarketHomeChartContent: View {
                         let diffText = (roundedDiff > 0 ? "+" : "") + String(format: "%.2f", roundedDiff == 0 ? 0 : roundedDiff)
                         let pctText = (roundedPct > 0 ? "+" : "") + String(format: "%.2f", roundedPct == 0 ? 0 : roundedPct)
                         Text(L10n.fmt("较昨收 %@ 元/克（%@%%）", diffText, pctText))
-                            .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                            .font(.footnote.weight(.semibold)).monospacedDigit()
                             .foregroundStyle(diff > 0 ? GoldTheme.up : diff < 0 ? GoldTheme.down : GoldTheme.textSecondary)
                             .fixedSize(horizontal: true, vertical: false)
                             .accessibilityIdentifier("chart.windowChange")
@@ -134,7 +134,7 @@ struct MarketHomeChartContent: View {
                     }
                     if showHoldingOverlay, let breakEven = holdingOverlay?.breakEvenPrice {
                         Text(L10n.fmt("· 保本 ¥%@", breakEven.moneyText))
-                            .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                            .font(.footnote.weight(.medium)).monospacedDigit()
                             .foregroundStyle(GoldTheme.goldSoft)
                             .lineLimit(1)
                     }
@@ -148,13 +148,13 @@ struct MarketHomeChartContent: View {
                             Text(L10n.tr("买入点"))
                                 .foregroundStyle(GoldTheme.textSecondary)
                         }
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.caption.weight(.medium))
                         .lineLimit(1)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(L10n.tr("红点代表历史买入成本"))
                     } else if showHoldingOverlay, model.range != .realtime, outOfViewportPurchaseCount > 0 {
                         Text(L10n.fmt("· 视口外有 %lld 笔买入", Int64(outOfViewportPurchaseCount)))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.caption.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
@@ -207,7 +207,7 @@ struct MarketHomeChartContent: View {
                 Text("L " + (bar.low * factor).moneyText)
                 Text("C " + (bar.close * factor).moneyText)
             }
-            .font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+            .font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
             .foregroundStyle(GoldTheme.textSecondary)
         }
     }
@@ -215,7 +215,7 @@ struct MarketHomeChartContent: View {
     private var quoteHeader: some View {
         VStack(spacing: 4) {
             Text(L10n.tr("黄金价格"))
-                .font(.caption.weight(.medium)).foregroundStyle(GoldTheme.goldSoft)
+                .font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.goldSoft)
                 .frame(maxWidth: .infinity)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(model.price.map { $0.formatted(.number.precision(.fractionLength(2)).grouping(.never)) } ?? "—")
@@ -223,7 +223,7 @@ struct MarketHomeChartContent: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.2), value: model.price)
-                Text(L10n.tr("元/克")).font(.caption)
+                Text(L10n.tr("元/克")).font(.footnote)
             }.foregroundStyle(GoldTheme.gold)
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 44)
@@ -236,8 +236,10 @@ struct MarketHomeChartContent: View {
                     Text(L10n.fmt("今日 %@", change.signedMoneyText))
                     Text("(\(percent.signedMoneyText)%)")
                 }
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .foregroundStyle(tintColor)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
@@ -246,11 +248,11 @@ struct MarketHomeChartContent: View {
             ZStack {
                 if let message = model.message {
                     Button(message) { Task { await model.refresh() } }
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            }.frame(maxWidth: .infinity, minHeight: 18, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : 18)
+            }.frame(maxWidth: .infinity, minHeight: 20, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : 20)
         }
     }
 
@@ -299,12 +301,13 @@ struct MarketHomeChartContent: View {
                     }
                 } label: {
                     Text(rangeTitle(range))
-                        .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 2)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: 34, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : 34)
+                        .frame(minHeight: 36, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : 36)
                         .background(isSelected ? GoldTheme.gold : GoldTheme.card, in: GoldTheme.capsuleShape)
                         .overlay(GoldTheme.capsuleShape.strokeBorder(isSelected ? Color.clear : GoldTheme.cardStroke, lineWidth: 1))
                 }
@@ -318,13 +321,13 @@ struct MarketHomeChartContent: View {
             Button(action: onToggleHoldingOverlay) {
                 HStack(spacing: 3) {
                     Image(systemName: showHoldingOverlay ? "checkmark.circle.fill" : "circle")
-                        .font(.caption2)
+                        .font(.caption)
                     Text(L10n.tr("持仓"))
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 8)
-                .frame(minHeight: 30)
+                .frame(minHeight: 32)
                 .foregroundStyle(showHoldingOverlay ? GoldTheme.onGold : GoldTheme.goldSoft)
                 .background(showHoldingOverlay ? GoldTheme.gold : GoldTheme.background, in: GoldTheme.capsuleShape)
             }
@@ -346,13 +349,13 @@ struct MarketHomeChartContent: View {
             let isQuick = Self.quickRanges.contains(model.range)
             HStack(spacing: 4) {
                 Text(isQuick ? L10n.tr("更多区间") : rangeTitle(model.range))
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
                 Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
             .foregroundStyle(isQuick ? GoldTheme.textSecondary : GoldTheme.goldSoft)
             .lineLimit(1).minimumScaleFactor(0.75)
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 30)
+            .frame(maxWidth: .infinity, minHeight: 32)
             .contentShape(GoldTheme.capsuleShape)
         }
         .accessibilityLabel(L10n.tr("时间区间"))
@@ -366,10 +369,10 @@ struct MarketHomeChartContent: View {
                 let isSelected = model.priceScale == scale
                 Button { model.priceScale = scale } label: {
                     Text(scale.localizedTitle)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.footnote, design: .rounded).weight(.semibold))
                         .lineLimit(1)
                         .padding(.horizontal, 7)
-                        .frame(minWidth: 38, minHeight: 30)
+                        .frame(minWidth: 40, minHeight: 32)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .background(isSelected ? GoldTheme.gold : Color.clear, in: GoldTheme.capsuleShape)
                         .contentShape(GoldTheme.capsuleShape)
@@ -387,13 +390,13 @@ struct MarketHomeChartContent: View {
         Button { model.resetViewport() } label: {
             HStack(spacing: 3) {
                 Image(systemName: "arrow.counterclockwise")
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                 Text(L10n.tr("复位"))
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
             }
             .lineLimit(1)
             .padding(.horizontal, 7)
-            .frame(minHeight: 30)
+            .frame(minHeight: 32)
             .foregroundStyle(model.canReset ? GoldTheme.goldSoft : GoldTheme.textFaint)
             .contentShape(GoldTheme.capsuleShape)
         }.buttonStyle(.plain).disabled(!model.canReset)
@@ -420,8 +423,8 @@ struct MarketHomeChartContent: View {
                         HStack(spacing: 4) {
                             Image(systemName: "calendar")
                             Text(windowLabel).monospacedDigit()
-                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                        }.font(.system(size: 12, weight: .medium)).foregroundStyle(GoldTheme.goldSoft)
+                            Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                        }.font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.goldSoft)
                             .frame(minHeight: 44)
                     }.accessibilityIdentifier("chart.dates")
                     Spacer(minLength: 0)
@@ -436,9 +439,9 @@ struct MarketHomeChartContent: View {
                 Text(overviewLabel(model.fullDomain.lowerBound))
                 Spacer()
                 Text(overviewLabel(model.fullDomain.upperBound))
-            }.font(.system(size: 10)).foregroundStyle(GoldTheme.textFaint)
+            }.font(.caption2).monospacedDigit().lineLimit(1).foregroundStyle(GoldTheme.textFaint)
             Text(drawingHint)
-                .font(.system(size: 11)).foregroundStyle(GoldTheme.textSecondary)
+                .font(.caption).foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
     }
@@ -453,11 +456,11 @@ struct MarketHomeChartContent: View {
     }
 
     private var realtimeWindowText: some View {
-        Text(windowLabel).font(.caption.monospacedDigit()).foregroundStyle(GoldTheme.text)
+        Text(windowLabel).font(.footnote.monospacedDigit()).foregroundStyle(GoldTheme.text)
     }
 
     private var pointCount: some View {
-        Text(L10n.fmt("%lld 个点", Int64(model.windowPoints.count))).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+        Text(L10n.fmt("%lld 个点", Int64(model.windowPoints.count))).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
     }
 
     private func rangeTitle(_ range: MarketRange) -> String {
@@ -488,7 +491,7 @@ struct MarketHomeChartContent: View {
             Button { showingHistorySources = true } label: {
                 Image(systemName: "info.circle").foregroundStyle(GoldTheme.goldSoft)
             }.accessibilityLabel(L10n.tr("行情数据说明"))
-        }.font(.system(size: 11)).foregroundStyle(GoldTheme.textSecondary)
+        }.font(.caption).foregroundStyle(GoldTheme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -521,7 +524,7 @@ struct MarketHomeChartContent: View {
             )
             if projected.isEmpty {
                 Text(model.chartLoading ? L10n.tr("正在加载走势…") : L10n.tr("暂无最新走势"))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
         }
@@ -587,7 +590,8 @@ struct MarketHomeChartContent: View {
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             .annotation(position: .top, alignment: .leading) {
                                 Text(L10n.fmt("保本 ¥%@", breakEven.moneyText))
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .font(.system(.caption2, design: .rounded).weight(.semibold))
+                                    .lineLimit(1)
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.onGold)
                                     .padding(.horizontal, 6)
@@ -636,7 +640,7 @@ struct MarketHomeChartContent: View {
                     AxisValueLabel(anchor: value.index == 0 ? .topLeading : (value.index == model.axisDates.count - 1 ? .topTrailing : .top)) {
                         if let date = value.as(Date.self) {
                             Text(axisLabel(date))
-                                .font(.system(size: 10))
+                                .font(.caption2)
                                 .monospacedDigit()
                                 .multilineTextAlignment(value.index == 0 ? .leading : (value.index == model.axisDates.count - 1 ? .trailing : .center))
                                 .foregroundStyle(GoldTheme.textSecondary)
@@ -700,14 +704,15 @@ struct MarketHomeChartContent: View {
                         ForEach(markerScreenPoints, id: \.resolved.id) { screenPoint in
                             if let badge = ChartPurchaseMarkerPresentation.badgeText(for: screenPoint.resolved.marker.count) {
                                 let isActive = screenPoint.resolved.id == activeMarkerID
-                                let badgeCenterX = min(max(frame.minX + screenPoint.point.x + 10, frame.minX + 10), frame.maxX - 10)
-                                let badgeCenterY = min(max(frame.minY + screenPoint.point.y - 10, frame.minY + 9), frame.maxY - 9)
+                                let badgeCenterX = min(max(frame.minX + screenPoint.point.x + 11, frame.minX + 11), frame.maxX - 11)
+                                let badgeCenterY = min(max(frame.minY + screenPoint.point.y - 11, frame.minY + 10), frame.maxY - 10)
+                                // 小圆角标几何固定，字号保持 11pt 安全下限而不跟随 Dynamic Type。
                                 Text(badge)
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(isActive ? GoldTheme.onGold : GoldTheme.text)
                                     .padding(.horizontal, badge.count > 1 ? 4 : 0)
-                                    .frame(minWidth: 15, minHeight: 15)
+                                    .frame(minWidth: 18, minHeight: 18)
                                     .background(isActive ? GoldTheme.goldSoft : GoldTheme.card, in: GoldTheme.capsuleShape)
                                     .overlay(GoldTheme.capsuleShape.strokeBorder(isActive ? GoldTheme.gold : GoldTheme.up, lineWidth: 1))
                                     .position(x: badgeCenterX, y: badgeCenterY)
@@ -760,7 +765,7 @@ struct MarketHomeChartContent: View {
             }
             if data.isEmpty {
                 Text(model.chartLoading ? L10n.tr("正在加载走势…") : (model.range == .realtime ? L10n.tr("暂无最新走势") : L10n.tr("暂无走势数据")))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
         }
@@ -818,7 +823,7 @@ struct MarketHomeChartContent: View {
                 hideAmounts: hideAmounts
             )
         }
-        let targetWidth: CGFloat = tooltipContent == nil ? 162 : min(204, max(172, containerSize.width - 12))
+        let targetWidth: CGFloat = tooltipContent == nil ? 176 : min(220, max(184, containerSize.width - 12))
         let anchorX = plotMinX + pointXInPlot
         let preferredLeft: CGFloat = {
             let rightCandidate = anchorX + 10
@@ -831,13 +836,16 @@ struct MarketHomeChartContent: View {
 
         VStack(alignment: .leading, spacing: 4) {
             Text("¥ " + point.price.formatted(.number.precision(.fractionLength(2))))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.gold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Text(pointLabel(point))
-                .font(.system(size: 11))
+                .font(.caption)
                 .foregroundStyle(GoldTheme.goldSoft)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
 
             if let tooltipContent {
                 GoldTheme.cardStroke.frame(height: 1)
@@ -845,9 +853,10 @@ struct MarketHomeChartContent: View {
 
                 if let dateBadge = tooltipContent.dateBadge {
                     Text(dateBadge)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
 
                 HStack(spacing: 5) {
@@ -855,7 +864,7 @@ struct MarketHomeChartContent: View {
                         .fill(GoldTheme.up)
                         .frame(width: 6, height: 6)
                     Text(tooltipContent.headline)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
@@ -864,14 +873,14 @@ struct MarketHomeChartContent: View {
 
                 HStack(spacing: 6) {
                     Text(tooltipContent.primaryMetric)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     if let spread = tooltipContent.spread {
                         Text(spread.compactText)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(.system(.caption2, design: .rounded).weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(spread.sentiment.color)
                             .lineLimit(1)
@@ -881,7 +890,7 @@ struct MarketHomeChartContent: View {
 
                 if let secondary = tooltipContent.secondaryMetric {
                     Text(secondary)
-                        .font(.system(size: 10))
+                        .font(.caption2)
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(1)
@@ -892,9 +901,11 @@ struct MarketHomeChartContent: View {
                     HStack(spacing: 3) {
                         Text(footerHint)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 8, weight: .bold))
+                            .font(.caption2.weight(.bold))
                     }
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.caption2.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(GoldTheme.goldSoft)
                 }
             }

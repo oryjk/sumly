@@ -214,7 +214,7 @@ struct MembershipPaywallContent: View {
                         }
 
                         Text(MembershipCopy.complianceDisclaimer)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textFaint.opacity(0.9))
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -241,7 +241,7 @@ struct MembershipPaywallContent: View {
         HStack {
             HStack(spacing: 6) {
                 Image(systemName: "crown.fill")
-                    .font(.caption.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(MembershipCopy.title)
                     .font(.subheadline.bold())
@@ -285,7 +285,7 @@ struct MembershipPaywallContent: View {
             VStack(spacing: 3.5) {
                 if let badge = trigger.badgeTitle {
                     Text(badge)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 2.5)
@@ -300,7 +300,7 @@ struct MembershipPaywallContent: View {
                     .foregroundStyle(GoldTheme.text)
 
                 Text(trigger.subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -323,9 +323,9 @@ struct MembershipPaywallContent: View {
 
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption.weight(.bold))
                         Text(MembershipCopy.activeBadgeTitle)
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(.bold))
                     }
                     .foregroundStyle(GoldTheme.down)
                     .padding(.horizontal, 8)
@@ -337,7 +337,7 @@ struct MembershipPaywallContent: View {
                 }
 
                 Text(MembershipCopy.activeMemberSubtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -372,14 +372,14 @@ struct MembershipPaywallContent: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 Text(L10n.tr("当前生效方案"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.textSecondary)
 
                 Spacer()
 
                 if membership.entitlement.isSandbox {
                     Text(L10n.tr("沙盒环境"))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -447,11 +447,11 @@ struct MembershipPaywallContent: View {
     private func infoRow(label: String, value: String, valueColor: Color) -> some View {
         HStack {
             Text(label)
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.textSecondary)
             Spacer()
             Text(value)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
         }
@@ -463,10 +463,10 @@ struct MembershipPaywallContent: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                    .font(.caption2.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(isUnlocked ? L10n.tr("已解锁会员权益") : L10n.tr("会员核心权益"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                 Spacer()
             }
@@ -476,7 +476,7 @@ struct MembershipPaywallContent: View {
                     let isHighlighted = !isUnlocked && trigger.highlightedBenefitID == benefit.id
                     HStack(alignment: .top, spacing: 9) {
                         Image(systemName: benefit.iconSystemName)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(isHighlighted ? GoldTheme.onGold : GoldTheme.gold)
                             .frame(width: 26, height: 26)
                             .background(
@@ -492,11 +492,11 @@ struct MembershipPaywallContent: View {
 
                         VStack(alignment: .leading, spacing: 1.5) {
                             Text(benefit.title)
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(isHighlighted ? GoldTheme.goldSoft : GoldTheme.text)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(benefit.detail)
-                                .font(.system(size: 10.5))
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -505,12 +505,12 @@ struct MembershipPaywallContent: View {
 
                         if isUnlocked {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.down)
                                 .padding(.top, 2)
                         } else if isHighlighted {
                             Image(systemName: "sparkle")
-                                .font(.caption2.weight(.bold))
+                                .font(.footnote.weight(.bold))
                                 .foregroundStyle(GoldTheme.gold)
                                 .padding(.top, 3)
                         }
@@ -544,7 +544,7 @@ struct MembershipPaywallContent: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L10n.tr("选择会员方案"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.textSecondary)
                     .padding(.leading, 2)
                 Spacer()
@@ -554,7 +554,7 @@ struct MembershipPaywallContent: View {
                             .controlSize(.mini)
                             .tint(GoldTheme.gold)
                         Text(L10n.tr("正在获取价格…"))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                 }
@@ -570,7 +570,7 @@ struct MembershipPaywallContent: View {
                 VStack(spacing: 6) {
                     if let notice = membership.productsLoadNotice {
                         Text(notice)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -578,9 +578,9 @@ struct MembershipPaywallContent: View {
                     Button(action: onRetryLoadProducts) {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.clockwise")
-                                .font(.caption2.weight(.bold))
+                                .font(.footnote.weight(.bold))
                             Text(MembershipCopy.retryLoadProductsTitle)
-                                .font(.caption2.weight(.medium))
+                                .font(.footnote.weight(.medium))
                         }
                         .foregroundStyle(GoldTheme.goldSoft)
                         .frame(maxWidth: .infinity)
@@ -627,7 +627,7 @@ struct MembershipPaywallContent: View {
                         .frame(width: 22, height: 22)
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.footnote.weight(.bold))
                             .foregroundStyle(GoldTheme.onGold)
                     }
                 }
@@ -644,7 +644,7 @@ struct MembershipPaywallContent: View {
                         HStack(spacing: 5) {
                             if isYearly {
                                 Text(MembershipPricing.yearlyBadgeText(savingsPercent: savingsPercent))
-                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .font(.system(.caption, design: .rounded).weight(.bold))
                                     .foregroundStyle(GoldTheme.onGold)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
@@ -652,7 +652,7 @@ struct MembershipPaywallContent: View {
                                     .fixedSize(horizontal: true, vertical: false)
                             } else if isLifetime {
                                 Text(MembershipCopy.lifetimeBadgeTitle)
-                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                    .font(.system(.caption, design: .rounded).weight(.semibold))
                                     .foregroundStyle(GoldTheme.goldSoft)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
@@ -665,7 +665,7 @@ struct MembershipPaywallContent: View {
 
                             if let freeTrial {
                                 Text(freeTrial.badgeText)
-                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                    .font(.system(.caption, design: .rounded).weight(.semibold))
                                     .foregroundStyle(GoldTheme.down)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
@@ -680,22 +680,22 @@ struct MembershipPaywallContent: View {
 
                     if isLifetime {
                         Text(plan.subtitle)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
                     } else {
                         HStack(spacing: 5) {
                             Text(L10n.fmt("订阅周期：%@", periodText))
-                                .font(.caption2)
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
 
                             if let monthlyEquivalent {
                                 Text("·")
-                                    .font(.caption2)
+                                    .font(.footnote)
                                     .foregroundStyle(GoldTheme.textFaint)
                                 Text(monthlyEquivalent)
-                                    .font(.caption2.weight(.semibold))
+                                    .font(.footnote.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.goldSoft)
                             }
@@ -713,7 +713,7 @@ struct MembershipPaywallContent: View {
                         .monospacedDigit()
                         .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.text)
                     Text(isLifetime ? MembershipCopy.lifetimePriceCaption : "/ \(plan.billingUnit)")
-                        .font(.caption2.weight(.medium))
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 .fixedSize(horizontal: true, vertical: false)
@@ -754,10 +754,10 @@ struct MembershipPaywallContent: View {
         return VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Image(systemName: "clock.badge.checkmark")
-                    .font(.caption2.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.down)
                 Text(L10n.tr("免费试用流程 · 随时可取消"))
-                    .font(.caption2.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                 Spacer()
             }
@@ -771,7 +771,7 @@ struct MembershipPaywallContent: View {
                                     .fill(index == 0 ? GoldTheme.gold : GoldTheme.gold.opacity(0.18))
                                     .frame(width: 19, height: 19)
                                 Image(systemName: step.iconSystemName)
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(.caption.weight(.bold))
                                     .foregroundStyle(index == 0 ? GoldTheme.onGold : GoldTheme.goldSoft)
                             }
                             if index < steps.count - 1 {
@@ -783,11 +783,11 @@ struct MembershipPaywallContent: View {
 
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(step.dayLabel)
-                                .font(.caption2.weight(.bold))
+                                .font(.footnote.weight(.bold))
                                 .foregroundStyle(index == 0 ? GoldTheme.goldSoft : GoldTheme.text)
                                 .fixedSize(horizontal: true, vertical: false)
                             Text(step.detail)
-                                .font(.system(size: 10.5))
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -960,7 +960,7 @@ struct MembershipPaywallContent: View {
                             Text(MembershipCopy.restoreButtonTitle)
                         }
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                 }
                 .buttonStyle(.plain)
@@ -968,20 +968,20 @@ struct MembershipPaywallContent: View {
                 .accessibilityIdentifier("membership.restore")
 
                 Text("·")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textFaint)
 
                 Link(MembershipCopy.privacyPolicyTitle, destination: MembershipCopy.privacyPolicyURL)
-                    .font(.caption.weight(.medium))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(GoldTheme.textSecondary)
                     .accessibilityIdentifier("membership.privacyPolicy")
 
                 Text("·")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textFaint)
 
                 Link(MembershipCopy.termsOfUseTitle, destination: MembershipCopy.termsOfUseURL)
-                    .font(.caption.weight(.medium))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(GoldTheme.textSecondary)
                     .accessibilityIdentifier("membership.termsOfUse")
             }
@@ -990,7 +990,7 @@ struct MembershipPaywallContent: View {
             Text(membership.entitlement.isAccountGrant
                  ? L10n.tr("赠送权益跟随当前记金账号，不会扣费，也不会取消已有的 Apple 订阅。")
                  : (showsLifetimeDisclosure ? MembershipCopy.lifetimePurchaseDisclosure : MembershipCopy.autoRenewalDisclosure))
-                .font(.system(size: 10))
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textFaint)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

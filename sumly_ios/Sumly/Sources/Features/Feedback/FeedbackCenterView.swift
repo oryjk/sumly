@@ -103,7 +103,7 @@ struct FeedbackCenterView: View {
                             .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
                         if tab == .history, !model.items.isEmpty {
                             Text(verbatim: "\(model.items.count)")
-                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .font(.system(.caption, design: .rounded).weight(.bold))
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.goldSoft)
                                 .padding(.horizontal, 6)
@@ -257,13 +257,13 @@ struct FeedbackCenterView: View {
 
                 HStack(spacing: 8) {
                     Text(model.contentHintText)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(isValid ? GoldTheme.textFaint : GoldTheme.goldSoft)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     Spacer(minLength: 6)
                     Text(verbatim: "\(count) / \(FeedbackValidation.maxContentLength)")
-                        .font(.caption.monospacedDigit())
+                        .font(.subheadline.monospacedDigit())
                         .foregroundStyle(count >= FeedbackValidation.maxContentLength ? GoldTheme.up : GoldTheme.textSecondary)
                 }
             }
@@ -284,7 +284,7 @@ struct FeedbackCenterView: View {
                 AccountSectionHeader(title: FeedbackCopy.attachmentsSectionTitle)
                 Spacer()
                 Text(FeedbackCopy.attachmentsOptionalHint)
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textFaint)
                     .padding(.trailing, 4)
             }
@@ -315,7 +315,7 @@ struct FeedbackCenterView: View {
                                             .font(.system(size: 18, weight: .semibold))
                                             .foregroundStyle(GoldTheme.gold)
                                         Text(L10n.tr("添加截图"))
-                                            .font(.caption2.weight(.medium))
+                                            .font(.footnote.weight(.medium))
                                             .foregroundStyle(GoldTheme.textSecondary)
                                     }
                                 }
@@ -336,7 +336,7 @@ struct FeedbackCenterView: View {
                 }
 
                 Text(FeedbackCopy.attachmentsFootnote)
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textFaint)
             }
             .padding(14)
@@ -380,7 +380,7 @@ struct FeedbackCenterView: View {
                                 .controlSize(.small)
                                 .tint(GoldTheme.gold)
                             Text(L10n.tr("上传中"))
-                                .font(.caption2.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                     }
@@ -405,7 +405,7 @@ struct FeedbackCenterView: View {
                                 .font(.footnote)
                                 .foregroundStyle(GoldTheme.up)
                             Text(L10n.tr("待重试"))
-                                .font(.caption2.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(GoldTheme.up)
                         }
                     }
@@ -434,7 +434,7 @@ struct FeedbackCenterView: View {
                 AccountSectionHeader(title: FeedbackCopy.contactSectionTitle)
                 Spacer()
                 Text(FeedbackCopy.contactOptionalHint)
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textFaint)
                     .padding(.trailing, 4)
             }
@@ -481,17 +481,17 @@ struct FeedbackCenterView: View {
                         .foregroundStyle(GoldTheme.goldSoft)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(FeedbackCopy.diagnosticTitle)
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text(context.summaryLine)
-                            .font(.caption2.monospacedDigit())
+                            .font(.footnote.monospacedDigit())
                             .foregroundStyle(GoldTheme.textFaint)
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
                     }
                     Spacer(minLength: 6)
                     Image(systemName: isDiagnosticExpanded ? "chevron.up" : "chevron.down")
-                        .font(.caption2.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
                 .contentShape(Rectangle())
@@ -513,11 +513,11 @@ struct FeedbackCenterView: View {
 
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "checkmark.shield")
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.down)
                     .padding(.top, 1)
                 Text(FeedbackCopy.diagnosticPrivacyNotice)
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textFaint)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -531,11 +531,11 @@ struct FeedbackCenterView: View {
     private func diagnosticRow(label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textFaint)
             Spacer()
             Text(value)
-                .font(.caption2.monospacedDigit())
+                .font(.footnote.monospacedDigit())
                 .foregroundStyle(GoldTheme.textSecondary)
         }
     }
@@ -646,7 +646,7 @@ struct FeedbackCenterView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                 Text(message)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -681,7 +681,7 @@ struct FeedbackCenterView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                 Text(FeedbackCopy.emptyHistorySubtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
@@ -740,7 +740,7 @@ struct FeedbackCenterView: View {
                 }
             } label: {
                 Image(systemName: "xmark")
-                    .font(.caption2.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.textSecondary)
                     .frame(width: 24, height: 24)
             }
@@ -778,10 +778,10 @@ struct FeedbackRecordCard: View {
             if !item.trimmedContact.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "person.text.rectangle")
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textFaint)
                     Text(L10n.fmt("预留联系：%@", item.trimmedContact))
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textFaint)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -802,9 +802,9 @@ struct FeedbackRecordCard: View {
         HStack(alignment: .center, spacing: 8) {
             HStack(spacing: 4) {
                 Image(systemName: item.category.symbolName)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                 Text(item.category.title)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
             }
             .foregroundStyle(GoldTheme.goldSoft)
             .padding(.horizontal, 9)
@@ -819,7 +819,7 @@ struct FeedbackRecordCard: View {
             let created = FeedbackDateFormatter.formatDisplay(item.createdAt)
             if !created.isEmpty {
                 Text(created)
-                    .font(.caption2.monospacedDigit())
+                    .font(.footnote.monospacedDigit())
                     .foregroundStyle(GoldTheme.textFaint)
             }
         }
@@ -852,7 +852,7 @@ struct FeedbackRecordCard: View {
         }()
 
         return Text(status.title)
-            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+            .font(.system(.caption, design: .rounded).weight(.semibold))
             .foregroundStyle(fg)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -883,7 +883,7 @@ struct FeedbackRecordCard: View {
                             ZStack {
                                 GoldTheme.background
                                 Image(systemName: "photo")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.textFaint)
                             }
                         @unknown default:
@@ -905,16 +905,16 @@ struct FeedbackRecordCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                    .font(.caption2.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(FeedbackCopy.developerReplyTitle)
-                    .font(.caption.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(GoldTheme.goldSoft)
                 Spacer(minLength: 4)
                 let replied = FeedbackDateFormatter.formatDisplay(item.repliedAt)
                 if !replied.isEmpty {
                     Text(replied)
-                        .font(.caption2.monospacedDigit())
+                        .font(.footnote.monospacedDigit())
                         .foregroundStyle(GoldTheme.goldSoft.opacity(0.75))
                 }
             }
@@ -954,7 +954,7 @@ private struct FeedbackImageLightboxSheet: View {
                                 ProgressView()
                                     .tint(GoldTheme.gold)
                                 Text(L10n.tr("正在加载原图…"))
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }
                         case .success(let image):

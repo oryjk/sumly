@@ -77,7 +77,7 @@ struct HoldingDetailsDrawerView: View {
                             .font(.subheadline.bold())
                             .foregroundStyle(GoldTheme.text)
                         Text(draft.assetType.displayName)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
                             .foregroundStyle(GoldTheme.goldSoft)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -85,14 +85,14 @@ struct HoldingDetailsDrawerView: View {
                             .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.28), lineWidth: 1))
                     }
                     Text(profile.drawerSubtitle)
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 6)
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .frame(width: 26, height: 26)
                     .background(GoldTheme.background, in: GoldTheme.circleShape)
@@ -136,12 +136,12 @@ struct HoldingDetailsDrawerView: View {
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(preset.title)
-                                    .font(.caption.bold())
+                                    .font(.subheadline.bold())
                                     .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.text)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                 Text(preset.subtitle)
-                                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                                    .font(.system(.caption, design: .rounded).weight(.medium))
                                     .monospacedDigit()
                                     .foregroundStyle(isSelected ? GoldTheme.onGold.opacity(0.82) : GoldTheme.textSecondary)
                                     .lineLimit(1)
@@ -198,7 +198,7 @@ struct HoldingDetailsDrawerView: View {
                                 }
                             } label: {
                                 Text("\(value)%")
-                                    .font(.system(size: 12, weight: isChosen ? .bold : .semibold, design: .rounded))
+                                    .font(.system(.footnote, design: .rounded).weight(isChosen ? .bold : .semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(isChosen ? GoldTheme.onGold : GoldTheme.goldSoft)
                                     .frame(maxWidth: .infinity)
@@ -223,7 +223,7 @@ struct HoldingDetailsDrawerView: View {
             if profile.showsLabor {
                 HStack(spacing: 10) {
                     Text(profile.laborModeTitle)
-                        .font(.caption.weight(.medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(GoldTheme.textSecondary)
                     Spacer(minLength: 6)
                     GoldFormCapsuleToggle(
@@ -310,7 +310,7 @@ struct HoldingDetailsDrawerView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .frame(width: 16)
                     Text(L10n.tr("购买日期"))
@@ -343,7 +343,7 @@ struct HoldingDetailsDrawerView: View {
 
                 HStack(spacing: 6) {
                     Image(systemName: "book.closed")
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .frame(width: 16)
                     Text(L10n.tr("归属账本"))
@@ -363,9 +363,9 @@ struct HoldingDetailsDrawerView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Text(HoldingRecord.localizedBookName(selectedBook))
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 11)
@@ -433,7 +433,7 @@ struct HoldingDetailsDrawerView: View {
             }
 
             Text(profile.recoverySectionHint)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -476,15 +476,15 @@ struct HoldingDetailsDrawerView: View {
     ) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(GoldTheme.goldSoft)
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(GoldTheme.textSecondary)
             Spacer(minLength: 4)
             if let badge {
                 Text(badge)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(badgeHighlighted ? GoldTheme.goldSoft : GoldTheme.textFaint)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
@@ -528,7 +528,7 @@ struct GoldFormNumberField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption2.weight(.medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -546,7 +546,7 @@ struct GoldFormNumberField: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(unit)
-                    .font(.caption2.weight(.medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(GoldTheme.textFaint)
                     .lineLimit(1)
             }
@@ -578,7 +578,7 @@ struct GoldFormInlineNumberField: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(title)
-                .font(.caption.weight(.medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
 
@@ -597,7 +597,7 @@ struct GoldFormInlineNumberField: View {
             .frame(minWidth: 72, maxWidth: 120)
 
             Text(unit)
-                .font(.caption2.weight(.medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(GoldTheme.textFaint)
                 .lineLimit(1)
         }
@@ -626,7 +626,7 @@ struct GoldFormTextField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption2.weight(.medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(GoldTheme.textSecondary)
 
             HStack(spacing: 6) {
@@ -643,7 +643,7 @@ struct GoldFormTextField: View {
                         text = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(GoldTheme.textFaint)
                     }
                     .buttonStyle(.plain)
@@ -687,7 +687,7 @@ struct GoldFormCapsuleToggle: View {
             }
         } label: {
             Text(label)
-                .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
+                .font(.system(.footnote, design: .rounded).weight(isSelected ? .bold : .medium))
                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
@@ -718,7 +718,7 @@ struct GoldFormTagStrip: View {
                         }
                     } label: {
                         Text(tag)
-                            .font(.system(size: 11, weight: isChosen ? .bold : .medium, design: .rounded))
+                            .font(.system(.footnote, design: .rounded).weight(isChosen ? .bold : .medium))
                             .foregroundStyle(isChosen ? GoldTheme.onGold : GoldTheme.goldSoft)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)

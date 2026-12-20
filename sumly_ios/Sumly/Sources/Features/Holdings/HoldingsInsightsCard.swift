@@ -47,7 +47,7 @@ struct HoldingsInsightsSection: View {
                             .font(.subheadline.bold())
                             .foregroundStyle(GoldTheme.text)
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .font(.caption2.weight(.bold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     .frame(minHeight: 32)
@@ -64,7 +64,7 @@ struct HoldingsInsightsSection: View {
                                 withAnimation(.easeInOut(duration: 0.18)) { grouping = mode }
                             } label: {
                                 Text(mode.localizedTitle)
-                                    .font(.caption2.weight(.semibold))
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(grouping == mode ? GoldTheme.onGold : GoldTheme.textSecondary)
                                     .padding(.horizontal, 9)
                                     .frame(height: 26)
@@ -91,10 +91,10 @@ struct HoldingsInsightsSection: View {
                     .overlay {
                         VStack(spacing: 2) {
                             Text(L10n.fmt("%lld类", Int64(slices.count)))
-                                .font(.caption2.bold())
+                                .font(.caption.bold())
                                 .foregroundStyle(GoldTheme.text)
                             Text(hideAmounts ? "••g" : "\(currentGrams.formatted(.number.precision(.fractionLength(0...1))))g")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .font(.system(.caption, design: .rounded).weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.goldSoft)
                                 .lineLimit(1)
@@ -109,16 +109,16 @@ struct HoldingsInsightsSection: View {
                                     .fill(color(at: index))
                                     .frame(width: 8, height: 8)
                                 Text(slice.label)
-                                    .font(.caption.weight(.medium))
+                                    .font(.footnote.weight(.medium))
                                     .foregroundStyle(GoldTheme.text)
                                     .lineLimit(1)
                                 Spacer(minLength: 4)
                                 Text(hideAmounts ? "••%" : "\(Int((slice.gramShare * 100).rounded()))%")
-                                    .font(.caption.weight(.semibold))
+                                    .font(.footnote.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.goldSoft)
                                 Text(hideAmounts ? "••g" : "\(slice.grams.formatted(.number.precision(.fractionLength(0...2))))g")
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }

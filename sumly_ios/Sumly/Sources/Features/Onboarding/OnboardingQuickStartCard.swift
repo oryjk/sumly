@@ -30,7 +30,7 @@ struct OnboardingQuickStartCard: View {
     private var headerRow: some View {
         HStack(spacing: 8) {
             Image(systemName: "sparkles")
-                .font(.caption.weight(.bold))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(GoldTheme.gold)
 
             Text(L10n.tr("3 步开启记金"))
@@ -55,7 +55,7 @@ struct OnboardingQuickStartCard: View {
                 onDismiss()
             } label: {
                 Text(L10n.tr("收起"))
-                    .font(.caption.weight(.medium))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(GoldTheme.textSecondary)
                     .padding(.horizontal, 8)
                     .frame(minWidth: 44, minHeight: 32)
@@ -113,7 +113,7 @@ struct OnboardingQuickStartCard: View {
                             .strokeBorder(GoldTheme.gold.opacity(0.65), lineWidth: 1.4)
                             .frame(width: 20, height: 20)
                         Text("\(item.stepNumber)")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(.footnote, design: .rounded).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.goldSoft)
                     }
@@ -128,7 +128,7 @@ struct OnboardingQuickStartCard: View {
 
                     if !item.isCompleted {
                         Text(item.subtitle)
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                             .lineLimit(1)
                     }
@@ -138,11 +138,11 @@ struct OnboardingQuickStartCard: View {
 
                 if item.isCompleted {
                     Text(L10n.tr("已完成"))
-                        .font(.caption2.weight(.medium))
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(GoldTheme.gold.opacity(0.82))
                 } else {
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
             }

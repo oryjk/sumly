@@ -349,7 +349,7 @@ struct GoldVaultCard: View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "shippingbox.fill")
-                    .font(.caption.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(GoldTheme.gold)
                 Text(L10n.tr("我的攒金盒"))
                     .font(.subheadline.bold())
@@ -357,14 +357,14 @@ struct GoldVaultCard: View {
             }
             if let unlocked = summary.milestone.current, !hideAmounts {
                 Text(unlocked.title)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(GoldTheme.onGold)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(GoldTheme.goldSoft, in: GoldTheme.capsuleShape)
             } else if hideAmounts, !summary.isEmpty {
                 Text(L10n.tr("隐私保护"))
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -400,7 +400,7 @@ struct GoldVaultCard: View {
                     }
                     if tray.overflowCount > 0 {
                         Text("+\(tray.overflowCount)")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(.footnote, design: .rounded).weight(.bold))
                             .monospacedDigit()
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -426,14 +426,14 @@ struct GoldVaultCard: View {
                 GoldAssetGlyph(type: .bar, size: 24, emphasized: false).opacity(0.55)
             }
             Text(L10n.tr("存入第一颗金豆或金条，点亮专属攒金盒"))
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 4)
             if let onAddTap {
                 Button(L10n.tr("去入库"), action: onAddTap)
-                    .font(.caption2.bold())
+                    .font(.caption.bold())
                     .foregroundStyle(GoldTheme.onGold)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -448,10 +448,10 @@ struct GoldVaultCard: View {
     private var privacyTrayContent: some View {
         HStack(spacing: 8) {
             Image(systemName: "lock.fill")
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.goldSoft)
             Text(L10n.tr("隐私模式已开启 · 已隐藏藏品数量与克重"))
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -468,7 +468,7 @@ struct GoldVaultCard: View {
                     HStack(spacing: 5) {
                         GoldAssetGlyph(type: badge.type, size: 15, emphasized: true)
                         Text(badge.text)
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .font(.system(.footnote, design: .rounded).weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                     }
@@ -485,7 +485,7 @@ struct GoldVaultCard: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Label(L10n.tr("自定义目标"), systemImage: "flag.fill")
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                 Spacer(minLength: 4)
                 Text(hideAmounts ? "••%" : "\(Int((progress.rawProgress * 100).rounded()))%")
@@ -495,7 +495,7 @@ struct GoldVaultCard: View {
                 Button(L10n.tr("修改")) {
                     openGoalEditor()
                 }
-                .font(.caption2.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(GoldTheme.textSecondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -533,7 +533,7 @@ struct GoldVaultCard: View {
                     Text(hideAmounts ? L10n.tr("还差 •••• g") : L10n.fmt("还差 %@ g", progress.remainingGrams.moneyText))
                 }
             }
-            .font(.caption2)
+            .font(.caption)
             .monospacedDigit()
             .foregroundStyle(GoldTheme.textSecondary)
             .lineLimit(1)
@@ -545,7 +545,7 @@ struct GoldVaultCard: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Text(summary.milestoneHeadline(hideAmounts: hideAmounts))
-                    .font(.caption.weight(.medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -557,7 +557,7 @@ struct GoldVaultCard: View {
                 Button(L10n.tr("定目标")) {
                     openGoalEditor()
                 }
-                .font(.caption2.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(GoldTheme.textSecondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -596,11 +596,11 @@ struct GoldVaultCard: View {
                     HStack(spacing: 3) {
                         if unlocked {
                             Image(systemName: "sparkles")
-                                .font(.system(size: 8, weight: .bold))
+                                .font(.caption.weight(.bold))
                                 .foregroundStyle(GoldTheme.gold)
                         }
                         Text(tier.shortLabel)
-                            .font(.system(size: 10, weight: unlocked ? .bold : .medium, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(unlocked ? .bold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }

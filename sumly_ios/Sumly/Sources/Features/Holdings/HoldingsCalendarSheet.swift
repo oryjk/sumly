@@ -771,7 +771,7 @@ private struct HoldingsCalendarStatsTabView: View {
                             if statsPeriod == .month { calendarVM.shiftMonth(by: -1) } else { calendarVM.shiftYear(by: -1) }
                         } label: {
                             Image(systemName: "chevron.left")
-                                .font(.caption.weight(.bold))
+                                .font(.subheadline.weight(.bold))
                                 .frame(width: 28, height: 28)
                                 .background(GoldTheme.card, in: GoldTheme.circleShape)
                         }
@@ -788,7 +788,7 @@ private struct HoldingsCalendarStatsTabView: View {
                             if statsPeriod == .month { calendarVM.shiftMonth(by: 1) } else { calendarVM.shiftYear(by: 1) }
                         } label: {
                             Image(systemName: "chevron.right")
-                                .font(.caption.weight(.bold))
+                                .font(.subheadline.weight(.bold))
                                 .frame(width: 28, height: 28)
                                 .background(GoldTheme.card, in: GoldTheme.circleShape)
                         }
@@ -808,7 +808,7 @@ private struct HoldingsCalendarStatsTabView: View {
                     Image(systemName: "tray")
                         .foregroundStyle(GoldTheme.textFaint)
                     Text(L10n.tr("当前所选范围暂无记录，可切换期间或调整筛选。"))
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(GoldTheme.textSecondary)
                     Spacer()
                 }
@@ -838,7 +838,7 @@ private struct HoldingsCalendarStatsTabView: View {
                 Text(L10n.fmt("%@报价暂不可用，预估金额与收益率显示为 —", marketBasis.title))
             }
         }
-        .font(.caption)
+        .font(.subheadline)
         .foregroundStyle(GoldTheme.textSecondary)
     }
 
@@ -853,11 +853,11 @@ private struct HoldingsCalendarStatsTabView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(kind.title).font(.headline).foregroundStyle(GoldTheme.text)
                         Text(stats.count == 0 ? noRecordsText : hideAmounts ? L10n.tr("•• 笔记录") : L10n.fmt("%lld 笔 · %@ 克", Int64(stats.count), stats.grams.moneyText))
-                            .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                            .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                        .font(.caption.bold()).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline.bold()).foregroundStyle(GoldTheme.textSecondary)
                 }
                 .frame(minHeight: 44)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -871,7 +871,7 @@ private struct HoldingsCalendarStatsTabView: View {
             if expanded {
                 if stats.count == 0 {
                     Text(kind.emptyRangeHint)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(GoldTheme.textSecondary)
                         .padding(.top, 14)
                 } else {
@@ -918,7 +918,7 @@ private struct HoldingsCalendarStatsTabView: View {
                 if kind == .sales { metric(L10n.tr("卖出均价(元/克)"), stats.saleAverage.moneyText) }
                 if kind != .gifts { metric(L10n.tr("购入总价(元)"), stats.cost.moneyText) }
             }
-            Text(kind.explanation).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(kind.explanation).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
         }
     }
 
@@ -929,7 +929,7 @@ private struct HoldingsCalendarStatsTabView: View {
 
     private func metric(_ label: String, _ value: String, color: Color = GoldTheme.text, prominent: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(label).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
             Text(hideAmounts ? "••••" : value)
                 .font(prominent ? .title3.weight(.semibold) : .body.weight(.medium))
                 .monospacedDigit()
@@ -955,7 +955,7 @@ private struct HoldingsCalendarStatsTabView: View {
                         .foregroundStyle(GoldTheme.text)
                     Spacer()
                     Text(event.kind == "buy" ? L10n.tr("购入") : event.kind == "sold" ? L10n.tr("卖出") : L10n.tr("赠出"))
-                        .font(.caption.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(event.kind == "sold" ? GoldTheme.up : GoldTheme.gold)
                 }
                 HStack {
@@ -967,7 +967,7 @@ private struct HoldingsCalendarStatsTabView: View {
                     Spacer()
                     Text(HoldingsSelection.dateText(event.date))
                 }
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.textSecondary)
             }
         }

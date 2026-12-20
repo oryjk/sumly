@@ -17,7 +17,7 @@ struct HoldingsHistorySheet: View {
                                 Text(hideAmounts ? "••••" : (record.disposition == "sold" ? L10n.fmt("%@克 · 实收 %@元", record.grams.moneyText, record.disposalAmount.moneyText) : L10n.fmt("%@克", record.grams.moneyText)))
                                 Spacer()
                                 if let date = record.disposedAt { Text(HoldingsSelection.dateText(date)) }
-                            }.font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                         }.padding(16).background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
                     }
                 }.padding(16)

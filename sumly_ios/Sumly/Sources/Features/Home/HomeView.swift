@@ -216,13 +216,14 @@ struct HomeView: View {
                                     : GoldTheme.goldSoft
                                 HStack(spacing: 4) {
                                     Image(systemName: "thermometer.medium")
-                                        .font(.caption.weight(.semibold))
+                                        .font(.footnote.weight(.semibold))
                                     Text(hasScore ? String(format: "%.0f°", macroModel.temperature?.clampedScore ?? 0) : L10n.tr("温度"))
-                                        .font(.caption.weight(.semibold))
+                                        .font(.footnote.weight(.semibold))
+                                        .lineLimit(1)
                                         .monospacedDigit()
                                     if showsMacroMembershipLock {
                                         Image(systemName: "crown.fill")
-                                            .font(.system(size: 8.5, weight: .bold))
+                                            .font(.caption2.weight(.bold))
                                             .foregroundStyle(GoldTheme.gold)
                                     }
                                 }
@@ -256,9 +257,10 @@ struct HomeView: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: "plus.forwardslash.minus")
-                                        .font(.caption.weight(.semibold))
+                                        .font(.footnote.weight(.semibold))
                                     Text(L10n.tr("算一算"))
-                                        .font(.caption.weight(.semibold))
+                                        .font(.footnote.weight(.semibold))
+                                        .lineLimit(1)
                                 }
                                 .foregroundStyle(GoldTheme.goldSoft)
                                 .padding(.horizontal, 10)
@@ -370,7 +372,9 @@ struct HomeView: View {
             ForEach(GoldMarketBasis.allCases) { basis in
                 Button { switchBasis(to: basis) } label: {
                     Text(basis.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .foregroundStyle(highlightedBasis == basis ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 38)
@@ -482,11 +486,11 @@ private struct HomeMarketMetricsCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(L10n.tr("今日盘口参考"))
-                        .font(.subheadline.bold())
+                        .font(.headline)
                         .foregroundStyle(GoldTheme.text)
                     Spacer()
                     Text(L10n.fmt("%@ · 元/克", snapshot.basis.title))
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -499,13 +503,16 @@ private struct HomeMarketMetricsCard: View {
                     GoldTheme.cardStroke.frame(height: 1)
                     HStack(spacing: 6) {
                         Text(L10n.tr("沪伦实时价差"))
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
+                            .lineLimit(1)
                         Button {
                             showingSpreadGuide = true
                         } label: {
                             Image(systemName: "questionmark.circle")
-                                .font(.caption)
+                                .font(.footnote)
+                                .frame(minWidth: 28, minHeight: 28)
+                                .contentShape(Rectangle())
                                 .foregroundStyle(GoldTheme.textFaint)
                         }
                         .buttonStyle(.plain)
@@ -514,20 +521,25 @@ private struct HomeMarketMetricsCard: View {
                         Spacer()
                         let label = spread.spreadCNY >= 0 ? L10n.tr("国内溢价") : L10n.tr("国内折价")
                         Text(L10n.fmt("%@ %@ 元/克 (%@%%)", label, spread.spreadCNY.signedMoneyText, spread.spreadPercent.signedMoneyText))
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(spread.spreadCNY >= 0 ? GoldTheme.up : GoldTheme.down)
                     }
                 }
                 if let usd = snapshot.usdPerOz, let fx = snapshot.usdCNY {
                     HStack(spacing: 8) {
                         Text(L10n.tr("伦敦金现货"))
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
+                            .lineLimit(1)
                         Spacer()
                         Text(L10n.fmt("$%@/oz · 汇率 %@", usd.moneyText, fx.formatted(.number.precision(.fractionLength(2...4)))))
-                            .font(.caption.weight(.medium))
+                            .font(.footnote.weight(.medium))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                 }
@@ -552,10 +564,11 @@ private struct HomeMarketMetricsCard: View {
     private func metricCell(_ title: String, _ value: String, tint: Color = GoldTheme.text) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineLimit(1)
             Text(value)
-                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -578,10 +591,11 @@ struct HomeEmptyHoldingsCard: View {
                     .frame(width: 24, height: 26)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.tr("算清每一克黄金的真实保本价"))
-                        .font(.subheadline.bold())
+                        .font(.headline)
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.tr("3 秒记下已有持仓，或买前先算工费与回收损耗"))
-                        .font(.caption)
+                        .font(.subheadline)
+                        .lineSpacing(3)
                         .foregroundStyle(GoldTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -592,13 +606,15 @@ struct HomeEmptyHoldingsCard: View {
                 Button(action: onAddHolding) {
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill")
-                            .font(.caption.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                         Text(L10n.tr("记第一笔黄金"))
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                     }
                     .foregroundStyle(GoldTheme.onGold)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
+                    .frame(height: 44)
                     .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
                 }
                 .buttonStyle(.plain)
@@ -607,13 +623,15 @@ struct HomeEmptyHoldingsCard: View {
                 Button(action: onOpenCalculator) {
                     HStack(spacing: 5) {
                         Image(systemName: "plus.forwardslash.minus")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                         Text(L10n.tr("买前算一算"))
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                     }
                     .foregroundStyle(GoldTheme.gold)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
+                    .frame(height: 44)
                     .background(GoldTheme.background, in: GoldTheme.capsuleShape)
                     .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.6), lineWidth: 1))
                 }
@@ -642,21 +660,22 @@ private struct HomeHoldingsLinkCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label(L10n.fmt("我的持仓 · %@", displayedBookName), systemImage: "bag.fill")
-                        .font(.subheadline.bold())
+                        .font(.headline)
                         .foregroundStyle(GoldTheme.gold)
+                        .lineLimit(1)
                     Spacer()
                     Text(hideAmounts ? "•••• g" : "\((portfolio?.grams ?? 0).moneyText) g")
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.tr("预计到手"))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text(GoldReturnPresentation.money(portfolio?.proceeds, hidden: hideAmounts))
                             .font(.system(.title3, design: .rounded).bold())
@@ -666,7 +685,7 @@ private struct HomeHoldingsLinkCard: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(L10n.tr("真实盈亏"))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text(GoldReturnPresentation.money(portfolio?.profit, hidden: hideAmounts, signed: true))
                             .font(.system(.title3, design: .rounded).bold())
@@ -675,7 +694,8 @@ private struct HomeHoldingsLinkCard: View {
                     }
                 }
                 Text(GoldReturnPresentation.status(price: price, breakEven: portfolio?.breakEvenPrice, hidden: hideAmounts))
-                    .font(.caption)
+                    .font(.footnote)
+                    .lineSpacing(3)
                     .foregroundStyle(GoldTheme.goldSoft)
             }
             .goldCard(padding: 16)
@@ -791,12 +811,13 @@ private struct HomeKnowledgeEntryCard: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.tr("黄金课堂"))
-                        .font(.subheadline.bold())
+                        .font(.headline)
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.tr("搜索并学习金价、技术指标、宏观与记账知识"))
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 4)

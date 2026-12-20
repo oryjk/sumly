@@ -33,12 +33,12 @@ struct MacroChartScaleBar: View {
                         .foregroundStyle(GoldTheme.textFaint)
                 }
                 Image(systemName: "info.circle")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
                 Text(reason.message)
                     .foregroundStyle(GoldTheme.textFaint)
             }
-            .font(.caption2)
+            .font(.caption)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .accessibilityLabel(reason.message)
@@ -53,18 +53,18 @@ struct MacroChartScaleBar: View {
                 Text(L10n.tr("对数刻度 · 等比观察趋势"))
                     .foregroundStyle(GoldTheme.goldSoft)
             }
-            .font(.caption2)
+            .font(.caption)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         } else if let leadingLabel, !leadingLabel.isEmpty {
             Text(leadingLabel)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         } else {
             Text(L10n.tr("纵轴刻度"))
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
         }
@@ -79,7 +79,8 @@ struct MacroChartScaleBar: View {
                     onSelect(scale)
                 } label: {
                     Text(scale.localizedTitle)
-                        .font(.system(size: 11.5, weight: isSelected ? .bold : .semibold, design: .rounded))
+                        .font(.system(.footnote, design: .rounded).weight(isSelected ? .bold : .semibold))
+                        .lineLimit(1)
                         .padding(.horizontal, 10)
                         .frame(minWidth: 42, minHeight: 26)
                         .foregroundStyle(

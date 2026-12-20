@@ -11,7 +11,7 @@ struct ChartWindowSummary: View {
                 Text(L10n.tr("区间涨跌幅暂无")).foregroundStyle(GoldTheme.textSecondary)
             }
         }
-        .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+        .font(.footnote.weight(.semibold)).monospacedDigit()
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("chart.windowChange")
     }

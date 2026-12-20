@@ -106,7 +106,9 @@ struct MacroDashboardView: View {
                     }
                 } label: {
                     Text(tab.localizedTitle)
-                        .font(.system(size: 13.5, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 36)
@@ -142,8 +144,9 @@ struct MacroDashboardView: View {
                 temperatureHistoryCard
                 dimensionsCard(report.dimensions)
                 Text(MacroPresentation.objectiveDisclaimer(for: report.actionGuide))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
+                    .lineSpacing(2)
                     .padding(.horizontal, 4)
             } else {
                 emptyCard(
@@ -169,9 +172,11 @@ struct MacroDashboardView: View {
                         Text(L10n.tr("黄金短期热度"))
                             .font(.headline)
                             .foregroundStyle(GoldTheme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
 
                         Text(L10n.tr("短期 · 交易热度"))
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
                             .foregroundStyle(shortTint)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2.5)
@@ -194,14 +199,16 @@ struct MacroDashboardView: View {
                     }
 
                     Text(L10n.fmt("截至 %@ · 模型 %@", MacroDateParser.displayDay(report.asOf), report.modelVersion))
-                        .font(.caption2)
+                        .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 Spacer(minLength: 4)
                 if report.degraded {
                     Label(L10n.tr("降级模式"), systemImage: "exclamationmark.circle.fill")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(GoldTheme.tempWarm)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -234,11 +241,12 @@ struct MacroDashboardView: View {
                 let names = report.missingFactors.map(MacroPresentation.factorDisplayName).joined(separator: L10n.tr("、"))
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "info.circle.fill")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.goldSoft)
                     Text(L10n.fmt("当前缺失因子：%@，已按其余可用维度权重等比归一化计算。", names))
-                        .font(.caption2)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
+                        .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -252,11 +260,14 @@ struct MacroDashboardView: View {
     private func deltaChip(title: String, value: Double?) -> some View {
         HStack(spacing: 6) {
             Text(title)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Text(MacroPresentation.formatSignedPoints(value))
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(MacroPresentation.changeColor(for: value))
         }
         .frame(maxWidth: .infinity)
@@ -275,7 +286,7 @@ struct MacroDashboardView: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(GoldTheme.up)
                 Text(note)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.text)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -297,7 +308,9 @@ struct MacroDashboardView: View {
                     .foregroundStyle(GoldTheme.gold)
                 Spacer()
                 Text(dual.longTermState)
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(tint)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
@@ -310,14 +323,14 @@ struct MacroDashboardView: View {
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.text)
                 Text(L10n.tr("/ 100分"))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
                 Spacer()
                 Text(L10n.tr("美债/财政压力/央行购金/实际利率"))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.8)
             }
 
             GeometryReader { proxy in
@@ -357,7 +370,9 @@ struct MacroDashboardView: View {
                 Spacer(minLength: 4)
 
                 Text(dual.combinedPatternLabel)
-                    .font(.caption.bold())
+                    .font(.footnote.bold())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(GoldTheme.onGold)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -370,7 +385,7 @@ struct MacroDashboardView: View {
                         .fill(shortTint)
                         .frame(width: 7, height: 7)
                     Text(L10n.fmt("短期 %@ · %@", String(format: "%.1f°", dual.shortTermScore), dual.shortTermState))
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
@@ -379,7 +394,7 @@ struct MacroDashboardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text("×")
-                    .font(.caption2.weight(.bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(GoldTheme.textFaint)
 
                 HStack(spacing: 5) {
@@ -387,7 +402,7 @@ struct MacroDashboardView: View {
                         .fill(longTint)
                         .frame(width: 7, height: 7)
                     Text(L10n.fmt("长期 %@ · %@", dual.longTermScoreText, dual.longTermState))
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
@@ -427,16 +442,19 @@ struct MacroDashboardView: View {
     private func cushionTile(title: String, value: String, note: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Text(value)
                 .font(.system(.headline, design: .rounded).bold())
                 .monospacedDigit()
                 .foregroundStyle(tint)
             Text(note.isEmpty ? L10n.tr("暂无补充说明") : note)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
-                .lineLimit(3)
+                .lineSpacing(2)
+                .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -470,8 +488,10 @@ struct MacroDashboardView: View {
                         Text(MacroPresentation.formatScore(inspected.score))
                             .foregroundStyle(MacroPresentation.temperatureColor(for: inspected.level))
                     }
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 } else {
                     HStack(spacing: 10) {
                         legendDot(color: GoldTheme.gold, label: L10n.tr("国际金价"))
@@ -562,6 +582,8 @@ struct MacroDashboardView: View {
                                         Text(goldContext.axisLabel(forPlotValue: plotY))
                                             .font(.caption2)
                                             .monospacedDigit()
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
                                             .foregroundStyle(GoldTheme.textSecondary)
                                     }
                                 }
@@ -573,7 +595,7 @@ struct MacroDashboardView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.tr("短期交易温度（0~100° · 虚线 20° 极冷 / 80° 极热）"))
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(GoldTheme.textSecondary)
                     Chart {
                         RuleMark(y: .value(L10n.tr("过热"), 80))
@@ -654,8 +676,10 @@ struct MacroDashboardView: View {
                     .foregroundStyle(GoldTheme.text)
                 Spacer()
                 Text(L10n.tr("基于 3 年滚动历史分位"))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             if dimensions.isEmpty {
@@ -680,21 +704,25 @@ struct MacroDashboardView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(dim.localizedName)
-                    .font(.footnote.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(L10n.fmt("权重 %@", "\(Int((dim.weight * 100).rounded()))%"))
-                    .font(.caption2)
+                    .font(.caption)
                     .monospacedDigit()
+                    .lineLimit(1)
                     .foregroundStyle(GoldTheme.textFaint)
                 Spacer()
                 if dim.available {
                     Text(String(format: "%.1f°", clamped))
-                        .font(.footnote.bold())
+                        .font(.subheadline.bold())
                         .monospacedDigit()
                         .foregroundStyle(tint)
                 } else {
                     Text(L10n.tr("暂缺"))
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
                         .foregroundStyle(GoldTheme.textFaint)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -716,8 +744,9 @@ struct MacroDashboardView: View {
 
             if !summaryText.isEmpty {
                 Text(summaryText)
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -786,7 +815,7 @@ struct MacroDashboardView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.tr("美国联邦国债总规模"))
-                        .font(.caption.weight(.medium))
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(GoldTheme.textSecondary)
                     Text(MacroPresentation.formatTrillionUSD(s.totalDebtTrillionUSD))
                         .font(.system(size: 30, weight: .bold, design: .rounded))
@@ -796,14 +825,14 @@ struct MacroDashboardView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(L10n.tr("近1年净增"))
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(GoldTheme.textSecondary)
                     Text(MacroPresentation.formatTrillionUSD(s.debtChangeYoYTrillion, signed: true))
                         .font(.subheadline.bold())
                         .monospacedDigit()
                         .foregroundStyle(MacroPresentation.changeColor(for: s.debtChangeYoYTrillion))
                     Text(L10n.fmt("截至 %@", MacroDateParser.displayDay(report.asOf)))
-                        .font(.caption2)
+                        .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textFaint)
                 }
@@ -824,7 +853,7 @@ struct MacroDashboardView: View {
             if !impactNote.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "sparkles")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.gold)
                     Text(impactNote)
                         .font(.footnote)
@@ -844,11 +873,12 @@ struct MacroDashboardView: View {
     private func treasuryMetricCell(_ title: String, _ value: String, tint: Color = GoldTheme.text) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 10.5))
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(value)
-                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .font(.system(.subheadline, design: .rounded).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -872,8 +902,10 @@ struct MacroDashboardView: View {
                 Spacer()
                 if let inspected {
                     Text("\(inspected.dateString) · \(MacroPresentation.formatTrillionUSD(inspected.value))")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
             }
@@ -956,6 +988,8 @@ struct MacroDashboardView: View {
                                 Text(debtContext.axisLabel(forPlotValue: plotY))
                                     .font(.caption2)
                                     .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }
                         }
@@ -1002,8 +1036,10 @@ struct MacroDashboardView: View {
                                 .foregroundStyle(GoldTheme.chartSecondary)
                         }
                     }
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 } else {
                     HStack(spacing: 10) {
                         legendDot(color: GoldTheme.gold, label: L10n.tr("实际"))
@@ -1111,6 +1147,8 @@ struct MacroDashboardView: View {
                                 Text(yieldContext.axisLabel(forPlotValue: plotY))
                                     .font(.caption2)
                                     .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }
                         }
@@ -1172,14 +1210,15 @@ struct MacroDashboardView: View {
                                 .foregroundStyle(GoldTheme.gold)
                             Spacer()
                             Text(L10n.fmt("%lld 项", Int64(section.indicators.count)))
-                                .font(.caption2)
+                                .font(.caption)
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.textFaint)
                         }
                         if !sectionDescription.isEmpty {
                             Text(sectionDescription)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(GoldTheme.textSecondary)
+                                .lineSpacing(3)
                         }
                     }
                     .padding(.horizontal, 2)
@@ -1229,7 +1268,8 @@ struct MacroDashboardView: View {
             }
         } label: {
             Text(title)
-                .font(.caption.weight(isSelected ? .bold : .medium))
+                .font(.footnote.weight(isSelected ? .bold : .medium))
+                .lineLimit(1)
                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
@@ -1257,8 +1297,9 @@ struct MacroDashboardView: View {
                 Spacer()
                 if let activePoint {
                     Text(activePoint.dateString)
-                        .font(.caption2)
+                        .font(.caption)
                         .monospacedDigit()
+                        .lineLimit(1)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 Button {
@@ -1321,8 +1362,10 @@ struct MacroDashboardView: View {
 
                     HStack(spacing: 12) {
                         Text(L10n.fmt("管理基金净多占比：%@", MacroPresentation.formatPercent(activePoint.mmNetRatioPct)))
-                            .font(.caption2.weight(.medium))
+                            .font(.caption.weight(.medium))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(GoldTheme.textSecondary)
                         Spacer()
                         HStack(spacing: 10) {
@@ -1405,6 +1448,8 @@ struct MacroDashboardView: View {
                                 Text(cotContext.axisLabel(forPlotValue: plotY))
                                     .font(.caption2)
                                     .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                                     .foregroundStyle(GoldTheme.textSecondary)
                             }
                         }
@@ -1413,7 +1458,7 @@ struct MacroDashboardView: View {
                 .frame(height: 180)
 
                 Text(L10n.tr("1 手 = 100 盎司 ≈ 3.11 公斤。管理基金净多反映短期多头拥挤度，Swap 为机构对手盘，点右上角问号查看图解。"))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1439,8 +1484,10 @@ struct MacroDashboardView: View {
                         "\(summary.displayWindowTitle) \(pctText)"
                     }
                     Text(label)
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(tint)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -1451,13 +1498,15 @@ struct MacroDashboardView: View {
 
                 if let change1W = summary.mmNetChange1W {
                     Text(L10n.fmt("较上周 %@", MacroPresentation.formatContracts(change1W, signed: true)))
-                        .font(.caption2.weight(.medium))
+                        .font(.caption.weight(.medium))
                         .monospacedDigit()
+                        .lineLimit(1)
                         .foregroundStyle(MacroPresentation.changeColor(for: change1W))
                 } else if let tonnes = summary.mmNetTonnes {
                     Text(L10n.fmt("约 %@ 吨", String(format: "%.1f", abs(tonnes))))
-                        .font(.caption2)
+                        .font(.caption)
                         .monospacedDigit()
+                        .lineLimit(1)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
             }
@@ -1474,7 +1523,9 @@ struct MacroDashboardView: View {
                     onSelect(item)
                 } label: {
                     Text(item.title)
-                        .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
@@ -1494,7 +1545,9 @@ struct MacroDashboardView: View {
                     onSelect(item)
                 } label: {
                     Text(item.title)
-                        .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
@@ -1510,8 +1563,9 @@ struct MacroDashboardView: View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(label)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineLimit(1)
         }
     }
 
@@ -1599,14 +1653,17 @@ struct MacroIndicatorRowCard: View {
                                 .foregroundStyle(GoldTheme.text)
                                 .lineLimit(1)
                             Text(MacroPresentation.goldRelationLabel(summary.goldRelation))
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .fixedSize()
                                 .foregroundStyle(GoldTheme.goldSoft)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(GoldTheme.gold.opacity(0.12), in: GoldTheme.badgeShape)
                         }
                         Text("\(summary.seriesID) · \(MacroPresentation.frequencyLabel(summary.frequency))")
-                            .font(.caption2)
+                            .font(.caption)
+                            .lineLimit(1)
                             .foregroundStyle(GoldTheme.textFaint)
                     }
 
@@ -1629,8 +1686,10 @@ struct MacroIndicatorRowCard: View {
 
                     if let change = primaryChange {
                         Text("\(MacroPresentation.changeLabel(change.window, short: true)) \(MacroPresentation.formatDelta(change.value, unit: summary.unit))")
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                             .foregroundStyle(MacroPresentation.changeColor(for: change.value))
                     }
 
@@ -1639,8 +1698,10 @@ struct MacroIndicatorRowCard: View {
                     if let pct = summary.displayedPercentile {
                         let tint = MacroPresentation.temperatureColor(forScore: pct)
                         Text(summary.percentileText)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(tint)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
@@ -1648,15 +1709,16 @@ struct MacroIndicatorRowCard: View {
                     }
 
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(GoldTheme.textFaint)
                 }
 
                 if !noteText.isEmpty {
                     Text(noteText)
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
-                        .lineLimit(2)
+                        .lineSpacing(2)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

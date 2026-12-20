@@ -61,7 +61,7 @@ struct HoldingAlertSheet: View {
                                 .font(.footnote.bold())
                                 .foregroundStyle(GoldTheme.goldSoft)
                             Text(L10n.tr("仅在打开「记金」并位于前台、获取到有效新行情时检查触发；锁屏或退出期间暂不支持后台推送。"))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(GoldTheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -77,14 +77,14 @@ struct HoldingAlertSheet: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Toggle(alerts[i].kind.title, isOn: toggleBinding(for: i)).tint(GoldTheme.gold)
                             if alerts[i].kind == .breakEven {
-                                Text(L10n.tr("这笔黄金达到预计真实保本线。")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                                Text(L10n.tr("这笔黄金达到预计真实保本线。")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                             } else if alerts[i].enabled {
                                 GoldInputField(title: alerts[i].kind == .returnPercent ? L10n.tr("收益率目标（%）") : alerts[i].kind == .price ? L10n.tr("参考金价（元/克）") : L10n.tr("预计盈利（元）"), text: $values[i])
                             }
                         }.goldCard()
                     }
                     Text(L10n.tr("首次开启先建立基线；仅从目标下方越过时通知。同一提醒冷却24小时，过时、异常或缺失行情不触发。"))
-                        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     if let error {
                         Text(error).font(.footnote).foregroundStyle(GoldTheme.up)
                         Button(L10n.tr("打开通知设置")) {

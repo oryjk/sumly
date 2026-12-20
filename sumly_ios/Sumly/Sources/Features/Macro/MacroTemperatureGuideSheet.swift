@@ -85,8 +85,9 @@ struct MacroTemperatureGuideSheet: View {
             }
 
             Text(L10n.tr("两者衡量不同时间尺度，走势可能同向也可能错位。"))
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .goldCard(padding: 14)
@@ -100,13 +101,13 @@ struct MacroTemperatureGuideSheet: View {
                     .fill(dotColor)
                     .frame(width: 7, height: 7)
                 Text(title)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
             }
             Text(detail)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
-                .lineSpacing(2)
+                .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,8 +127,10 @@ struct MacroTemperatureGuideSheet: View {
                     .foregroundStyle(GoldTheme.gold)
                 Spacer(minLength: 4)
                 Text(L10n.tr("5 维度 · 3 年分位 · 0°~100°"))
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -135,9 +138,9 @@ struct MacroTemperatureGuideSheet: View {
             }
 
             Text(help.displayMethodology)
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(GoldTheme.text)
-                .lineSpacing(3)
+                .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .goldCard(padding: 14)
@@ -153,8 +156,10 @@ struct MacroTemperatureGuideSheet: View {
                     .foregroundStyle(GoldTheme.gold)
                 Spacer()
                 Text(L10n.tr("仅反映市场冷热与拥挤度"))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             VStack(spacing: 7) {
@@ -179,13 +184,17 @@ struct MacroTemperatureGuideSheet: View {
                     .frame(width: 8, height: 8)
 
                 Text(labelText)
-                    .font(.footnote.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 if !item.range.isEmpty {
                     Text(item.range)
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(tint)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -196,7 +205,9 @@ struct MacroTemperatureGuideSheet: View {
 
                 if isCurrent {
                     Text(L10n.tr("当前区间"))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(GoldTheme.onGold)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -206,9 +217,9 @@ struct MacroTemperatureGuideSheet: View {
 
             if !descriptionText.isEmpty {
                 Text(descriptionText)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
-                    .lineSpacing(2)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -237,16 +248,16 @@ struct MacroTemperatureGuideSheet: View {
 
             if !accountNote.isEmpty {
                 Text(accountNote)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
-                    .lineSpacing(2.5)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.tr("微信公众号"))
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(GoldTheme.textFaint)
                     Text(accountName)
                         .font(.subheadline.weight(.semibold))
@@ -261,9 +272,10 @@ struct MacroTemperatureGuideSheet: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: copiedOfficialAccount ? "checkmark" : "doc.on.doc")
-                            .font(.caption2.weight(.semibold))
-                        Text(copiedOfficialAccount ? L10n.tr("已复制") : L10n.tr("复制公众号名称"))
                             .font(.caption.weight(.semibold))
+                        Text(copiedOfficialAccount ? L10n.tr("已复制") : L10n.tr("复制公众号名称"))
+                            .font(.footnote.weight(.semibold))
+                            .lineLimit(1)
                     }
                     .foregroundStyle(copiedOfficialAccount ? GoldTheme.down : GoldTheme.onGold)
                     .padding(.horizontal, 12)
@@ -296,11 +308,11 @@ struct MacroTemperatureGuideSheet: View {
     private var disclaimerFooter: some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "info.circle")
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textFaint)
                 .padding(.top, 2)
             Text(resolvedDisclaimer)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textFaint)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)

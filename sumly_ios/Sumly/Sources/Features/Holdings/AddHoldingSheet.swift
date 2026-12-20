@@ -219,7 +219,7 @@ struct AddHoldingSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(L10n.tr("选择形态"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.textSecondary)
                 Spacer()
                 let isOtherSelected = draft.assetType == .other
@@ -228,9 +228,9 @@ struct AddHoldingSheet: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption.weight(.semibold))
                         Text(GoldAssetType.other.displayName)
-                            .font(.caption2.weight(isOtherSelected ? .bold : .semibold))
+                            .font(.footnote.weight(isOtherSelected ? .bold : .semibold))
                     }
                     .foregroundStyle(isOtherSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                     .padding(.horizontal, 10)
@@ -265,7 +265,7 @@ struct AddHoldingSheet: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                             Text(type.quickTagline)
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .font(.system(.caption, design: .rounded).weight(.medium))
                                 .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.textFaint)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -302,7 +302,7 @@ struct AddHoldingSheet: View {
             // 克重标题与当前默认参数标签
             HStack(alignment: .center) {
                 Text(L10n.tr("购入克重"))
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.textSecondary)
                 Spacer(minLength: 6)
                 Button {
@@ -311,9 +311,9 @@ struct AddHoldingSheet: View {
                     HStack(spacing: 4) {
                         Text(draft.defaultsSummaryText)
                         Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption.weight(.semibold))
                     }
-                    .font(.caption2.weight(.medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
@@ -362,7 +362,7 @@ struct AddHoldingSheet: View {
                         )
                     } label: {
                         Text("\(HoldingDraft.formatGrams(grams))g")
-                            .font(.system(size: 12, weight: isChosen ? .bold : .semibold, design: .rounded))
+                            .font(.system(.footnote, design: .rounded).weight(isChosen ? .bold : .semibold))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -422,12 +422,12 @@ struct AddHoldingSheet: View {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.tr("预计真实保本金价"))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text(draft.costMode == .total
                              ? L10n.fmt("综合单价 ¥%@ / g · 已含工费", result.comprehensiveUnitCost.moneyText)
                              : L10n.fmt("总投入 ¥%@ · 按当前参数估算", result.totalCost.moneyText))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textFaint)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -445,7 +445,7 @@ struct AddHoldingSheet: View {
                 .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.gold.opacity(0.24), lineWidth: 1))
             } else {
                 Text(L10n.tr("选好克重并核对单价或总价，即时显示预计真实保本金价。"))
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
             }
         }
@@ -466,13 +466,13 @@ struct AddHoldingSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text(title)
-                    .font(.caption2.weight(.medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 2)
                 Text(badge)
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(badgeHighlighted ? GoldTheme.goldSoft : GoldTheme.textFaint)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -601,7 +601,7 @@ struct AddHoldingSheet: View {
                             purchasePrice.useReference()
                             draft.updateUnitPrice(purchasePrice.priceText)
                         }
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GoldTheme.gold)
                     }
                 }
@@ -612,14 +612,14 @@ struct AddHoldingSheet: View {
                     Spacer(minLength: 0)
                     if issue != .missingDay {
                         Button(L10n.tr("重试")) { Task { await purchasePrice.load() } }
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.gold)
                             .disabled(purchasePrice.isLoading)
                     }
                 }
             }
         }
-        .font(.caption2)
+        .font(.footnote)
         .foregroundStyle(GoldTheme.textSecondary)
     }
 

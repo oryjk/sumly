@@ -64,12 +64,14 @@ struct MacroIndicatorDetailView: View {
                         .font(.title3.bold())
                         .foregroundStyle(GoldTheme.text)
                     Text(model.seriesID)
-                        .font(.caption.monospaced())
+                        .font(.footnote.monospaced())
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
                 Spacer(minLength: 8)
                 Text(MacroPresentation.goldRelationLabel(model.displayGoldRelation))
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(GoldTheme.goldSoft)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -88,21 +90,23 @@ struct MacroIndicatorDetailView: View {
 
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(model.percentileText)
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
                         .foregroundStyle(GoldTheme.text)
                     Text(L10n.fmt("最新日期 %@", MacroDateParser.displayDay(model.latestDate)))
-                        .font(.caption2)
+                        .font(.caption)
                         .monospacedDigit()
+                        .lineLimit(1)
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
             }
 
             if !model.displayPlainNote.isEmpty {
                 Text(model.displayPlainNote)
-                    .font(.footnote)
+                    .font(.subheadline)
                     .foregroundStyle(GoldTheme.textSecondary)
-                    .lineSpacing(3)
+                    .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -120,12 +124,14 @@ struct MacroIndicatorDetailView: View {
                 Spacer()
                 if let point = inspectedPoint {
                     Text("\(point.dateString) · \(MacroPresentation.formatValue(point.value, unit: model.displayUnit))")
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(GoldTheme.goldSoft)
                 } else if !model.observations.isEmpty {
                     Text(L10n.fmt("%lld 个观测点", Int64(model.observations.count)))
-                        .font(.caption)
+                        .font(.footnote)
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
@@ -166,7 +172,7 @@ struct MacroIndicatorDetailView: View {
                         .foregroundStyle(GoldTheme.textSecondary)
                     if let status = model.detail?.syncStatus {
                         Text(L10n.fmt("同步状态：%@", MacroPresentation.syncStatusLabel(status)))
-                            .font(.caption2)
+                            .font(.footnote)
                             .foregroundStyle(GoldTheme.textFaint)
                     }
                 }
@@ -188,13 +194,17 @@ struct MacroIndicatorDetailView: View {
                 if let low = model.periodMin, let high = model.periodMax {
                     HStack(spacing: 12) {
                         Label(L10n.fmt("区间最高 %@", MacroPresentation.formatValue(high.value, unit: model.displayUnit)), systemImage: "arrow.up.right")
-                            .font(.caption2)
+                            .font(.caption)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(GoldTheme.up)
                         Spacer()
                         Label(L10n.fmt("区间最低 %@", MacroPresentation.formatValue(low.value, unit: model.displayUnit)), systemImage: "arrow.down.right")
-                            .font(.caption2)
+                            .font(.caption)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(GoldTheme.down)
                     }
                 }
@@ -203,11 +213,11 @@ struct MacroIndicatorDetailView: View {
             if let error = model.errorMessage, !model.observations.isEmpty {
                 HStack {
                     Text(error)
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(GoldTheme.tempWarm)
                     Spacer()
                     Button(L10n.tr("重试")) { Task { await model.load() } }
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.gold)
                 }
             }
@@ -224,7 +234,9 @@ struct MacroIndicatorDetailView: View {
                     Task { await model.selectRange(item) }
                 } label: {
                     Text(item.title)
-                        .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 30)
@@ -307,6 +319,8 @@ struct MacroIndicatorDetailView: View {
                         Text(context.axisLabel(forPlotValue: plotY))
                             .font(.caption2)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                 }
@@ -340,8 +354,10 @@ struct MacroIndicatorDetailView: View {
     private func deltaTile(_ label: String, _ value: Double?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(MacroPresentation.formatDelta(value, unit: model.displayUnit))
                 .font(.system(.footnote, design: .rounded).weight(.semibold))
                 .monospacedDigit()
@@ -367,8 +383,10 @@ struct MacroIndicatorDetailView: View {
                     .foregroundStyle(GoldTheme.text)
                 Spacer()
                 Text(L10n.tr("0% 历史最低 · 100% 历史最高"))
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(GoldTheme.textFaint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
 
             if windows.isEmpty {
@@ -381,15 +399,15 @@ struct MacroIndicatorDetailView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
                                 Text(item.windowTitle)
-                                    .font(.caption.weight(.semibold))
+                                    .font(.footnote.weight(.semibold))
                                     .foregroundStyle(GoldTheme.text)
                                 Text(L10n.fmt("(%lld 点)", Int64(item.observationCount)))
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.textFaint)
                                 Spacer()
                                 Text(MacroPresentation.percentileBadgeText(item.percentile))
-                                    .font(.caption.weight(.semibold))
+                                    .font(.footnote.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(percentileTint(item.percentile))
                             }
@@ -444,10 +462,10 @@ struct MacroIndicatorDetailView: View {
                 .frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.fmt("同步状态：%@", MacroPresentation.syncStatusLabel(status)))
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
                 Text(L10n.fmt("最近同步：%@", MacroDateParser.displaySyncedAt(model.detail?.lastSyncedAt)))
-                    .font(.caption2)
+                    .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.textSecondary)
             }
@@ -459,11 +477,11 @@ struct MacroIndicatorDetailView: View {
     private func metaRow(_ title: String, _ value: String) -> some View {
         HStack {
             Text(title)
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(GoldTheme.textSecondary)
             Spacer()
             Text(value)
-                .font(.caption.weight(.medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(GoldTheme.text)
         }
     }
