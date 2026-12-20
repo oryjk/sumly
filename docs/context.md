@@ -39,7 +39,7 @@
 
 | 端 | 当前版本 / 提交 | 状态说明 | 追踪文档 |
 |---|---|---|---|
-| `sumly_ios` | 线上在售 **`1.0.9 (79)`**；App Store 待重提 **`1.0.10 (88)`**（`PREPARE_FOR_SUBMISSION`，已换绑 `main` `e4922f2` / Build ID `955a0419-4f11-4841-8a3b-8ae0aebd6684`，补齐 6 语 EULA 链接）；TestFlight 内部「测试」组最新 **`1.0.10 (88)`**（`VALID / IN_BETA_TESTING`） | 已包含「黄金课堂」搜索学习中心（12 篇科普卡、关键字搜索、热搜与 5 分类；首页独立卡片入口零遮挡）、P0 图表问号科普联动（CFTC COT 去对数栏 + 沪伦价差/技术指标/10Y 实际利率动态举例）、`X-App-Channel` 上报与 P0/P1 修复（6 语 2,186 键、Swift Package 39/39、iPhone 17 串行 468/468 全绿） | [`sumly_ios/docs/app-store-release-1.0.10-84.md`](../sumly_ios/docs/app-store-release-1.0.10-84.md)<br>[`sumly_ios/docs/testflight-1.0.10-84.md`](../sumly_ios/docs/testflight-1.0.10-84.md) |
+| `sumly_ios` | 线上在售 **`1.0.9 (79)`**；App Store 审核中 **`1.0.10 (88)`**（`WAITING_FOR_REVIEW`，`2026-12-20 11:40` 重提，绑定 `main` `e4922f2` / Build ID `955a0419-4f11-4841-8a3b-8ae0aebd6684`，含 3 个内购/订阅与 6 语 EULA 链接）；TestFlight 内部「测试」组最新 **`1.0.10 (88)`**（`VALID / IN_BETA_TESTING`） | 已包含「黄金课堂」搜索学习中心（12 篇科普卡、关键字搜索、热搜与 5 分类；首页独立卡片入口零遮挡）、P0 图表问号科普联动（CFTC COT 去对数栏 + 沪伦价差/技术指标/10Y 实际利率动态举例）、`X-App-Channel` 上报与 P0/P1 修复（6 语 2,186 键、Swift Package 39/39、iPhone 17 串行 468/468 全绿） | [`sumly_ios/docs/app-store-release-1.0.10-84.md`](../sumly_ios/docs/app-store-release-1.0.10-84.md)<br>[`sumly_ios/docs/testflight-1.0.10-84.md`](../sumly_ios/docs/testflight-1.0.10-84.md) |
 | `sumly_go` | 生产运行 **`68a14d4`**（`/data/sumly/releases/20261219-68a14d4`，迁移已至 `00020`） | 已上线 CFTC COT 周度变化/折合公吨/3年历史分位拥挤度 `summary`、商业化开关、`admin_operation_logs`（`00019`）、`admin_user_profiles` + `user_client_channels`（`00020`）、用户运营接口、双源容灾+飞书告警、管理端行情健康与宏观维护、P0 安全加固及 OpenAPI 全路由守卫；已关闭 `ADMIN_STATIC_DIR`，`jd` 公网网关已阻断 `/sumly/admin` 与 `/sumly/api/v1/admin` | [`sumly_go/AGENTS.md`](../sumly_go/AGENTS.md)<br>[`docs/compatibility.md`](./compatibility.md) |
 | `sumly_admin` | `1.0.0`（已部署 **`65587be`** 至内网 `local233`） | 仅内网运行于 `http://172.16.60.233/sumly/admin/`（经 `18190` 隧道对接 `peiqian` 生产后端与生产库）；已完成登录、用户管理升级与「数据管理」模块（`/data`，默认异常优先总览 + 行情 9 链路 + 47 项宏观滞后看板 + 央行净购金维护 + 立即同步宏观，145/145 单测全绿，实盘只读载荷联调通过）；功能开关、审计日志查看、扩展配置、用户反馈待续做 | [`sumly_admin/AGENTS.md`](../sumly_admin/AGENTS.md) |
 | `sumly_mini` / `sumly_android` | `0.1.0`（已停止开发） | 已冻结停更，仅保留源码参考；日常迭代与兼容退出不联动 | [`sumly_mini/AGENTS.md`](../sumly_mini/AGENTS.md) / [`sumly_android/AGENTS.md`](../sumly_android/AGENTS.md) |
@@ -71,6 +71,6 @@ cd sumly_admin && npm test && npm run typecheck && npm run build
 
 ## 4. 近期活跃待办
 
-- [ ] **网页端重新提交 `1.0.10 (88)` 与内购审核 & App Group 拍板**：在 App Store Connect 网页端确认 `1.0.10` 已绑定构建 `88` 并含 6 语 EULA 链接，勾选 3 个内购/订阅与 ICP 项后重新提交审核；后续确认是否开通 App Group（开通则接入 `WidgetSnapshotBridge`，否则清理空桥）。
+- [ ] **跟进 `1.0.10 (88)` 与内购过审上线 & App Group 拍板**：跟进审核单 `0f2718fe-e49f-4278-85d5-13b1cb57b17b` 过审；后续确认是否开通 App Group（开通则接入 `WidgetSnapshotBridge`，否则清理空桥）。
 - [ ] **管理台续做剩余 4 页 & `1.0.11` 兼容复查**：按新架构重做功能开关、审计日志、扩展配置、用户反馈，并复查 [`docs/compatibility.md`](./compatibility.md)。
 - [ ] **P2 渐进重构 & 内容宣发**：择机推进 iOS `SumlyHTTPClient`/大文件拆分、Go 拆分 `appconfig` 鉴权与 `temperature.go`、Admin 拆分 `App.tsx`，以及公众号《记金》系列宣发。
