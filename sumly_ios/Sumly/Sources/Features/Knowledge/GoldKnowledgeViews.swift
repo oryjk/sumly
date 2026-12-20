@@ -54,9 +54,6 @@ struct GoldKnowledgeHubView: View {
                     }
                 }
             }
-            .navigationDestination(for: GoldKnowledgeArticle.self) { article in
-                GoldKnowledgeArticleDetailView(article: article, store: store)
-            }
         }
         .preferredColorScheme(.dark)
         .tint(GoldTheme.gold)
@@ -188,7 +185,9 @@ struct GoldKnowledgeHubView: View {
         } else {
             LazyVStack(spacing: 12) {
                 ForEach(items) { article in
-                    NavigationLink(value: article) {
+                    NavigationLink {
+                        GoldKnowledgeArticleDetailView(article: article, store: store)
+                    } label: {
                         GoldKnowledgeArticleRow(article: article)
                     }
                     .buttonStyle(.plain)
@@ -288,7 +287,6 @@ struct GoldKnowledgeSheet: View {
     var store: GoldKnowledgeStore = .shared
 
     @Environment(\.dismiss) private var dismiss
-    @State private var showingHub = false
 
     var body: some View {
         let displayed = store.resolved(article)
@@ -302,8 +300,8 @@ struct GoldKnowledgeSheet: View {
                         disclaimer: disclaimer
                     )
 
-                    Button {
-                        showingHub = true
+                    NavigationLink {
+                        GoldKnowledgeHubContentView(store: store)
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "book.pages.fill")
@@ -323,6 +321,7 @@ struct GoldKnowledgeSheet: View {
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                         .goldCard(padding: 15)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("knowledge.sheet.openHubButton")
@@ -345,9 +344,6 @@ struct GoldKnowledgeSheet: View {
                     .foregroundStyle(GoldTheme.gold)
                     .accessibilityIdentifier("knowledge.sheet.doneButton")
                 }
-            }
-            .navigationDestination(isPresented: $showingHub) {
-                GoldKnowledgeHubContentView(store: store)
             }
         }
         .preferredColorScheme(.dark)
@@ -408,10 +404,13 @@ private struct GoldKnowledgeHubContentView: View {
 
                 LazyVStack(spacing: 12) {
                     ForEach(filteredArticles) { item in
-                        NavigationLink(value: item) {
+                        NavigationLink {
+                            GoldKnowledgeArticleDetailView(article: item, store: store)
+                        } label: {
                             GoldKnowledgeArticleRow(article: item)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("knowledge.article.\(item.id)")
                     }
                 }
             }
@@ -424,9 +423,6 @@ private struct GoldKnowledgeHubContentView: View {
         .foregroundStyle(GoldTheme.text)
         .navigationTitle(L10n.tr("黄金课堂"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: GoldKnowledgeArticle.self) { item in
-            GoldKnowledgeArticleDetailView(article: item, store: store)
-        }
         .task(id: AppLanguageStore.shared.resolvedLanguageCode) {
             await store.refreshIfNeeded()
         }
@@ -567,11 +563,11 @@ struct GoldKnowledgeArticleBody: View {
 
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .padding(.top, 2)
                 Text(resolvedDisclaimer)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(GoldTheme.textSecondary)
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
