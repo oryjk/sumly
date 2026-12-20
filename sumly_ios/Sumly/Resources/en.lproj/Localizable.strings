@@ -2107,7 +2107,7 @@
 "期货" = "Futures";
 "期货与资金" = "Futures & Flows";
 "机会成本" = "Opportunity Cost";
-"核心关注的三个指标" = "Key Metrics to Watch";
+"核心关注的两个指标" = "Two Key Metrics to Watch";
 "死叉" = "Death Cross";
 "汇率" = "FX Rate";
 "汇率也会影响你手里黄金的涨跌" = "Exchange Rates Also Move Your Gold";
@@ -2160,7 +2160,7 @@
 "衡量债务存量相对经济总产出的体量，高于 100% 后长期去杠杆难度显著上升。" = "Measures total debt relative to economic output; once above 100%, long-term deleveraging becomes significantly harder.";
 "触碰上轨 ≠ 马上回调" = "Touching the Upper Band ≠ Instant Drop";
 "记账与回收" = "Ledger & Buyback";
-"记金里帮你拆解的三项成本" = "How Sumly Breaks Down Your Costs";
+"记金里帮你拆解的两项成本" = "Two Costs Sumly Breaks Down";
 "试试搜索 CFTC、MACD、RSI、沪伦价差、实际利率或保本价" = "Try searching CFTC, MACD, RSI, Spread, Real Yield, or Break-even";
 "财政" = "Fiscal";
 "赤字" = "Deficit";

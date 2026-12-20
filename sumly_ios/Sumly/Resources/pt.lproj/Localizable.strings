@@ -2108,7 +2108,7 @@
 "期货" = "Futuros";
 "期货与资金" = "Futuros e fluxos";
 "机会成本" = "Custo de oportunidade";
-"核心关注的三个指标" = "Três indicadores centrais para acompanhar";
+"核心关注的两个指标" = "Dois indicadores centrais para acompanhar";
 "死叉" = "Cruzamento da morte";
 "汇率" = "Câmbio";
 "汇率也会影响你手里黄金的涨跌" = "O câmbio também afeta o valor do seu ouro";
@@ -2161,7 +2161,7 @@
 "衡量债务存量相对经济总产出的体量，高于 100% 后长期去杠杆难度显著上升。" = "Mede o estoque de dívida frente ao PIB; acima de 100%, reduzir o endividamento no longo prazo fica bem mais difícil.";
 "触碰上轨 ≠ 马上回调" = "Tocar a banda superior ≠ queda imediata";
 "记账与回收" = "Registro e recompra";
-"记金里帮你拆解的三项成本" = "Três custos detalhados no Sumly";
+"记金里帮你拆解的两项成本" = "Dois custos detalhados no Sumly";
 "试试搜索 CFTC、MACD、RSI、沪伦价差、实际利率或保本价" = "Tente buscar CFTC, MACD, RSI, spread, juro real ou equilíbrio";
 "财政" = "Fiscal";
 "赤字" = "Déficit";

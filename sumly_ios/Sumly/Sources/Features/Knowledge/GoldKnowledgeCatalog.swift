@@ -140,7 +140,74 @@ enum GoldKnowledgeCatalog {
         allArticles.first { $0.id == id }
     }
 
-    static var allArticles: [GoldKnowledgeArticle] {
+    /// 内置离线兜底目录（已转换为标准 Markdown）。远端目录由 `GoldKnowledgeStore` 拉取后按 `id` 覆盖。
+    static var allArticles: [GoldKnowledgeArticle] { builtInArticles }
+
+    static var builtInArticles: [GoldKnowledgeArticle] {
+        legacyArticles.map(markdownArticle(fromLegacy:))
+    }
+
+    /// 远端字段缺失时用于补齐分类、图标等元数据的内置模板。
+    static func builtInArticleTemplate(id: String) -> GoldKnowledgeArticle? {
+        builtInArticles.first { $0.id == id }
+    }
+
+    /// 把内置文案中的旧式分行（`•` 行、圆圈数字 `①`–`⑳` 行）转换为标准 Markdown 列表，并在段落与列表之间补空行。
+    static func markdown(fromLegacy text: String) -> String {
+        var output: [String] = []
+        var previousWasList: Bool?
+        for rawLine in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else {
+                output.append("")
+                previousWasList = nil
+                continue
+            }
+            var converted = line
+            var isList = false
+            if let scalar = line.unicodeScalars.first, (0x2460...0x2473).contains(scalar.value) {
+                let rest = String(line.unicodeScalars.dropFirst()).trimmingCharacters(in: .whitespaces)
+                converted = "\(scalar.value - 0x2460 + 1). " + rest
+                isList = true
+            } else if line.hasPrefix("•") {
+                converted = "- " + line.dropFirst().trimmingCharacters(in: .whitespaces)
+                isList = true
+            } else if SumlyMarkdownParser.bulletItem(line) != nil || SumlyMarkdownParser.orderedItem(line) != nil {
+                isList = true
+            }
+            if let previous = previousWasList, previous != isList { output.append("") }
+            output.append(converted)
+            previousWasList = isList
+        }
+        return output.joined(separator: "\n")
+    }
+
+    static func markdownArticle(fromLegacy article: GoldKnowledgeArticle) -> GoldKnowledgeArticle {
+        GoldKnowledgeArticle(
+            id: article.id,
+            category: article.category,
+            systemImage: article.systemImage,
+            title: article.title,
+            subtitle: article.subtitle,
+            keywords: article.keywords,
+            whatTitle: article.whatTitle,
+            whatItIs: markdown(fromLegacy: article.whatItIs),
+            exampleTitle: article.exampleTitle,
+            exampleBadge: article.exampleBadge,
+            defaultExample: markdown(fromLegacy: article.defaultExample),
+            pointsTitle: article.pointsTitle,
+            points: article.points.map {
+                GoldKnowledgePoint(id: $0.id, accent: $0.accent, title: $0.title, detail: markdown(fromLegacy: $0.detail))
+            },
+            bandsTitle: article.bandsTitle,
+            bandsIntro: article.bandsIntro.map(markdown(fromLegacy:)),
+            bands: article.bands.map {
+                GoldKnowledgeBand(id: $0.id, range: $0.range, title: $0.title, note: markdown(fromLegacy: $0.note), tone: $0.tone)
+            }
+        )
+    }
+
+    private static var legacyArticles: [GoldKnowledgeArticle] {
         [
             cftcCotArticle,
             shanghaiPremiumArticle,
@@ -485,7 +552,7 @@ enum GoldKnowledgeCatalog {
             exampleTitle: L10n.tr("用家庭账本举个例子"),
             exampleBadge: L10n.tr("债务 / 收入 / 利息"),
             defaultExample: L10n.tr("举例：好比一个家庭年收入 100 万，但欠债 120 万且每年光还利息就要花掉 18 万——为了避免违约，只能靠借新还旧或温和通胀稀释债务，而黄金作为无法被凭空增发的实物资产，就成了长期对冲工具。"),
-            pointsTitle: L10n.tr("核心关注的三个指标"),
+            pointsTitle: L10n.tr("核心关注的两个指标"),
             points: [
                 GoldKnowledgePoint(id: "debt", accent: .tertiary, title: L10n.tr("联邦债务 / GDP"), detail: L10n.tr("衡量债务存量相对经济总产出的体量，高于 100% 后长期去杠杆难度显著上升。")),
                 GoldKnowledgePoint(id: "interest", accent: .up, title: L10n.tr("利息支出 / 财政收入（付息比）"), detail: L10n.tr("高利率环境下发新债成本飙升，付息比走高会挤压政府财政空间，制约高利率持续时间。")),
@@ -533,7 +600,7 @@ enum GoldKnowledgeCatalog {
             exampleTitle: L10n.tr("算一笔真实账单"),
             exampleBadge: L10n.tr("真实回收保本价"),
             defaultExample: L10n.tr("举例：你以 680 元/克买了 10 克金饰，另付工费 300 元（总成本 7,100 元，折合 710 元/克）；将来回收每克还要克减 10 元，那么大盘金价必须涨到 720 元/克以上，你变现到手才真正回本。"),
-            pointsTitle: L10n.tr("记金里帮你拆解的三项成本"),
+            pointsTitle: L10n.tr("记金里帮你拆解的两项成本"),
             points: [
                 GoldKnowledgePoint(id: "buy", accent: .gold, title: L10n.tr("买入综合成本"), detail: L10n.tr("包含裸金价、按克或按件工费及其他杂费，真实反映你掏出口袋的总钱数。")),
                 GoldKnowledgePoint(id: "sell", accent: .down, title: L10n.tr("回收折损与真实保本价"), detail: L10n.tr("结合纯度、每克克减、折价比例与固定手续费，反推出大盘必须涨到多少元/克才能不亏本。")),

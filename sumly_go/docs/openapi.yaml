@@ -13,6 +13,7 @@ tags:
   - name: App Users
   - name: App Market
   - name: App Macro
+  - name: App Knowledge
   - name: Internal Macro
   - name: App Config
   - name: App Events
@@ -1015,6 +1016,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /api/v1/app/knowledge/articles:
+    get:
+      operationId: listKnowledgeArticles
+      tags: [App Knowledge]
+      summary: 黄金课堂词条（Markdown）
+      description: 公开只读，返回 13 篇黄金课堂词条，顺序与 iOS GoldKnowledgeCatalog.ArticleID 一致。正文字段（*_md）为 Markdown，支持分段、标题、有序/无序列表、加粗、行内代码与引用块，不含圆圈序号。内容为服务端内嵌资产，仅维护 zh-Hans 与 en：任意中文标签（zh、zh-Hans、zh-Hant、zh_CN 等）返回 zh-Hans，其余语言、空值或未知值统一回退 en，data.lang 为实际命中语言。响应带 Cache-Control public, max-age=300 与 ETag，携带匹配的 If-None-Match 时返回 304。
+      security: []
+      parameters:
+        - {in: query, name: lang, required: false, schema: {type: string, example: zh-Hans}, description: 客户端语言标签，按主语言子标签归一}
+        - {in: header, name: If-None-Match, required: false, schema: {type: string}, description: 上次响应的 ETag（支持 W/ 弱校验、列表与 *）}
+      responses:
+        "200":
+          description: 成功，统一 code/message/data envelope
+          headers:
+            ETag: {schema: {type: string}, description: 响应体内容哈希}
+            Cache-Control: {schema: {type: string, example: "public, max-age=300"}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: {type: integer, example: 0}
+                  message: {type: string, example: ok}
+                  data: {$ref: '#/components/schemas/KnowledgeCatalog'}
+        "304":
+          description: If-None-Match 命中，无响应体
+          headers:
+            ETag: {schema: {type: string}}
+            Cache-Control: {schema: {type: string}}
+        "500":
+          description: 内部错误
   /api/v1/app/market/gold/instruments:
     get:
       operationId: listGoldInstruments
@@ -2893,6 +2926,57 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
 
   schemas:
+    KnowledgeCatalog:
+      type: object
+      required: [lang, version, updated_at, articles]
+      properties:
+        lang: {type: string, enum: [zh-Hans, en], description: 实际命中的内容语言}
+        version: {type: string, example: "2026-12-20.1"}
+        updated_at: {type: string, format: date-time, example: "2026-12-20T05:00:00Z"}
+        articles:
+          type: array
+          minItems: 13
+          maxItems: 13
+          items: {$ref: '#/components/schemas/KnowledgeArticle'}
+    KnowledgeArticle:
+      type: object
+      required: [id, category, system_image, title, subtitle, keywords, what_title, what_it_is_md, example_title, example_badge, default_example_md, points_title, points, bands_title, bands_intro_md, bands]
+      properties:
+        id: {type: string, enum: [cftc-cot, shanghai-premium, gold-units, tech-ma, tech-boll, tech-macd, tech-rsi, tech-kdj, market-regime, real-yield-10y, us-debt-fiscal, gold-temperature, true-breakeven]}
+        category: {type: string, enum: [market, technical, macro, positioning, holdings]}
+        system_image: {type: string, description: SF Symbol 名称, example: arrow.left.and.right.square}
+        title: {type: string}
+        subtitle: {type: string}
+        keywords: {type: array, items: {type: string}, description: 搜索关键词}
+        what_title: {type: string}
+        what_it_is_md: {type: string, description: Markdown 正文}
+        example_title: {type: string}
+        example_badge: {type: string, nullable: true}
+        default_example_md: {type: string, description: Markdown 正文}
+        points_title: {type: string, nullable: true, description: 无要点时为 null}
+        points:
+          type: array
+          items:
+            type: object
+            required: [id, accent, title, detail_md]
+            properties:
+              id: {type: string}
+              accent: {type: string, enum: [gold, up, down, secondary, tertiary]}
+              title: {type: string}
+              detail_md: {type: string, description: Markdown 正文}
+        bands_title: {type: string, nullable: true, description: 无档位时为 null}
+        bands_intro_md: {type: string, nullable: true, description: Markdown 正文；无导语时为 null}
+        bands:
+          type: array
+          items:
+            type: object
+            required: [id, range, title, note_md, tone]
+            properties:
+              id: {type: string, description: 档位标识；market-regime 的取值与 technicals regime.state 一致，可用于高亮当前形态}
+              range: {type: string, example: "< 20"}
+              title: {type: string}
+              note_md: {type: string, description: Markdown 正文}
+              tone: {type: string, enum: [cool, neutral, warm, hot]}
     HoldingsPut:
       type: object
       additionalProperties: false

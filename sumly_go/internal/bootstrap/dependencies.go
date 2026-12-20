@@ -29,6 +29,9 @@ import (
 	holdingshttp "gitee.com/oryjk/sumly/sumly_go/internal/holdings/adapters/http"
 	holdingspostgres "gitee.com/oryjk/sumly/sumly_go/internal/holdings/adapters/postgres"
 	holdingsapplication "gitee.com/oryjk/sumly/sumly_go/internal/holdings/application"
+	knowledgehttp "gitee.com/oryjk/sumly/sumly_go/internal/knowledge/adapters/http"
+	knowledgeseed "gitee.com/oryjk/sumly/sumly_go/internal/knowledge/adapters/seed"
+	knowledgeapplication "gitee.com/oryjk/sumly/sumly_go/internal/knowledge/application"
 	macrobitcoin "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/bitcoin"
 	macrocftc "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/cftc"
 	macrofred "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/fred"
@@ -75,6 +78,7 @@ type Dependencies struct {
 	NativeAuth            *authhttp.NativeHandler
 	TrustedProxies        []string
 	GoldInstruments       *markethttp.InstrumentsHandler
+	Knowledge             *knowledgehttp.Handler
 	MarketAdminStatus     *markethttp.AdminStatusHandler
 	AuthMiddleware        *authhttp.Middleware
 	UserAuth              *authhttp.Handler
@@ -138,6 +142,11 @@ func buildPoolConfig(databaseURL string, poolCfg DBPoolConfig) (*pgxpool.Config,
 
 func BuildDependencies(ctx context.Context, config Config) (Dependencies, func(), error) {
 	poolConfig, err := buildPoolConfig(config.DatabaseURL, config.DBPool)
+	if err != nil {
+		return Dependencies{}, nil, err
+	}
+	// 黄金课堂词条为内嵌只读资产：启动即解析并校验，内容非法时拒绝启动。
+	knowledgeCatalog, err := knowledgeseed.Load()
 	if err != nil {
 		return Dependencies{}, nil, err
 	}
@@ -468,6 +477,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		NativeAuth:            nativeHandler,
 		TrustedProxies:        config.Native.TrustedProxies,
 		GoldInstruments:       instrumentsHandler,
+		Knowledge:             knowledgehttp.NewHandler(knowledgeapplication.NewQuery(knowledgeCatalog)),
 		MarketAdminStatus:     marketAdminStatusHandler,
 		AuthMiddleware:        &authMiddleware,
 		UserAuth:              userAuthHandler,

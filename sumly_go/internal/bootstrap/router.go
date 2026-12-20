@@ -60,6 +60,9 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 	if dependencies.GoldMarket != nil {
 		dependencies.GoldMarket.RegisterPublicRoutes(app)
 	}
+	if dependencies.Knowledge != nil {
+		dependencies.Knowledge.RegisterPublicRoutes(app)
+	}
 	if dependencies.Macro != nil {
 		dependencies.Macro.RegisterPublicRoutes(app)
 		dependencies.Macro.RegisterInternalRoutes(v1.Group("/internal"))

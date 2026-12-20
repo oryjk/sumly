@@ -309,12 +309,13 @@ struct MarketRegimePresentation: Sendable, Equatable {
     /// 「箱体震荡与单边趋势」科普弹窗的实时数字解读。
     func liveExample(factor: Double) -> String {
         let days = Int64(regime.windowDays)
+        let adxText = Self.strong(self.adxText), efficiencyText = Self.strong(self.efficiencyText)
         let body: String
         switch regime.state {
         case .ranging:
             if let box = boxPrices(factor: factor) {
                 body = L10n.fmt("当前：近 %lld 日 ADX 14 为 %@、效率比 %@%%，金价在 ¥%@–¥%@ 之间来回运行，处于箱体震荡，KDJ/RSI 的高低位读数参考度较高；若收盘有效突破上沿或跌破下沿，箱体判断即失效。",
-                                days, adxText, efficiencyText, box.low.moneyText, box.high.moneyText)
+                                days, adxText, efficiencyText, Self.strong(box.low.moneyText), Self.strong(box.high.moneyText))
             } else {
                 body = L10n.fmt("当前：近 %lld 日 ADX 14 为 %@、效率比 %@%%，价格来回折返、净位移很小，处于箱体震荡，KDJ/RSI 的高低位读数参考度较高。",
                                 days, adxText, efficiencyText)
@@ -329,7 +330,7 @@ struct MarketRegimePresentation: Sendable, Equatable {
             body = L10n.fmt("当前：近 %lld 日 ADX 14 为 %@、效率比 %@%%，趋势强度与净位移介于震荡和单边之间，处于方向过渡，KDJ/RSI 需谨慎参考。",
                             days, adxText, efficiencyText)
         }
-        return [body, breakoutSentence].compactMap { $0 }.joined(separator: " ")
+        return [body, breakoutSentence].compactMap { $0 }.joined(separator: "\n\n")
     }
 
     /// KDJ / RSI 科普弹窗结合当前形态的动态例子；其他指标返回 `nil`。
@@ -342,12 +343,13 @@ struct MarketRegimePresentation: Sendable, Equatable {
         }
         let name = labels.name, upper = labels.upper, lower = labels.lower
         let days = Int64(regime.windowDays)
+        let adxText = Self.strong(self.adxText), efficiencyText = Self.strong(self.efficiencyText)
         let body: String
         switch regime.state {
         case .ranging:
             if let box = boxPrices(factor: factor) {
                 body = L10n.fmt("结合当前：近 %lld 日金价在 ¥%@–¥%@ 箱体内来回运行（ADX %@），%@ 升到 %@ 上方多对应接近箱体上沿、降到 %@ 下方多对应接近下沿，这类高低位读数的参考度较高。",
-                                days, box.low.moneyText, box.high.moneyText, adxText, name, upper, lower)
+                                days, Self.strong(box.low.moneyText), Self.strong(box.high.moneyText), adxText, name, upper, lower)
             } else {
                 body = L10n.fmt("结合当前：近 %lld 日处于箱体震荡（ADX %@、效率比 %@%%），%@ 在 %@ 上方或 %@ 下方的高低位读数参考度较高。",
                                 days, adxText, efficiencyText, name, upper, lower)
@@ -362,18 +364,21 @@ struct MarketRegimePresentation: Sendable, Equatable {
             body = L10n.fmt("结合当前：近 %lld 日处于方向过渡（ADX %@、效率比 %@%%），%@ 的高低位读数需结合价格是否突破区间谨慎参考。",
                             days, adxText, efficiencyText, name)
         }
-        return [body, breakoutSentence].compactMap { $0 }.joined(separator: " ")
+        return [body, breakoutSentence].compactMap { $0 }.joined(separator: "\n\n")
     }
 
     func kdjLiveExample(factor: Double) -> String {
         oscillatorLiveExample(for: .kdj, factor: factor) ?? ""
     }
 
-    /// 指标科普弹窗的完整例子：保留原有教学例子，再追加当前真实形态解读。
+    /// 指标科普弹窗的完整例子：保留原有教学例子，再以 Markdown 引用块追加当前真实形态解读。
     func oscillatorDynamicExample(for kind: TechnicalKind, factor: Double, baseExample: String) -> String? {
         guard let live = oscillatorLiveExample(for: kind, factor: factor) else { return nil }
-        return baseExample + "\n\n" + live
+        return baseExample + "\n\n> " + live.replacingOccurrences(of: "\n", with: "\n> ")
     }
+
+    /// Markdown 加粗当下关键数字（只包裹参数，不改动 L10n key）。
+    static func strong(_ value: String) -> String { "**\(value)**" }
 
     private func boxVisibleIn(_ xDomain: ClosedRange<Date>, factor: Double) -> (dates: ClosedRange<Date>, low: Double, high: Double)? {
         guard regime.state == .ranging, let box = boxPrices(factor: factor), let interval = boxDateInterval,
@@ -586,7 +591,7 @@ struct TechnicalGuideSheet: View {
     var factor: Double = 1
 
     var body: some View {
-        let article = GoldKnowledgeCatalog.article(for: kind)
+        let article = GoldKnowledgeStore.shared.article(for: kind)
         let presentation = regime.flatMap { MarketRegimePresentation(regime: $0) }
         GoldKnowledgeSheet(
             article: article,

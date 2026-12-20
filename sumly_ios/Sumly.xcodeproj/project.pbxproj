@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 54;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -56,6 +56,7 @@
 		44F7CD73A756AB85898345BB /* ChartWindowStatisticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0462E91DACB7F768BAD22EDC /* ChartWindowStatisticsTests.swift */; };
 		46264F3F2C3B826A23209B6F /* ChartDateRangeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ADDA5542D5579B2AAA00EB /* ChartDateRangeSheet.swift */; };
 		46A2F9B79F33193785F6FE3B /* GoldReturnCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E271250CDF3E5EF21AE09F /* GoldReturnCalculator.swift */; };
+		46B232BB40A70E856C304E61 /* GoldKnowledgeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A230AB03977E629EF99F405D /* GoldKnowledgeService.swift */; };
 		4796F430F1F691424B159865 /* GoldWidgetIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC04F5A11BDCA75E3FEA89BA /* GoldWidgetIntent.swift */; };
 		481ECBDA310A5F374454B442 /* RealtimeChartTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADE6527A3805D24C5138037 /* RealtimeChartTimingTests.swift */; };
 		492BB4E867B53A023B7201A3 /* GoldScenarioSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E26C9111887B2759AAA2FA39 /* GoldScenarioSheet.swift */; };
@@ -143,6 +144,7 @@
 		AB52F124B9FB19999233A701 /* PriceRangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84B4C6447E638C129C7EC36D /* PriceRangeTests.swift */; };
 		AC1473117BAAD571B9D27E7E /* MacroDashboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BFB39EFB1FF4AB5132B9080 /* MacroDashboardViewModel.swift */; };
 		AC415B8569232E55910DB636 /* HomeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C201AC1D9561F21AA0FC39E /* HomeViewModelTests.swift */; };
+		AD891B7FF76B6A45EAE319AA /* SumlyMarkdownTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD664471E903E16E49CA5139 /* SumlyMarkdownTests.swift */; };
 		AD95B28139AB300DFF266011 /* GoldWidgetCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F039164959D3D49DE693A9E3 /* GoldWidgetCore.swift */; };
 		AEAA11EC3C64E53FC2C56058 /* GoldKnowledgeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DBCF366CCB15F2606E20350 /* GoldKnowledgeViews.swift */; };
 		AF977DE2AC0F8C78F085E213 /* OnboardingQuickStartCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD19340AC3FF863F526218 /* OnboardingQuickStartCard.swift */; };
@@ -159,6 +161,7 @@
 		B93993FB44B02728DDBFD986 /* HoldingHolderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5397F71B1F68DDB51C768CC3 /* HoldingHolderTests.swift */; };
 		BA322211AF997B8D89E26CD4 /* HoldingHolderAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115A382E579C38F0662CCF9F /* HoldingHolderAvatar.swift */; };
 		BB4B8CE91B087C0329A752CB /* MacroIndicatorDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCD137A760D26FBFD432E018 /* MacroIndicatorDetailViewModel.swift */; };
+		BFE7F882AE5A649D8EE12CE5 /* SumlyMarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDDD0C904EE5F8E84CB8885D /* SumlyMarkdownView.swift */; };
 		C25D66EA13DBE9B8E2E7377E /* HoldingAlertSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5A2EC99BAB17FBCD2E3B5C /* HoldingAlertSheet.swift */; };
 		C2E6A7153484BA5D1D57DE3E /* SumlyAPITransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8ECEF80677ED6F8E20D295 /* SumlyAPITransportTests.swift */; };
 		C407D3BE2B7051B595A82CD7 /* SumlyProductionEndpoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97D8B1B147D860D147297E57 /* SumlyProductionEndpoints.swift */; };
@@ -383,6 +386,7 @@
 		9B8595991DAC3B565B00B2A0 /* HoldingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsTests.swift; sourceTree = "<group>"; };
 		9F26AA8DC972F5FAE4E2FAF0 /* NativeAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAuthService.swift; sourceTree = "<group>"; };
 		A10B19C1E744EF28C97B8C9F /* FeedbackImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackImageProcessor.swift; sourceTree = "<group>"; };
+		A230AB03977E629EF99F405D /* GoldKnowledgeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldKnowledgeService.swift; sourceTree = "<group>"; };
 		A2AA2789E02307672D392872 /* AccountSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSettingsView.swift; sourceTree = "<group>"; };
 		A2F0C42A5A4B88988E4B0921 /* ChartWindowStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartWindowStatistics.swift; sourceTree = "<group>"; };
 		A5877EE0E6AACF4D23B3E703 /* GoldCalculatorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldCalculatorSheet.swift; sourceTree = "<group>"; };
@@ -414,6 +418,7 @@
 		C872B5C6B59780FCFDF0B0C0 /* MarketHomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketHomeViewModel.swift; sourceTree = "<group>"; };
 		C88053643D7DA686E246DBD1 /* ChartViewportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartViewportTests.swift; sourceTree = "<group>"; };
 		CBEFA85C05D77F97487B8AC9 /* GoldReturnTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldReturnTests.swift; sourceTree = "<group>"; };
+		CDDD0C904EE5F8E84CB8885D /* SumlyMarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyMarkdownView.swift; sourceTree = "<group>"; };
 		CF6164106A1F9E84BFB6113A /* MacroServicing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroServicing.swift; sourceTree = "<group>"; };
 		D06847D7B938F439545F43B4 /* TechnicalChartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TechnicalChartTests.swift; sourceTree = "<group>"; };
 		D1B2286E262B91EA5A6E5832 /* HoldingDisposal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingDisposal.swift; sourceTree = "<group>"; };
@@ -454,6 +459,7 @@
 		F93D6E4B8B12F666A688AB87 /* GoldProfitBreakdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldProfitBreakdownView.swift; sourceTree = "<group>"; };
 		FC04F5A11BDCA75E3FEA89BA /* GoldWidgetIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldWidgetIntent.swift; sourceTree = "<group>"; };
 		FC5A2EC99BAB17FBCD2E3B5C /* HoldingAlertSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingAlertSheet.swift; sourceTree = "<group>"; };
+		FD664471E903E16E49CA5139 /* SumlyMarkdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SumlyMarkdownTests.swift; sourceTree = "<group>"; };
 		FD929B9EBF46A4AD028C22A0 /* FeedbackAttachmentImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackAttachmentImage.swift; sourceTree = "<group>"; };
 		FDACE0352CA13C2BBCA36311 /* HoldingsInsightsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldingsInsightsCard.swift; sourceTree = "<group>"; };
 		FF4F1D21C712A43147F1E94F /* MacroChartScaleBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroChartScaleBar.swift; sourceTree = "<group>"; };
@@ -467,6 +473,7 @@
 				889FAC8E7B5473AA29E1C0BA /* GoldFloatingTabBar.swift */,
 				1140E82338F013B884AE2CDC /* GoldTabBarLayout.swift */,
 				53A1C229E97BE9C6406F63BA /* GoldTheme.swift */,
+				CDDD0C904EE5F8E84CB8885D /* SumlyMarkdownView.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -664,9 +671,9 @@
 			isa = PBXGroup;
 			children = (
 				674642AB28D1E55DB68FFD2B /* Assets.xcassets */,
+				E1EB289BD51034619824555C /* PrivacyInfo.xcprivacy */,
 				F838D7958C86A07753B6CC10 /* InfoPlist.strings */,
 				3525B10D92C3E75D628B21D8 /* Localizable.strings */,
-				E1EB289BD51034619824555C /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -749,6 +756,7 @@
 			isa = PBXGroup;
 			children = (
 				70EBD1717B663D88EB56D515 /* GoldKnowledgeCatalog.swift */,
+				A230AB03977E629EF99F405D /* GoldKnowledgeService.swift */,
 				4DBCF366CCB15F2606E20350 /* GoldKnowledgeViews.swift */,
 			);
 			path = Knowledge;
@@ -841,6 +849,7 @@
 				5A3DA220F342742FDB640EA8 /* RemoteAppConfigTests.swift */,
 				DC0A271CADBFFDAADF7A9CA5 /* SinaGoldPriceParsingTests.swift */,
 				406BF1234060250D9BD881E6 /* SmoothingTests.swift */,
+				FD664471E903E16E49CA5139 /* SumlyMarkdownTests.swift */,
 				D06847D7B938F439545F43B4 /* TechnicalChartTests.swift */,
 				5488949A8DEEE11BF9ACCB1E /* Authentication */,
 			);
@@ -920,6 +929,8 @@
 				1797E737D3B84083DF126ADE /* PBXTargetDependency */,
 			);
 			name = SumlyTests;
+			packageProductDependencies = (
+			);
 			productName = SumlyTests;
 			productReference = E3DA800BEFDC0B4D5493B6D0 /* SumlyTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -936,6 +947,8 @@
 			dependencies = (
 			);
 			name = SumlyWidget;
+			packageProductDependencies = (
+			);
 			productName = SumlyWidget;
 			productReference = B1B24DCE878C5937014D3674 /* SumlyWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -954,6 +967,8 @@
 				186DC14CCB78AD652EBD108F /* PBXTargetDependency */,
 			);
 			name = Sumly;
+			packageProductDependencies = (
+			);
 			productName = Sumly;
 			productReference = 5D97528DA27453572E742BA3 /* Sumly.app */;
 			productType = "com.apple.product-type.application";
@@ -980,7 +995,6 @@
 				};
 			};
 			buildConfigurationList = AB2C97905BDBAB3C903E3153 /* Build configuration list for PBXProject "Sumly" */;
-			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -993,12 +1007,15 @@
 				"zh-Hans",
 			);
 			mainGroup = 95823D6BFE113B37DCD59ACB;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FEAFF867C7F4BCAB61FD3A53 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				C67D45DD2D1CD15FB06294DF /* Sumly */,
-				68A5E497E0D14C057CAB9F9E /* SumlyTests */,
 				83B365565D4304813A1FA8EC /* SumlyWidget */,
+				68A5E497E0D14C057CAB9F9E /* SumlyTests */,
 			);
 		};
 /* End PBXProject section */
@@ -1083,6 +1100,7 @@
 				A38FE88987345F745DF57311 /* SinaGoldPriceParsingTests.swift in Sources */,
 				7181EA75806CE534A7B4BD08 /* SmoothingTests.swift in Sources */,
 				C2E6A7153484BA5D1D57DE3E /* SumlyAPITransportTests.swift in Sources */,
+				AD891B7FF76B6A45EAE319AA /* SumlyMarkdownTests.swift in Sources */,
 				2248E25FE17E86EF46783448 /* TechnicalChartTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1138,6 +1156,7 @@
 				B1E691B7E7FEA7AE2DD97D8C /* GoldFloatingTabBar.swift in Sources */,
 				E11839322DE2F7D48B0C38F9 /* GoldHistoryPoint.swift in Sources */,
 				FE6A982BFBB57922321C64F8 /* GoldKnowledgeCatalog.swift in Sources */,
+				46B232BB40A70E856C304E61 /* GoldKnowledgeService.swift in Sources */,
 				AEAA11EC3C64E53FC2C56058 /* GoldKnowledgeViews.swift in Sources */,
 				A32E1812B5C8471CFCD0CC7E /* GoldMarketBasis.swift in Sources */,
 				55B1908A59ED939D5199D92E /* GoldPriceServicing.swift in Sources */,
@@ -1222,6 +1241,7 @@
 				F1162E04569860A7F1C567A4 /* SumlyAPITransport.swift in Sources */,
 				A40514EB7DE904E7299CA1FA /* SumlyApp.swift in Sources */,
 				DCB71FD2F646080F5443EA22 /* SumlyAppChannel.swift in Sources */,
+				BFE7F882AE5A649D8EE12CE5 /* SumlyMarkdownView.swift in Sources */,
 				C407D3BE2B7051B595A82CD7 /* SumlyProductionEndpoints.swift in Sources */,
 				A88D2B71585B83FB29BF7CCF /* TechnicalChart.swift in Sources */,
 				924A5FAA4BAEB2B662347617 /* WidgetSnapshotBridge.swift in Sources */,

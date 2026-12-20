@@ -6,7 +6,8 @@ sumly 的 Go 后端，六边形架构：`internal/<module>/{domain,application,p
 分层，具体约束见下「架构约束」。当前已实现认证（微信统一会话/开发登录，以及原生
 Apple、+86 手机验证码、邮箱注册/密码登录/重置）、用户资料、黄金行情、账户持仓快照
 与持仓提醒订阅消息模块，以及 `appconfig`（应用配置与管理员鉴权）、`feedback`（用户反馈）、
-`analytics`（事件埋点统计）、`membership`（会员赠送）模块。
+`analytics`（事件埋点统计）、`membership`（会员赠送）、`knowledge`（黄金课堂词条，
+`adapters/seed/data/{zh-Hans,en}.json` 内嵌只读 Markdown，启动即校验禁词/圆圈序号/13 篇顺序）模块。
 
 本项目最低工具链为 Go 1.26.5。
 

@@ -5,18 +5,21 @@ struct GoldKnowledgeHubView: View {
     var showsDoneButton: Bool = true
     var initialQuery: String = ""
 
+    var store: GoldKnowledgeStore = .shared
+
     @Environment(\.dismiss) private var dismiss
     @State private var query: String
     @State private var selectedCategory: GoldKnowledgeCategory? = nil
 
-    init(showsDoneButton: Bool = true, initialQuery: String = "") {
+    init(showsDoneButton: Bool = true, initialQuery: String = "", store: GoldKnowledgeStore = .shared) {
         self.showsDoneButton = showsDoneButton
         self.initialQuery = initialQuery
+        self.store = store
         _query = State(initialValue: initialQuery)
     }
 
     private var filteredArticles: [GoldKnowledgeArticle] {
-        GoldKnowledgeCatalog.filter(category: selectedCategory, query: query)
+        GoldKnowledgeCatalog.filter(articles: store.articles, category: selectedCategory, query: query)
     }
 
     var body: some View {
@@ -52,11 +55,14 @@ struct GoldKnowledgeHubView: View {
                 }
             }
             .navigationDestination(for: GoldKnowledgeArticle.self) { article in
-                GoldKnowledgeArticleDetailView(article: article)
+                GoldKnowledgeArticleDetailView(article: article, store: store)
             }
         }
         .preferredColorScheme(.dark)
         .tint(GoldTheme.gold)
+        .task(id: AppLanguageStore.shared.resolvedLanguageCode) {
+            await store.refreshIfNeeded()
+        }
     }
 
     private var searchBox: some View {
@@ -250,11 +256,13 @@ struct GoldKnowledgeArticleDetailView: View {
     let article: GoldKnowledgeArticle
     var dynamicExample: String? = nil
     var currentBandID: String? = nil
+    var store: GoldKnowledgeStore = .shared
 
     var body: some View {
+        let displayed = store.resolved(article)
         ScrollView {
             GoldKnowledgeArticleBody(
-                article: article,
+                article: displayed,
                 dynamicExample: dynamicExample,
                 currentBandID: currentBandID
             )
@@ -265,7 +273,7 @@ struct GoldKnowledgeArticleDetailView: View {
         .scrollIndicators(.hidden)
         .background(GoldTheme.background)
         .foregroundStyle(GoldTheme.text)
-        .navigationTitle(article.title)
+        .navigationTitle(displayed.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -276,16 +284,19 @@ struct GoldKnowledgeSheet: View {
     var dynamicExample: String? = nil
     var currentBandID: String? = nil
     var disclaimer: String = MacroPresentation.defaultDisclaimer
+    /// 按 `article.id` 优先展示远端最新版本，同时保留调用方注入的动态例子与当前档位。
+    var store: GoldKnowledgeStore = .shared
 
     @Environment(\.dismiss) private var dismiss
     @State private var showingHub = false
 
     var body: some View {
+        let displayed = store.resolved(article)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     GoldKnowledgeArticleBody(
-                        article: article,
+                        article: displayed,
                         dynamicExample: dynamicExample,
                         currentBandID: currentBandID,
                         disclaimer: disclaimer
@@ -323,7 +334,7 @@ struct GoldKnowledgeSheet: View {
             .scrollIndicators(.hidden)
             .background(GoldTheme.background)
             .foregroundStyle(GoldTheme.text)
-            .navigationTitle(article.title)
+            .navigationTitle(displayed.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -336,22 +347,26 @@ struct GoldKnowledgeSheet: View {
                 }
             }
             .navigationDestination(isPresented: $showingHub) {
-                GoldKnowledgeHubContentView()
+                GoldKnowledgeHubContentView(store: store)
             }
         }
         .preferredColorScheme(.dark)
         .tint(GoldTheme.gold)
         .presentationDragIndicator(.visible)
+        .task(id: AppLanguageStore.shared.resolvedLanguageCode) {
+            await store.refreshIfNeeded()
+        }
     }
 }
 
 /// 嵌入已有 NavigationStack 的黄金课堂列表视图（供弹窗内跳转使用）。
 private struct GoldKnowledgeHubContentView: View {
+    var store: GoldKnowledgeStore = .shared
     @State private var query = ""
     @State private var selectedCategory: GoldKnowledgeCategory? = nil
 
     private var filteredArticles: [GoldKnowledgeArticle] {
-        GoldKnowledgeCatalog.filter(category: selectedCategory, query: query)
+        GoldKnowledgeCatalog.filter(articles: store.articles, category: selectedCategory, query: query)
     }
 
     var body: some View {
@@ -410,7 +425,10 @@ private struct GoldKnowledgeHubContentView: View {
         .navigationTitle(L10n.tr("黄金课堂"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: GoldKnowledgeArticle.self) { item in
-            GoldKnowledgeArticleDetailView(article: item)
+            GoldKnowledgeArticleDetailView(article: item, store: store)
+        }
+        .task(id: AppLanguageStore.shared.resolvedLanguageCode) {
+            await store.refreshIfNeeded()
         }
     }
 
@@ -441,11 +459,7 @@ struct GoldKnowledgeArticleBody: View {
                     .font(.headline)
                     .foregroundStyle(GoldTheme.gold)
 
-                Text(article.whatItIs)
-                    .font(.callout)
-                    .foregroundStyle(GoldTheme.text)
-                    .lineSpacing(5)
-                    .fixedSize(horizontal: false, vertical: true)
+                SumlyMarkdownView(article.whatItIs, bodyFont: .callout, textColor: GoldTheme.text, lineSpacing: 5)
             }
             .goldCard(padding: 16)
 
@@ -466,11 +480,7 @@ struct GoldKnowledgeArticleBody: View {
                     }
                 }
 
-                Text(dynamicExample ?? article.defaultExample)
-                    .font(.callout)
-                    .foregroundStyle(GoldTheme.text)
-                    .lineSpacing(5)
-                    .fixedSize(horizontal: false, vertical: true)
+                SumlyMarkdownView(dynamicExample ?? article.defaultExample, bodyFont: .callout, textColor: GoldTheme.text, lineSpacing: 5)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(GoldTheme.calendarCell, in: GoldTheme.subCardShape)
@@ -494,11 +504,7 @@ struct GoldKnowledgeArticleBody: View {
                                 Text(point.title)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(GoldTheme.text)
-                                Text(point.detail)
-                                    .font(.callout)
-                                    .foregroundStyle(GoldTheme.textSecondary)
-                                    .lineSpacing(5)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                SumlyMarkdownView(point.detail, bodyFont: .callout, textColor: GoldTheme.textSecondary, lineSpacing: 5, blockSpacing: 7)
                             }
                         }
                     }
@@ -514,11 +520,7 @@ struct GoldKnowledgeArticleBody: View {
                             .foregroundStyle(GoldTheme.gold)
                     }
                     if let intro = article.bandsIntro {
-                        Text(intro)
-                            .font(.callout)
-                            .foregroundStyle(GoldTheme.text)
-                            .lineSpacing(5)
-                            .fixedSize(horizontal: false, vertical: true)
+                        SumlyMarkdownView(intro, bodyFont: .callout, textColor: GoldTheme.text, lineSpacing: 5)
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(article.bands) { band in
@@ -545,11 +547,9 @@ struct GoldKnowledgeArticleBody: View {
                                                 .background(band.color, in: GoldTheme.capsuleShape)
                                         }
                                     }
-                                    Text(band.note)
-                                        .font(.subheadline)
-                                        .foregroundStyle(GoldTheme.textSecondary)
-                                        .lineSpacing(4)
-                                        .fixedSize(horizontal: false, vertical: true)
+                                    if !band.note.isEmpty {
+                                        SumlyMarkdownView(band.note, bodyFont: .subheadline, textColor: GoldTheme.textSecondary, lineSpacing: 4, blockSpacing: 6)
+                                    }
                                 }
                             }
                             .padding(.vertical, 8)

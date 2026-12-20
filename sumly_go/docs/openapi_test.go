@@ -16,6 +16,7 @@ import (
 	"gitee.com/oryjk/sumly/sumly_go/internal/bootstrap"
 	feedbackhttp "gitee.com/oryjk/sumly/sumly_go/internal/feedback/adapters/http"
 	holdingshttp "gitee.com/oryjk/sumly/sumly_go/internal/holdings/adapters/http"
+	knowledgehttp "gitee.com/oryjk/sumly/sumly_go/internal/knowledge/adapters/http"
 	macrohttp "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/http"
 	markethttp "gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/http"
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
@@ -68,6 +69,7 @@ func TestEmbeddedOpenAPISpecIsValidAndCoversAllRouterRoutes(t *testing.T) {
 		Holdings:          holdingshttp.NewHandler(nil),
 		NativeAuth:        nativeHandler,
 		GoldInstruments:   markethttp.NewInstrumentsHandler(nil),
+		Knowledge:         knowledgehttp.NewHandler(nil),
 		MarketAdminStatus: markethttp.NewAdminStatusHandler(nil),
 		AuthMiddleware:    &authhttp.Middleware{},
 		UserAuth:          authhttp.NewHandler(nil, nil),

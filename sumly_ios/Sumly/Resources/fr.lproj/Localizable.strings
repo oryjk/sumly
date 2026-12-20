@@ -2108,7 +2108,7 @@
 "期货" = "Contrats à terme";
 "期货与资金" = "Contrats à terme et flux";
 "机会成本" = "Coût d’opportunité";
-"核心关注的三个指标" = "Trois indicateurs essentiels à suivre";
+"核心关注的两个指标" = "Deux indicateurs essentiels à suivre";
 "死叉" = "Croisement mortel";
 "汇率" = "Taux de change";
 "汇率也会影响你手里黄金的涨跌" = "Le taux de change influence aussi la valeur de votre or";
@@ -2161,7 +2161,7 @@
 "衡量债务存量相对经济总产出的体量，高于 100% 后长期去杠杆难度显著上升。" = "Mesure l’encours de dette rapporté au PIB ; au-delà de 100 %, le désendettement à long terme devient nettement plus difficile.";
 "触碰上轨 ≠ 马上回调" = "Toucher la bande haute ≠ baisse immédiate";
 "记账与回收" = "Suivi et rachat";
-"记金里帮你拆解的三项成本" = "Trois coûts détaillés dans Sumly";
+"记金里帮你拆解的两项成本" = "Deux coûts détaillés dans Sumly";
 "试试搜索 CFTC、MACD、RSI、沪伦价差、实际利率或保本价" = "Essayez de rechercher CFTC, MACD, RSI, écart, taux réel ou seuil";
 "财政" = "Budget";
 "赤字" = "Déficit";
