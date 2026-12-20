@@ -278,7 +278,7 @@ struct MarketRegimePresentation: Sendable, Equatable {
         case .contained, .unknown: break
         }
         if regime.state == .ranging, let box = boxPrices(factor: factor) {
-            return "¥" + box.low.moneyText + "–" + box.high.moneyText
+            return "¥\(box.low.moneyText)–\(box.high.moneyText)"
         }
         return "ADX " + adxText
     }
@@ -704,14 +704,16 @@ struct MarketRegimeBanner: View {
     }
 
     var body: some View {
-        let detail = presentation.bannerDetail(factor: factor)
+        let detail: String = presentation.bannerDetail(factor: factor)
+        let heading: String = "\(presentation.windowTitle) · \(presentation.stateTitle)"
+        let accessibilityText: String = "\(presentation.windowTitle) \(presentation.stateTitle) \(detail)"
         HStack(spacing: 6) {
             Button { showingGuide = true } label: {
                 HStack(spacing: 5) {
                     Image(systemName: presentation.systemImage)
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(presentation.tint)
-                    Text(presentation.windowTitle + " · " + presentation.stateTitle)
+                    Text(heading)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(GoldTheme.text)
                     Text(detail)
@@ -728,7 +730,7 @@ struct MarketRegimeBanner: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(presentation.windowTitle + " " + presentation.stateTitle + " " + detail)
+            .accessibilityLabel(accessibilityText)
             .accessibilityHint(L10n.fmt("了解 %@", presentation.stateTitle))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("chart.regime.guide")
