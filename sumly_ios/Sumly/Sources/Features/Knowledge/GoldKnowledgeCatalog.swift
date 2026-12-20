@@ -111,6 +111,7 @@ enum GoldKnowledgeCatalog {
         static let usDebtFiscal = "us-debt-fiscal"
         static let goldTemperature = "gold-temperature"
         static let trueBreakeven = "true-breakeven"
+        static let marketRegime = "market-regime"
     }
 
     static var hotKeywords: [String] {
@@ -149,6 +150,7 @@ enum GoldKnowledgeCatalog {
             techMACDArticle,
             techRSIArticle,
             techKDJArticle,
+            marketRegimeArticle,
             realYield10YArticle,
             usDebtFiscalArticle,
             goldTemperatureArticle,
@@ -202,7 +204,7 @@ enum GoldKnowledgeCatalog {
         return parts.joined(separator: " ").lowercased()
     }
 
-    // MARK: - 12 篇黄金金融知识卡
+    // MARK: - 13 篇黄金金融知识卡
 
     private static var cftcCotArticle: GoldKnowledgeArticle {
         GoldKnowledgeArticle(
@@ -331,7 +333,7 @@ enum GoldKnowledgeCatalog {
             pointsTitle: L10n.tr("三条轨怎么看？"),
             points: [
                 GoldKnowledgePoint(id: "mid", accent: .tertiary, title: L10n.tr("中轨（MID）：趋势分界线"), detail: L10n.tr("价格持续运行在中轨与上轨之间，通常属于偏强格局；跌破中轨则代表短期动能转弱。")),
-                GoldKnowledgePoint(id: "edge", accent: .secondary, title: L10n.tr("触碰上轨 ≠ 马上必跌"), detail: L10n.tr("强趋势行情中，金价可能连续数日紧贴上轨推进；布林带更适合衡量偏离与波动变化，而非机械反向操作。")),
+                GoldKnowledgePoint(id: "edge", accent: .secondary, title: L10n.tr("触碰上轨 ≠ 马上回调"), detail: L10n.tr("强趋势行情中，金价可能连续数日紧贴上轨推进；布林带更适合衡量偏离与波动变化，而非机械反向操作。")),
             ],
             bandsTitle: nil,
             bandsIntro: nil,
@@ -411,6 +413,37 @@ enum GoldKnowledgeCatalog {
                 GoldKnowledgeBand(id: "high", range: "≥ 80", title: L10n.tr("短线高位区"), note: L10n.tr("收盘价贴近近期区间顶部，短线情绪偏亢奋。"), tone: .warm),
                 GoldKnowledgeBand(id: "mid", range: "20–80", title: L10n.tr("中间摆动区"), note: L10n.tr("短线多空博弈相对正常，无明显极端偏离。"), tone: .neutral),
                 GoldKnowledgeBand(id: "low", range: "≤ 20", title: L10n.tr("短线低位区"), note: L10n.tr("收盘价贴近近期区间底部，短线情绪偏谨慎。"), tone: .cool),
+            ]
+        )
+    }
+
+    /// 「箱体震荡与单边趋势」：band id 与后端 `regime.state` 取值一致，供 `currentBandID` 高亮当前形态。
+    static var marketRegimeArticle: GoldKnowledgeArticle {
+        GoldKnowledgeArticle(
+            id: ArticleID.marketRegime,
+            category: .technical,
+            systemImage: "arrow.left.and.right.square",
+            title: L10n.tr("如何判断箱体震荡与单边趋势？"),
+            subtitle: L10n.tr("用 ADX 趋势强度与 20 日效率比，看清 KDJ / RSI 此刻的参考度"),
+            keywords: ["ADX", "DMI", "+DI", "-DI", "Efficiency Ratio", "ER", "Range", "Trend", "Breakout", L10n.tr("箱体"), L10n.tr("箱体震荡"), L10n.tr("单边"), L10n.tr("趋势"), L10n.tr("效率比"), L10n.tr("突破"), L10n.tr("钝化")],
+            whatTitle: L10n.tr("什么是箱体震荡与单边趋势？"),
+            whatItIs: L10n.tr("记金用两把尺子衡量最近 20 个交易日的走势：① ADX 14 衡量趋势强度（0–100，只看强弱不分方向，+DI 与 −DI 谁在上方代表哪一方占优）；② 20 日效率比 = 首尾净涨跌 ÷ 每日涨跌幅绝对值之和，越接近 0 说明来回折返，越接近 1 说明一路单向。两者都偏低且未破箱时识别为箱体震荡，并用这 20 日的最高价与最低价画出箱体上下沿。"),
+            exampleTitle: L10n.tr("带入金价对比一下"),
+            exampleBadge: "ADX 14 + ER 20",
+            defaultExample: L10n.tr("举例：A 段——20 天金价在 685–708 元之间来回晃动，每日涨跌绝对值累计 90 元、首尾净差仅 12 元，效率比 = 12 ÷ 90 ≈ 13%，ADX 16 → 箱体震荡，KDJ/RSI 的高低位读数参考度较高；B 段——20 天金价从 680 元一路涨到 740 元，累计波动 92 元、净涨 60 元，效率比 ≈ 65%，ADX 32 → 单边偏强，KDJ 容易在 80 上方高位钝化。"),
+            pointsTitle: L10n.tr("三条判断规则"),
+            points: [
+                GoldKnowledgePoint(id: "adx", accent: .gold, title: L10n.tr("ADX 14：趋势有多强"), detail: L10n.tr("ADX 低于 20 通常代表多空拉锯、方向不明；达到 25 以上代表单方向推进明显。方向由 +DI 与 −DI 的相对高低判断。")),
+                GoldKnowledgePoint(id: "er", accent: .secondary, title: L10n.tr("20 日效率比：走得直不直"), detail: L10n.tr("净位移 ÷ 总路程。同样累计波动 90 元，若首尾只差 12 元，说明大部分波动都在原地折返，是典型的箱体特征。")),
+                GoldKnowledgePoint(id: "breakout", accent: .up, title: L10n.tr("破箱即失效"), detail: L10n.tr("最新收盘有效突破前 19 日的最高价或跌破最低价时，原箱体判断立即失效，形态转入方向过渡或单边，KDJ/RSI 的高低位读数参考度随之下降。")),
+            ],
+            bandsTitle: L10n.tr("四种走势形态"),
+            bandsIntro: L10n.tr("左侧数字为 ADX 14 读数。形态由已收盘日线计算，只描述过去 20 个交易日的走势特征，不代表未来方向："),
+            bands: [
+                GoldKnowledgeBand(id: "ranging", range: "< 20", title: L10n.tr("箱体震荡"), note: L10n.tr("ADX 低于 20 且效率比低于 30%，价格在上下沿之间来回折返，KDJ/RSI 的超买超卖读数参考度较高。"), tone: .neutral),
+                GoldKnowledgeBand(id: "transition", range: "20–25", title: L10n.tr("方向过渡"), note: L10n.tr("介于震荡与单边之间，或最新收盘刚突破原箱体，KDJ/RSI 读数需谨慎参考。"), tone: .warm),
+                GoldKnowledgeBand(id: "trending_up", range: "≥ 25 ↑", title: L10n.tr("单边偏强"), note: L10n.tr("ADX 达到 25（或 ADX ≥ 20 且效率比 ≥ 45%）且 +DI 占优，价格单向抬升，KDJ/RSI 容易在高位钝化。"), tone: .hot),
+                GoldKnowledgeBand(id: "trending_down", range: "≥ 25 ↓", title: L10n.tr("单边偏弱"), note: L10n.tr("ADX 达到 25（或 ADX ≥ 20 且效率比 ≥ 45%）且 −DI 占优，价格单向走低，KDJ/RSI 容易在低位钝化。"), tone: .cool),
             ]
         )
     }

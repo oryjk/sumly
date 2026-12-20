@@ -365,6 +365,16 @@ func TestTechnicalSeriesTrimsAfterWarmup(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 			t.Fatal(err)
 		}
+		var raw struct {
+			Data map[string]json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+			t.Fatal(err)
+		}
+		// 仅有收盘价的日线不足以识别形态：regime 必须整体省略，原字段保持不变。
+		if _, ok := raw.Data["regime"]; ok || string(raw.Data["instrument"]) != `"au9999"` || string(raw.Data["unit"]) != `"CNY/g"` {
+			t.Fatal(rec.Body.String())
+		}
 		p := response.Data.Points
 		if len(p) != 1 || p[0].MACD == nil || p[0].KDJ != nil || p[0].MA20 == nil || *p[0].MA20 != 59.5 {
 			t.Fatal(rec.Body.String())

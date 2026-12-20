@@ -1075,7 +1075,7 @@ paths:
       operationId: getInstrumentTechnicals
       tags: [App Market]
       summary: 已收盘日线技术指标
-      description: 按全部交易日升序计算后截取末尾 limit 条，样本不足为 null。原生价格单位。MA5/10/20，BOLL20 上中下轨（2 倍总体标准差），MACD12/26/9 的 DIF、DEA、双倍差柱，KDJ9/3/3 的 K、D、J，Wilder RSI14。EMA 首收盘价初始化，K/D 初始 50。无有效高低价时 KDJ 为空。
+      description: 按全部交易日升序计算后截取末尾 limit 条，样本不足为 null。原生价格单位。MA5/10/20，BOLL20 上中下轨（2 倍总体标准差），MACD12/26/9 的 DIF、DEA、双倍差柱，KDJ9/3/3 的 K、D、J，Wilder RSI14。EMA 首收盘价初始化，K/D 初始 50。无有效高低价时 KDJ 为空。可选 regime 为走势形态与近 20 日箱体。
       security: []
       parameters:
         - {in: path, name: instrument, required: true, schema: {type: string, enum: [au9999, xauusd, comex-gold]}}
@@ -1108,6 +1108,25 @@ paths:
                             macd: {type: array, minItems: 3, maxItems: 3, nullable: true, items: {type: number}}
                             kdj: {type: array, minItems: 3, maxItems: 3, nullable: true, items: {type: number}}
                             rsi: {type: number, nullable: true}
+                      regime:
+                        type: object
+                        description: 基于完整有效 OHLC 日线（在 limit 截断之前）识别的最新走势形态与近 20 日箱体；有效日线（日期非空、0<最低≤收盘≤最高）不足 28 根时整体省略，不补算。Wilder ADX/+DI/-DI(14)，Kaufman ER(20)。ADX≥25 或（ADX≥20 且 ER≥0.45）按 +DI/-DI 判为 trending_up/trending_down（震荡指标适用度 low）；ADX<20 且 ER<0.30 且未破箱为 ranging（high）；其余为 transition（medium）。末日收盘高于/低于前 19 日最高/最低价为向上/向下破箱。
+                        required: [state, window_days, as_of_date, adx14, plus_di14, minus_di14, efficiency_ratio, box_start_date, box_end_date, box_low, box_high, box_width_pct, breakout_direction, oscillator_suitability]
+                        properties:
+                          state: {type: string, enum: [ranging, trending_up, trending_down, transition]}
+                          window_days: {type: integer, description: 箱体交易日数，固定 20}
+                          as_of_date: {type: string, format: date, description: 识别所用最后一个有效交易日}
+                          adx14: {type: number, minimum: 0, maximum: 100, description: 保留 2 位小数}
+                          plus_di14: {type: number, minimum: 0, maximum: 100, description: 保留 2 位小数}
+                          minus_di14: {type: number, minimum: 0, maximum: 100, description: 保留 2 位小数}
+                          efficiency_ratio: {type: number, minimum: 0, maximum: 1, description: 20 日 Kaufman 效率比，保留 4 位小数}
+                          box_start_date: {type: string, format: date}
+                          box_end_date: {type: string, format: date}
+                          box_low: {type: number, description: 近 20 日最低价，原生单位，保留 4 位小数}
+                          box_high: {type: number, description: 近 20 日最高价，原生单位，保留 4 位小数}
+                          box_width_pct: {type: number, description: (box_high-box_low)/box_low*100，保留 2 位小数}
+                          breakout_direction: {type: string, enum: [none, up, down]}
+                          oscillator_suitability: {type: string, enum: [high, medium, low]}
         "404": {description: 未知品种}
         "422": {description: 条数无效}
         "500": {description: 行情暂不可用}

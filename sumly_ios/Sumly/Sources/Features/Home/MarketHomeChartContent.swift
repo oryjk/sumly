@@ -19,20 +19,27 @@ struct MarketHomeChartContent: View {
     @State private var technical = TechnicalChartState()
 
     private var technicalRequest: TechnicalRequest? {
-        guard model.range != .realtime, technical.selection.count > 0,
+        guard model.range != .realtime,
               let last = model.points.last, last.granularity == .daily else { return nil }
-        return TechnicalRequest(basis: model.basis, limit: min(10000, model.points.count + 7),
-                                last: last.date, retry: technical.retry)
+        // 未选指标时也做一次 `limit = 1` 的轻量请求：后端在截断前用全量日线计算 `regime`（不足 28 根时省略），
+        // 用户无需先选 KDJ 即可看到当前是否处于箱体震荡。
+        let limit = technical.selection.count > 0 ? min(10000, model.points.count + 7) : 1
+        return TechnicalRequest(basis: model.basis, limit: limit, last: last.date, retry: technical.retry)
     }
 
-    private func plot(_ kind: TechnicalKind, data: [MarketChartPoint]) -> IndicatorPlot {
+    private var displayFactor: Double {
+        TechnicalDisplayUnit.factor(basis: model.basis, usdCNY: model.quote?.usdCNY)
+    }
+
+    private func plot(_ kind: TechnicalKind, data: [MarketChartPoint], regime: MarketRegimePresentation? = nil) -> IndicatorPlot {
         let factor = model.basis == .international ? (model.quote?.usdCNY ?? 0) / 31.1034768 : 1
         let empty = [Double?](repeating: nil, count: kind.names.count)
         let rows = data.map { point in
             let source = point.granularity == .daily ? technical.values[point.date] : nil
             return (point.date, source?.values(kind, factor: factor) ?? empty)
         }
-        return IndicatorPlot(kind: kind, rows: rows, dates: model.xDomain, cursor: model.selectedPoint?.date)
+        return IndicatorPlot(kind: kind, rows: rows, dates: model.xDomain, cursor: model.selectedPoint?.date,
+                             regimeBadge: regime?.oscillatorBadge(for: kind))
     }
 
     private static let quickRanges: [MarketRange] = [.realtime, .month, .quarter, .year, .fiveYears]
@@ -44,9 +51,12 @@ struct MarketHomeChartContent: View {
     var body: some View {
         let visibleData = model.visiblePoints
         let request = technicalRequest
-        let ready = request != nil && technical.request == request && !technical.values.isEmpty
+        let ready = request != nil && technical.request == request && !technical.values.isEmpty && technical.selection.count > 0
+        let factor = displayFactor
+        let regime: MarketRegimePresentation? = technical.currentRegime(for: request).flatMap { MarketRegimePresentation(regime: $0) }
+        let showsBox = technical.showRegimeBox && regime?.regime.state == .ranging
         let indicator = ready ? technical.selection.main.map { plot($0, data: visibleData) } : nil
-        let panels = ready ? technical.selection.panels.map { plot($0, data: visibleData) } : []
+        let panels = ready ? technical.selection.panels.map { plot($0, data: visibleData, regime: regime) } : []
         let baseDomain: ClosedRange<Double> = {
             guard showHoldingOverlay, let overlay = holdingOverlay, model.range != .realtime else {
                 return model.priceScale.domain(visibleData.map(\.price))
@@ -60,7 +70,14 @@ struct MarketHomeChartContent: View {
         }()
         let overlayPrices = indicator?.prices ?? []
         let extra = overlayPrices.isEmpty ? baseDomain : model.priceScale.domain(overlayPrices)
-        let priceDomain = min(baseDomain.lowerBound, extra.lowerBound)...max(baseDomain.upperBound, extra.upperBound)
+        let combinedDomain = min(baseDomain.lowerBound, extra.lowerBound)...max(baseDomain.upperBound, extra.upperBound)
+        let priceDomain: ClosedRange<Double> = {
+            guard showsBox, let regime else { return combinedDomain }
+            return regime.expandedPriceDomain(combinedDomain, xDomain: model.xDomain, scale: model.priceScale, factor: factor)
+        }()
+        let boxGeometry: MarketRegimeBoxGeometry? = showsBox
+            ? regime?.boxOverlayGeometry(xDomain: model.xDomain, priceDomain: priceDomain, scale: model.priceScale, factor: factor)
+            : nil
         let resolvedMarkers: [ChartHoldingMarkerResolver.ResolvedMarker] = {
             guard showHoldingOverlay, let overlay = holdingOverlay, model.range != .realtime else { return [] }
             return ChartHoldingMarkerResolver.resolve(
@@ -84,6 +101,15 @@ struct MarketHomeChartContent: View {
             VStack(alignment: .leading, spacing: 6) {
                 if model.range != .realtime {
                     TechnicalTools(state: technical, model: model)
+                    if let regime {
+                        MarketRegimeBanner(
+                            presentation: regime,
+                            factor: factor,
+                            showsBox: technical.showRegimeBox,
+                            boxInViewport: boxGeometry != nil,
+                            toggleBox: { technical.toggleRegimeBox() }
+                        )
+                    }
                     indicator?.legend
                     if ready { dailyReadout }
                 }
@@ -142,7 +168,7 @@ struct MarketHomeChartContent: View {
                 realtimeIntradayChart
                     .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
             } else if model.range.dateBounds() != nil {
-                trendChart(data: visibleData, domain: priceDomain, indicator: indicator, resolvedMarkers: resolvedMarkers)
+                trendChart(data: visibleData, domain: priceDomain, indicator: indicator, boxGeometry: boxGeometry, resolvedMarkers: resolvedMarkers)
                     .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
             } else {
                 Text(L10n.tr("今年暂无已收盘数据，首个交易日收盘后更新"))
@@ -505,6 +531,7 @@ struct MarketHomeChartContent: View {
         data: [MarketChartPoint],
         domain: ClosedRange<Double>,
         indicator: IndicatorPlot?,
+        boxGeometry: MarketRegimeBoxGeometry? = nil,
         resolvedMarkers: [ChartHoldingMarkerResolver.ResolvedMarker]
     ) -> some View {
         let baseline = domain.lowerBound
@@ -623,6 +650,11 @@ struct MarketHomeChartContent: View {
                 GeometryReader { geometry in
                     if let plotFrame = proxy.plotFrame {
                         let frame = geometry[plotFrame]
+                        if let boxGeometry {
+                            MarketRegimeBoxOverlay(geometry: boxGeometry)
+                                .frame(width: frame.width, height: frame.height)
+                                .position(x: frame.midX, y: frame.midY)
+                        }
                         indicator?.canvas(priceDomain: domain, scale: model.priceScale)
                             .frame(width: frame.width, height: frame.height)
                             .position(x: frame.midX, y: frame.midY)

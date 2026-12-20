@@ -6,7 +6,7 @@ import Testing
 struct GoldKnowledgeTests {
     @Test func catalogHasUniqueIDsAndCoversAllTechnicalKinds() {
         let all = GoldKnowledgeCatalog.allArticles
-        #expect(all.count >= 12)
+        #expect(all.count >= 13)
         let ids = Set(all.map(\.id))
         #expect(ids.count == all.count)
 
@@ -42,12 +42,42 @@ struct GoldKnowledgeTests {
     @Test func articlesRemainObjectiveWithoutProhibitedAdvisoryWords() {
         let forbidden = ["建议买入", "建议卖出", "立即抄底", "赶紧逃顶", "稳赚", "必涨", "必跌"]
         for article in GoldKnowledgeCatalog.allArticles {
-            let body = ([article.title, article.subtitle, article.whatItIs, article.defaultExample]
-                + article.points.map(\.detail)
-                + article.bands.map(\.note)).joined(separator: " ")
+            var parts: [String] = [article.title, article.subtitle, article.whatTitle, article.whatItIs, article.defaultExample]
+            parts.append(article.bandsIntro ?? "")
+            parts.append(contentsOf: article.points.map(\.title))
+            parts.append(contentsOf: article.points.map(\.detail))
+            parts.append(contentsOf: article.bands.map(\.title))
+            parts.append(contentsOf: article.bands.map(\.note))
+            let body = parts.joined(separator: " ")
             for word in forbidden {
                 #expect(!body.contains(word), "Article \(article.id) contains advisory phrase \(word)")
             }
         }
+    }
+
+    @Test func marketRegimeArticleExplainsADXEfficiencyAndBreakout() throws {
+        let all = GoldKnowledgeCatalog.allArticles
+        #expect(all.count == 13)
+        let article = try #require(GoldKnowledgeCatalog.article(id: GoldKnowledgeCatalog.ArticleID.marketRegime))
+        #expect(article.id == "market-regime")
+        #expect(article.category == .technical)
+        #expect(article.title == L10n.tr("如何判断箱体震荡与单边趋势？"))
+        #expect(GoldKnowledgeCatalog.marketRegimeArticle.id == article.id)
+        #expect(article.whatItIs.contains("ADX"))
+        #expect(article.points.map(\.id) == ["adx", "er", "breakout"])
+        #expect(article.defaultExample.contains("685") && article.defaultExample.contains("740"))
+
+        // 4 个形态档位与后端 regime.state 取值一一对应，支持 currentBandID 高亮。
+        #expect(article.bands.map(\.id) == ["ranging", "transition", "trending_up", "trending_down"])
+        for state in [MarketRegime.StateKind.ranging, .transition, .trendingUp, .trendingDown] {
+            #expect(article.bands.contains { $0.id == state.rawValue })
+        }
+
+        let technical = GoldKnowledgeCatalog.filter(category: .technical, query: "")
+        #expect(technical.contains { $0.id == GoldKnowledgeCatalog.ArticleID.marketRegime })
+        #expect(GoldKnowledgeCatalog.filter(query: "adx").first?.id == GoldKnowledgeCatalog.ArticleID.marketRegime)
+        #expect(GoldKnowledgeCatalog.filter(query: "ADX 箱体").contains { $0.id == GoldKnowledgeCatalog.ArticleID.marketRegime })
+        #expect(GoldKnowledgeCatalog.filter(query: "效率比").contains { $0.id == GoldKnowledgeCatalog.ArticleID.marketRegime })
+        #expect(!GoldKnowledgeCatalog.filter(category: .macro, query: "adx").contains { $0.id == GoldKnowledgeCatalog.ArticleID.marketRegime })
     }
 }
