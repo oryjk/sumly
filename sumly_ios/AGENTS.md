@@ -21,26 +21,24 @@ make upload     # 本地归档/签名导出，再通过 JWT API 上传
 
 ## Linux 宿主机远程使用 `macair` 联调与验证（推荐流程）
 
-在 Linux 宿主机（如 `local233`）开发 `sumly_ios` 时，优先通过 `ssh macair`（`172.16.1.191`，用户 `carlwang`，Apple Silicon，macOS 26.3.1 / Xcode 26.6 / Swift 6.3.3 / `/opt/homebrew/bin/xcodegen` / iOS 26.5 `iPhone 17` 模拟器）完成工程同步、本地化校验、编译与全量单测；**不要**把 `sumly_ios` 降级去迁就 `macdesk`（Xcode 15.2 / Swift 5.9.2 不支持 Swift 6 与 Swift Testing）。
+在 Linux 宿主机（如 `local233`）开发 `sumly_ios` 时，优先通过 `ssh macair`（`172.16.1.191`，用户 `carlwang`，Apple Silicon，macOS 26.3.1 / Xcode 26.6 / Swift 6.3.3 / `/opt/homebrew/bin/xcodegen` / iOS 26.5 `iPhone 17` 模拟器）完成工程同步、本地化校验、编译与全量单测；**直接复用 `macair:~/projects/sumly` 这一份既有仓库，不要在 `macair` 上另建或下载第二份源码副本**；**不要**把 `sumly_ios` 降级去迁就 `macdesk`（Xcode 15.2 / Swift 5.9.2 不支持 Swift 6 与 Swift Testing）。
 
 ```bash
-# 1. 将 sumly_ios 同步到 macair 临时验证目录（不污染 macair 上的原仓库工作树）
-rsync -az --delete --exclude '.build' --exclude 'build' --exclude '.DS_Store' --exclude '__pycache__' \
-  sumly_ios/ macair:/tmp/sumly-ios-verify/
+# 1. 确认 macair:~/projects/sumly 工作区干净后同步代码（未推送前可按需 rsync 改动文件，已推送则直接 git pull）
+ssh macair 'cd ~/projects/sumly && git status --short'
 
-# 2. 如有增删 .swift 文件或改动 project.yml，先在 macair 上生成 .xcodeproj 并拉回（确保无 /Users/ 绝对路径）
-ssh macair 'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && cd /tmp/sumly-ios-verify && xcodegen generate'
-rsync -az --delete macair:/tmp/sumly-ios-verify/Sumly.xcodeproj/ sumly_ios/Sumly.xcodeproj/
+# 2. 如有增删 .swift 文件或改动 project.yml，在 macair:~/projects/sumly/sumly_ios 执行 xcodegen generate（确保无 /Users/ 绝对路径）
+ssh macair 'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && cd ~/projects/sumly/sumly_ios && xcodegen generate'
 
-# 3. 在 macair 上执行 6 语校验、Auth 纯 Swift 单测与 iPhone 17 串行全量单测
-ssh macair 'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && cd /tmp/sumly-ios-verify && \
+# 3. 在 macair:~/projects/sumly/sumly_ios 执行 6 语校验、Auth 纯 Swift 单测与 iPhone 17 串行全量单测
+ssh macair 'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" && cd ~/projects/sumly/sumly_ios && \
   python3 scripts/verify_i18n.py && swift test && \
   xcodebuild -project Sumly.xcodeproj -scheme Sumly \
     -destination "platform=iOS Simulator,name=iPhone 17" \
     -parallel-testing-enabled NO test'
 ```
 
-- 只要可以连上 `macair`，修改 iOS 业务代码、新增 `.swift` 文件或调整本地化后，均按上述流程在推送 `origin/main` 前跑通验证；验证完毕按需清理 `macair:/tmp/sumly-ios-verify`。
+- 只要可以连上 `macair`，修改 iOS 业务代码、新增 `.swift` 文件或调整本地化后，均按上述流程在推送 `origin/main` 前跑通验证；Git 提交与推送统一在当前开发机完成（若在 `macair` 生成了新的 `Sumly.xcodeproj`，同步回当前开发机统一提交推送）。
 - 推送 `origin/main` 后仍由 Xcode Cloud 自动归档分发至 TestFlight 内部「测试」组。
 
 ## iOS 发布与 TestFlight（必须遵守）
