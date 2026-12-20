@@ -1,6 +1,10 @@
-# App Store 1.0.10（84）ASO 店铺优化与提审准备记录
+# App Store 1.0.10（84 → 88）ASO 店铺优化、EULA 补齐与提审准备记录
 
-> 更新（2026-12-19 01:07，北京时间）：已完成网页端 ICP 所有权确认并合并提交全部 5 项审核（审核单 `0f2718fe-e49f-4278-85d5-13b1cb57b17b`，提交时间 `2026-12-18T17:07:27.882Z`）：App `1.0.10 (84)`、终身会员（`6844615791`）、订阅群组 `Sumly Membership`（`22604950`）、年度会员（`6837923490`）及月度会员（`6837923614`）经 API 核实均已进入 **`WAITING_FOR_REVIEW`（正在等待审核）**。
+> 更新（2026-12-20 11:36，北京时间）：原 `1.0.10 (84)` 审核单 `0f2718fe-e49f-4278-85d5-13b1cb57b17b` 因「自动续期订阅缺少产品页 Terms of Use (EULA) 链接」被 Apple 自动机审驳回（`UNRESOLVED_ISSUES` / `REJECTED`）。已通过 App Store Connect JWT API 完成以下修复与升级：
+> 1. 为 `1.0.10`（`440351c8-b8ba-407c-9deb-73d87c2ee5b3`）全部 **6 个语种**（`zh-Hans`/`en-US`/`es-ES`/`fr-FR`/`pt-BR`/`ja`）的 `description` 补齐 Apple 标准 EULA 链接（`https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`）与隐私政策链接（`https://oryjk.cn/sumly/privacy`），6/6 HTTP 200 且均 ≤ 4000 字符；
+> 2. 将 `1.0.10` 绑定构建由 `84` 换绑为最新 TestFlight 有效构建 **`1.0.10 (88)`**（Xcode Cloud Run `#88`，源码分支 `main`，源码提交 `e4922f2`，Build ID：`955a0419-4f11-4841-8a3b-8ae0aebd6684`，`VALID / IN_BETA_TESTING`，未重复打包），版本状态已恢复为 **`PREPARE_FOR_SUBMISSION`**，待 App Store Connect 网页端确认内购/订阅与 ICP 后点击重新提交审核。
+>
+> 历史记录（2026-12-19 01:07，北京时间）：首次提交审核单 `0f2718fe-e49f-4278-85d5-13b1cb57b17b`（绑定 `1.0.10 (84)` 及 4 项内购/订阅）。
 
 - 日期：2026-12-19（北京时间）
 - 源码分支：`main`
