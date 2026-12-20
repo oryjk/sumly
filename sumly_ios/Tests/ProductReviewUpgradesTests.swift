@@ -504,15 +504,31 @@ struct ProductReviewUpgradesTests {
             scrollToBottom: true
         )
 
-        // 2. HomeEmptyHoldingsCard
+        // 2. HomeView scrolled to bottom with seeded holdings (market-only cards; no bottom holdings card)
+        let quoteStore = LiveGoldQuoteStore()
+        quoteStore.ingest(
+            GoldQuote(
+                symbol: "AU9999",
+                price: 788.52,
+                open: 796.42,
+                high: 798.10,
+                low: 785.20,
+                prevClose: 796.42,
+                usdCNY: 7.25,
+                cnyPerGram: 788.52,
+                asOf: .now
+            ),
+            for: .domestic
+        )
         try await captureWindowView(
-            VStack(spacing: 16) {
-                HomeEmptyHoldingsCard(onAddHolding: {}, onOpenCalculator: {})
-                Spacer()
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 48),
-            name: "home-empty-holdings-card"
+            HomeView(
+                marketBasis: .constant(.domestic),
+                quoteStore: quoteStore,
+                isActive: false
+            )
+            .modelContainer(guestContainer),
+            name: "home-bottom-with-holdings",
+            scrollToBottom: true
         )
 
         // 3. HoldingReceiptSheet with compact bottom privacy toggle above ShareLink

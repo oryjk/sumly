@@ -353,7 +353,6 @@ private struct GoldWorkspaceView: View {
             macroOpenToken: macroOpenToken,
             showingChartOverlayHint: showingChartOverlayHint,
             onRequestOpenMacroDashboard: requestOpenMacroDashboard,
-            onOpenHoldings: { selectedTab = 1 },
             onOpenCalculator: { showingCalculator = true },
             onOpenAddHolding: requestAddHolding,
             onOpenCalendar: {
@@ -436,7 +435,6 @@ private struct GoldWorkspaceTabsStage: View {
     let macroOpenToken: Int
     let showingChartOverlayHint: Bool
     let onRequestOpenMacroDashboard: () -> Void
-    let onOpenHoldings: () -> Void
     let onOpenCalculator: () -> Void
     let onOpenAddHolding: () -> Void
     let onOpenCalendar: () -> Void
@@ -466,9 +464,7 @@ private struct GoldWorkspaceTabsStage: View {
                         showsMacroMembershipLock: showsMacroMembershipLock,
                         macroOpenToken: macroOpenToken,
                         onRequestOpenMacroDashboard: onRequestOpenMacroDashboard,
-                        onOpenHoldings: onOpenHoldings,
-                        onOpenCalculator: onOpenCalculator,
-                        onOpenAddHolding: onOpenAddHolding
+                        onOpenCalculator: onOpenCalculator
                     )
                     .id(languageRevision)
                     .opacity(selectedTab == 0 ? 1 : 0)

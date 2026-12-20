@@ -12,9 +12,7 @@ struct HomeView: View {
     private let showsMacroMembershipLock: Bool
     private let macroOpenToken: Int
     private let onRequestOpenMacroDashboard: (() -> Void)?
-    private let onOpenHoldings: (() -> Void)?
     private let onOpenCalculator: (() -> Void)?
-    private let onOpenAddHolding: (() -> Void)?
     @Query private var records: [HoldingRecord]
     @AppStorage("holdings.currentBook") private var currentBook = Self.defaultBookStorageName
     @AppStorage("holdings.hideAmounts") private var hideAmounts = false
@@ -48,9 +46,7 @@ struct HomeView: View {
         showsMacroMembershipLock: Bool = false,
         macroOpenToken: Int = 0,
         onRequestOpenMacroDashboard: (() -> Void)? = nil,
-        onOpenHoldings: (() -> Void)? = nil,
-        onOpenCalculator: (() -> Void)? = nil,
-        onOpenAddHolding: (() -> Void)? = nil
+        onOpenCalculator: (() -> Void)? = nil
     ) {
         _highlightedBasis = State(initialValue: marketBasis.wrappedValue)
         _marketBasis = marketBasis
@@ -61,9 +57,7 @@ struct HomeView: View {
         self.showsMacroMembershipLock = showsMacroMembershipLock
         self.macroOpenToken = macroOpenToken
         self.onRequestOpenMacroDashboard = onRequestOpenMacroDashboard
-        self.onOpenHoldings = onOpenHoldings
         self.onOpenCalculator = onOpenCalculator
-        self.onOpenAddHolding = onOpenAddHolding
         let vm = MarketHomeViewModel(basis: marketBasis.wrappedValue)
         if let quoteStore {
             vm.applyExternalQuote(
@@ -79,10 +73,6 @@ struct HomeView: View {
     }
 
     private static let defaultBookStorageName = "默认账本"
-
-    private var displayedBookName: String {
-        currentBook == Self.defaultBookStorageName ? L10n.tr("默认账本") : currentBook
-    }
 
     private func openMacroDashboard() {
         if let onRequestOpenMacroDashboard {
@@ -312,26 +302,6 @@ struct HomeView: View {
                         }
                         .allowsHitTesting(outgoing == nil)
 
-                    if activeBookRecords.isEmpty {
-                        HomeEmptyHoldingsCard(
-                            onAddHolding: {
-                                if let onOpenAddHolding {
-                                    onOpenAddHolding()
-                                } else {
-                                    onOpenHoldings?()
-                                }
-                            },
-                            onOpenCalculator: {
-                                if let onOpenCalculator {
-                                    onOpenCalculator()
-                                } else {
-                                    showingLocalCalculator = true
-                                }
-                            }
-                        )
-                        .padding(.top, 14)
-                    }
-
                     GoldTemperatureCard(
                         temperature: macroModel.temperature,
                         treasury: macroModel.treasury?.summary,
@@ -341,7 +311,7 @@ struct HomeView: View {
                         onRetry: { Task { await macroModel.loadSummary(force: true) } },
                         onOpenDashboard: openMacroDashboard
                     )
-                    .padding(.top, activeBookRecords.isEmpty ? 0 : 14)
+                    .padding(.top, 14)
 
                     HomeMarketMetricsCard(
                         model: model,
@@ -351,16 +321,6 @@ struct HomeView: View {
 
                     HomeKnowledgeEntryCard {
                         showingKnowledgeHub = true
-                    }
-
-                    if !activeBookRecords.isEmpty {
-                        HomeHoldingsLinkCard(
-                            inputs: activeBookRecords.map(\.returnInput),
-                            displayedBookName: displayedBookName,
-                            hideAmounts: hideAmounts,
-                            model: model,
-                            onOpenHoldings: onOpenHoldings
-                        )
                     }
                 }.padding(.horizontal, 18).padding(.bottom, bottomInset)
             }.scrollIndicators(.hidden).background(GoldTheme.background)
@@ -575,133 +535,6 @@ private struct HomeMarketMetricsCard: View {
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// 零持仓新用户的首屏行动卡：把「记第一笔黄金」与「买前算一算」放到首屏即可触达。
-struct HomeEmptyHoldingsCard: View {
-    let onAddHolding: () -> Void
-    let onOpenCalculator: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                GoldMoneyBagShape()
-                    .fill(GoldTheme.gold)
-                    .frame(width: 24, height: 26)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.tr("算清每一克黄金的真实保本价"))
-                        .font(.headline)
-                        .foregroundStyle(GoldTheme.text)
-                    Text(L10n.tr("3 秒记下已有持仓，或买前先算工费与回收损耗"))
-                        .font(.subheadline)
-                        .lineSpacing(3)
-                        .foregroundStyle(GoldTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-
-            HStack(spacing: 10) {
-                Button(action: onAddHolding) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.subheadline.weight(.bold))
-                        Text(L10n.tr("记第一笔黄金"))
-                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                    }
-                    .foregroundStyle(GoldTheme.onGold)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home.emptyAddHolding")
-
-                Button(action: onOpenCalculator) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus.forwardslash.minus")
-                            .font(.subheadline.weight(.semibold))
-                        Text(L10n.tr("买前算一算"))
-                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                    }
-                    .foregroundStyle(GoldTheme.gold)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.6), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home.emptyCalculator")
-            }
-        }
-        .goldCard(padding: 16)
-    }
-}
-
-/// 隔离高频实时金价对首页持仓速览卡的观察边界，仅在 `model.price` 变化时重算组合盈亏。
-private struct HomeHoldingsLinkCard: View {
-    let inputs: [GoldReturnInput]
-    let displayedBookName: String
-    let hideAmounts: Bool
-    let model: MarketHomeViewModel
-    let onOpenHoldings: (() -> Void)?
-
-    var body: some View {
-        let price = model.price
-        let portfolio = GoldReturnCalculator.aggregate(inputs, referencePrice: price)
-        Button {
-            onOpenHoldings?()
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label(L10n.fmt("我的持仓 · %@", displayedBookName), systemImage: "bag.fill")
-                        .font(.headline)
-                        .foregroundStyle(GoldTheme.gold)
-                        .lineLimit(1)
-                    Spacer()
-                    Text(hideAmounts ? "•••• g" : "\((portfolio?.grams ?? 0).moneyText) g")
-                        .font(.footnote.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(GoldTheme.textSecondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GoldTheme.textSecondary)
-                }
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.tr("预计到手"))
-                            .font(.footnote)
-                            .foregroundStyle(GoldTheme.textSecondary)
-                        Text(GoldReturnPresentation.money(portfolio?.proceeds, hidden: hideAmounts))
-                            .font(.system(.title3, design: .rounded).bold())
-                            .monospacedDigit()
-                            .foregroundStyle(GoldTheme.text)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(L10n.tr("真实盈亏"))
-                            .font(.footnote)
-                            .foregroundStyle(GoldTheme.textSecondary)
-                        Text(GoldReturnPresentation.money(portfolio?.profit, hidden: hideAmounts, signed: true))
-                            .font(.system(.title3, design: .rounded).bold())
-                            .monospacedDigit()
-                            .foregroundStyle(hideAmounts ? GoldTheme.text : (portfolio?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
-                    }
-                }
-                Text(GoldReturnPresentation.status(price: price, breakEven: portfolio?.breakEvenPrice, hidden: hideAmounts))
-                    .font(.footnote)
-                    .lineSpacing(3)
-                    .foregroundStyle(GoldTheme.goldSoft)
-            }
-            .goldCard(padding: 16)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
