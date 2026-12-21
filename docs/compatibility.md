@@ -4,7 +4,7 @@
 
 ## 宏观全景旧版六板块
 
-- **状态**　待清理。2026-12-18 引入，首个新版为 iOS 1.0.10（80）。初定在准备 1.0.11 时复查，达到退出条件的首个版本即移除。若未达标，记录阻塞原因、当时最低支持版本和下次复查版本。
+- **状态**　待清理。2026-12-18 引入，首个新版为 iOS 1.0.10（80）。2026-12-21 准备 1.0.11 时已复查：`1.0.10 (88)` 刚过审上线，存量 `1.0.9 (79)` 及更早版本尚未退出支持，暂不移除；下一次复查版本顺延至 **1.0.12**。
 - **旧协议**　iOS 1.0.9（79）及以前的全量请求不带 view，客户端按 gold_relation 计分。线上仍需保留六组原始目录，不能把新分组直接返回给旧版。
 - **新协议**　iOS 1.0.10（80）起请求 GET /api/v1/app/macro/indicators?view=panorama，展示后端的 kind、score、level 和 scored_count。缺少分组字段时保留明细，不在客户端重算。
 - **范围**　section 单板块查询是独立功能。清理时保留单板块与指标详情查询。
@@ -27,12 +27,12 @@
 - **调用方**：
   - `HoldingsViewModel.resolvePreviousCNYPerGram(for:)`（`sumly_ios/Sumly/Sources/Features/Holdings/HoldingsViewModel.swift`）：优先读取 `quote.display?.day?.close ?? quote.display?.session?.close`；仅 `quote.display == nil` 时降级按 `cnyPerGram * prevClose / price` 估算昨收人民币/克用于个人持仓今日变化试算。
   - `RealtimeIntradayAxis.resolveReferenceClose(basis:quote:points:daily:)`（`sumly_ios/Sumly/Sources/Features/Home/RealtimeIntradaySession.swift`）：优先读取 `quote.display`（国内全天日+夜读 `display.day?.close`，国内单时段读 `display.session?.close`，国际读 `display.session?.close ?? display.day?.close`）；仅 `quote?.display == nil` 时降级保留旧版原币汇率换算（国际 `prevClose * usdCNY / 31.1034768`）与日线前收查找（国内日+夜 `priorTradingDayClose` / `quote.prevClose`）。
-- **复查版本**：准备 iOS 1.0.11 时复查。
+- **复查版本**：2026-12-21 准备 iOS 1.0.11 时已复查：`1.0.10 (88)` 刚上线，从 `1.0.9` 直接升级的用户本地 `MarketHistoryCache` 仍可能留存旧版无 `display` 缓存，保留最小降级分支；下一次复查版本顺延至 **1.0.12**。
 - **移除条件**：确认所有生产后端实例均已稳定下发 `quote.display` 字段，且旧版无 `display` 的本地磁盘行情缓存（`MarketHistoryCache`）已过期或被新版覆盖后，删除上述两处 `quote.display == nil` 的兼容降级分支及相关旧契约降级测试，仅保留 `quote.display` 读取与缺数 `nil` 占位逻辑。
 
 ## 宏观指标增量字段与历史可见性
 
-- 2026-12-18 引入。保留 iOS 1.0.7 至 1.0.10（83）使用的旧字段、无 view 全量六板块、section 查询与详情。准备 1.0.11 时按上方退出检查表复查，所有受支持构建均已使用新契约后再移除旧协议专用分支。尚无旧版退出支持的证据。
+- 2026-12-18 引入。保留 iOS 1.0.7 至 1.0.10（83）使用的旧字段、无 view 全量六板块、section 查询与详情。2026-12-21 准备 1.0.11 时复查：`1.0.10` 刚上线，尚无旧版退出支持的证据，下一次复查版本顺延至 **1.0.12**。
 - 摘要与详情按频率选择 change_periods，首项为 primary_change。无基准时省略，旧变化字段不适用时返回 null。percentile_3y 仅表示左开右闭三年内至少六期的分位。percentile_window、percentile_value、percentile_obs_count 依次尝试三年、十年、全历史，均不足六期时省略。详情分位至少三期。
 - 仅全量 panorama 返回 score_basis。五组 gold_tailwind_percentile 按有效分位等权，正向取原值，负向取 100 减原值，剔除中性、PCEPILFE、CPIAUCSL、GFDEBTN 和 GLD_PRICE。贵金属为 momentum，跨资产为 comparison。美债摘要分别标明财政压力和三项驱动的观测日期。赤字保留负号。
 - macro_regime 的五项权重依次为债务率 15%、财政负担 20%、央行购金 25%、美元外储占比 15%、实际利率 MA60 25%。财政负担按同一财年付息比和赤字率的原权重归一化。缺失按 50 分计入，标记 degraded 和 missing_pillars。按观测日期计算的陈旧阈值分别为 270、550、180（年度回退 460）、300、14 天，超过时保留得分并列入 stale_pillars。旧快照无明细时不补造。IMF 回退时状态为 degraded，单列 degraded_count，保留上游错误。
