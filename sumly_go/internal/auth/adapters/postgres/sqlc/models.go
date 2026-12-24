@@ -8,6 +8,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminOperationLog struct {
+	ID            int64              `json:"id"`
+	AdminUserID   *int64             `json:"admin_user_id"`
+	AdminUsername string             `json:"admin_username"`
+	Action        string             `json:"action"`
+	TargetType    string             `json:"target_type"`
+	TargetID      int64              `json:"target_id"`
+	BeforeJson    []byte             `json:"before_json"`
+	AfterJson     []byte             `json:"after_json"`
+	Note          string             `json:"note"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type AdminSession struct {
 	TokenHash   string             `json:"token_hash"`
 	AdminUserID int64              `json:"admin_user_id"`
@@ -23,6 +36,14 @@ type AdminUser struct {
 	PasswordChangedAt  pgtype.Timestamptz `json:"password_changed_at"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AdminUserProfile struct {
+	UserID    int64              `json:"user_id"`
+	UserType  string             `json:"user_type"`
+	AdminNote string             `json:"admin_note"`
+	UpdatedBy string             `json:"updated_by"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
 type AppConfig struct {
@@ -252,6 +273,17 @@ type MembershipGrant struct {
 	Reason    string             `json:"reason"`
 }
 
+type MiniReviewStatus struct {
+	ID          int64              `json:"id"`
+	ProjectCode string             `json:"project_code"`
+	Version     string             `json:"version"`
+	VersionCode int64              `json:"version_code"`
+	IsReviewing bool               `json:"is_reviewing"`
+	StatusText  string             `json:"status_text"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type NotificationDeviceBaseline struct {
 	DeviceID        pgtype.UUID        `json:"device_id"`
 	Workspace       string             `json:"workspace"`
@@ -305,6 +337,13 @@ type User struct {
 	Status      string           `json:"status"`
 	CreatedAt   pgtype.Timestamp `json:"created_at"`
 	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
+}
+
+type UserClientChannel struct {
+	UserID       int64              `json:"user_id"`
+	FirstChannel string             `json:"first_channel"`
+	LastChannel  string             `json:"last_channel"`
+	LastSeenAt   pgtype.Timestamptz `json:"last_seen_at"`
 }
 
 type UserFeedback struct {

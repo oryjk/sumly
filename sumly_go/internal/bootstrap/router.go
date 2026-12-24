@@ -17,6 +17,8 @@ import (
 	markethttp "gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/http"
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
 	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
+	minireviewhttp "gitee.com/oryjk/sumly/sumly_go/internal/minireview/adapters/http"
+	sharedauth "gitee.com/oryjk/sumly/sumly_go/internal/shared/auth"
 	sharedhttp "gitee.com/oryjk/sumly/sumly_go/internal/shared/http"
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
 	userports "gitee.com/oryjk/sumly/sumly_go/internal/user/ports"
@@ -138,6 +140,19 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 	if dependencies.Notifications != nil {
 		dependencies.Notifications.RegisterRoutes(app)
 	}
+	if dependencies.MiniReview != nil {
+		dependencies.MiniReview.RegisterPublicRoutes(app)
+		dependencies.MiniReview.RegisterAllocateRoutes(app)
+		var miniReviewAdminCfg minireviewhttp.AdminRouteConfig
+		if dependencies.AppConfig != nil {
+			miniReviewAdminCfg = minireviewhttp.AdminRouteConfig{
+				AuthMiddleware:         dependencies.AppConfig.AdminAuthMiddleware(),
+				RequirePasswordChanged: dependencies.AppConfig.RequirePasswordChangedMiddleware(),
+				AdminFromContext:       miniReviewAdminActorFromContext,
+			}
+		}
+		dependencies.MiniReview.RegisterAdminRoutes(admin, miniReviewAdminCfg)
+	}
 	if dependencies.AuthMiddleware != nil {
 		userRoutes := app.Group("")
 		userRoutes.Use(dependencies.AuthMiddleware.RequireUser())
@@ -152,6 +167,9 @@ func NewRouter(dependencies Dependencies) *gin.Engine {
 		}
 		if dependencies.AppUsers != nil {
 			dependencies.AppUsers.RegisterAppRoutes(userRoutes)
+		}
+		if dependencies.MiniReview != nil {
+			dependencies.MiniReview.RegisterUserRoutes(userRoutes)
 		}
 	}
 	if dependencies.AdminStaticDir != "" {
@@ -214,6 +232,14 @@ func userAdminActorFromContext(c *gin.Context) (userports.AdminActor, bool) {
 		return userports.AdminActor{}, false
 	}
 	return userports.AdminActor{AdminUserID: identity.UserID, Username: identity.Username}, true
+}
+
+func miniReviewAdminActorFromContext(c *gin.Context) (sharedauth.Actor, bool) {
+	identity, ok := appconfighttp.AdminIdentityFromContext(c)
+	if !ok {
+		return sharedauth.Actor{}, false
+	}
+	return sharedauth.Actor{Kind: sharedauth.ActorAdmin, ID: identity.UserID, IsSuperAdmin: true}, true
 }
 
 func recordUserClientChannel(recorder ClientChannelRecorder) gin.HandlerFunc {

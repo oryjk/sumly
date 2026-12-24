@@ -57,6 +57,9 @@ import (
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
 	membershippostgres "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/postgres"
 	membershipapplication "gitee.com/oryjk/sumly/sumly_go/internal/membership/application"
+	minireviewhttp "gitee.com/oryjk/sumly/sumly_go/internal/minireview/adapters/http"
+	minireviewpostgres "gitee.com/oryjk/sumly/sumly_go/internal/minireview/adapters/postgres"
+	minireviewapplication "gitee.com/oryjk/sumly/sumly_go/internal/minireview/application"
 	notificationhttp "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/http"
 	notificationpostgres "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/postgres"
 	notificationwechat "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/wechat"
@@ -95,6 +98,7 @@ type Dependencies struct {
 	Feedback              *feedbackhttp.Handler
 	Analytics             *analyticshttp.Handler
 	Membership            *membershiphttp.Handler
+	MiniReview            *minireviewhttp.Handler
 	AdminUsers            *userhttp.AdminHandler
 	AdminStaticDir        string
 }
@@ -471,6 +475,9 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 	)
 	analyticsHandler := analyticshttp.NewHandler(analyticsService)
 	membershipHandler := membershiphttp.NewHandler(membershipapplication.NewService(membershippostgres.NewRepository(pool)))
+	miniReviewRepository := minireviewpostgres.NewRepository(pool)
+	miniReviewService := minireviewapplication.NewService(miniReviewRepository, miniReviewRepository, miniReviewRepository, nil, config.MiniReviewControlUserIDs)
+	miniReviewHandler := minireviewhttp.NewHandler(miniReviewService, config.MiniReviewAPIKey)
 
 	return Dependencies{
 		Holdings:              holdingshttp.NewHandler(holdingsapplication.NewService(holdingspostgres.NewRepository(pool))),
@@ -494,6 +501,7 @@ func BuildDependencies(ctx context.Context, config Config) (Dependencies, func()
 		Feedback:              feedbackHandler,
 		Analytics:             analyticsHandler,
 		Membership:            membershipHandler,
+		MiniReview:            miniReviewHandler,
 		AdminUsers:            userhttp.NewAdminHandler(userapplication.NewAdminService(userpostgres.NewAdminRepository(pool))),
 		AdminStaticDir:        config.AdminStaticDir,
 	}, closeAll, nil

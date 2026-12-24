@@ -33,6 +33,9 @@ import (
 	membershipapplication "gitee.com/oryjk/sumly/sumly_go/internal/membership/application"
 	membershipdomain "gitee.com/oryjk/sumly/sumly_go/internal/membership/domain"
 	membershipports "gitee.com/oryjk/sumly/sumly_go/internal/membership/ports"
+	minireviewhttp "gitee.com/oryjk/sumly/sumly_go/internal/minireview/adapters/http"
+	minireviewapplication "gitee.com/oryjk/sumly/sumly_go/internal/minireview/application"
+	minireviewdomain "gitee.com/oryjk/sumly/sumly_go/internal/minireview/domain"
 	sharedauth "gitee.com/oryjk/sumly/sumly_go/internal/shared/auth"
 	sharederror "gitee.com/oryjk/sumly/sumly_go/internal/shared/domain"
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
@@ -1104,5 +1107,209 @@ func TestAnalyticsRoutesWiringAuthAndPasswordGate(t *testing.T) {
 	failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/analytics/summary", nil))
 	if fcRec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("fail-closed admin analytics status=%d want 503", fcRec.Code)
+	}
+}
+
+type routerMiniReviewService struct {
+	allowedUsers map[int64]struct{}
+	lastActor    sharedauth.Actor
+}
+
+func (r *routerMiniReviewService) Allocate(_ context.Context, cmd minireviewapplication.AllocateCommand) (minireviewdomain.MiniReviewStatus, error) {
+	return minireviewdomain.MiniReviewStatus{
+		ProjectCode: cmd.ProjectCode, Version: "0.1.1", VersionCode: 101, IsReviewing: true, StatusText: "正在审核",
+	}, nil
+}
+
+func (r *routerMiniReviewService) GetReviewStatus(_ context.Context, projectCode, version string) (minireviewdomain.MiniReviewStatus, error) {
+	return minireviewdomain.MiniReviewStatus{
+		ProjectCode: projectCode, Version: version, VersionCode: 100, IsReviewing: false, StatusText: "未登记版本",
+	}, nil
+}
+
+func (r *routerMiniReviewService) CanControl(actor sharedauth.Actor) bool {
+	r.lastActor = actor
+	if !actor.IsUser() {
+		return false
+	}
+	_, ok := r.allowedUsers[actor.ID]
+	return ok
+}
+
+func (r *routerMiniReviewService) List(_ context.Context, actor sharedauth.Actor, query minireviewapplication.StatusListQuery) (minireviewapplication.StatusListResult, error) {
+	r.lastActor = actor
+	if !actor.IsAdmin() {
+		return minireviewapplication.StatusListResult{}, sharederror.ErrForbidden
+	}
+	return minireviewapplication.StatusListResult{
+		Items:    []minireviewdomain.MiniReviewStatus{},
+		Total:    0,
+		Page:     query.Page,
+		PageSize: query.PageSize,
+	}, nil
+}
+
+func (r *routerMiniReviewService) SetStatus(_ context.Context, actor sharedauth.Actor, cmd minireviewapplication.SetStatusCommand) (minireviewdomain.MiniReviewStatus, error) {
+	r.lastActor = actor
+	if !actor.IsAdmin() {
+		return minireviewdomain.MiniReviewStatus{}, sharederror.ErrForbidden
+	}
+	return minireviewdomain.MiniReviewStatus{
+		ID: cmd.ID, ProjectCode: "sumly_mini", Version: "0.1.1", VersionCode: 101, IsReviewing: cmd.IsReviewing, StatusText: cmd.StatusText,
+	}, nil
+}
+
+func (r *routerMiniReviewService) SetStatusByProjectVersion(_ context.Context, actor sharedauth.Actor, cmd minireviewapplication.SetByProjectVersionCommand) (minireviewdomain.MiniReviewStatus, error) {
+	r.lastActor = actor
+	if !r.CanControl(actor) {
+		return minireviewdomain.MiniReviewStatus{}, sharederror.ErrForbidden
+	}
+	return minireviewdomain.MiniReviewStatus{
+		ProjectCode: cmd.ProjectCode, Version: cmd.Version, VersionCode: 101, IsReviewing: cmd.IsReviewing, StatusText: "已过审（小程序端切换）",
+	}, nil
+}
+
+func TestMiniReviewRoutesWiringAuthAndGates(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tokens, err := jwt.NewService(routerTestSecret, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authMW := authhttp.NewMiddleware(tokens)
+	allowedUserJWT, err := tokens.IssueUser(context.Background(), 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherUserJWT, err := tokens.IssueUser(context.Background(), 9)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	miniReviewSvc := &routerMiniReviewService{allowedUsers: map[int64]struct{}{4: {}}}
+	adminAuth := routerAdminAuth{
+		mustChangeByToken: map[string]appconfigdomain.AdminIdentity{
+			"initial-admin-token": {UserID: 1, Username: "admin", MustChangePassword: true},
+			"ready-admin-token":   {UserID: 2, Username: "ops-admin", MustChangePassword: false},
+		},
+	}
+
+	router := NewRouter(Dependencies{
+		AuthMiddleware: &authMW,
+		ActiveUsers:    routerActiveUsers{},
+		AppConfig: appconfighttp.NewHandler(routerAppConfigUseCase{}, appconfighttp.HandlerOptions{
+			AdminAuth: adminAuth,
+		}),
+		MiniReview: minireviewhttp.NewHandler(miniReviewSvc, "ci-secret"),
+	})
+
+	// 1. Public GET review-status without auth
+	pubRec := httptest.NewRecorder()
+	router.ServeHTTP(pubRec, httptest.NewRequest(http.MethodGet, "/api/v1/app/mini-review/review-status?project_code=sumly_mini&version=0.1.0", nil))
+	if pubRec.Code != http.StatusOK || !strings.Contains(pubRec.Body.String(), `"status_text":"未登记版本"`) {
+		t.Fatalf("public review-status status=%d body=%s", pubRec.Code, pubRec.Body.String())
+	}
+
+	// 2. Allocate requires X-Api-Key
+	badAllocRec := httptest.NewRecorder()
+	router.ServeHTTP(badAllocRec, httptest.NewRequest(http.MethodPost, "/api/v1/app/mini-review/allocate", strings.NewReader(`{"project_code":"sumly_mini","current_version":"0.1.0"}`)))
+	if badAllocRec.Code != http.StatusForbidden {
+		t.Fatalf("allocate without key status=%d want 403", badAllocRec.Code)
+	}
+	okAllocReq := httptest.NewRequest(http.MethodPost, "/api/v1/app/mini-review/allocate", strings.NewReader(`{"project_code":"sumly_mini","current_version":"0.1.0"}`))
+	okAllocReq.Header.Set("Content-Type", "application/json")
+	okAllocReq.Header.Set("X-Api-Key", "ci-secret")
+	okAllocRec := httptest.NewRecorder()
+	router.ServeHTTP(okAllocRec, okAllocReq)
+	if okAllocRec.Code != http.StatusOK || !strings.Contains(okAllocRec.Body.String(), `"version":"0.1.1"`) {
+		t.Fatalf("allocate with key status=%d body=%s", okAllocRec.Code, okAllocRec.Body.String())
+	}
+
+	// 3. User routes require auth & active user
+	unauthCanRec := httptest.NewRecorder()
+	router.ServeHTTP(unauthCanRec, httptest.NewRequest(http.MethodGet, "/api/v1/app/mini-review/can-control", nil))
+	if unauthCanRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauth can-control status=%d want 401", unauthCanRec.Code)
+	}
+
+	allowedCanReq := httptest.NewRequest(http.MethodGet, "/api/v1/app/mini-review/can-control", nil)
+	allowedCanReq.Header.Set("Authorization", "Bearer "+allowedUserJWT)
+	allowedCanRec := httptest.NewRecorder()
+	router.ServeHTTP(allowedCanRec, allowedCanReq)
+	if allowedCanRec.Code != http.StatusOK || !strings.Contains(allowedCanRec.Body.String(), `"allowed":true`) {
+		t.Fatalf("allowlisted can-control status=%d body=%s", allowedCanRec.Code, allowedCanRec.Body.String())
+	}
+
+	deniedCanReq := httptest.NewRequest(http.MethodGet, "/api/v1/app/mini-review/can-control", nil)
+	deniedCanReq.Header.Set("Authorization", "Bearer "+otherUserJWT)
+	deniedCanRec := httptest.NewRecorder()
+	router.ServeHTTP(deniedCanRec, deniedCanReq)
+	if deniedCanRec.Code != http.StatusOK || !strings.Contains(deniedCanRec.Body.String(), `"allowed":false`) {
+		t.Fatalf("non-allowlisted can-control status=%d body=%s", deniedCanRec.Code, deniedCanRec.Body.String())
+	}
+
+	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/app/mini-review/review-status", strings.NewReader(`{"project_code":"sumly_mini","version":"0.1.1","is_reviewing":false}`))
+	putReq.Header.Set("Content-Type", "application/json")
+	putReq.Header.Set("Authorization", "Bearer "+allowedUserJWT)
+	putRec := httptest.NewRecorder()
+	router.ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK || !strings.Contains(putRec.Body.String(), `"is_reviewing":false`) {
+		t.Fatalf("allowlisted PUT review-status status=%d body=%s", putRec.Code, putRec.Body.String())
+	}
+
+	// Frozen user is blocked on userRoutes
+	frozenRouter := NewRouter(Dependencies{
+		AuthMiddleware: &authMW,
+		ActiveUsers:    routerActiveUsers{err: sharederror.ErrUnauthorized},
+		MiniReview:     minireviewhttp.NewHandler(miniReviewSvc, "ci-secret"),
+	})
+	frozenReq := httptest.NewRequest(http.MethodGet, "/api/v1/app/mini-review/can-control", nil)
+	frozenReq.Header.Set("Authorization", "Bearer "+allowedUserJWT)
+	frozenRec := httptest.NewRecorder()
+	frozenRouter.ServeHTTP(frozenRec, frozenReq)
+	if frozenRec.Code != http.StatusUnauthorized {
+		t.Fatalf("frozen user can-control status=%d want 401", frozenRec.Code)
+	}
+
+	// 4. Admin routes: GET requires AdminAuth (allows initial password), PATCH also requires password changed gate
+	unauthAdminRec := httptest.NewRecorder()
+	router.ServeHTTP(unauthAdminRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/mini-review/statuses", nil))
+	if unauthAdminRec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauth admin statuses status=%d want 401", unauthAdminRec.Code)
+	}
+
+	initListReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/mini-review/statuses?project_code=sumly_mini", nil)
+	initListReq.Header.Set("Authorization", "Bearer initial-admin-token")
+	initListRec := httptest.NewRecorder()
+	router.ServeHTTP(initListRec, initListReq)
+	if initListRec.Code != http.StatusOK {
+		t.Fatalf("initial admin GET statuses status=%d body=%s", initListRec.Code, initListRec.Body.String())
+	}
+
+	initPatchReq := httptest.NewRequest(http.MethodPatch, "/api/v1/admin/mini-review/statuses/7", strings.NewReader(`{"is_reviewing":false,"status_text":"审核通过"}`))
+	initPatchReq.Header.Set("Content-Type", "application/json")
+	initPatchReq.Header.Set("Authorization", "Bearer initial-admin-token")
+	initPatchRec := httptest.NewRecorder()
+	router.ServeHTTP(initPatchRec, initPatchReq)
+	if initPatchRec.Code != http.StatusForbidden || !strings.Contains(initPatchRec.Body.String(), "40301") {
+		t.Fatalf("initial admin PATCH status=%d body=%s", initPatchRec.Code, initPatchRec.Body.String())
+	}
+
+	readyPatchReq := httptest.NewRequest(http.MethodPatch, "/api/v1/admin/mini-review/statuses/7", strings.NewReader(`{"is_reviewing":false,"status_text":"审核通过"}`))
+	readyPatchReq.Header.Set("Content-Type", "application/json")
+	readyPatchReq.Header.Set("Authorization", "Bearer ready-admin-token")
+	readyPatchRec := httptest.NewRecorder()
+	router.ServeHTTP(readyPatchRec, readyPatchReq)
+	if readyPatchRec.Code != http.StatusOK || !strings.Contains(readyPatchRec.Body.String(), `"status_text":"审核通过"`) {
+		t.Fatalf("ready admin PATCH status=%d body=%s", readyPatchRec.Code, readyPatchRec.Body.String())
+	}
+
+	// 5. Fail-closed 503 without AppConfig
+	failClosedRouter := NewRouter(Dependencies{
+		MiniReview: minireviewhttp.NewHandler(miniReviewSvc, "ci-secret"),
+	})
+	fcRec := httptest.NewRecorder()
+	failClosedRouter.ServeHTTP(fcRec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/mini-review/statuses", nil))
+	if fcRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("fail-closed admin mini-review status=%d want 503", fcRec.Code)
 	}
 }

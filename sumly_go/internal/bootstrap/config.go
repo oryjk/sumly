@@ -100,6 +100,11 @@ type Config struct {
 	// COMEX 黄金期货符号与合约标识；默认使用连续合约 GC=F 避免单月合约到期失效。
 	ComexGoldSymbol   string
 	ComexGoldContract string
+	// 小程序审核版本控制：
+	// MINI_REVIEW_API_KEY 用于生产构建脚本调用 POST /api/v1/app/mini-review/allocate（留空时关闭该接口，绝不记录日志）；
+	// MINI_REVIEW_CONTROL_USER_IDS 为逗号分隔的白名单用户 ID（如 "4,12"），留空时用户端审核态切换对所有人关闭。
+	MiniReviewAPIKey         string
+	MiniReviewControlUserIDs map[int64]struct{}
 }
 
 func LoadConfig() (Config, error) {
@@ -139,6 +144,8 @@ func LoadConfig() (Config, error) {
 		FeishuAlertWebhookURL:          strings.TrimSpace(os.Getenv("FEISHU_ALERT_WEBHOOK_URL")),
 		ComexGoldSymbol:                envOrDefaultTrimmed("COMEX_GOLD_SYMBOL", "GC=F"),
 		ComexGoldContract:              strings.TrimSpace(os.Getenv("COMEX_GOLD_CONTRACT")),
+		MiniReviewAPIKey:               strings.TrimSpace(os.Getenv("MINI_REVIEW_API_KEY")),
+		MiniReviewControlUserIDs:       parseUserIDListEnv(os.Getenv("MINI_REVIEW_CONTROL_USER_IDS")),
 	}
 	if config.FeishuAlertWebhookURL == "" {
 		config.FeishuAlertWebhookURL = config.FeishuFeedbackWebhookURL
@@ -283,4 +290,21 @@ func parseAdminCORSOrigins(raw string) []string {
 		}
 	}
 	return origins
+}
+
+// parseUserIDListEnv 解析逗号分隔的用户 ID 列表（如 "4,12"）；
+// 空串或全部无效时返回 nil，表示白名单未配置。
+func parseUserIDListEnv(raw string) map[int64]struct{} {
+	ids := make(map[int64]struct{})
+	for _, part := range strings.Split(raw, ",") {
+		parsed, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+		if err != nil || parsed <= 0 {
+			continue
+		}
+		ids[parsed] = struct{}{}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	return ids
 }

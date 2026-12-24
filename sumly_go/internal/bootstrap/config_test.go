@@ -357,3 +357,39 @@ func TestLoadConfigDBPoolDefaultsAndOverrides(t *testing.T) {
 		t.Fatalf("expected invalid DB_POOL_MAX_CONN_LIFETIME error, got %v", err)
 	}
 }
+
+func TestLoadConfigMiniReviewOptions(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("JWT_SECRET", "secret")
+	t.Setenv("WECHAT_APP_ID", "appid")
+	t.Setenv("WECHAT_APP_SECRET", "appsecret")
+	t.Setenv("MINI_REVIEW_API_KEY", "  ci-review-key  ")
+	t.Setenv("MINI_REVIEW_CONTROL_USER_IDS", "4, 12, invalid, -1, 0, 12")
+
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.MiniReviewAPIKey != "ci-review-key" {
+		t.Fatalf("expected trimmed MINI_REVIEW_API_KEY, got %q", cfg.MiniReviewAPIKey)
+	}
+	if len(cfg.MiniReviewControlUserIDs) != 2 {
+		t.Fatalf("expected 2 valid user IDs, got %+v", cfg.MiniReviewControlUserIDs)
+	}
+	if _, ok := cfg.MiniReviewControlUserIDs[4]; !ok {
+		t.Fatalf("expected user 4 in allowlist: %+v", cfg.MiniReviewControlUserIDs)
+	}
+	if _, ok := cfg.MiniReviewControlUserIDs[12]; !ok {
+		t.Fatalf("expected user 12 in allowlist: %+v", cfg.MiniReviewControlUserIDs)
+	}
+
+	t.Setenv("MINI_REVIEW_API_KEY", "")
+	t.Setenv("MINI_REVIEW_CONTROL_USER_IDS", "")
+	cfg, err = LoadConfig()
+	if err != nil {
+		t.Fatalf("load config empty mini review options: %v", err)
+	}
+	if cfg.MiniReviewAPIKey != "" || cfg.MiniReviewControlUserIDs != nil {
+		t.Fatalf("expected empty mini review config, got key=%q ids=%+v", cfg.MiniReviewAPIKey, cfg.MiniReviewControlUserIDs)
+	}
+}

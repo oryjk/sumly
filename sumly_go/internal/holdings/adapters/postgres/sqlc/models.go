@@ -38,6 +38,14 @@ type AdminUser struct {
 	UpdatedAt          pgtype.Timestamptz
 }
 
+type AdminUserProfile struct {
+	UserID    int64
+	UserType  string
+	AdminNote string
+	UpdatedBy string
+	UpdatedAt pgtype.Timestamptz
+}
+
 type AppConfig struct {
 	Key         string
 	ValueJson   []byte
@@ -265,6 +273,17 @@ type MembershipGrant struct {
 	Reason    string
 }
 
+type MiniReviewStatus struct {
+	ID          int64
+	ProjectCode string
+	Version     string
+	VersionCode int64
+	IsReviewing bool
+	StatusText  string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type NotificationDeviceBaseline struct {
 	DeviceID        pgtype.UUID
 	Workspace       string
@@ -318,6 +337,13 @@ type User struct {
 	Status      string
 	CreatedAt   pgtype.Timestamp
 	UpdatedAt   pgtype.Timestamp
+}
+
+type UserClientChannel struct {
+	UserID       int64
+	FirstChannel string
+	LastChannel  string
+	LastSeenAt   pgtype.Timestamptz
 }
 
 type UserFeedback struct {

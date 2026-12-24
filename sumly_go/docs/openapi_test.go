@@ -20,6 +20,7 @@ import (
 	macrohttp "gitee.com/oryjk/sumly/sumly_go/internal/macro/adapters/http"
 	markethttp "gitee.com/oryjk/sumly/sumly_go/internal/market/adapters/http"
 	membershiphttp "gitee.com/oryjk/sumly/sumly_go/internal/membership/adapters/http"
+	minireviewhttp "gitee.com/oryjk/sumly/sumly_go/internal/minireview/adapters/http"
 	notificationhttp "gitee.com/oryjk/sumly/sumly_go/internal/notifications/adapters/http"
 	notificationapp "gitee.com/oryjk/sumly/sumly_go/internal/notifications/application"
 	userhttp "gitee.com/oryjk/sumly/sumly_go/internal/user/adapters/http"
@@ -84,6 +85,7 @@ func TestEmbeddedOpenAPISpecIsValidAndCoversAllRouterRoutes(t *testing.T) {
 		Feedback:          feedbackhttp.NewHandler(nil, feedbackhttp.HandlerOptions{}),
 		Analytics:         analyticshttp.NewHandler(nil),
 		Membership:        membershiphttp.NewHandler(nil),
+		MiniReview:        minireviewhttp.NewHandler(nil, ""),
 		AdminUsers:        userhttp.NewAdminHandler(nil),
 	})
 
