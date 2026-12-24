@@ -2,7 +2,7 @@
 /**
  * 账户操作展示组件：可选清除行情缓存、退出登录与注销账户入口。
  *
- * 确认弹窗与接口调用归页面层编排，组件层仅负责展示与派发事件，不调用 uni.showModal。
+ * 确认弹窗与接口调用归页面层编排，组件层仅负责展示与派发事件，不直接弹窗。
  */
 import type { AuthUser } from "@/types/auth";
 import { providerBadgeLabel } from "../helpers";

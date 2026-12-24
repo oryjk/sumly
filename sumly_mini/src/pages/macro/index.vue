@@ -5,7 +5,9 @@
  */
 import { computed, ref } from "vue";
 import { onLoad, onPullDownRefresh } from "@dcloudio/uni-app";
+import type { KnowledgeArticle } from "@/types/knowledge";
 import type { MacroDashboardTab, MacroExtendedRange, MacroHistoryRange } from "@/types/macro";
+import { useKnowledgeStore } from "@/stores/knowledge";
 import { useMacroStore } from "@/stores/macro";
 import {
   navigateToKnowledgeDetail,
@@ -13,15 +15,29 @@ import {
   navigateToMacroDetail,
 } from "@/stores/navigation";
 import { MACRO_DASHBOARD_TABS } from "@/utils/macro/presentation";
+import GoldKnowledgeSheet from "@/components/GoldKnowledgeSheet/GoldKnowledgeSheet.vue";
 import { parseDashboardTab } from "./helpers";
 import PanoramaTab from "./components/PanoramaTab.vue";
 import TemperatureTab from "./components/TemperatureTab.vue";
 import TreasuryTab from "./components/TreasuryTab.vue";
 
 const store = useMacroStore();
+const knowledge = useKnowledgeStore();
 const activeTab = ref<MacroDashboardTab>("temperature");
+const activeKnowledgeId = ref<string | null>(null);
 
 const isRefreshing = computed(() => store.isTabRefreshing(activeTab.value));
+const activeKnowledgeArticle = computed<KnowledgeArticle | null>(() =>
+  activeKnowledgeId.value ? knowledge.articleById(activeKnowledgeId.value) : null,
+);
+const activeKnowledgeBandId = computed<string | null>(() => {
+  if (activeKnowledgeId.value === "gold-temperature") return store.temperature.value?.level ?? null;
+  if (activeKnowledgeId.value === "us-debt-fiscal") return store.treasury.value?.summary.fiscal_level ?? null;
+  if (activeKnowledgeId.value === "real-yield-10y") return store.treasury.value?.summary.real_yield_level ?? null;
+  if (activeKnowledgeId.value === "cftc-cot") return store.cot.value?.summary?.crowding_level ?? null;
+  return null;
+});
+const pageLockStyle = computed(() => (activeKnowledgeArticle.value ? "overflow: hidden;" : ""));
 
 function selectTab(tab: MacroDashboardTab) {
   if (activeTab.value === tab) return;
@@ -38,7 +54,22 @@ function handleOpenKnowledgeHub() {
 }
 
 function handleOpenKnowledgeDetail(articleId: string) {
-  navigateToKnowledgeDetail(articleId);
+  const found = knowledge.articleById(articleId);
+  if (!found) {
+    navigateToKnowledgeDetail(articleId);
+    return;
+  }
+  activeKnowledgeId.value = articleId;
+  void knowledge.refreshIfNeeded();
+}
+
+function handleCloseKnowledgeSheet() {
+  activeKnowledgeId.value = null;
+}
+
+function handleOpenKnowledgeFromSheet() {
+  activeKnowledgeId.value = null;
+  navigateToKnowledgeHub();
 }
 
 function handleSelectIndicator(seriesId: string) {
@@ -70,6 +101,7 @@ onPullDownRefresh(() => {
 </script>
 
 <template>
+  <page-meta :page-style="pageLockStyle" />
   <view class="page-container macro-page">
     <!-- 顶部工具条 -->
     <view class="toolbar-row">
@@ -153,6 +185,14 @@ onPullDownRefresh(() => {
       @select-cot-range="handleCotRange"
       @select-indicator="handleSelectIndicator"
       @open-knowledge="handleOpenKnowledgeDetail"
+    />
+
+    <GoldKnowledgeSheet
+      :visible="activeKnowledgeArticle !== null"
+      :article="activeKnowledgeArticle"
+      :current-band-id="activeKnowledgeBandId"
+      @close="handleCloseKnowledgeSheet"
+      @open-hub="handleOpenKnowledgeFromSheet"
     />
   </view>
 </template>

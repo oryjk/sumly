@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { onHide, onLaunch, onPageNotFound, onShow } from "@dcloudio/uni-app";
+import { trackProductEvent } from "@/api/events";
+import { useMiniReviewStatus } from "@/composables/useMiniReviewStatus";
+import { useAppConfigStore } from "@/stores/appConfig";
 import { getSession } from "@/utils/sessionBridge";
 
 const HOME_PAGE_PATH = "/pages/home/index";
@@ -8,14 +11,19 @@ onLaunch(() => {
   // 只恢复已保存的会话，不在启动时自动登录。
   // 手动退出过（hasManualLogout）时保持游客态。
   getSession().ensureSessionReady();
+  void useMiniReviewStatus().ensureMiniReviewReady();
+  void useAppConfigStore().refresh();
+  void trackProductEvent({ event: "app_open" });
 });
 
 onShow(() => {
-  // 返回前台时若access 已过期，做一次静默刷新
+  // 返回前台时若 access 已过期，做一次静默刷新，并按 TTL 刷新审核态与远程配置
   const session = getSession();
   if (session.isLoggedIn.value && session.needsRefresh()) {
     void session.refreshAccess();
   }
+  void useMiniReviewStatus().ensureMiniReviewReady();
+  void useAppConfigStore().refresh();
 });
 
 onHide(() => {

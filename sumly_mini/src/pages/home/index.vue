@@ -6,6 +6,8 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { onHide, onShow } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
+import { useKnowledgeStore } from "@/stores/knowledge";
+import { useMacroStore } from "@/stores/macro";
 import { useMarketStore } from "@/stores/market";
 import {
   navigateToCalculator,
@@ -15,6 +17,8 @@ import {
   navigateToMacroDashboard,
 } from "@/stores/navigation";
 import { usePreferencesStore } from "@/stores/preferences";
+import { getSession } from "@/utils/sessionBridge";
+import type { KnowledgeArticle } from "@/types/knowledge";
 import type { ChartPoint, MarketBasis, TechnicalKind } from "@/types/market";
 import { displayUnitFactor } from "@/utils/market/conversion";
 import {
@@ -42,6 +46,7 @@ import {
 } from "@/utils/market/technicals";
 import { formatUtcDate } from "@/utils/market/timing";
 import type { ChartWindow } from "@/utils/market/viewport";
+import GoldKnowledgeSheet from "@/components/GoldKnowledgeSheet/GoldKnowledgeSheet.vue";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
 import ChartNavigator from "./components/ChartNavigator.vue";
 import GoldChart from "./components/GoldChart.vue";
@@ -63,16 +68,44 @@ import {
 } from "./helpers";
 
 const market = useMarketStore();
+const macro = useMacroStore();
+const knowledge = useKnowledgeStore();
 const holdings = useHoldingsStore();
 const preferences = usePreferencesStore();
+const session = getSession();
 
 const selectedRange = ref<MarketRange>("realtime");
 const scaleKind = ref<PriceScaleKind>("linear");
 const manualWindow = ref<ChartWindow | null>(null);
 const selectedPoint = ref<ChartPoint | null>(null);
 const selectedMarker = ref<ResolvedHoldingMarker | null>(null);
+const activeKnowledgeId = ref<string | null>(null);
 
-const pageLockStyle = computed(() => (selectedMarker.value ? "overflow: hidden;" : ""));
+const activeKnowledgeArticle = computed<KnowledgeArticle | null>(() =>
+  activeKnowledgeId.value ? knowledge.articleById(activeKnowledgeId.value) : null,
+);
+const activeKnowledgeExample = computed<string | null>(() => {
+  if (activeKnowledgeId.value !== "shanghai-premium") return null;
+  const spreadView = quoteDisplay.value.spread;
+  if (!spreadView) return null;
+  const spread = spreadView.spreadCny;
+  const pct = spreadView.spreadPct;
+  const label = spreadView.label;
+  const sign = spread >= 0 ? "+" : "";
+  const pctText = Number.isFinite(pct) ? `（${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%）` : "";
+  const diff100 = Math.abs(spread * 100).toFixed(2);
+  const verb = spread >= 0 ? "多花" : "少花";
+  return `举例：当前${label} ${sign}${spread.toFixed(2)} 元/克${pctText}，意味着国内按此价差购买 100 克实物金条，相比国际伦敦金换算基准大约${verb} ${diff100} 元。`;
+});
+const activeKnowledgeBandId = computed<string | null>(() => {
+  if (activeKnowledgeId.value === "market-regime") return market.regime.value?.state ?? null;
+  if (activeKnowledgeId.value === "gold-temperature") return macro.temperature.value?.level ?? null;
+  return null;
+});
+
+const pageLockStyle = computed(() =>
+  selectedMarker.value || activeKnowledgeArticle.value ? "overflow: hidden;" : "",
+);
 const dailyMode = computed(() => isDailyRange(selectedRange.value));
 
 const quoteDisplay = computed(() =>
@@ -231,6 +264,25 @@ function onOpenHoldingDetail(id: string) {
   navigateToHoldingDetail(id);
 }
 
+function onOpenKnowledgeSheet(articleId: string) {
+  const found = knowledge.articleById(articleId);
+  if (!found) {
+    navigateToKnowledgeDetail(articleId);
+    return;
+  }
+  activeKnowledgeId.value = articleId;
+  void knowledge.refreshIfNeeded();
+}
+
+function onCloseKnowledgeSheet() {
+  activeKnowledgeId.value = null;
+}
+
+function onOpenKnowledgeFromSheet() {
+  activeKnowledgeId.value = null;
+  navigateToKnowledgeHub();
+}
+
 watch([activePoints, selectedRange], () => {
   const win = manualWindow.value;
   const limit = bounds.value;
@@ -249,12 +301,16 @@ watch(
 );
 
 onShow(() => {
+  const userID = session.currentUser.value?.id;
+  holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
   market.start("market");
+  void macro.loadSummary();
   if (dailyMode.value) syncTechnicals();
 });
 onHide(() => {
   market.stop("market");
   selectedMarker.value = null;
+  activeKnowledgeId.value = null;
 });
 onUnmounted(() => {
   market.stop("market");
@@ -267,6 +323,7 @@ onUnmounted(() => {
     <HomeTopBar
       :basis="market.basis.value"
       :switching="market.loading.value"
+      :temperature="macro.temperature.value"
       @open-macro="navigateToMacroDashboard()"
       @switch-basis="onSwitchBasis"
       @open-calculator="navigateToCalculator()"
@@ -314,7 +371,7 @@ onUnmounted(() => {
         @toggle-holding-overlay="preferences.toggleHoldingOverlay"
         @reset-viewport="onResetViewport"
         @retry-technicals="syncTechnicals"
-        @open-knowledge="navigateToKnowledgeDetail"
+        @open-knowledge="onOpenKnowledgeSheet"
       />
 
       <MarketRegimeBanner
@@ -323,7 +380,7 @@ onUnmounted(() => {
         :shows-box="market.showRegimeBox.value"
         :box-in-viewport="boxGeometry !== null"
         @toggle-box="market.toggleRegimeBox"
-        @open-knowledge="navigateToKnowledgeDetail"
+        @open-knowledge="onOpenKnowledgeSheet"
       />
 
       <view v-if="!bounds" class="chart-empty">
@@ -368,7 +425,7 @@ onUnmounted(() => {
           :window="activeWindow"
           :selected-time="selectedPoint?.time ?? null"
           :regime-badge="panel.badge"
-          @open-knowledge="navigateToKnowledgeDetail"
+          @open-knowledge="onOpenKnowledgeSheet"
         />
 
         <view class="chart-statistics">
@@ -413,12 +470,17 @@ onUnmounted(() => {
       :quote="market.quote.value"
       :basis="market.basis.value"
       :fallback-spread-quote="market.domesticQuote.value"
-      @open-knowledge="navigateToKnowledgeDetail"
+      @open-knowledge="onOpenKnowledgeSheet"
     />
 
     <HomeTemperatureCard
+      :temperature="macro.temperature.value"
+      :treasury="macro.treasury.value?.summary ?? null"
+      :loading="macro.loadingTemperature.value"
+      :error="macro.temperatureError.value"
       @open-macro="navigateToMacroDashboard()"
-      @open-knowledge="navigateToKnowledgeDetail"
+      @open-knowledge="onOpenKnowledgeSheet"
+      @retry="macro.loadSummary(true)"
     />
 
     <HomeKnowledgeCard @open-knowledge-hub="navigateToKnowledgeHub()" />
@@ -433,6 +495,15 @@ onUnmounted(() => {
       :hide-amounts="preferences.hideAmounts.value"
       @close="selectedMarker = null"
       @open-detail="onOpenHoldingDetail"
+    />
+
+    <GoldKnowledgeSheet
+      :visible="activeKnowledgeArticle !== null"
+      :article="activeKnowledgeArticle"
+      :dynamic-example="activeKnowledgeExample"
+      :current-band-id="activeKnowledgeBandId"
+      @close="onCloseKnowledgeSheet"
+      @open-hub="onOpenKnowledgeFromSheet"
     />
 
     <GoldTabBar active="market" add-enabled />

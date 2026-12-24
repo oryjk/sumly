@@ -87,27 +87,16 @@ const LEGACY_OVERSIZED_VUE = {};
 /** 存量未迁移为 token 的字号/内边距/gap/圆角硬编码数量上限（按文件登记，只许减不许增；新文件必须为 0）。 */
 const LEGACY_OFF_SCALE = {
   "components/GoldInput/GoldInput.vue": 2,
-  "pages/holdings/calculator.vue": 13,
   "pages/holdings/components/DisposeHolding.vue": 10,
   "pages/holdings/components/HoldingAlerts.vue": 16,
   "pages/holdings/components/HoldingCard.vue": 13,
   "pages/holdings/components/ProfitBreakdown.vue": 12,
-  "pages/holdings/components/PurchaseFields.vue": 12,
   "pages/holdings/components/RecoveryFields.vue": 7,
-  "pages/holdings/detail.vue": 7,
-  "pages/holdings/edit.vue": 16,
-  "pages/holdings/index.vue": 21,
-  "pages/home/components/GoldChart.vue": 5,
-  "pages/home/components/QuoteHeader.vue": 11,
-  "pages/home/index.vue": 13,
-  "pages/user/components/AccountActions.vue": 2,
   "pages/user/components/AuthenticationForm.vue": 11,
-  "pages/user/components/SyncStatus.vue": 7,
-  "pages/user/index.vue": 1,
 };
 
-/** 存量在展示组件里直接调用 uni.showModal 的文件（只许减不许增，清理后移除）。 */
-const LEGACY_MODAL_COMPONENTS = new Set(["pages/user/components/AccountActions.vue"]);
+/** 存量在展示组件里直接调用 uni.showModal 的文件（已全部清零，禁止新增）。 */
+const LEGACY_MODAL_COMPONENTS = new Set([]);
 
 /** gold-tokens.css 里通用刻度 token 的取值：rpx 数值 → token 名。 */
 export function scaleTokens(tokens) {
