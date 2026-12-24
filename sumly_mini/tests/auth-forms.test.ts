@@ -4,7 +4,7 @@ import {
   normalizePhone,
   passwordProblem,
   sendCodeProblem,
-} from "../src/domain/auth/forms";
+} from "../src/utils/authForms";
 
 describe("手机号", () => {
   it("接受 +86 与裸号", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import fixture from "./fixtures/holdings-parity.json";
-import { aggregateReturn, calculateReturn, type GoldReturnInput } from "../src/domain/holdings/returns";
+import { aggregateReturn, calculateReturn, type GoldReturnInput } from "../src/utils/holdings/returns";
 
 /**
  * 跨端一致性测试。

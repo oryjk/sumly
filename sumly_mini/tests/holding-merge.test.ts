@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { mergeDocuments } from "../src/domain/holdings/merge";
+import { mergeDocuments } from "../src/utils/holdings/merge";
 import { emptyDocument, type HoldingDocument, type HoldingRecord } from "../src/types/holdings";
 
 const A = "11111111-1111-1111-1111-111111111111";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { compactRealtime, sampleForDrawing } from "../src/domain/market/sampling";
-import { priceScale } from "../src/domain/market/scale";
-import { windowStatistics } from "../src/domain/market/statistics";
+import { compactRealtime, sampleForDrawing } from "../src/utils/market/sampling";
+import { priceScale } from "../src/utils/market/scale";
+import { windowStatistics } from "../src/utils/market/statistics";
 import type { ChartPoint } from "../src/types/market";
 
 const DAY = 86_400_000;

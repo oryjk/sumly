@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { moveWindow, nearestPoint, zoomWindow, type ChartWindow } from "../src/domain/market/viewport";
+import { moveWindow, nearestPoint, zoomWindow, type ChartWindow } from "../src/utils/market/viewport";
 import type { ChartPoint } from "../src/types/market";
 
 const DAY = 86_400_000;

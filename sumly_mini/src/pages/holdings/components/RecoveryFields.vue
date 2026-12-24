@@ -4,7 +4,7 @@
  * 折价是「扣减后再折扣」的比例，不是保留比例。
  */
 import { computed } from "vue";
-import type { createDraft } from "@/domain/holdings/draft";
+import type { createDraft } from "@/utils/holdings/draft";
 
 const props = defineProps<{
   draft: ReturnType<typeof createDraft>;

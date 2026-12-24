@@ -6,8 +6,8 @@
  * （armed/基线/冷却），避免用旧阈值监测新成本。
  */
 import { computed, ref } from "vue";
-import { ALERT_TITLES, mergeAlertForm, isValidAlert, type AlertKind } from "@/domain/holdings/alerts";
-import { newUUID } from "@/domain/holdings/draft";
+import { ALERT_TITLES, mergeAlertForm, isValidAlert, type AlertKind } from "@/utils/holdings/alerts";
+import { newUUID } from "@/utils/holdings/draft";
 import type { HoldingAlert, HoldingAlertBasis, HoldingRecord } from "@/types/holdings";
 
 const props = defineProps<{

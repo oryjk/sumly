@@ -30,6 +30,7 @@ onPageNotFound(() => {
 </script>
 
 <style>
-/* 全局样式与设计令牌统一收敛在 uni.css */
+/* 三层设计令牌与全局基础样式 */
+@import "./styles/gold-tokens.css";
 @import "./uni.css";
 </style>

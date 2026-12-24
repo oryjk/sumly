@@ -4,8 +4,8 @@
  * 展示本次拆出的克数与成本、剩余持仓，提交前不实际改动数据。
  */
 import { computed, ref } from "vue";
-import { totalPurchaseCost } from "@/domain/holdings/disposal";
-import { formatGrams, formatMoney } from "@/domain/holdings/presentation";
+import { totalPurchaseCost } from "@/utils/holdings/disposal";
+import { formatGrams, formatMoney } from "@/utils/holdings/presentation";
 import type { HoldingDisposition, HoldingRecord } from "@/types/holdings";
 
 const props = defineProps<{

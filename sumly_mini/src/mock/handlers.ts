@@ -31,6 +31,8 @@ function failure(message: string, code: number): BackendApiResponse<never> {
 /** mock 会话状态：切换账号可验证跨账户隔离。 */
 let mockProvider: AuthProvider = "wechat";
 let mockSessionActive = false;
+/** mock 审核态：默认已过审，允许 PUT 切换验证。 */
+let mockMiniReviewing = false;
 
 /** mock 持仓快照：按账户隔离，用于验证 CAS 与多账户隔离。 */
 const mockSnapshots = new Map<string, { revision: string; document: unknown }>();
@@ -42,6 +44,7 @@ function emptyMockDocument() {
 
 export function resetMockSession(): void {
   mockSessionActive = false;
+  mockMiniReviewing = false;
 }
 
 let currentMockUserId = 1;
@@ -207,6 +210,44 @@ export function tryMockHandler(method: RequestMethod, url: string, data: unknown
     mockSnapshots.set(key, next);
     mockRevision += 1;
     return success(next);
+  }
+
+  // ---- 小程序审核状态 ----
+  if (path === "/mini-review/review-status" && method === "GET") {
+    const query = url.split("?")[1] ?? "";
+    const projectCode = queryValue(query, "project_code") || "sumly_mini";
+    const version = queryValue(query, "version") || "0.1.0";
+    return success({
+      project_code: projectCode,
+      version,
+      version_code: 100,
+      is_reviewing: mockMiniReviewing,
+      status_text: mockMiniReviewing ? "正在审核" : "审核通过",
+    });
+  }
+  if (path === "/mini-review/can-control" && method === "GET") {
+    if (!mockSessionActive) return failure("未登录", 401);
+    return success({ allowed: true });
+  }
+  if (path === "/mini-review/review-status" && method === "PUT") {
+    if (!mockSessionActive) return failure("未登录", 401);
+    if (typeof body.is_reviewing !== "boolean") {
+      return failure("参数无效", 422);
+    }
+    const projectCode = typeof body.project_code === "string" && body.project_code.trim()
+      ? body.project_code.trim()
+      : "sumly_mini";
+    const version = typeof body.version === "string" && body.version.trim()
+      ? body.version.trim()
+      : "0.1.0";
+    mockMiniReviewing = body.is_reviewing;
+    return success({
+      project_code: projectCode,
+      version,
+      version_code: 100,
+      is_reviewing: mockMiniReviewing,
+      status_text: mockMiniReviewing ? "正在审核" : "审核通过",
+    });
   }
 
   // ---- 行情 ----

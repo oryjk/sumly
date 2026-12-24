@@ -16,105 +16,64 @@ button::after {
   border: none;
 }
 
-/* ===== 深色金设计令牌 =====
-   视觉基准为 iOS 端 DesignSystem/GoldTheme.swift。
-   所有视觉值（颜色/描边/圆角/控件高度/间距）只允许出自这里的
-   --gold-* 变量；页面与组件禁止硬编码。
-   涨跌配色遵守国内习惯：红涨（--gold-up）绿跌（--gold-down）。*/
-
+/* 全局基础样式与组件类；三层设计令牌统一声明于 src/styles/gold-tokens.css。 */
 page {
-  /* 底色与卡片 */
-  --gold-bg: #1b1b1d;
-  --gold-card: #282523;
-  --gold-cell: #34312f;
-  --gold-stroke: rgba(255, 255, 255, 0.07);
-  --gold-service-stroke: rgba(255, 255, 255, 0.035);
-
-  /* 强调 */
-  --gold-accent: #f2c512;
-  --gold-accent-soft: #ffe08a;
-  --gold-on-accent: #1a1a1a;
-
-  /* 文字 */
-  --gold-ink: #f2f2f5;
-  --gold-muted: #a3a3a3;
-  --gold-faint: #6c6c76;
-  --gold-service-text: #c4c4c4;
-
-  /* 涨跌：红涨绿跌 */
-  --gold-up: #ff5d5d;
-  --gold-down: #3dd68c;
-
-  /* 图表 */
-  --gold-grid: rgba(255, 255, 255, 0.06);
-  --gold-chart-fill: rgba(242, 197, 18, 0.13);
-
-  /* 形状与控件 */
-  --gold-radius-card: 20rpx;
-  --gold-radius-holding: 16rpx;
-  --gold-radius-range: 6rpx;
-  --gold-radius-input: 12rpx;
-  --gold-hairline: 1rpx;
-  --gold-input-h: 88rpx;
-  --gold-tabbar-h: 108rpx;
-  --gold-safe-bottom: env(safe-area-inset-bottom, 0px);
-
   min-height: 100%;
-  background: var(--gold-bg);
-  color: var(--gold-ink);
+  background: var(--gold-color-bg);
+  color: var(--gold-color-text-primary);
   font-family: "PingFang SC", "Helvetica Neue", sans-serif;
 }
 
 .page-container {
-  padding: 32rpx;
+  padding: var(--gold-space-page);
 }
 
 /* 页面内容区：底部留出自定义底栏 + 安全区的高度 */
 .page-body {
-  padding-bottom: calc(var(--gold-tabbar-h) + var(--gold-safe-bottom) + 32rpx);
+  padding-bottom: calc(var(--gold-component-tabbar-height) + var(--gold-safe-bottom) + var(--gold-space-32));
 }
 
 .gold-card {
-  background: var(--gold-card);
-  border: var(--gold-hairline) solid var(--gold-stroke);
-  border-radius: var(--gold-radius-card);
-  padding: 32rpx;
-  margin-bottom: 24rpx;
+  background: var(--gold-component-card-bg);
+  border: var(--gold-component-card-border);
+  border-radius: var(--gold-component-card-radius);
+  padding: var(--gold-component-card-padding);
+  margin-bottom: var(--gold-component-card-gap);
 }
 
 .gold-card-title {
-  font-size: 34rpx;
-  font-weight: 600;
-  color: var(--gold-ink);
-  margin-bottom: 16rpx;
+  font-size: var(--gold-font-34);
+  font-weight: var(--gold-weight-semibold);
+  color: var(--gold-color-text-primary);
+  margin-bottom: var(--gold-space-16);
 }
 
 .gold-field-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16rpx 0;
-  font-size: 28rpx;
+  padding: var(--gold-space-16) 0;
+  font-size: var(--gold-font-28);
 }
 
 .gold-field-label {
-  color: var(--gold-muted);
+  color: var(--gold-color-text-muted);
 }
 
 .gold-field-value {
-  color: var(--gold-ink);
-  font-weight: 600;
+  color: var(--gold-color-text-primary);
+  font-weight: var(--gold-weight-semibold);
 }
 
 /* 主操作按钮：金底深字、整宽胶囊 */
 .gold-primary-button {
-  background: var(--gold-accent);
-  color: var(--gold-on-accent);
-  border-radius: 999rpx;
-  font-size: 30rpx;
-  font-weight: 700;
-  padding: 26rpx 0;
-  line-height: 1.4;
+  background: var(--gold-component-btn-primary-bg);
+  color: var(--gold-component-btn-primary-text);
+  border-radius: var(--gold-component-btn-radius);
+  font-size: var(--gold-component-btn-font-size);
+  font-weight: var(--gold-weight-bold);
+  padding: var(--gold-component-btn-padding-y) 0;
+  line-height: var(--gold-leading-normal);
 }
 
 .gold-primary-button[disabled] {
@@ -123,14 +82,14 @@ page {
 
 /* 次级按钮：卡底灰字、细描边胶囊 */
 .gold-plain-button {
-  background: var(--gold-card);
-  color: var(--gold-ink);
-  border: var(--gold-hairline) solid var(--gold-stroke);
-  border-radius: 999rpx;
-  font-size: 30rpx;
-  font-weight: 600;
-  padding: 26rpx 0;
-  line-height: 1.4;
+  background: var(--gold-component-btn-plain-bg);
+  color: var(--gold-component-btn-plain-text);
+  border: var(--gold-component-btn-plain-border);
+  border-radius: var(--gold-component-btn-radius);
+  font-size: var(--gold-component-btn-font-size);
+  font-weight: var(--gold-weight-semibold);
+  padding: var(--gold-component-btn-padding-y) 0;
+  line-height: var(--gold-leading-normal);
 }
 
 .gold-plain-button[disabled] {
@@ -139,27 +98,27 @@ page {
 
 /* 分段选择胶囊（国内/国际、时间范围等）*/
 .gold-capsule {
-  background: var(--gold-card);
-  border: var(--gold-hairline) solid var(--gold-stroke);
-  border-radius: 999rpx;
-  font-size: 26rpx;
-  color: var(--gold-muted);
-  padding: 14rpx 28rpx;
-  line-height: 1.4;
+  background: var(--gold-component-capsule-bg);
+  border: var(--gold-component-capsule-border);
+  border-radius: var(--gold-component-capsule-radius);
+  font-size: var(--gold-font-26);
+  color: var(--gold-component-capsule-text);
+  padding: var(--gold-space-14) var(--gold-space-28);
+  line-height: var(--gold-leading-normal);
 }
 
 .gold-capsule-active {
-  background: var(--gold-accent);
-  border-color: var(--gold-accent);
-  color: var(--gold-on-accent);
-  font-weight: 700;
+  background: var(--gold-component-capsule-active-bg);
+  border-color: var(--gold-color-accent);
+  color: var(--gold-component-capsule-active-text);
+  font-weight: var(--gold-weight-bold);
 }
 
 .gold-hint {
-  font-size: 24rpx;
-  color: var(--gold-faint);
-  margin-top: 16rpx;
-  line-height: 1.6;
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-faint);
+  margin-top: var(--gold-space-16);
+  line-height: var(--gold-leading-loose);
 }
 
 /* ===== H5 桌面端适配 =====

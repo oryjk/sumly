@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { scenarioReturn, SCENARIO_STEPS } from "../src/domain/holdings/scenario";
-import type { GoldReturnInput } from "../src/domain/holdings/returns";
+import { scenarioReturn, SCENARIO_STEPS } from "../src/utils/holdings/scenario";
+import type { GoldReturnInput } from "../src/utils/holdings/returns";
 
 const BASE: GoldReturnInput = {
   grams: 10,

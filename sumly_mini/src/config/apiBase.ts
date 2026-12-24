@@ -16,6 +16,29 @@ export function buildAppApiUrl(base: string, path: string): string {
 }
 
 export function getApiBaseUrl(): string {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || FALLBACK_APP_API_BASE;
+  const baseUrl =
+    import.meta.env.VITE_MP_WEIXIN_API_BASE_URL?.trim() ||
+    import.meta.env.VITE_API_BASE_URL?.trim() ||
+    FALLBACK_APP_API_BASE;
   return normalizeAppApiBase(baseUrl);
 }
+
+function resolveBackupApiBaseUrls(primary: string): string[] {
+  const candidates = [
+    import.meta.env.VITE_MP_WEIXIN_BACKUP_API_BASE_URL?.trim(),
+    import.meta.env.VITE_MP_WEIXIN_SECOND_BACKUP_API_BASE_URL?.trim(),
+  ];
+  const seen = new Set<string>([primary]);
+  const backups: string[] = [];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const normalized = normalizeAppApiBase(candidate);
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    backups.push(normalized);
+  }
+  return backups;
+}
+
+export const API_BASE_URL: string = getApiBaseUrl();
+export const API_BACKUP_BASE_URLS: string[] = resolveBackupApiBaseUrls(API_BASE_URL);

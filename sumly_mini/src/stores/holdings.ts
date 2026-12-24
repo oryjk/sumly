@@ -5,8 +5,8 @@
  * 页面继续显示旧数据并暴露错误，不能让用户以为改动已保存。
  */
 import { computed, ref, shallowRef } from "vue";
-import { disposeHolding } from "@/domain/holdings/disposal";
-import { normalizeDocument, validateDocument } from "@/domain/holdings/document";
+import { disposeHolding } from "@/utils/holdings/disposal";
+import { normalizeDocument, validateDocument } from "@/utils/holdings/document";
 import { DEFAULT_BOOK, type HoldingDisposition, type HoldingDocument } from "@/types/holdings";
 import {
   emptyWorkspace,

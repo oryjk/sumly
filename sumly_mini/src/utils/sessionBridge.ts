@@ -1,63 +1,16 @@
 /**
- * 会话桥接。
+ * 会话访问与微信登录辅助。
  *
- * request.ts 需要读会话与触发刷新，但会话 store 又依赖 api/auth.ts，
- * 直接互相 import 会形成循环。这里用一个独立模块持有单例，
- * 两侧都只依赖它。
+ * 请求层（src/utils/request.ts）已不再依赖本模块；
+ * 本模块仅复用 src/stores/appSession.ts 的全局会话单例并提供微信小程序登录封装。
  */
-import { createSessionStore, type SessionStore } from "@/stores/appSession";
-import {
-  clearCredentials,
-  hasManualLogout,
-  loadCredentials,
-  saveCredentials,
-  setManualLogout,
-  clearManualLogout,
-} from "@/utils/authStorage";
-import { loginWithSession, logoutSession, refreshSession } from "@/api/auth";
-import type { AuthCredentials } from "@/types/auth";
+import { loginWithSession } from "@/api/auth";
+import { useAppSession, type SessionStore } from "@/stores/appSession";
+import { setManualLogout } from "@/utils/authStorage";
 
-let shared: SessionStore | null = null;
-
-/** 构造使用真实 API 与存储的会话 store。 */
-function createDefaultSession(): SessionStore {
-  return createSessionStore({
-    now: () => Date.now(),
-    load: () => {
-      if (hasManualLogout()) return null;
-      return loadCredentials();
-    },
-    save: (credentials: AuthCredentials) => saveCredentials(credentials),
-    clear: () => {
-      clearCredentials();
-      clearManualLogout();
-    },
-    refreshSession: async (token: string) => {
-      const result = await refreshSession(token);
-      return {
-        accessToken: result.token,
-        refreshToken: result.refresh_token,
-        expiresAt: Date.now() + result.expires_in * 1000,
-        user: result.user,
-      };
-    },
-    logoutRemote: async (token: string) => {
-      await logoutSession(token);
-    },
-  });
-}
-
-/** 全局会话单例。 */
+/** 全局会话单例（委托至 appSession）。 */
 export function getSession(): SessionStore {
-  if (!shared) {
-    shared = createDefaultSession();
-  }
-  return shared;
-}
-
-/** 供请求层触发刷新。 */
-export function refreshSessionForRequest(): Promise<void> {
-  return getSession().refreshAccess();
+  return useAppSession();
 }
 
 /** 微信登录：仅小程序编译环境可用 uni.login。 */

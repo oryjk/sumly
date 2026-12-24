@@ -4,7 +4,7 @@
  * 工费支持按克与按总额两种录入，换算在 domain 层完成。
  */
 import { computed } from "vue";
-import type { createDraft } from "@/domain/holdings/draft";
+import type { createDraft } from "@/utils/holdings/draft";
 
 const props = defineProps<{
   draft: ReturnType<typeof createDraft>;

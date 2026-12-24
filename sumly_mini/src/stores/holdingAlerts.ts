@@ -10,8 +10,8 @@
  * - 已处置记录不监测。
  */
 import { computed, ref, shallowRef } from "vue";
-import { evaluateAlert, freshRuntime, type AlertRuntime } from "@/domain/holdings/alerts";
-import { returnInput } from "@/domain/holdings/returns";
+import { evaluateAlert, freshRuntime, type AlertRuntime } from "@/utils/holdings/alerts";
+import { returnInput } from "@/utils/holdings/returns";
 import type { HoldingRecord } from "@/types/holdings";
 
 /** 一次触发事件。 */

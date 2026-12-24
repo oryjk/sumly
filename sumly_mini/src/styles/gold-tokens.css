@@ -1,0 +1,292 @@
+/* 记金（sumly_mini）三层 Design Token 体系：
+ * 1. primitive（原始值，禁止页面/组件直接引用）：--gold-primitive-*
+ * 2. semantic（语义层，页面与通用样式消费）：--gold-color-* / --gold-space-* / --gold-font-* /
+ *    --gold-leading-* / --gold-radius-* / --gold-border-* / --gold-shadow-* / --gold-weight-*
+ * 3. component（组件契约层）：--gold-component-*
+ *
+ * 视觉基准为 iOS 端 DesignSystem/GoldTheme.swift（深色金主题，红涨绿跌）。
+ * 向下兼容保留既有 --gold-* 短别名（全项目唯一声明点，避免跨文件重复定义）。
+ */
+:root,
+page {
+  /* ==========================================================================
+   * 1. Primitive Layer（原始视觉值）
+   * ========================================================================== */
+
+  /* 颜色 */
+  --gold-primitive-obsidian: #1b1b1d;
+  --gold-primitive-charcoal: #282523;
+  --gold-primitive-graphite: #34312f;
+  --gold-primitive-stroke: rgba(255, 255, 255, 0.07);
+  --gold-primitive-stroke-subtle: rgba(255, 255, 255, 0.035);
+  --gold-primitive-gold: #f2c512;
+  --gold-primitive-gold-soft: #ffe08a;
+  --gold-primitive-gold-fill: rgba(242, 197, 18, 0.13);
+  --gold-primitive-ink-dark: #1a1a1a;
+  --gold-primitive-ivory: #f2f2f5;
+  --gold-primitive-silver: #c4c4c4;
+  --gold-primitive-ash: #a3a3a3;
+  --gold-primitive-slate: #6c6c76;
+  --gold-primitive-crimson: #ff5d5d;
+  --gold-primitive-emerald: #3dd68c;
+  --gold-primitive-grid: rgba(255, 255, 255, 0.06);
+  --gold-primitive-overlay: rgba(0, 0, 0, 0.62);
+
+  /* 间距（rpx 数字刻度） */
+  --gold-primitive-space-2: 2rpx;
+  --gold-primitive-space-4: 4rpx;
+  --gold-primitive-space-6: 6rpx;
+  --gold-primitive-space-8: 8rpx;
+  --gold-primitive-space-10: 10rpx;
+  --gold-primitive-space-12: 12rpx;
+  --gold-primitive-space-14: 14rpx;
+  --gold-primitive-space-16: 16rpx;
+  --gold-primitive-space-18: 18rpx;
+  --gold-primitive-space-20: 20rpx;
+  --gold-primitive-space-22: 22rpx;
+  --gold-primitive-space-24: 24rpx;
+  --gold-primitive-space-26: 26rpx;
+  --gold-primitive-space-28: 28rpx;
+  --gold-primitive-space-30: 30rpx;
+  --gold-primitive-space-32: 32rpx;
+  --gold-primitive-space-40: 40rpx;
+  --gold-primitive-space-48: 48rpx;
+  --gold-primitive-space-64: 64rpx;
+
+  /* 字号（rpx 数字刻度） */
+  --gold-primitive-font-20: 20rpx;
+  --gold-primitive-font-22: 22rpx;
+  --gold-primitive-font-24: 24rpx;
+  --gold-primitive-font-26: 26rpx;
+  --gold-primitive-font-28: 28rpx;
+  --gold-primitive-font-30: 30rpx;
+  --gold-primitive-font-32: 32rpx;
+  --gold-primitive-font-34: 34rpx;
+  --gold-primitive-font-36: 36rpx;
+  --gold-primitive-font-40: 40rpx;
+  --gold-primitive-font-44: 44rpx;
+  --gold-primitive-font-48: 48rpx;
+  --gold-primitive-font-52: 52rpx;
+  --gold-primitive-font-76: 76rpx;
+
+  /* 行高 */
+  --gold-primitive-leading-none: 1;
+  --gold-primitive-leading-tight: 1.15;
+  --gold-primitive-leading-snug: 1.25;
+  --gold-primitive-leading-normal: 1.4;
+  --gold-primitive-leading-relaxed: 1.5;
+  --gold-primitive-leading-loose: 1.6;
+
+  /* 圆角 */
+  --gold-primitive-radius-2xs: 6rpx;
+  --gold-primitive-radius-xs: 12rpx;
+  --gold-primitive-radius-sm: 16rpx;
+  --gold-primitive-radius-md: 20rpx;
+  --gold-primitive-radius-lg: 24rpx;
+  --gold-primitive-radius-xl: 32rpx;
+  --gold-primitive-radius-round: 999rpx;
+
+  /* 边框 */
+  --gold-primitive-border-width: 1rpx;
+  --gold-primitive-border-width-strong: 2rpx;
+
+  /* 阴影 */
+  --gold-primitive-shadow-card: 0 8rpx 24rpx rgba(0, 0, 0, 0.24);
+  --gold-primitive-shadow-soft: 0 4rpx 12rpx rgba(0, 0, 0, 0.18);
+  --gold-primitive-shadow-floating: 0 16rpx 40rpx rgba(0, 0, 0, 0.36);
+
+  /* 字重 */
+  --gold-primitive-weight-normal: 400;
+  --gold-primitive-weight-medium: 500;
+  --gold-primitive-weight-semibold: 600;
+  --gold-primitive-weight-bold: 700;
+  --gold-primitive-weight-extrabold: 800;
+
+  /* 控件尺寸与安全区 */
+  --gold-primitive-input-height: 88rpx;
+  --gold-primitive-tabbar-height: 108rpx;
+  --gold-primitive-safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ==========================================================================
+   * 2. Semantic Layer（语义令牌，页面与样式默认引用这一层）
+   * ========================================================================== */
+
+  /* 颜色 */
+  --gold-color-bg: var(--gold-primitive-obsidian);
+  --gold-color-surface: var(--gold-primitive-charcoal);
+  --gold-color-surface-elevated: var(--gold-primitive-graphite);
+  --gold-color-border: var(--gold-primitive-stroke);
+  --gold-color-border-subtle: var(--gold-primitive-stroke-subtle);
+  --gold-color-accent: var(--gold-primitive-gold);
+  --gold-color-accent-soft: var(--gold-primitive-gold-soft);
+  --gold-color-on-accent: var(--gold-primitive-ink-dark);
+  --gold-color-text-primary: var(--gold-primitive-ivory);
+  --gold-color-text-secondary: var(--gold-primitive-silver);
+  --gold-color-text-muted: var(--gold-primitive-ash);
+  --gold-color-text-faint: var(--gold-primitive-slate);
+  --gold-color-up: var(--gold-primitive-crimson);
+  --gold-color-down: var(--gold-primitive-emerald);
+  --gold-color-danger: var(--gold-primitive-crimson);
+  --gold-color-success: var(--gold-primitive-emerald);
+  --gold-color-grid: var(--gold-primitive-grid);
+  --gold-color-chart-fill: var(--gold-primitive-gold-fill);
+  --gold-color-overlay: var(--gold-primitive-overlay);
+
+  /* 间距 */
+  --gold-space-2: var(--gold-primitive-space-2);
+  --gold-space-4: var(--gold-primitive-space-4);
+  --gold-space-6: var(--gold-primitive-space-6);
+  --gold-space-8: var(--gold-primitive-space-8);
+  --gold-space-10: var(--gold-primitive-space-10);
+  --gold-space-12: var(--gold-primitive-space-12);
+  --gold-space-14: var(--gold-primitive-space-14);
+  --gold-space-16: var(--gold-primitive-space-16);
+  --gold-space-18: var(--gold-primitive-space-18);
+  --gold-space-20: var(--gold-primitive-space-20);
+  --gold-space-22: var(--gold-primitive-space-22);
+  --gold-space-24: var(--gold-primitive-space-24);
+  --gold-space-26: var(--gold-primitive-space-26);
+  --gold-space-28: var(--gold-primitive-space-28);
+  --gold-space-30: var(--gold-primitive-space-30);
+  --gold-space-32: var(--gold-primitive-space-32);
+  --gold-space-40: var(--gold-primitive-space-40);
+  --gold-space-48: var(--gold-primitive-space-48);
+  --gold-space-64: var(--gold-primitive-space-64);
+  --gold-space-page: var(--gold-space-32);
+  --gold-space-card-gap: var(--gold-space-24);
+  --gold-space-section-gap: var(--gold-space-16);
+
+  /* 字号 */
+  --gold-font-20: var(--gold-primitive-font-20);
+  --gold-font-22: var(--gold-primitive-font-22);
+  --gold-font-24: var(--gold-primitive-font-24);
+  --gold-font-26: var(--gold-primitive-font-26);
+  --gold-font-28: var(--gold-primitive-font-28);
+  --gold-font-30: var(--gold-primitive-font-30);
+  --gold-font-32: var(--gold-primitive-font-32);
+  --gold-font-34: var(--gold-primitive-font-34);
+  --gold-font-36: var(--gold-primitive-font-36);
+  --gold-font-40: var(--gold-primitive-font-40);
+  --gold-font-44: var(--gold-primitive-font-44);
+  --gold-font-48: var(--gold-primitive-font-48);
+  --gold-font-52: var(--gold-primitive-font-52);
+  --gold-font-76: var(--gold-primitive-font-76);
+
+  /* 行高 */
+  --gold-leading-none: var(--gold-primitive-leading-none);
+  --gold-leading-tight: var(--gold-primitive-leading-tight);
+  --gold-leading-snug: var(--gold-primitive-leading-snug);
+  --gold-leading-normal: var(--gold-primitive-leading-normal);
+  --gold-leading-relaxed: var(--gold-primitive-leading-relaxed);
+  --gold-leading-loose: var(--gold-primitive-leading-loose);
+
+  /* 圆角 */
+  --gold-radius-2xs: var(--gold-primitive-radius-2xs);
+  --gold-radius-xs: var(--gold-primitive-radius-xs);
+  --gold-radius-sm: var(--gold-primitive-radius-sm);
+  --gold-radius-md: var(--gold-primitive-radius-md);
+  --gold-radius-lg: var(--gold-primitive-radius-lg);
+  --gold-radius-xl: var(--gold-primitive-radius-xl);
+  --gold-radius-round: var(--gold-primitive-radius-round);
+
+  /* 边框 */
+  --gold-border-width: var(--gold-primitive-border-width);
+  --gold-border-width-strong: var(--gold-primitive-border-width-strong);
+  --gold-border-card: var(--gold-border-width) solid var(--gold-color-border);
+  --gold-border-subtle: var(--gold-border-width) solid var(--gold-color-border-subtle);
+  --gold-border-divider: var(--gold-border-width) solid var(--gold-color-border);
+
+  /* 阴影 */
+  --gold-shadow-card: var(--gold-primitive-shadow-card);
+  --gold-shadow-soft: var(--gold-primitive-shadow-soft);
+  --gold-shadow-floating: var(--gold-primitive-shadow-floating);
+
+  /* 字重 */
+  --gold-weight-normal: var(--gold-primitive-weight-normal);
+  --gold-weight-medium: var(--gold-primitive-weight-medium);
+  --gold-weight-semibold: var(--gold-primitive-weight-semibold);
+  --gold-weight-bold: var(--gold-primitive-weight-bold);
+  --gold-weight-extrabold: var(--gold-primitive-weight-extrabold);
+
+  /* ==========================================================================
+   * 3. Component Layer（组件契约令牌）
+   * ========================================================================== */
+
+  /* 卡片 */
+  --gold-component-card-bg: var(--gold-color-surface);
+  --gold-component-card-border: var(--gold-border-card);
+  --gold-component-card-radius: var(--gold-radius-md);
+  --gold-component-card-padding: var(--gold-space-32);
+  --gold-component-card-gap: var(--gold-space-card-gap);
+  --gold-component-card-shadow: var(--gold-shadow-card);
+
+  /* 持仓卡片 */
+  --gold-component-holding-bg: var(--gold-color-surface);
+  --gold-component-holding-radius: var(--gold-radius-sm);
+
+  /* 按钮 */
+  --gold-component-btn-primary-bg: var(--gold-color-accent);
+  --gold-component-btn-primary-text: var(--gold-color-on-accent);
+  --gold-component-btn-plain-bg: var(--gold-color-surface);
+  --gold-component-btn-plain-text: var(--gold-color-text-primary);
+  --gold-component-btn-plain-border: var(--gold-border-card);
+  --gold-component-btn-radius: var(--gold-radius-round);
+  --gold-component-btn-padding-y: var(--gold-space-26);
+  --gold-component-btn-font-size: var(--gold-font-30);
+
+  /* 分段胶囊 */
+  --gold-component-capsule-bg: var(--gold-color-surface);
+  --gold-component-capsule-border: var(--gold-border-card);
+  --gold-component-capsule-text: var(--gold-color-text-muted);
+  --gold-component-capsule-active-bg: var(--gold-color-accent);
+  --gold-component-capsule-active-text: var(--gold-color-on-accent);
+  --gold-component-capsule-radius: var(--gold-radius-round);
+
+  /* 输入框 */
+  --gold-component-input-bg: var(--gold-color-surface-elevated);
+  --gold-component-input-border: var(--gold-border-card);
+  --gold-component-input-radius: var(--gold-radius-xs);
+  --gold-component-input-height: var(--gold-primitive-input-height);
+  --gold-component-input-text: var(--gold-color-text-primary);
+  --gold-component-input-placeholder: var(--gold-color-text-faint);
+
+  /* 底部导航栏 */
+  --gold-component-tabbar-bg: var(--gold-color-surface);
+  --gold-component-tabbar-border: var(--gold-border-card);
+  --gold-component-tabbar-height: var(--gold-primitive-tabbar-height);
+  --gold-component-tabbar-text: var(--gold-color-text-muted);
+  --gold-component-tabbar-active-text: var(--gold-color-accent);
+
+  /* 图表 */
+  --gold-component-chart-grid: var(--gold-color-grid);
+  --gold-component-chart-fill: var(--gold-color-chart-fill);
+  --gold-component-chart-range-radius: var(--gold-radius-2xs);
+
+  /* ==========================================================================
+   * 4. 向后兼容别名（保留既有 --gold-* 变量名，平滑过渡）
+   * ========================================================================== */
+  --gold-bg: var(--gold-color-bg);
+  --gold-card: var(--gold-color-surface);
+  --gold-cell: var(--gold-color-surface-elevated);
+  --gold-stroke: var(--gold-color-border);
+  --gold-service-stroke: var(--gold-color-border-subtle);
+  --gold-accent: var(--gold-color-accent);
+  --gold-accent-soft: var(--gold-color-accent-soft);
+  --gold-on-accent: var(--gold-color-on-accent);
+  --gold-ink: var(--gold-color-text-primary);
+  --gold-muted: var(--gold-color-text-muted);
+  --gold-faint: var(--gold-color-text-faint);
+  --gold-service-text: var(--gold-color-text-secondary);
+  --gold-up: var(--gold-color-up);
+  --gold-down: var(--gold-color-down);
+  --gold-grid: var(--gold-color-grid);
+  --gold-chart-fill: var(--gold-color-chart-fill);
+  --gold-radius-card: var(--gold-component-card-radius);
+  --gold-radius-holding: var(--gold-component-holding-radius);
+  --gold-radius-range: var(--gold-component-chart-range-radius);
+  --gold-radius-input: var(--gold-component-input-radius);
+  --gold-hairline: var(--gold-border-width);
+  --gold-input-h: var(--gold-component-input-height);
+  --gold-tabbar-h: var(--gold-component-tabbar-height);
+  --gold-safe-bottom: var(--gold-primitive-safe-bottom);
+}

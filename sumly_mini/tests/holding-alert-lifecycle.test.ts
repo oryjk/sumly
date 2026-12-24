@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createAlertMonitor } from "../src/stores/holdingAlerts";
-import type { AlertRuntime } from "../src/domain/holdings/alerts";
+import type { AlertRuntime } from "../src/utils/holdings/alerts";
 import type { HoldingRecord } from "../src/types/holdings";
 
 const UUID_A = "11111111-1111-1111-1111-111111111111";

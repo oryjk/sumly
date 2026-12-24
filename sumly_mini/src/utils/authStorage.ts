@@ -41,6 +41,11 @@ export function clearCredentials(): void {
   uni.removeStorageSync(CREDENTIALS_KEY);
 }
 
+/** 读取当前访问令牌；未登录或凭据损坏时返回空串。 */
+export function getAccessToken(): string {
+  return loadCredentials()?.accessToken ?? "";
+}
+
 export function hasManualLogout(): boolean {
   try {
     return uni.getStorageSync(MANUAL_LOGOUT_KEY) === "1";

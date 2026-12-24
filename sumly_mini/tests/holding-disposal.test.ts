@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { disposeHolding, totalPurchaseCost } from "../src/domain/holdings/disposal";
+import { disposeHolding, totalPurchaseCost } from "../src/utils/holdings/disposal";
 import { emptyDocument, type HoldingDocument, type HoldingRecord } from "../src/types/holdings";
 
 const UUID_A = "11111111-1111-1111-1111-111111111111";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createDraft, draftFromRecord, draftToRecord } from "../src/domain/holdings/draft";
+import { createDraft, draftFromRecord, draftToRecord } from "../src/utils/holdings/draft";
 import type { HoldingRecord } from "../src/types/holdings";
 
 const UUID_A = "11111111-1111-1111-1111-111111111111";

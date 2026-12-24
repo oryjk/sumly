@@ -12,9 +12,9 @@ import {
   isDailyRange,
   rangeWindow,
   type MarketRange,
-} from "@/domain/market/ranges";
-import { windowStatistics, emptyStatistics } from "@/domain/market/statistics";
-import type { ChartWindow } from "@/domain/market/viewport";
+} from "@/utils/market/ranges";
+import { windowStatistics, emptyStatistics } from "@/utils/market/statistics";
+import type { ChartWindow } from "@/utils/market/viewport";
 import type { ChartPoint } from "@/types/market";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
 import ChartNavigator from "./components/ChartNavigator.vue";

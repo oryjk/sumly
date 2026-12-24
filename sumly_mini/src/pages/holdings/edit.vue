@@ -9,9 +9,9 @@
  */
 import { computed, ref } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
-import { createDraft, draftFromRecord, draftToRecord } from "@/domain/holdings/draft";
-import { calculateReturn } from "@/domain/holdings/returns";
-import { formatMoney } from "@/domain/holdings/presentation";
+import { createDraft, draftFromRecord, draftToRecord } from "@/utils/holdings/draft";
+import { calculateReturn } from "@/utils/holdings/returns";
+import { formatMoney } from "@/utils/holdings/presentation";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
 import { createPurchaseReference } from "@/stores/purchaseReference";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { selectHoldings } from "../src/domain/holdings/selection";
+import { selectHoldings } from "../src/utils/holdings/selection";
 import type { HoldingRecord } from "../src/types/holdings";
 
 const T0 = 1_757_000_000_000;

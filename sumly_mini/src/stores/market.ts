@@ -9,9 +9,9 @@
  */
 import { computed, ref, shallowRef } from "vue";
 import { getGoldQuote, getGoldRealtime, getMarketSync } from "@/api/market";
-import { toCnyPoints } from "@/domain/market/conversion";
-import { mergeMarketSync, type MarketCache } from "@/domain/market/sync";
-import { realtimeState } from "@/domain/market/timing";
+import { toCnyPoints } from "@/utils/market/conversion";
+import { mergeMarketSync, type MarketCache } from "@/utils/market/sync";
+import { realtimeState } from "@/utils/market/timing";
 import { clearMarketCaches, loadMarketCache, saveMarketCache } from "@/utils/marketStorage";
 import type {
   ChartPoint,

@@ -7,9 +7,9 @@
  * 抽样只影响绘制，查价与统计始终使用原始数据。
  */
 import { computed, onMounted, ref, watch } from "vue";
-import { pointsForDrawing } from "@/domain/market/sampling";
-import { priceScale, unscaleValue, type PriceScaleKind } from "@/domain/market/scale";
-import { nearestPoint, type ChartWindow } from "@/domain/market/viewport";
+import { pointsForDrawing } from "@/utils/market/sampling";
+import { priceScale, unscaleValue, type PriceScaleKind } from "@/utils/market/scale";
+import { nearestPoint, type ChartWindow } from "@/utils/market/viewport";
 import type { ChartPoint } from "@/types/market";
 
 const props = withDefaults(

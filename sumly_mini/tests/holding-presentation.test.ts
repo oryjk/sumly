@@ -4,7 +4,7 @@ import {
   formatMoney,
   formatPercent,
   formatSignedMoney,
-} from "../src/domain/holdings/presentation";
+} from "../src/utils/holdings/presentation";
 
 describe("金额格式化", () => {
   it("隐藏时统一显示占位符", () => {

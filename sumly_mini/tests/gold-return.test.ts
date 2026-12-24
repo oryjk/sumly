@@ -5,7 +5,7 @@ import {
   referencePrice,
   returnInput,
   type GoldReturnInput,
-} from "../src/domain/holdings/returns";
+} from "../src/utils/holdings/returns";
 import type { HoldingRecord } from "../src/types/holdings";
 
 /** 计划固定样例：10g/500(纯度99%)/0.99/工费100/其他20/扣减10/折价0.02/固定费30/报价600 */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { windowStatistics } from "../src/domain/market/statistics";
+import { windowStatistics } from "../src/utils/market/statistics";
 import type { ChartPoint } from "../src/types/market";
 
 const DAY = 86_400_000;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { estimateBreakdown, saleBreakdown, type GoldProfitBreakdown } from "../src/domain/holdings/breakdown";
+import { estimateBreakdown, saleBreakdown, type GoldProfitBreakdown } from "../src/utils/holdings/breakdown";
 import { compareCents, addCents, moneyCents } from "../src/utils/moneyCents";
-import type { GoldReturnInput } from "../src/domain/holdings/returns";
+import type { GoldReturnInput } from "../src/utils/holdings/returns";
 
 /** 零回收规则，等价于 Swift 的 GoldReturnInput(grams:unitPrice:)。 */
 const ZERO_RULE = { perGramDeduction: 0, discountRate: 0, fixedFee: 0 };

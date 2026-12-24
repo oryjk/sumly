@@ -4,7 +4,7 @@
  * 口径切换失败时保留原口径，不混显不同单位的数据。
  */
 import type { GoldQuote, MarketBasis, RealtimeState } from "@/types/market";
-import { realtimeCaption } from "@/domain/market/timing";
+import { realtimeCaption } from "@/utils/market/timing";
 
 const props = defineProps<{
   quote: GoldQuote | null;

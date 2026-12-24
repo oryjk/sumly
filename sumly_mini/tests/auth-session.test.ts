@@ -197,6 +197,19 @@ describe("删除账户意图", () => {
     expect(session.isDeletionIntentCurrent(intent)).toBe(false);
   });
 
+  it("同一账户经 401 刷新续期后原删除意图仍有效，换号后失效", async () => {
+    const { session } = harness({
+      refresh: async () => credentials(7),
+    });
+    session.applyCredentials(credentials(7));
+    const intent = session.beginAccountDeletion();
+    await session.refreshAccess();
+    expect(session.isDeletionIntentCurrent(intent)).toBe(true);
+
+    session.applyCredentials(credentials(8));
+    expect(session.isDeletionIntentCurrent(intent)).toBe(false);
+  });
+
   it("未登录时不能发起删除", () => {
     const { session } = harness();
     expect(() => session.beginAccountDeletion()).toThrow();

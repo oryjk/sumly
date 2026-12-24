@@ -5,8 +5,8 @@
  * 缩略图只是导航，统计与查价仍取原始数据。
  */
 import { computed } from "vue";
-import { priceScale } from "@/domain/market/scale";
-import { DAY_MS, type ChartWindow } from "@/domain/market/viewport";
+import { priceScale } from "@/utils/market/scale";
+import { DAY_MS, type ChartWindow } from "@/utils/market/viewport";
 import type { ChartPoint } from "@/types/market";
 
 const props = defineProps<{

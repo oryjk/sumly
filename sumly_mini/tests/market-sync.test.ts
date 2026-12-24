@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { mergeMarketSync, validateSyncPage, type MarketCache, type MarketSyncPage } from "../src/domain/market/sync";
+import { mergeMarketSync, validateSyncPage, type MarketCache, type MarketSyncPage } from "../src/utils/market/sync";
 
 const CACHE: MarketCache = {
   series: "xauusd",

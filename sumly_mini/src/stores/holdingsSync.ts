@@ -9,9 +9,9 @@
  */
 import { computed, ref, shallowRef } from "vue";
 import { getHoldings, putHoldings } from "@/api/holdings";
-import { mergeDocuments, type MergeChoice } from "@/domain/holdings/merge";
+import { performAuthorized, useAppSession } from "@/stores/appSession";
+import { mergeDocuments, type MergeChoice } from "@/utils/holdings/merge";
 import { emptyWorkspace, useHoldingStorage, type WorkspaceKey } from "@/utils/holdingStorage";
-import { getSession } from "@/utils/sessionBridge";
 import { emptyDocument, type HoldingDocument, type HoldingRecord } from "@/types/holdings";
 
 /** 同步状态。 */
@@ -54,14 +54,15 @@ export interface HoldingSyncDeps {
 function defaultDeps(): HoldingSyncDeps {
   const storage = useHoldingStorage();
   return {
-    fetchSnapshot: getHoldings,
-    pushSnapshot: putHoldings,
+    fetchSnapshot: () => performAuthorized((token) => getHoldings(token)),
+    pushSnapshot: (revision, document) =>
+      performAuthorized((token) => putHoldings(revision, document, token)),
     loadWorkspace: storage.load,
     saveWorkspace: storage.save,
     removeWorkspace: storage.remove,
-    sessionUserID: () => getSession().currentUser.value?.id ?? null,
-    sessionGeneration: () => getSession().sessionGeneration.value,
-    isCurrentSession: () => getSession().isLoggedIn.value,
+    sessionUserID: () => useAppSession().currentUser.value?.id ?? null,
+    sessionGeneration: () => useAppSession().sessionGeneration.value,
+    isCurrentSession: () => useAppSession().isLoggedIn.value,
   };
 }
 

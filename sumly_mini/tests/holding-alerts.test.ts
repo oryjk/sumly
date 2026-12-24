@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateAlert, mergeAlertForm, type AlertRuntime } from "../src/domain/holdings/alerts";
-import type { GoldReturnInput } from "../src/domain/holdings/returns";
+import { evaluateAlert, mergeAlertForm, type AlertRuntime } from "../src/utils/holdings/alerts";
+import type { GoldReturnInput } from "../src/utils/holdings/returns";
 import type { HoldingAlert, HoldingAlertKind } from "../src/types/holdings";
 
 const T0 = 1_757_000_000_000;

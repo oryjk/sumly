@@ -5,11 +5,11 @@
  * 情景测算只替换参考价，不修改任何实际记录。
  */
 import { computed, ref } from "vue";
-import { createDraft, draftToRecord } from "@/domain/holdings/draft";
-import { scenarioReturn, scenarioPrices } from "@/domain/holdings/scenario";
-import { estimateBreakdown } from "@/domain/holdings/breakdown";
-import { returnInput } from "@/domain/holdings/returns";
-import { formatMoney, formatPercent } from "@/domain/holdings/presentation";
+import { createDraft, draftToRecord } from "@/utils/holdings/draft";
+import { scenarioReturn, scenarioPrices } from "@/utils/holdings/scenario";
+import { estimateBreakdown } from "@/utils/holdings/breakdown";
+import { returnInput } from "@/utils/holdings/returns";
+import { formatMoney, formatPercent } from "@/utils/holdings/presentation";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
 import PurchaseFields from "./components/PurchaseFields.vue";

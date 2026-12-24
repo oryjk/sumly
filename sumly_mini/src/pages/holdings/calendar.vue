@@ -6,8 +6,8 @@
 import { computed, ref } from "vue";
 import { onShow as onPageShow } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
-import { calendarEvents, calendarSummary, selectCalendarEvents, type CalendarPeriod } from "@/domain/holdings/calendar";
-import { formatGrams, formatMoney } from "@/domain/holdings/presentation";
+import { calendarEvents, calendarSummary, selectCalendarEvents, type CalendarPeriod } from "@/utils/holdings/calendar";
+import { formatGrams, formatMoney } from "@/utils/holdings/presentation";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
 
 const holdings = useHoldingsStore();

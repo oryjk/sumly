@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { toCnyPoints } from "../src/domain/market/conversion";
+import { toCnyPoints } from "../src/utils/market/conversion";
 import type { GoldQuote } from "../src/types/market";
-import type { MarketCache } from "../src/domain/market/sync";
+import type { MarketCache } from "../src/utils/market/sync";
 
 const NOW = 1_757_000_000_000;
 

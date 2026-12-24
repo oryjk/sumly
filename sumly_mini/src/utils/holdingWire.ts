@@ -8,7 +8,7 @@
  *
  * PUT 仍以 JSON 整数输出，与服务端契约一致。
  */
-import { validateDocument } from "@/domain/holdings/document";
+import { validateDocument } from "@/utils/holdings/document";
 import type { HoldingDocument } from "@/types/holdings";
 
 /** Int64 上界的十进制字符串。 */

@@ -11,7 +11,7 @@ import {
   KIND_EXPLANATIONS,
   KIND_TITLES,
   type GoldProfitBreakdown,
-} from "@/domain/holdings/breakdown";
+} from "@/utils/holdings/breakdown";
 
 const props = defineProps<{
   breakdown: GoldProfitBreakdown | null;

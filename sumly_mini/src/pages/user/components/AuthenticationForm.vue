@@ -1,40 +1,40 @@
 <script setup lang="ts">
 /**
- * 认证表单：微信 / 手机号 / 邮箱三种方式，含验证码与密码重置。
+ * 认证表单展示组件：微信 / 手机号 / 邮箱三种方式，含验证码与密码重置输入校验。
  *
- * 服务不可用时显示真实错误，不返回「已发送」之类的假成功；
- * 能力检测不可用的方式不渲染入口。
+ * 接口调用与会话写入归页面层（src/pages/user/index.vue）编排；组件层仅做表单校验与事件派发。
  */
 import { computed, ref } from "vue";
-import {
-  loginWithEmail,
-  loginWithPhone,
-  registerWithEmail,
-  resetPassword,
-  sendEmailCode,
-  sendPhoneCode,
-} from "@/api/auth";
 import {
   codeProblem,
   normalizeEmail,
   normalizePhone,
   passwordProblem,
   sendCodeProblem,
-} from "@/domain/auth/forms";
-import { getSession } from "@/utils/sessionBridge";
+} from "@/utils/authForms";
 import type { AuthCapabilities, EmailPurpose } from "@/types/auth";
 
 const props = defineProps<{
   capabilities: AuthCapabilities | null;
+  busy?: boolean;
+  formError?: string | null;
+  notice?: string | null;
+  lastPhoneSentAt?: number | null;
+  lastEmailSentAt?: number | null;
 }>();
 
 const emit = defineEmits<{
-  (e: "authenticated"): void;
+  (e: "clear-feedback"): void;
+  (e: "submit-wechat"): void;
+  (e: "send-phone-code", payload: { phone: string }): void;
+  (e: "submit-phone", payload: { phone: string; code: string }): void;
+  (e: "send-email-code", payload: { email: string; purpose: EmailPurpose }): void;
+  (e: "submit-email-register", payload: { email: string; password: string; code: string }): void;
+  (e: "submit-email-login", payload: { email: string; password: string }): void;
+  (e: "submit-email-reset", payload: { email: string; code: string; newPassword: string }): void;
 }>();
 
 type Mode = "wechat" | "phone" | "email";
-
-const session = getSession();
 
 const mode = ref<Mode>("wechat");
 const phone = ref("");
@@ -43,11 +43,6 @@ const code = ref("");
 const password = ref("");
 const newPassword = ref("");
 const emailPurpose = ref<EmailPurpose>("register");
-const busy = ref(false);
-const formError = ref<string | null>(null);
-const notice = ref<string | null>(null);
-const lastPhoneSentAt = ref<number | null>(null);
-const lastEmailSentAt = ref<number | null>(null);
 
 const phoneNumber = computed(() => normalizePhone(phone.value));
 const emailAddress = computed(() => normalizeEmail(email.value));
@@ -72,11 +67,11 @@ const canPhone = computed(() => props.capabilities?.phone !== false);
 const canEmail = computed(() => props.capabilities?.email !== false);
 
 /** 重发冷却提示。 */
-const phoneCooldown = computed(() => sendCodeProblem(phoneNumber.value ?? "", lastPhoneSentAt.value));
-const emailCooldown = computed(() => sendCodeProblem(emailAddress.value ?? "", lastEmailSentAt.value));
+const phoneCooldown = computed(() => sendCodeProblem(phoneNumber.value ?? "", props.lastPhoneSentAt ?? null));
+const emailCooldown = computed(() => sendCodeProblem(emailAddress.value ?? "", props.lastEmailSentAt ?? null));
 
 const canSubmit = computed(() => {
-  if (busy.value) return false;
+  if (props.busy) return false;
   if (mode.value === "wechat") return canWechat.value;
   if (mode.value === "phone") {
     return Boolean(phoneNumber.value) && !codeFieldProblem.value && !phoneProblem.value;
@@ -119,83 +114,60 @@ function onNewPasswordInput(event: unknown) {
 }
 
 function resetFeedback() {
-  formError.value = null;
-  notice.value = null;
+  emit("clear-feedback");
 }
 
-async function run(action: () => Promise<void>, failure: string) {
-  if (busy.value) return;
-  busy.value = true;
-  resetFeedback();
-  try {
-    await action();
-    emit("authenticated");
-  } catch (error) {
-    formError.value = error instanceof Error ? error.message : failure;
-  } finally {
-    busy.value = false;
-  }
+function submitWechat() {
+  if (props.busy) return;
+  emit("submit-wechat");
 }
 
-async function submitWechat() {
-  const { loginWithWechat } = await import("@/utils/sessionBridge");
-  await run(async () => {
-    await loginWithWechat();
-    notice.value = "已登录";
-  }, "微信登录失败");
+function sendPhone() {
+  if (props.busy || !phoneNumber.value || phoneCooldown.value) return;
+  emit("send-phone-code", { phone: phoneNumber.value });
 }
 
-async function sendPhone() {
-  if (!phoneNumber.value || phoneCooldown.value) return;
-  await run(async () => {
-    await sendPhoneCode(phoneNumber.value!);
-    lastPhoneSentAt.value = Date.now();
-    notice.value = "验证码已发送";
-  }, "验证码发送失败");
+function sendEmail() {
+  if (props.busy || !emailAddress.value || emailCooldown.value) return;
+  emit("send-email-code", { email: emailAddress.value, purpose: emailPurpose.value });
 }
 
-async function sendEmail() {
-  if (!emailAddress.value || emailCooldown.value) return;
-  // 登录不需要验证码，服务端也不接受该用途
-  if (emailPurpose.value === "login") {
-    notice.value = "登录无需验证码";
-    return;
-  }
-  await run(async () => {
-    await sendEmailCode(emailAddress.value!, emailPurpose.value);
-    lastEmailSentAt.value = Date.now();
-    notice.value = "验证码已发送";
-  }, "验证码发送失败");
+function submitPhone() {
+  if (props.busy || !phoneNumber.value) return;
+  emit("submit-phone", { phone: phoneNumber.value, code: code.value.trim() });
 }
 
-async function submitPhone() {
-  await run(async () => {
-    const result = await loginWithPhone(phoneNumber.value!, code.value.trim());
-    session.applyLoginResult(result);
-    notice.value = "已登录";
-  }, "手机号登录失败");
-}
-
-async function submitEmail() {
+function submitEmail() {
+  if (props.busy || !emailAddress.value) return;
   if (emailPurpose.value === "reset_password") {
-    await run(async () => {
-      await resetPassword(emailAddress.value!, code.value.trim(), newPassword.value);
-      notice.value = "密码已重置，请重新登录";
-      emailPurpose.value = "register";
-      code.value = "";
-      newPassword.value = "";
-    }, "密码重置失败");
+    emit("submit-email-reset", {
+      email: emailAddress.value,
+      code: code.value.trim(),
+      newPassword: newPassword.value,
+    });
     return;
   }
-  await run(async () => {
-    const result =
-      emailPurpose.value === "register"
-        ? await registerWithEmail(emailAddress.value!, password.value, code.value.trim())
-        : await loginWithEmail(emailAddress.value!, password.value);
-    session.applyLoginResult(result);
-    notice.value = "已登录";
-  }, "邮箱操作失败");
+  if (emailPurpose.value === "register") {
+    emit("submit-email-register", {
+      email: emailAddress.value,
+      password: password.value,
+      code: code.value.trim(),
+    });
+    return;
+  }
+  emit("submit-email-login", {
+    email: emailAddress.value,
+    password: password.value,
+  });
 }
+
+function clearResetPasswordFields() {
+  emailPurpose.value = "register";
+  code.value = "";
+  newPassword.value = "";
+}
+
+defineExpose({ clearResetPasswordFields });
 </script>
 
 <template>
@@ -214,8 +186,8 @@ async function submitEmail() {
 
     <view v-if="mode === 'wechat'" class="auth-wechat">
       <text class="gold-hint">使用微信身份登录，可跨设备同步持仓记录。</text>
-      <button class="gold-primary-button auth-action" :disabled="busy" @tap="submitWechat">
-        {{ busy ? "登录中…" : "微信登录" }}
+      <button class="gold-primary-button auth-action" :disabled="Boolean(props.busy)" @tap="submitWechat">
+        {{ props.busy ? "登录中…" : "微信登录" }}
       </button>
     </view>
 
@@ -250,7 +222,7 @@ async function submitEmail() {
       <text v-if="codeFieldProblem" class="auth-problem">{{ codeFieldProblem }}</text>
 
       <button class="gold-primary-button auth-action" :disabled="!canSubmit" @tap="submitPhone">
-        {{ busy ? "登录中…" : "登录" }}
+        {{ props.busy ? "登录中…" : "登录" }}
       </button>
     </view>
 
@@ -309,7 +281,7 @@ async function submitEmail() {
 
       <button class="gold-primary-button auth-action" :disabled="!canSubmit" @tap="submitEmail">
         {{
-          busy
+          props.busy
             ? "处理中…"
             : emailPurpose === "reset_password"
               ? "重置密码"
@@ -340,8 +312,8 @@ async function submitEmail() {
       </view>
     </view>
 
-    <text v-if="formError" class="auth-feedback auth-feedback-error">{{ formError }}</text>
-    <text v-else-if="notice" class="auth-feedback">{{ notice }}</text>
+    <text v-if="props.formError" class="auth-feedback auth-feedback-error">{{ props.formError }}</text>
+    <text v-else-if="props.notice" class="auth-feedback">{{ props.notice }}</text>
   </view>
 </template>
 

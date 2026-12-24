@@ -4,7 +4,7 @@
  * 由store 决定是否推进游标，不在这里静默吞掉错误。
  */
 import type { MarketSeries } from "@/types/market";
-import type { MarketCache } from "@/domain/market/sync";
+import type { MarketCache } from "@/utils/market/sync";
 
 const PREFIX = "sumly:market:";
 

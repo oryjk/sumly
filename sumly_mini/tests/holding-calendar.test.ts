@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { calendarEvents, selectCalendarEvents } from "../src/domain/holdings/calendar";
+import { calendarEvents, selectCalendarEvents } from "../src/utils/holdings/calendar";
 import type { HoldingRecord } from "../src/types/holdings";
 
 const UUID_A = "11111111-1111-1111-1111-111111111111";

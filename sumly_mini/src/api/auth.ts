@@ -7,7 +7,7 @@
  * 旧的 /auth/wechat/login 与 /auth/dev/login 契约保持不变，
  * 供未迁移的客户端继续使用。
  */
-import { requestRaw } from "@/utils/request";
+import { requestApi } from "@/utils/request";
 import type {
   AuthCapabilities,
   AuthUser,
@@ -15,60 +15,59 @@ import type {
   EmailPurpose,
   NativeLoginResult,
 } from "@/types/auth";
-import type { BackendApiResponse } from "@/types/backend";
 
-/** 取出 data；缺失时抛出可读错误，不返回空壳。 */
-function unwrap<T>(response: BackendApiResponse<T>, context: string): T {
-  if (response.data === null || response.data === undefined) {
+/** 确保响应 data 存在，缺失时抛出可读错误，不返回空壳。 */
+function requireData<T>(data: T | null | undefined, context: string): T {
+  if (data === null || data === undefined) {
     throw new Error(`${context}响应缺少数据`);
   }
-  return response.data;
+  return data;
 }
 
 /** 服务端能力检测。apple 字段保留兼容，小程序不使用。 */
 export async function getCapabilities(): Promise<AuthCapabilities> {
-  const response = await requestRaw<BackendApiResponse<AuthCapabilities>>({ url: "/auth/capabilities" });
-  return unwrap(response, "能力检测");
+  const data = await requestApi<AuthCapabilities>({ url: "/auth/capabilities" });
+  return requireData(data, "能力检测");
 }
 
 /** 微信小程序会话登录。 */
 export async function loginWithSession(jsCode: string): Promise<NativeLoginResult> {
-  const response = await requestRaw<BackendApiResponse<NativeLoginResult>>({
+  const data = await requestApi<NativeLoginResult>({
     url: "/auth/wechat/session",
     method: "POST",
     data: { js_code: jsCode },
   });
-  return unwrap(response, "微信登录");
+  return requireData(data, "微信登录");
 }
 
 /** 发送手机号验证码。 */
 export async function sendPhoneCode(phone: string): Promise<CodeSendResult> {
-  const response = await requestRaw<BackendApiResponse<CodeSendResult>>({
+  const data = await requestApi<CodeSendResult>({
     url: "/auth/phone/code",
     method: "POST",
     data: { phone_number: phone },
   });
-  return unwrap(response, "短信验证码");
+  return requireData(data, "短信验证码");
 }
 
 /** 手机号验证码登录。 */
 export async function loginWithPhone(phone: string, code: string): Promise<NativeLoginResult> {
-  const response = await requestRaw<BackendApiResponse<NativeLoginResult>>({
+  const data = await requestApi<NativeLoginResult>({
     url: "/auth/phone/login",
     method: "POST",
     data: { phone_number: phone, code },
   });
-  return unwrap(response, "手机号登录");
+  return requireData(data, "手机号登录");
 }
 
 /** 发送邮箱验证码。purpose 只能是 register 或 reset_password。 */
 export async function sendEmailCode(email: string, purpose: EmailPurpose): Promise<CodeSendResult> {
-  const response = await requestRaw<BackendApiResponse<CodeSendResult>>({
+  const data = await requestApi<CodeSendResult>({
     url: "/auth/email/code",
     method: "POST",
     data: { email, purpose },
   });
-  return unwrap(response, "邮箱验证码");
+  return requireData(data, "邮箱验证码");
 }
 
 /** 邮箱注册（需验证码）。 */
@@ -77,22 +76,22 @@ export async function registerWithEmail(
   password: string,
   code: string,
 ): Promise<NativeLoginResult> {
-  const response = await requestRaw<BackendApiResponse<NativeLoginResult>>({
+  const data = await requestApi<NativeLoginResult>({
     url: "/auth/email/register",
     method: "POST",
     data: { email, password, code },
   });
-  return unwrap(response, "邮箱注册");
+  return requireData(data, "邮箱注册");
 }
 
 /** 邮箱密码登录。 */
 export async function loginWithEmail(email: string, password: string): Promise<NativeLoginResult> {
-  const response = await requestRaw<BackendApiResponse<NativeLoginResult>>({
+  const data = await requestApi<NativeLoginResult>({
     url: "/auth/email/login",
     method: "POST",
     data: { email, password },
   });
-  return unwrap(response, "邮箱登录");
+  return requireData(data, "邮箱登录");
 }
 
 /** 重置密码（需邮箱验证码）。 */
@@ -101,7 +100,7 @@ export async function resetPassword(
   code: string,
   newPassword: string,
 ): Promise<void> {
-  await requestRaw<BackendApiResponse<unknown>>({
+  await requestApi<unknown>({
     url: "/auth/email/reset-password",
     method: "POST",
     data: { email, code, new_password: newPassword },
@@ -110,17 +109,17 @@ export async function resetPassword(
 
 /** 刷新会话。 */
 export async function refreshSession(refreshToken: string): Promise<NativeLoginResult> {
-  const response = await requestRaw<BackendApiResponse<NativeLoginResult>>({
+  const data = await requestApi<NativeLoginResult>({
     url: "/auth/refresh",
     method: "POST",
     data: { refresh_token: refreshToken },
   });
-  return unwrap(response, "会话刷新");
+  return requireData(data, "会话刷新");
 }
 
 /** 服务端吊销会话。 */
 export async function logoutSession(refreshToken: string): Promise<void> {
-  await requestRaw<BackendApiResponse<unknown>>({
+  await requestApi<unknown>({
     url: "/auth/logout",
     method: "POST",
     data: { refresh_token: refreshToken },
@@ -128,16 +127,18 @@ export async function logoutSession(refreshToken: string): Promise<void> {
 }
 
 /** 读取当前用户。 */
-export async function getCurrentUser(): Promise<AuthUser> {
-  const response = await requestRaw<BackendApiResponse<AuthUser>>({ url: "/auth/me", auth: true });
-  return unwrap(response, "用户信息");
+export async function getCurrentUser(token?: string): Promise<AuthUser> {
+  const data = await requestApi<AuthUser>({ url: "/auth/me", auth: true, token });
+  return requireData(data, "用户信息");
 }
 
 /** 注销账户。confirmation 固定为 DELETE。 */
-export async function deleteAccount(): Promise<void> {
-  await requestRaw<BackendApiResponse<unknown>>({
+export async function deleteAccount(token?: string): Promise<void> {
+  await requestApi<unknown>({
     url: "/auth/account",
     method: "DELETE",
     data: { confirmation: "DELETE" },
+    auth: true,
+    token,
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { realtimeState } from "../src/domain/market/timing";
+import { realtimeState } from "../src/utils/market/timing";
 
 const NOW = 1_757_000_000_000;
 

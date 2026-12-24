@@ -4,9 +4,9 @@
  * 金额隐藏时统一显示占位符，盈亏按红涨绿跌。
  */
 import { computed } from "vue";
-import { calculateReturn, returnInput } from "@/domain/holdings/returns";
-import { displayName } from "@/domain/holdings/selection";
-import { formatGrams, formatMoney, formatPercent } from "@/domain/holdings/presentation";
+import { calculateReturn, returnInput } from "@/utils/holdings/returns";
+import { displayName } from "@/utils/holdings/selection";
+import { formatGrams, formatMoney, formatPercent } from "@/utils/holdings/presentation";
 import type { HoldingRecord } from "@/types/holdings";
 
 const props = defineProps<{
