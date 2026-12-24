@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * 购入字段：克数、纯度、价格与工费。
- * 工费支持按克与按总额两种录入，换算在 domain 层完成。
+ * 支持按资产形态（金条/金豆/金饰/积存金/其他）提供差异化提示与工费弱化。
  */
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import { assetFormProfile } from "@/utils/holdings/assetProfile";
 import type { createDraft } from "@/utils/holdings/draft";
 
 const props = defineProps<{
   draft: ReturnType<typeof createDraft>;
+  showUnitPrice?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -18,6 +20,29 @@ const LABOR_MODES = [
   { key: true, label: "按克" },
   { key: false, label: "按总额" },
 ] as const;
+
+const profile = computed(() => assetFormProfile(props.draft.assetType));
+const showLaborOverride = ref(false);
+
+watch(
+  () => props.draft.assetType,
+  () => {
+    showLaborOverride.value = false;
+  },
+);
+
+const hasNonZeroLabor = computed(() => {
+  const val = Number(props.draft.laborText.trim());
+  return props.draft.laborText.trim() !== "" && Number.isFinite(val) && val > 0;
+});
+
+const shouldShowLaborRow = computed(
+  () => !profile.value.softenLabor || hasNonZeroLabor.value || showLaborOverride.value,
+);
+
+const shouldRenderUnitPrice = computed(
+  () => props.showUnitPrice !== false && props.draft.costMode === "unit",
+);
 
 const gramsError = computed(() => {
   const value = Number(props.draft.gramsText.trim());
@@ -50,6 +75,11 @@ function onPurityInput(event: unknown) {
   emit("change");
 }
 
+function selectPurity(value: string) {
+  props.draft.purityText = value;
+  emit("change");
+}
+
 function onOtherInput(event: unknown) {
   props.draft.otherText = readValue(event);
   emit("change");
@@ -65,16 +95,20 @@ function setLaborMode(perGram: boolean) {
   <view class="purchase-fields">
     <view class="draft-row">
       <text class="draft-label">克数</text>
-      <input
-        class="draft-input"
-        type="digit"
-        :value="draft.gramsText"
-        placeholder="0.00"
-        placeholder-class="draft-placeholder"
-        @input="onGramsInput"
-      />
+      <view class="draft-input-group">
+        <input
+          class="draft-input"
+          type="digit"
+          :value="draft.gramsText"
+          :placeholder="profile.gramsPlaceholder"
+          placeholder-class="draft-placeholder"
+          @input="onGramsInput"
+        />
+        <text class="draft-suffix">克</text>
+      </view>
     </view>
     <text v-if="gramsError" class="draft-error">{{ gramsError }}</text>
+    <text v-else class="draft-tip">{{ profile.gramsTip }}</text>
 
     <view class="draft-row">
       <text class="draft-label">纯度</text>
@@ -91,7 +125,19 @@ function setLaborMode(perGram: boolean) {
       </view>
     </view>
 
-    <view v-if="draft.costMode === 'unit'" class="draft-row">
+    <view class="draft-presets">
+      <view
+        v-for="preset in profile.purityPresets"
+        :key="preset"
+        class="draft-preset-chip"
+        :class="{ 'draft-preset-active': draft.purityText === preset }"
+        @tap="selectPurity(preset)"
+      >
+        <text class="draft-preset-text">{{ preset }}%</text>
+      </view>
+    </view>
+
+    <view v-if="shouldRenderUnitPrice" class="draft-row">
       <text class="draft-label">购入单价</text>
       <view class="draft-input-group">
         <input
@@ -106,8 +152,8 @@ function setLaborMode(perGram: boolean) {
       </view>
     </view>
 
-    <view class="draft-row">
-      <text class="draft-label">工费</text>
+    <view v-if="shouldShowLaborRow" class="draft-row">
+      <text class="draft-label">{{ profile.laborTitle }}</text>
       <view class="draft-labor">
         <view class="draft-labor-modes">
           <view
@@ -133,6 +179,9 @@ function setLaborMode(perGram: boolean) {
         </view>
       </view>
     </view>
+    <view v-else class="draft-soft-labor" @tap="showLaborOverride = true">
+      <text class="draft-soft-labor-text">积存金默认 0 工费（如需填写点此展开）</text>
+    </view>
 
     <view class="draft-row">
       <text class="draft-label">其他费用</text>
@@ -156,25 +205,25 @@ function setLaborMode(perGram: boolean) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14rpx 0;
+  padding: var(--gold-space-14) 0;
 }
 
 .draft-label {
-  font-size: 28rpx;
-  color: var(--gold-muted);
+  font-size: var(--gold-font-28);
+  color: var(--gold-color-text-muted);
   flex-shrink: 0;
-  margin-right: 20rpx;
+  margin-right: var(--gold-space-20);
 }
 
 .draft-input {
   flex: 1;
   height: var(--gold-input-h);
-  background: var(--gold-cell);
-  border: var(--gold-hairline) solid var(--gold-stroke);
+  background: var(--gold-color-surface-elevated);
+  border: var(--gold-border-card);
   border-radius: var(--gold-radius-input);
-  padding: 0 20rpx;
-  font-size: 28rpx;
-  color: var(--gold-ink);
+  padding: 0 var(--gold-space-20);
+  font-size: var(--gold-font-28);
+  color: var(--gold-color-text-primary);
   text-align: right;
 }
 
@@ -185,14 +234,14 @@ function setLaborMode(perGram: boolean) {
 .draft-input-group {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--gold-space-12);
   flex: 1;
   justify-content: flex-end;
 }
 
 .draft-suffix {
-  font-size: 24rpx;
-  color: var(--gold-faint);
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-faint);
   flex-shrink: 0;
 }
 
@@ -200,28 +249,78 @@ function setLaborMode(perGram: boolean) {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: var(--gold-space-14);
 }
 
 .draft-labor-modes {
   display: flex;
-  gap: 8rpx;
+  gap: var(--gold-space-8);
   flex-shrink: 0;
 }
 
 .draft-labor-mode {
-  padding: 8rpx 18rpx;
-  font-size: 22rpx;
+  padding: var(--gold-space-8) var(--gold-space-18);
+  font-size: var(--gold-font-22);
+}
+
+.draft-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--gold-space-8);
+  padding-bottom: var(--gold-space-8);
+}
+
+.draft-preset-chip {
+  padding: var(--gold-space-6) var(--gold-space-14);
+  border-radius: var(--gold-radius-round);
+  background: var(--gold-color-bg);
+  border: var(--gold-border-card);
+}
+
+.draft-preset-active {
+  background: var(--gold-color-accent-bg);
+  border-color: var(--gold-color-accent-border);
+}
+
+.draft-preset-text {
+  font-size: var(--gold-font-20);
+  color: var(--gold-color-text-muted);
+}
+
+.draft-preset-active .draft-preset-text {
+  color: var(--gold-color-accent-soft);
+  font-weight: var(--gold-weight-bold);
+}
+
+.draft-tip {
+  display: block;
+  font-size: var(--gold-font-22);
+  color: var(--gold-color-text-faint);
+  padding-bottom: var(--gold-space-6);
+}
+
+.draft-soft-labor {
+  padding: var(--gold-space-12) var(--gold-space-16);
+  border-radius: var(--gold-radius-xs);
+  background: var(--gold-color-bg);
+  border: var(--gold-border-subtle);
+  margin: var(--gold-space-8) 0;
+}
+
+.draft-soft-labor-text {
+  font-size: var(--gold-font-22);
+  color: var(--gold-color-text-faint);
 }
 
 .draft-placeholder {
-  color: var(--gold-faint);
+  color: var(--gold-color-text-faint);
 }
 
 .draft-error {
   display: block;
-  font-size: 22rpx;
-  color: var(--gold-up);
+  font-size: var(--gold-font-22);
+  color: var(--gold-color-up);
   margin: -8rpx 0 8rpx;
 }
 </style>

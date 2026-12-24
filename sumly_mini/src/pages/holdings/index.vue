@@ -1,41 +1,55 @@
 <script setup lang="ts">
 /**
- * 持仓页 —— 总览、账本切换、搜索筛选排序、批量操作与部分赠卖。
- * 页面只做编排；成本与盈亏计算都在 domain 层，持久化由 store 负责。
+ * 持仓页 —— 总览、攒金盒、持仓洞察、多账本、云同步横幅、筛选排序、批量操作与部分赠卖。
+ * 页面只做编排；成本、盈亏、攒金盒与洞察计算都在 utils/holdings 层，持久化由 store 负责。
  */
 import { computed, ref } from "vue";
 import { onHide, onShow } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
+import { useHoldingsSync } from "@/stores/holdingsSync";
 import { useMarketStore } from "@/stores/market";
 import { useHoldingAlerts } from "@/stores/holdingAlerts";
-import { navigateToCalculator, navigateToHoldingDetail, switchTab } from "@/stores/navigation";
+import { usePreferencesStore } from "@/stores/preferences";
+import {
+  navigateToCalculator,
+  navigateToHoldingDetail,
+  navigateToHoldingEdit,
+  navigateToUserSettings,
+  switchTab,
+} from "@/stores/navigation";
 import { getSession } from "@/utils/sessionBridge";
 import { selectHoldings, type HoldingFilter, type HoldingSort } from "@/utils/holdings/selection";
-import { returnInput } from "@/utils/holdings/returns";
-import { aggregateReturn } from "@/utils/holdings/returns";
-import { formatGrams, formatMoney, formatPercent, formatSignedMoney } from "@/utils/holdings/presentation";
+import { aggregateReturn, returnInput } from "@/utils/holdings/returns";
+import { formatHoldingsSummaryText } from "@/utils/holdings/insights";
 import type { HoldingDisposition, HoldingRecord } from "@/types/holdings";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
 import DisposeHolding from "./components/DisposeHolding.vue";
+import GoldVaultCard from "./components/GoldVaultCard.vue";
 import HoldingCard from "./components/HoldingCard.vue";
+import HoldingsInsightsCard from "./components/HoldingsInsightsCard.vue";
+import HoldingsOverviewBar from "./components/HoldingsOverviewBar.vue";
 
 const holdings = useHoldingsStore();
+const sync = useHoldingsSync();
 const market = useMarketStore();
 const alerts = useHoldingAlerts();
+const preferences = usePreferencesStore();
 const session = getSession();
 
-const book = ref("");
 const search = ref("");
 const filter = ref<HoldingFilter>("all");
 const sort = ref<HoldingSort>("newest");
-const hidden = ref(false);
 const selectionMode = ref(false);
 const selectedIds = ref<string[]>([]);
 const disposalTarget = ref<HoldingRecord | null>(null);
-const newBookName = ref("");
-const showBookInput = ref(false);
 
-/** 当前报价（元/克），与收益计算共用同一口径。 */
+const hidden = computed(() => preferences.hideAmounts.value);
+const book = computed({
+  get: () => preferences.currentBook.value,
+  set: (next: string) => preferences.setCurrentBook(next),
+});
+
+const pageLockStyle = computed(() => (disposalTarget.value ? "overflow: hidden;" : ""));
 const price = computed(() => market.quote.value?.cny_per_gram ?? null);
 
 const FILTERS: { key: HoldingFilter; label: string }[] = [
@@ -51,6 +65,14 @@ const SORTS: { key: HoldingSort; label: string }[] = [
   { key: "costliest", label: "总价↓" },
 ];
 
+const books = computed(() => holdings.document.value.books);
+
+const bookScopedRecords = computed(() => {
+  const currentBook = book.value;
+  if (!currentBook) return holdings.document.value.records;
+  return holdings.document.value.records.filter((record) => record.bookName === currentBook);
+});
+
 const visible = computed(() =>
   selectHoldings(holdings.document.value.records, {
     book: book.value,
@@ -61,32 +83,68 @@ const visible = computed(() =>
   }),
 );
 
-/** 总览基于当前账本的持有记录，隐藏时金额用占位符。 */
 const overview = computed(() => {
-  const holding = holdings.document.value.records.filter(
-    (record) => record.disposition === "holding" && (!book.value || record.bookName === book.value),
-  );
+  const holding = bookScopedRecords.value.filter((record) => record.disposition === "holding");
   return aggregateReturn(holding.map(returnInput), price.value);
 });
 
-const books = computed(() => holdings.document.value.books);
-
-const trendClass = computed(() => {
-  const profit = overview.value?.profit;
-  if (profit === null || profit === undefined || profit === 0) return "";
-  return profit > 0 ? "gold-up" : "gold-down";
+const showSyncBanner = computed(() => {
+  if (!session.isLoggedIn.value) return false;
+  return (
+    sync.status.value === "conflict" ||
+    sync.status.value === "error" ||
+    sync.status.value === "syncing" ||
+    holdings.pendingSync.value
+  );
 });
 
-function readValue(event: unknown): string {
-  return (event as { detail?: { value?: string } })?.detail?.value ?? "";
-}
-
-function onBookNameInput(event: unknown) {
-  newBookName.value = readValue(event);
-}
-
 function onSearchInput(event: unknown) {
-  search.value = readValue(event);
+  search.value = (event as { detail?: { value?: string } })?.detail?.value ?? "";
+}
+
+function openWorkspaceForCurrentSession() {
+  const userID = session.currentUser.value?.id;
+  holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
+  const currentBook = preferences.currentBook.value;
+  if (currentBook && !holdings.document.value.books.includes(currentBook)) {
+    preferences.setCurrentBook("");
+  }
+}
+
+let lastAutoSyncAt = 0;
+
+async function triggerCloudSync(silent: boolean) {
+  if (!session.isLoggedIn.value || sync.isSyncing.value) return;
+  lastAutoSyncAt = Date.now();
+  await sync.sync();
+  if (session.isLoggedIn.value && sync.status.value === "idle") {
+    openWorkspaceForCurrentSession();
+    if (!silent) uni.showToast({ title: "云端已同步", icon: "success" });
+  } else if (!silent) {
+    if (sync.status.value === "conflict") {
+      uni.showToast({ title: "发现同步冲突，请前往设置处理", icon: "none" });
+    } else if (sync.lastError.value) {
+      uni.showToast({ title: sync.lastError.value, icon: "none" });
+    }
+  }
+}
+
+function openAdd() {
+  navigateToHoldingEdit();
+}
+
+function openMarketWithOverlay() {
+  preferences.setShowHoldingOverlay(true);
+  switchTab("market");
+}
+
+function copySummary() {
+  const text = formatHoldingsSummaryText(bookScopedRecords.value, book.value, price.value, hidden.value);
+  uni.setClipboardData({
+    data: text,
+    success: () => uni.showToast({ title: "持仓摘要已复制", icon: "success" }),
+    fail: () => uni.showToast({ title: "复制失败，请稍后重试", icon: "none" }),
+  });
 }
 
 function openDisposal(id: string) {
@@ -110,8 +168,19 @@ function openDetail(id: string) {
   navigateToHoldingDetail(id);
 }
 
+function openSettings() {
+  navigateToUserSettings();
+}
+
 function isSelected(id: string): boolean {
   return selectedIds.value.some((item) => item.toLowerCase() === id.toLowerCase());
+}
+
+function enterSelectionWith(id: string) {
+  selectionMode.value = true;
+  if (!isSelected(id)) {
+    selectedIds.value = [...selectedIds.value, id];
+  }
 }
 
 function toggleSelect(id: string) {
@@ -122,8 +191,7 @@ function toggleSelect(id: string) {
 
 function toggleSelectAll() {
   const ids = visible.value.map((record) => record.id);
-  const allSelected = ids.every(isSelected);
-  selectedIds.value = allSelected ? [] : ids;
+  selectedIds.value = ids.every(isSelected) ? [] : ids;
 }
 
 function exitSelection() {
@@ -151,23 +219,19 @@ function confirmDelete() {
   });
 }
 
-function moveSelected() {
-  if (selectedIds.value.length === 0 || !book.value) return;
-  if (holdings.moveRecords(selectedIds.value, book.value)) {
+function moveSelectedTo(targetBook: string) {
+  if (selectedIds.value.length === 0 || !targetBook) return;
+  if (holdings.moveRecords(selectedIds.value, targetBook)) {
     exitSelection();
-    uni.showToast({ title: "已迁移", icon: "success" });
+    uni.showToast({ title: `已迁移到「${targetBook}」`, icon: "success" });
   } else {
     uni.showToast({ title: holdings.saveError.value ?? "迁移失败", icon: "none" });
   }
 }
 
-function createBook() {
-  const name = newBookName.value.trim();
-  if (!name) return;
+function createBook(name: string) {
   if (holdings.addBook(name)) {
     book.value = name;
-    newBookName.value = "";
-    showBookInput.value = false;
   } else {
     uni.showToast({ title: holdings.saveError.value ?? "创建失败", icon: "none" });
   }
@@ -199,14 +263,12 @@ function submitDisposal(payload: {
   uni.showToast({ title: payload.kind === "sold" ? "已记录卖出" : "已记录赠送", icon: "success" });
 }
 
-/** 提醒只在持仓页前台监测，与 App 保持一致。 */
 function runAlertMonitor() {
   const quote = market.quote.value;
   if (!quote) return;
   const now = Date.now();
   alerts.setWorkspace(holdings.workspace.value.key);
   alerts.evaluate(holdings.document.value.records, quote.cny_per_gram, now, now);
-  // 送达确认：前台反馈已展示即视为本地已送达
   for (const event of alerts.pending.value) {
     alerts.acknowledge(event.id, "delivered");
   }
@@ -215,15 +277,22 @@ function runAlertMonitor() {
 let alertTimer: ReturnType<typeof setInterval> | null = null;
 
 onShow(() => {
-  const userID = session.currentUser.value?.id;
-  holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
+  openWorkspaceForCurrentSession();
   market.start("holdings");
   alerts.setWorkspace(holdings.workspace.value.key);
   alerts.start("holdings");
-  // 前台每 3 秒检查一次
   if (alertTimer) clearInterval(alertTimer);
   runAlertMonitor();
   alertTimer = setInterval(runAlertMonitor, 3000);
+
+  if (
+    session.isLoggedIn.value &&
+    !sync.isSyncing.value &&
+    sync.status.value !== "conflict" &&
+    (holdings.pendingSync.value || Date.now() - lastAutoSyncAt > 30_000)
+  ) {
+    void triggerCloudSync(true);
+  }
 });
 
 onHide(() => {
@@ -237,72 +306,33 @@ onHide(() => {
 </script>
 
 <template>
+  <page-meta :page-style="pageLockStyle" />
   <view class="page-container page-body">
-    <view class="gold-card holdings-overview">
-      <text class="gold-card-title">持仓总览</text>
-      <view class="holdings-overview-row">
-        <text class="holdings-overview-label">预计到手</text>
-        <text class="holdings-overview-value">
-          {{ formatMoney(overview?.proceeds ?? null, hidden) }}
-        </text>
-      </view>
-      <view class="holdings-overview-row">
-        <text class="holdings-overview-label">真实盈亏</text>
-        <text class="holdings-overview-profit" :class="trendClass">
-          {{ formatSignedMoney(overview?.profit ?? null, hidden) }}
-          <text class="holdings-overview-percent">{{ formatPercent(overview?.profitPercent, hidden) }}</text>
-        </text>
-      </view>
-      <view class="holdings-overview-row">
-        <text class="holdings-overview-label">总重量 / 投入</text>
-        <text class="holdings-overview-value">
-          {{ formatGrams(overview?.grams ?? null, hidden) }} ·
-          {{ formatMoney(overview?.totalCost ?? null, hidden) }}
-        </text>
-      </view>
-      <view v-if="overview?.breakEvenPrice" class="holdings-overview-row">
-        <text class="holdings-overview-label">保本价</text>
-        <text class="holdings-overview-value">{{ formatMoney(overview.breakEvenPrice, hidden) }} 元/克</text>
-      </view>
-    </view>
+    <HoldingsOverviewBar
+      :show-sync-banner="showSyncBanner"
+      :sync-status="sync.status.value"
+      :conflict-count="sync.conflicts.value.length"
+      :sync-error="sync.lastError.value"
+      :overview="overview"
+      :hidden="hidden"
+      :book="book"
+      :books="books"
+      @sync-now="triggerCloudSync(false)"
+      @open-settings="openSettings"
+      @toggle-hidden="preferences.toggleHideAmounts()"
+      @copy-summary="copySummary"
+      @select-book="book = $event"
+      @create-book="createBook"
+    />
 
-    <view class="holdings-toolbar">
-      <scroll-view scroll-x class="holdings-books" :show-scrollbar="false">
-        <view class="holdings-books-inner">
-          <view
-            class="gold-capsule"
-            :class="{ 'gold-capsule-active': book === '' }"
-            @tap="book = ''"
-          >
-            全部
-          </view>
-          <view
-            v-for="item in books"
-            :key="item"
-            class="gold-capsule"
-            :class="{ 'gold-capsule-active': book === item }"
-            @tap="book = item"
-          >
-            {{ item }}
-          </view>
-          <view class="gold-capsule holdings-book-add" @tap="showBookInput = true">＋ 新建</view>
-        </view>
-      </scroll-view>
-    </view>
+    <GoldVaultCard :records="bookScopedRecords" :hide-amounts="hidden" @add="openAdd" />
 
-    <view v-if="showBookInput" class="gold-card holdings-book-create">
-      <input
-        class="holdings-book-input"
-        :value="newBookName"
-        placeholder="账本名称"
-        placeholder-class="holdings-book-placeholder"
-        @input="onBookNameInput"
-      />
-      <view class="holdings-book-actions">
-        <button class="gold-plain-button holdings-book-action" @tap="showBookInput = false">取消</button>
-        <button class="gold-primary-button holdings-book-action" @tap="createBook">创建</button>
-      </view>
-    </view>
+    <HoldingsInsightsCard
+      :records="bookScopedRecords"
+      :price="price"
+      :hide-amounts="hidden"
+      @open-market-overlay="openMarketWithOverlay"
+    />
 
     <view class="gold-card">
       <view class="holdings-search">
@@ -310,21 +340,17 @@ onHide(() => {
           class="holdings-search-field"
           :value="search"
           placeholder="搜索品牌或备注"
-          placeholder-class="holdings-book-placeholder"
+          placeholder-class="holdings-placeholder"
           @input="onSearchInput"
         />
-        <view class="holdings-hide" @tap="hidden = !hidden">
-          <text class="gold-capsule" :class="{ 'gold-capsule-active': hidden }">
-            {{ hidden ? "已隐藏" : "隐藏金额" }}
-          </text>
-        </view>
+        <view class="gold-capsule" @tap="openCalculator">买前算</view>
       </view>
 
       <view class="holdings-filters">
         <view
           v-for="item in FILTERS"
           :key="item.key"
-          class="gold-capsule"
+          class="gold-capsule holdings-filter-chip"
           :class="{ 'gold-capsule-active': filter === item.key }"
           @tap="filter = item.key"
         >
@@ -333,7 +359,7 @@ onHide(() => {
         <view
           v-for="item in SORTS"
           :key="item.key"
-          class="gold-capsule holdings-sort"
+          class="gold-capsule holdings-filter-chip"
           :class="{ 'gold-capsule-active': sort === item.key }"
           @tap="sort = item.key"
         >
@@ -345,17 +371,31 @@ onHide(() => {
     <view v-if="selectionMode" class="gold-card holdings-batch">
       <view class="holdings-batch-row">
         <text class="gold-field-label">已选 {{ selectedIds.length }} 条</text>
-        <text class="holdings-batch-all" @tap="toggleSelectAll">全选可见</text>
+        <view class="holdings-batch-links">
+          <text class="holdings-batch-all" @tap="toggleSelectAll">全选可见</text>
+          <text class="holdings-batch-cancel" @tap="exitSelection">完成</text>
+        </view>
+      </view>
+      <view v-if="books.length > 0" class="holdings-batch-books">
+        <text class="holdings-batch-hint">迁移到账本：</text>
+        <view
+          v-for="target in books"
+          :key="target"
+          class="holdings-op-chip"
+          @tap="moveSelectedTo(target)"
+        >
+          {{ target }}
+        </view>
       </view>
       <view class="holdings-batch-actions">
-        <button class="gold-plain-button holdings-batch-action" @tap="moveSelected">迁移到当前账本</button>
-        <button class="gold-plain-button holdings-batch-action" @tap="confirmDelete">删除</button>
+        <button class="gold-plain-button holdings-batch-action" @tap="confirmDelete">删除所选</button>
       </view>
     </view>
 
     <view class="holdings-entries">
       <view class="gold-capsule" @tap="openCalendar">记金日历</view>
       <view class="gold-capsule" @tap="openCalculator">买前计算器</view>
+      <view class="gold-capsule" @tap="copySummary">复制摘要</view>
     </view>
 
     <view v-if="holdings.saveError.value" class="holdings-error">
@@ -374,7 +414,7 @@ onHide(() => {
 
     <view v-else>
       <view v-if="!selectionMode" class="holdings-select-hint" @tap="selectionMode = true">
-        <text class="gold-hint">轻点卡片查看详情，长按可进入批量操作</text>
+        <text class="gold-hint">轻点卡片查看详情，长按或点此进入批量管理</text>
       </view>
       <HoldingCard
         v-for="record in visible"
@@ -383,7 +423,7 @@ onHide(() => {
         :price="price"
         :hidden="hidden"
         :selected="isSelected(record.id)"
-        @select="toggleSelect"
+        @select="enterSelectionWith"
         @detail="selectionMode ? toggleSelect($event) : openDetail($event)"
         @dispose="openDisposal"
       />
@@ -401,103 +441,50 @@ onHide(() => {
 </template>
 
 <style scoped>
-.holdings-overview-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 12rpx 0;
-}
-
-.holdings-overview-label {
-  font-size: 26rpx;
-  color: var(--gold-muted);
-}
-
-.holdings-overview-value {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: var(--gold-ink);
-}
-
-.holdings-overview-profit {
-  font-size: 32rpx;
-  font-weight: 700;
-}
-
-.holdings-overview-percent {
-  font-size: 22rpx;
-  font-weight: 400;
-  margin-left: 10rpx;
-}
-
-.holdings-entries {
-  display: flex;
-  gap: 12rpx;
-  margin-bottom: 16rpx;
-}
-
-.holdings-toolbar {
-  margin-bottom: 16rpx;
-}
-
-.holdings-books-inner {
-  display: inline-flex;
-  gap: 12rpx;
-  padding-bottom: 8rpx;
-}
-
-.holdings-book-create {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
-.holdings-book-input,
-.holdings-search-field {
-  height: var(--gold-input-h);
-  background: var(--gold-cell);
-  border: var(--gold-hairline) solid var(--gold-stroke);
-  border-radius: var(--gold-radius-input);
-  padding: 0 24rpx;
-  font-size: 28rpx;
-  color: var(--gold-ink);
-}
-
-.holdings-book-placeholder {
-  color: var(--gold-faint);
-}
-
-.holdings-book-actions {
-  display: flex;
-  gap: 16rpx;
-}
-
-.holdings-book-action {
-  flex: 1;
-  margin: 0;
-  padding: 18rpx 0;
-  font-size: 28rpx;
-}
-
 .holdings-search {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: var(--gold-space-14);
 }
 
 .holdings-search-field {
   flex: 1;
+  height: var(--gold-input-h);
+  background: var(--gold-color-surface-elevated);
+  border: var(--gold-border-card);
+  border-radius: var(--gold-radius-input);
+  padding: 0 var(--gold-space-24);
+  font-size: var(--gold-font-28);
+  color: var(--gold-color-text-primary);
+}
+
+.holdings-placeholder {
+  color: var(--gold-color-text-faint);
 }
 
 .holdings-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 20rpx;
+  gap: var(--gold-space-10);
+  margin-top: var(--gold-space-18);
 }
 
-.holdings-sort {
-  margin-left: auto;
+.holdings-filter-chip {
+  padding: var(--gold-space-10) var(--gold-space-20);
+  font-size: var(--gold-font-24);
+}
+
+.holdings-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gold-space-12);
+  margin-bottom: var(--gold-space-16);
+}
+
+.holdings-batch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gold-space-16);
 }
 
 .holdings-batch-row {
@@ -506,46 +493,68 @@ onHide(() => {
   align-items: center;
 }
 
+.holdings-batch-links {
+  display: flex;
+  gap: var(--gold-space-20);
+}
+
 .holdings-batch-all {
-  font-size: 26rpx;
-  color: var(--gold-accent);
+  font-size: var(--gold-font-26);
+  color: var(--gold-color-accent);
+}
+
+.holdings-batch-cancel {
+  font-size: var(--gold-font-26);
+  color: var(--gold-color-text-muted);
+}
+
+.holdings-batch-books {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gold-space-10);
+}
+
+.holdings-batch-hint {
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-muted);
+}
+
+.holdings-op-chip {
+  padding: var(--gold-space-6) var(--gold-space-16);
+  border-radius: var(--gold-radius-round);
+  background: var(--gold-color-surface-elevated);
+  border: var(--gold-border-card);
+  font-size: var(--gold-font-22);
+  color: var(--gold-color-text-secondary);
 }
 
 .holdings-batch-actions {
   display: flex;
-  gap: 16rpx;
-  margin-top: 20rpx;
+  gap: var(--gold-space-16);
 }
 
 .holdings-batch-action {
   flex: 1;
   margin: 0;
-  padding: 18rpx 0;
-  font-size: 26rpx;
+  padding: var(--gold-space-18) 0;
+  font-size: var(--gold-font-26);
 }
 
 .holdings-select-hint {
-  margin-bottom: 8rpx;
+  margin-bottom: var(--gold-space-8);
 }
 
 .holdings-empty {
-  padding: 80rpx 0;
+  padding: var(--gold-space-64) 0;
   text-align: center;
 }
 
 .holdings-error {
-  margin-bottom: 16rpx;
-}
-
-.gold-up {
-  color: var(--gold-up);
-}
-
-.gold-down {
-  color: var(--gold-down);
+  margin-bottom: var(--gold-space-16);
 }
 
 .gold-error {
-  color: var(--gold-up);
+  color: var(--gold-color-up);
 }
 </style>

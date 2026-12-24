@@ -45,7 +45,12 @@ const dateText = computed(() => {
 </script>
 
 <template>
-  <view class="holding-card" :class="{ 'holding-card-selected': selected }" @tap="emit('detail', record.id)">
+  <view
+    class="holding-card"
+    :class="{ 'holding-card-selected': selected }"
+    @tap="emit('detail', record.id)"
+    @longpress="emit('select', record.id)"
+  >
     <view v-if="selected" class="holding-card-check" @tap.stop="emit('select', record.id)">
       <text class="holding-card-check-mark">✓</text>
     </view>

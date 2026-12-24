@@ -1,19 +1,22 @@
 <script setup lang="ts">
 /**
- * 持仓详情：真实盈亏、成本与保本、盈亏拆解与计算说明。
- * 已卖出/赠送的记录展示实际结果而非当前估值。
+ * 持仓详情：真实盈亏、成本与保本、情景测算、目标提醒与 BigInt 精确盈亏拆解。
+ * 接入全局 hideAmounts 隐私状态；支持直接进入编辑并同步刷新。
  */
 import { computed, ref } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { onLoad, onShow } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
+import { useHoldingAlerts } from "@/stores/holdingAlerts";
+import { usePreferencesStore } from "@/stores/preferences";
+import { navigateToHoldingEdit } from "@/stores/navigation";
 import { calculateReturn, returnInput } from "@/utils/holdings/returns";
 import { estimateBreakdown, saleBreakdown } from "@/utils/holdings/breakdown";
 import { totalPurchaseCost } from "@/utils/holdings/disposal";
 import { displayName } from "@/utils/holdings/selection";
-import { formatGrams, formatMoney, formatPercent } from "@/utils/holdings/presentation";
-import type { HoldingRecord } from "@/types/holdings";
-import { useHoldingAlerts } from "@/stores/holdingAlerts";
+import { scenarioPrices, scenarioReturn } from "@/utils/holdings/scenario";
+import { formatGrams, formatMoney, formatPercent, formatSignedMoney } from "@/utils/holdings/presentation";
+import type { HoldingAlert, HoldingRecord } from "@/types/holdings";
 import { getSession } from "@/utils/sessionBridge";
 import HoldingAlerts from "./components/HoldingAlerts.vue";
 import ProfitBreakdown from "./components/ProfitBreakdown.vue";
@@ -21,12 +24,16 @@ import ProfitBreakdown from "./components/ProfitBreakdown.vue";
 const holdings = useHoldingsStore();
 const market = useMarketStore();
 const alerts = useHoldingAlerts();
+const preferences = usePreferencesStore();
 const session = getSession();
 
+const recordId = ref<string>("");
 const record = ref<HoldingRecord | null>(null);
 const expanded = ref<string | null>(null);
-const hidden = ref(false);
+const showScenario = ref(false);
+const customScenarioPrice = ref("");
 
+const hidden = computed(() => preferences.hideAmounts.value);
 const price = computed(() => market.quote.value?.cny_per_gram ?? null);
 
 const isDisposed = computed(() => record.value !== null && record.value.disposition !== "holding");
@@ -53,8 +60,48 @@ const trendClass = computed(() => {
   return Number(profit) > 0 ? "gold-up" : "gold-down";
 });
 
+/** 情景测算基准价：优先当前行情价，无报价时回退到购入单价。 */
+const scenarioBasePrice = computed(() => {
+  if (price.value !== null && price.value > 0) return price.value;
+  const current = record.value;
+  return current && current.unitPriceCNY > 0 ? current.unitPriceCNY : null;
+});
+
+const scenarios = computed(() => {
+  const current = record.value;
+  const base = scenarioBasePrice.value;
+  if (!current || isDisposed.value || base === null) return [];
+  const input = returnInput(current);
+  return scenarioPrices(base).map((item) => ({
+    ...item,
+    result: scenarioReturn(input, item.price),
+  }));
+});
+
+const customScenarioResult = computed(() => {
+  const current = record.value;
+  const raw = customScenarioPrice.value.trim();
+  if (!current || isDisposed.value || !raw) return null;
+  const target = Number(raw);
+  if (!Number.isFinite(target) || target <= 0) return null;
+  return scenarioReturn(returnInput(current), target);
+});
+
+function readValue(event: unknown): string {
+  return (event as { detail?: { value?: string } })?.detail?.value ?? "";
+}
+
+function onCustomScenarioInput(event: unknown) {
+  customScenarioPrice.value = readValue(event);
+}
+
+function editRecord() {
+  if (!record.value) return;
+  navigateToHoldingEdit(record.value.id);
+}
+
 /** 保存提醒配置：落盘成功后重置受影响提醒的运行态。 */
-function saveAlerts(payload: { alerts: typeof record.value extends null ? never : any; resetIDs: string[] }) {
+function saveAlerts(payload: { alerts: HoldingAlert[]; resetIDs: string[] }) {
   const current = record.value;
   if (!current) return;
   const next = { ...current, alerts: payload.alerts };
@@ -67,7 +114,6 @@ function saveAlerts(payload: { alerts: typeof record.value extends null ? never 
     return;
   }
   record.value = next;
-  // 配置变了，旧的 armed/基线不再适用
   for (const alertID of payload.resetIDs) {
     uni.removeStorageSync(`sumly:alerts:${alerts.workspace()}:${current.id}:${alertID}`);
   }
@@ -82,14 +128,28 @@ function dateText(ms: number | null): string {
   return `${parsed.getFullYear()}.${pad(parsed.getMonth() + 1)}.${pad(parsed.getDate())} ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
 }
 
-onLoad((options) => {
+function reloadRecord() {
   const userID = session.currentUser.value?.id;
   holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
+  if (recordId.value) {
+    record.value =
+      holdings.document.value.records.find(
+        (item) => item.id.toLowerCase() === recordId.value.toLowerCase(),
+      ) ?? null;
+  }
+}
+
+onLoad((options) => {
   market.start("market");
   const id = options?.id;
   if (typeof id === "string" && id) {
-    record.value = holdings.document.value.records.find((item) => item.id === id) ?? null;
+    recordId.value = id;
   }
+  reloadRecord();
+});
+
+onShow(() => {
+  reloadRecord();
 });
 </script>
 
@@ -102,8 +162,20 @@ onLoad((options) => {
     <template v-else>
       <view class="gold-card">
         <view class="detail-head">
-          <text class="detail-name">{{ displayName(record) }}</text>
-          <text class="detail-type">{{ record.assetType }}</text>
+          <view class="detail-head-main">
+            <text class="detail-name">{{ displayName(record) }}</text>
+            <text class="detail-type">{{ record.assetType }}</text>
+          </view>
+          <view class="detail-head-ops">
+            <text class="detail-chip" @tap="preferences.toggleHideAmounts()">
+              {{ hidden ? "显示" : "隐藏" }}
+            </text>
+            <text class="detail-edit-btn" @tap="editRecord">编辑记录</text>
+          </view>
+        </view>
+        <view class="gold-field-row">
+          <text class="gold-field-label">所属账本</text>
+          <text class="gold-field-value">{{ record.bookName }}</text>
         </view>
         <view class="gold-field-row">
           <text class="gold-field-label">克数</text>
@@ -120,6 +192,10 @@ onLoad((options) => {
         <view v-if="record.brand" class="gold-field-row">
           <text class="gold-field-label">品牌</text>
           <text class="gold-field-value">{{ record.brand }}</text>
+        </view>
+        <view v-if="record.purchaseChannel" class="gold-field-row">
+          <text class="gold-field-label">渠道</text>
+          <text class="gold-field-value">{{ record.purchaseChannel }}</text>
         </view>
         <view v-if="record.note" class="gold-field-row">
           <text class="gold-field-label">备注</text>
@@ -173,11 +249,62 @@ onLoad((options) => {
             <text class="gold-field-label">保本价</text>
             <text class="gold-field-value">{{ formatMoney(result?.breakEvenPrice ?? null, hidden) }} 元/克</text>
           </view>
-          <view v-if="result?.requiredRisePercent !== null && result?.requiredRisePercent !== undefined" class="gold-field-row">
+          <view
+            v-if="result?.requiredRisePercent !== null && result?.requiredRisePercent !== undefined"
+            class="gold-field-row"
+          >
             <text class="gold-field-label">还需涨幅</text>
             <text class="gold-field-value">{{ formatPercent(result?.requiredRisePercent, hidden) }}</text>
           </view>
         </template>
+      </view>
+
+      <view v-if="!isDisposed && scenarios.length > 0" class="gold-card">
+        <view class="detail-section-head" @tap="showScenario = !showScenario">
+          <text class="gold-card-title detail-section-title">情景测算</text>
+          <text class="detail-chip">{{ showScenario ? "收起" : "展开推演" }}</text>
+        </view>
+        <text class="gold-hint">仅按不同金价推演模拟盈亏，不会改动本条持仓记录。</text>
+
+        <view v-if="showScenario" class="detail-scenario-body">
+          <view class="detail-scenario-custom">
+            <text class="gold-field-label">模拟金价</text>
+            <view class="detail-scenario-input-wrap">
+              <input
+                class="detail-scenario-input"
+                type="digit"
+                :value="customScenarioPrice"
+                placeholder="输入目标价"
+                placeholder-class="detail-placeholder"
+                @input="onCustomScenarioInput"
+              />
+              <text class="detail-unit">元/克</text>
+            </view>
+          </view>
+
+          <view v-if="customScenarioResult" class="detail-scenario-row detail-scenario-highlight">
+            <text class="detail-scenario-label">自定义</text>
+            <text class="detail-scenario-price">{{ formatMoney(Number(customScenarioPrice), false) }} 元/克</text>
+            <text
+              class="detail-scenario-profit"
+              :class="(customScenarioResult.profit ?? 0) >= 0 ? 'gold-up' : 'gold-down'"
+            >
+              {{ formatSignedMoney(customScenarioResult.profit, hidden) }}
+              ({{ formatPercent(customScenarioResult.profitPercent, hidden) }})
+            </text>
+          </view>
+
+          <view v-for="item in scenarios" :key="item.label" class="detail-scenario-row">
+            <text class="detail-scenario-label">{{ item.label }}</text>
+            <text class="detail-scenario-price">{{ formatMoney(item.price, false) }} 元/克</text>
+            <text
+              class="detail-scenario-profit"
+              :class="(item.result?.profit ?? 0) >= 0 ? 'gold-up' : 'gold-down'"
+            >
+              {{ item.result ? formatSignedMoney(item.result.profit, hidden) : "--" }}
+            </text>
+          </view>
+        </view>
       </view>
 
       <view v-if="!isDisposed" class="gold-card">
@@ -193,13 +320,18 @@ onLoad((options) => {
       </view>
 
       <view class="gold-card">
-        <view class="detail-breakdown-head">
-          <text class="gold-card-title">盈亏拆解</text>
-          <text class="gold-capsule" @tap="hidden = !hidden">
+        <view class="detail-section-head">
+          <text class="gold-card-title detail-section-title">盈亏拆解</text>
+          <text class="detail-chip" @tap="preferences.toggleHideAmounts()">
             {{ hidden ? "显示金额" : "隐藏金额" }}
           </text>
         </view>
-        <ProfitBreakdown :breakdown="breakdown" :hidden="hidden" :expanded="expanded" @toggle="expanded = expanded === $event ? null : $event" />
+        <ProfitBreakdown
+          :breakdown="breakdown"
+          :hidden="hidden"
+          :expanded="expanded"
+          @toggle="expanded = expanded === $event ? null : $event"
+        />
       </view>
     </template>
   </view>
@@ -207,55 +339,167 @@ onLoad((options) => {
 
 <style scoped>
 .detail-page {
-  padding-bottom: 64rpx;
+  padding-bottom: var(--gold-space-64);
 }
 
 .detail-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gold-space-12);
+  margin-bottom: var(--gold-space-16);
+}
+
+.detail-head-main {
+  display: flex;
   align-items: baseline;
-  gap: 16rpx;
-  margin-bottom: 16rpx;
+  gap: var(--gold-space-12);
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-head-ops {
+  display: flex;
+  align-items: center;
+  gap: var(--gold-space-10);
+  flex-shrink: 0;
 }
 
 .detail-name {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: var(--gold-ink);
+  font-size: var(--gold-font-36);
+  font-weight: var(--gold-weight-bold);
+  color: var(--gold-color-text-primary);
 }
 
 .detail-type {
-  font-size: 24rpx;
-  color: var(--gold-faint);
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-faint);
+}
+
+.detail-chip {
+  padding: var(--gold-space-8) var(--gold-space-18);
+  border-radius: var(--gold-radius-round);
+  background: var(--gold-color-surface-elevated);
+  border: var(--gold-border-card);
+  font-size: var(--gold-font-22);
+  color: var(--gold-color-text-secondary);
+}
+
+.detail-edit-btn {
+  padding: var(--gold-space-8) var(--gold-space-20);
+  border-radius: var(--gold-radius-round);
+  background: var(--gold-color-accent);
+  color: var(--gold-color-on-accent);
+  font-size: var(--gold-font-22);
+  font-weight: var(--gold-weight-bold);
 }
 
 .detail-profit {
-  font-size: 32rpx;
-  font-weight: 700;
+  font-size: var(--gold-font-32);
+  font-weight: var(--gold-weight-bold);
 }
 
 .detail-percent {
-  font-size: 22rpx;
-  font-weight: 400;
-  margin-left: 10rpx;
+  font-size: var(--gold-font-22);
+  font-weight: var(--gold-weight-normal);
+  margin-left: var(--gold-space-10);
 }
 
-.detail-breakdown-head {
+.detail-section-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12rpx;
+  margin-bottom: var(--gold-space-12);
+}
+
+.detail-section-title {
+  margin-bottom: 0;
+}
+
+.detail-scenario-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gold-space-12);
+  margin-top: var(--gold-space-16);
+}
+
+.detail-scenario-custom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gold-space-12);
+}
+
+.detail-scenario-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--gold-space-10);
+}
+
+.detail-scenario-input {
+  width: 220rpx;
+  height: var(--gold-input-h);
+  background: var(--gold-color-surface-elevated);
+  border: var(--gold-border-card);
+  border-radius: var(--gold-radius-input);
+  padding: 0 var(--gold-space-16);
+  font-size: var(--gold-font-26);
+  color: var(--gold-color-text-primary);
+  text-align: right;
+}
+
+.detail-placeholder {
+  color: var(--gold-color-text-faint);
+}
+
+.detail-unit {
+  font-size: var(--gold-font-22);
+  color: var(--gold-color-text-faint);
+}
+
+.detail-scenario-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gold-space-12);
+  padding: var(--gold-space-14) 0;
+  border-bottom: var(--gold-border-divider);
+}
+
+.detail-scenario-highlight {
+  padding: var(--gold-space-14) var(--gold-space-16);
+  border-radius: var(--gold-radius-xs);
+  background: var(--gold-color-accent-bg);
+  border-bottom: none;
+}
+
+.detail-scenario-label {
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-muted);
+  width: 96rpx;
+}
+
+.detail-scenario-price {
+  flex: 1;
+  font-size: var(--gold-font-26);
+  color: var(--gold-color-text-primary);
+}
+
+.detail-scenario-profit {
+  font-size: var(--gold-font-26);
+  font-weight: var(--gold-weight-bold);
 }
 
 .detail-empty {
-  padding: 120rpx 0;
+  padding: var(--gold-space-64) 0;
   text-align: center;
 }
 
 .gold-up {
-  color: var(--gold-up);
+  color: var(--gold-color-up);
 }
 
 .gold-down {
-  color: var(--gold-down);
+  color: var(--gold-color-down);
 }
 </style>

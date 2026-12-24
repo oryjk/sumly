@@ -9,7 +9,7 @@ import { isValidInput, type GoldReturnInput } from "./returns";
 import type { HoldingRecord } from "@/types/holdings";
 
 /** 黄金类型。未知历史类型在编辑时原样保留。 */
-export const ASSET_TYPES = ["金饰", "金条", "积存金", "其他"] as const;
+export const ASSET_TYPES = ["金条", "金豆", "金饰", "积存金", "其他"] as const;
 export type GoldAssetType = (typeof ASSET_TYPES)[number];
 
 /** 成本录入方式。 */

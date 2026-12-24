@@ -87,8 +87,8 @@ function submit() {
 
 <template>
   <view v-if="record" class="disposal-sheet">
-    <view class="disposal-sheet-mask" @tap="emit('cancel')" />
-    <view class="disposal-sheet-body">
+    <view class="disposal-sheet-mask" @tap="emit('cancel')" @touchmove.stop.prevent />
+    <view class="disposal-sheet-body" @touchmove.stop>
       <text class="disposal-sheet-title">处置持仓</text>
 
       <view class="disposal-kind">
