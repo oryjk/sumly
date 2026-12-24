@@ -1,0 +1,20 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/index"
+    },
+    {
+      "path": "pages/user/index"
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "pages/holdings",
+      "pages": [
+        {
+          "path": "detail/index"
+        }
+      ]
+    }
+  ]
+}

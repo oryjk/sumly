@@ -3,12 +3,22 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "dev": "bun run dev:mp-weixin",
     "dev:h5": "uni",
     "dev:mp-weixin": "uni -p mp-weixin",
+    "dev:mp-weixin:sync": "bun scripts/dev-mp-weixin-sync.mjs",
     "build:h5": "uni build",
-    "build:mp-weixin": "uni build -p mp-weixin",
+    "build:mp-weixin": "bun --no-env-file scripts/mini-release.mjs build",
+    "verify:mp-components": "bun --no-env-file scripts/verify-mp-component-registrations.mjs",
+    "verify:mp-release": "bun --no-env-file scripts/mini-release.mjs verify",
+    "mp:release": "bun --no-env-file scripts/mini-release.mjs upload",
+    "mp:release:dev": "bun --no-env-file scripts/mini-release.mjs upload --robot 1",
+    "mp:preview": "bun --no-env-file scripts/mini-release.mjs preview",
+    "check:boundaries": "bun scripts/check-import-boundaries.mjs",
     "type-check": "vue-tsc --noEmit",
-    "test": "bun test ./tests"
+    "test:mp-release": "bun test scripts/mini-release.test.mjs scripts/set-review-status.test.mjs scripts/verify-mp-api-base.test.ts",
+    "test:mp-sync": "bun test scripts/dev-mp-weixin-sync.test.mjs",
+    "test": "bun test"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4080420251103001",
@@ -27,6 +37,8 @@
     "@dcloudio/vite-plugin-uni": "3.0.0-4080420251103001",
     "@vue/runtime-core": "^3.4.21",
     "@vue/tsconfig": "^0.1.3",
+    "json5": "^2.2.3",
+    "miniprogram-ci": "^2.1.31",
     "sass": "1.78.0",
     "typescript": "^4.9.4",
     "vite": "5.2.8",

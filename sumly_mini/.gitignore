@@ -7,9 +7,11 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
-dist
+dist/
 .DS_Store
 *.local
+.env.ci.local
+private.*.key
 .idea
 .vscode
 *.suo

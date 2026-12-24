@@ -1,0 +1,80 @@
+# sumly_mini 设计系统（mini-design-system）
+
+记金小程序与 H5 共用「**深色 + 金**」金融资产主题，视觉基准为 iOS 端 `../sumly_ios/Sumly/Sources/DesignSystem/GoldTheme.swift`。涨跌配色遵守国内习惯：**红涨（`--gold-up` / `--gold-color-up`）、绿跌（`--gold-down` / `--gold-color-down`）**。结构约定见 [`mini-architecture.md`](./mini-architecture.md)。
+
+`src/styles/gold-tokens.css` 是三层 Design Token 的唯一事实源（由 `App.vue` 全局导入，并向下兼容保留 `src/uni.css` 中的原有 `--gold-*` 别名）；本文件说明分层规则、布局责任、组件契约与跨端约束，具体取值以 token 文件为准。
+
+## Token 三层
+
+```text
+primitive（--gold-primitive-*）   原始色板与尺寸刻度，禁止在页面和组件中直接引用
+   ↓
+semantic（--gold-*）              语义别名，结构 UI 统一引用这一层
+   ↓
+component（--gold-component-*）   组件级复合契约（卡片、输入框、胶囊、底栏等）
+```
+
+覆盖八个维度，引用规则：
+
+- **颜色**：`var(--gold-color-*)`（及向后兼容的 `--gold-bg`、`--gold-card`、`--gold-accent`、`--gold-ink`、`--gold-muted`、`--gold-up`、`--gold-down` 等别名）。新增页面与组件必须引用 token，禁止新增散落 hex；需要新色值时先加 primitive，再建 semantic 别名。
+- **间距**：`var(--gold-space-<rpx>)` 数字刻度（如 `--gold-space-8`、`--gold-space-12`、`--gold-space-16`、`--gold-space-24`、`--gold-space-32`）。
+- **字号**：`var(--gold-font-<rpx>)` 数字刻度（如 `--gold-font-22`、`--gold-font-24`、`--gold-font-26`、`--gold-font-28`、`--gold-font-32`、`--gold-font-40`）。
+- **行高**：`var(--gold-leading-*)`。
+- **圆角**：`var(--gold-radius-*)`（`xs` / `sm` / `md` / `lg` / `xl` / `round` 及既有语义别名 `--gold-radius-card`、`--gold-radius-holding`、`--gold-radius-input`、`--gold-radius-range`）。
+- **边框/分割线**：`var(--gold-border-*)`、`var(--gold-hairline)`、`var(--gold-stroke)`。
+- **阴影**：`var(--gold-shadow-*)`。
+- **字重**：`var(--gold-weight-*)`。
+
+### 机器审计与存量收敛
+
+`scripts/style-token-audit.test.mjs`（随 `bun test` 自动执行）对 `src/pages/**/*.vue` 与 `src/components/**/*.vue` 做机器守护：
+
+1. **字号 / 内边距 / `gap` / 圆角**：新文件一律禁止硬编码数字（安全区 `calc(... env(safe-area-inset-*))` 与 `0` 除外）；存量未迁移文件的硬编码数按文件登记在 `LEGACY_OFF_SCALE` 中，**只许减不许增**，清理后同步调小名额。
+2. **禁止直接引用第一层原始变量**：`.vue` `<style>` 中禁止出现 `--gold-primitive-*`。
+3. **禁止属性选择器 `[disabled]`**：触发微信 WXSS 警告，应改用修饰 class（原生 `disabled` 属性仍保留以约束交互）。
+4. **单文件行数上限**：`.vue` 文件不超过 600 行。
+5. **展示组件边界**：展示组件不直接调用 `uni.showModal`（确认弹窗归页面层编排）；运行时代码禁止浏览器 DOM / Web Storage API。
+
+**颜色例外**：图表绘制色（如 K 线/折线 Canvas 渐变填充）或业务装饰色不属于结构 UI token，可在相邻注释标注 `decorative`。
+
+## 布局责任与 mp-weixin 样式陷阱
+
+跨组件布局由**父级 wrapper** 负责，子组件不自我布局。小程序端 uni-app 组件编译为微信自定义组件，存在宿主节点与样式隔离（默认 `styleIsolation: isolated`），以下写法 H5 正常、小程序静默失效：
+
+1. **不要用 `custom-class` + 父级 scoped 样式给子组件根节点做布局**：父级选择器带作用域 id 且被组件样式隔离挡住，整条规则失效。布局类应加在自己模板内的包裹 `view` 上。
+2. **flex 行容器里子组件宿主节点收缩为内容宽**：子组件内部 `width: 100%` 无法撑满，应由 flex 容器侧解决（`flex-direction: column` + `align-items: stretch`）。
+3. **不要在自定义组件标签上写 `class` 期望改写内部根节点背景/边框**：小程序里该 class 落在宿主节点而非内部根 view；需要外观变体时通过组件 prop 暴露。
+4. **H5 桌面端适配**：uni-app H5 下 `750rpx = 100vw`，通过 `@media (min-width: 768px)` 收敛为居中手机宽度列（480px）。
+5. **通用原则**：H5 显示正常不代表小程序正常，跨组件宽度/布局样式必须在 mp-weixin 端实际验证。
+
+## 组件契约
+
+- 跨页面通用组件放 `src/components/`，命名带 `Gold` 前缀（如 `GoldInput`、`GoldTabBar`）；页面专属组件放 `src/pages/<domain>/components/`。
+- **运行时 Vue 组件必须直接从 `.vue` 文件导入**（例如 `import GoldInput from "@/components/GoldInput/GoldInput.vue"`），禁止经 barrel 文件二次导出，防止 mp-weixin 遗漏 `usingComponents`。
+- 展示组件只通过 `props` 接收数据、`emits` 发出意图，不依赖 `src/api/**` 与认证存储。
+- 底部导航与中央添加入口统一走 `src/stores/navigation.ts` 的注册路径，页面不硬编码跳转地址。
+
+## 小程序弹框滚动锁
+
+微信小程序里如果弹框、底部 sheet、全屏 mask 打开后需要禁止底层页面滚动，优先使用真正页面入口里的 `page-meta` 做页面级锁：
+
+```vue
+<page-meta :page-style="pageLockStyle" />
+```
+
+```ts
+const pageScrollLocked = ref(false);
+const pageLockStyle = computed(() => (pageScrollLocked.value ? "overflow: hidden;" : ""));
+```
+
+注意：
+1. `page-meta` 必须放在 `src/pages/**` 注册的真正小程序页面文件里。
+2. 弹框逻辑在子组件中时，子组件不要自己写 `page-meta`，应通过 `emit` 通知父页面切换 `pageScrollLocked`。
+3. mask 仍需配合 `@touchmove.stop.prevent`，弹框内容区使用 `@touchmove.stop`，防止触摸事件穿透到底层。
+
+## 跨端约束
+
+- 统一使用 `uni.*` API，禁止直接调用 `wx.*`；禁止浏览器 DOM API（`document.*`、`window.*`、`localStorage`、`sessionStorage`、`querySelector` 等）。
+- 微信专属能力（`uni.login` 换 code、订阅消息、`open-type` 等）必须用条件编译 `#ifdef MP-WEIXIN` / `#ifndef MP-WEIXIN` 隔离，并提供 H5 降级路径。
+- 样式统一 `rpx`（H5 `@media (min-width: 768px)` 桌面收敛规则除外）；不用 `:hover`，改用 `hover-class`。
+- 新增或修改动效时仅动画 `transform` 与 `opacity`，避免小程序重排卡顿。
