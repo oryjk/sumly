@@ -8,6 +8,12 @@
 /** 登录方式。微信替代 Apple，手机号与邮箱保留。 */
 export type AuthProvider = "wechat" | "phone" | "email";
 
+/** 当前账号的有效赠送权益（与 Apple 内购独立）。 */
+export interface UserMembershipGrant {
+  /** 到期 Unix 秒；null 表示永久有效。 */
+  expires_at: number | null;
+}
+
 /** 账户资料。 */
 export interface AuthUser {
   id: number;
@@ -18,6 +24,8 @@ export interface AuthUser {
   email: string | null;
   status: "active" | "frozen";
   provider: AuthProvider;
+  /** 后端下发的账号赠送权益；未赠送/已过期/已撤销时省略或为 null。 */
+  membership?: UserMembershipGrant | null;
 }
 
 /** 完整凭据。access 短期有效，refresh 用于续期。 */

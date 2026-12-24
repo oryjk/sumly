@@ -21,6 +21,17 @@ function iso(ms: number): string {
 export function mockQuote(series: MarketSeries): GoldQuote {
   const price = MOCK_PRICE[series];
   const prevClose = price * 0.994;
+  const cnyPerGram = series === "au9999" ? price : (price * MOCK_USD_CNY) / 31.1034768;
+  const intlCny = (MOCK_PRICE.xauusd * MOCK_USD_CNY) / 31.1034768;
+  const factor = series === "au9999" ? 1 : MOCK_USD_CNY / 31.1034768;
+  const openCny = price * 0.996 * factor;
+  const highCny = price * 1.007 * factor;
+  const lowCny = price * 0.993 * factor;
+  const prevCny = prevClose * factor;
+  const diffCny = cnyPerGram - prevCny;
+  const pct = (diffCny / prevCny) * 100;
+  const spread = series === "au9999" ? cnyPerGram - intlCny : null;
+  const spreadPct = spread !== null ? (spread / intlCny) * 100 : null;
   return {
     symbol: series === "au9999" ? "AU9999" : "XAUUSD",
     price,
@@ -31,8 +42,18 @@ export function mockQuote(series: MarketSeries): GoldQuote {
     change: price - prevClose,
     change_percent: ((price - prevClose) / prevClose) * 100,
     usd_cny: MOCK_USD_CNY,
-    cny_per_gram: series === "au9999" ? price : (price * MOCK_USD_CNY) / 31.1034768,
+    cny_per_gram: cnyPerGram,
     source_time: iso(MOCK_NOW - 60_000),
+    display: {
+      open: openCny,
+      high: highCny,
+      low: lowCny,
+      session: { close: prevCny, change: diffCny, percent: pct },
+      day: { close: prevCny, change: diffCny, percent: pct },
+      international: series === "au9999" ? intlCny : cnyPerGram,
+      spread,
+      spread_pct: spreadPct,
+    },
   };
 }
 

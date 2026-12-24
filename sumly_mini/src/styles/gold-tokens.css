@@ -29,6 +29,16 @@ page {
   --gold-primitive-slate: #6c6c76;
   --gold-primitive-crimson: #ff5d5d;
   --gold-primitive-emerald: #3dd68c;
+  --gold-primitive-sky: #56b4e9;
+  --gold-primitive-amber: #f59e0b;
+  --gold-primitive-gold-highlight: rgba(242, 197, 18, 0.14);
+  --gold-primitive-gold-border: rgba(242, 197, 18, 0.32);
+  --gold-primitive-up-bg: rgba(255, 93, 93, 0.12);
+  --gold-primitive-down-bg: rgba(61, 214, 140, 0.12);
+  --gold-primitive-sky-bg: rgba(86, 180, 233, 0.14);
+  --gold-primitive-amber-bg: rgba(245, 158, 11, 0.14);
+  --gold-primitive-tabbar-surface: rgba(40, 37, 35, 0.96);
+  --gold-primitive-add-shadow: 0 8rpx 20rpx rgba(242, 197, 18, 0.28);
   --gold-primitive-grid: rgba(255, 255, 255, 0.06);
   --gold-primitive-overlay: rgba(0, 0, 0, 0.62);
 
@@ -130,6 +140,19 @@ page {
   --gold-color-success: var(--gold-primitive-emerald);
   --gold-color-grid: var(--gold-primitive-grid);
   --gold-color-chart-fill: var(--gold-primitive-gold-fill);
+  --gold-color-chart-secondary: var(--gold-primitive-sky);
+  --gold-color-chart-tertiary: var(--gold-primitive-amber);
+  --gold-color-temp-freezing: var(--gold-primitive-sky);
+  --gold-color-temp-cool: var(--gold-primitive-emerald);
+  --gold-color-temp-neutral: var(--gold-primitive-gold-soft);
+  --gold-color-temp-warm: var(--gold-primitive-amber);
+  --gold-color-temp-hot: var(--gold-primitive-crimson);
+  --gold-color-accent-bg: var(--gold-primitive-gold-highlight);
+  --gold-color-accent-border: var(--gold-primitive-gold-border);
+  --gold-color-up-bg: var(--gold-primitive-up-bg);
+  --gold-color-down-bg: var(--gold-primitive-down-bg);
+  --gold-color-freezing-bg: var(--gold-primitive-sky-bg);
+  --gold-color-warm-bg: var(--gold-primitive-amber-bg);
   --gold-color-overlay: var(--gold-primitive-overlay);
 
   /* 间距 */
@@ -251,11 +274,13 @@ page {
   --gold-component-input-placeholder: var(--gold-color-text-faint);
 
   /* 底部导航栏 */
-  --gold-component-tabbar-bg: var(--gold-color-surface);
+  --gold-component-tabbar-bg: var(--gold-primitive-tabbar-surface);
   --gold-component-tabbar-border: var(--gold-border-card);
   --gold-component-tabbar-height: var(--gold-primitive-tabbar-height);
   --gold-component-tabbar-text: var(--gold-color-text-muted);
   --gold-component-tabbar-active-text: var(--gold-color-accent);
+  --gold-component-tabbar-highlight: var(--gold-primitive-gold-highlight);
+  --gold-component-tabbar-add-shadow: var(--gold-primitive-add-shadow);
 
   /* 图表 */
   --gold-component-chart-grid: var(--gold-color-grid);

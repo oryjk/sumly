@@ -14,6 +14,7 @@ import { calculateReturn } from "@/utils/holdings/returns";
 import { formatMoney } from "@/utils/holdings/presentation";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
+import { getSession } from "@/utils/sessionBridge";
 import { createPurchaseReference } from "@/stores/purchaseReference";
 import { GRAMS_PER_TROY_OUNCE } from "@/types/market";
 import type { HoldingRecord } from "@/types/holdings";
@@ -158,7 +159,8 @@ function save() {
 }
 
 onLoad((options) => {
-  holdings.openWorkspace("guest");
+  const userID = getSession().currentUser.value?.id;
+  holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
   market.start("market");
 
   const id = options?.id;

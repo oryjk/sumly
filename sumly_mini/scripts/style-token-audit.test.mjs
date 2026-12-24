@@ -87,9 +87,7 @@ const LEGACY_OVERSIZED_VUE = {};
 /** 存量未迁移为 token 的字号/内边距/gap/圆角硬编码数量上限（按文件登记，只许减不许增；新文件必须为 0）。 */
 const LEGACY_OFF_SCALE = {
   "components/GoldInput/GoldInput.vue": 2,
-  "components/GoldTabBar/GoldTabBar.vue": 3,
   "pages/holdings/calculator.vue": 13,
-  "pages/holdings/calendar.vue": 17,
   "pages/holdings/components/DisposeHolding.vue": 10,
   "pages/holdings/components/HoldingAlerts.vue": 16,
   "pages/holdings/components/HoldingCard.vue": 13,

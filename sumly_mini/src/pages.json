@@ -16,13 +16,25 @@
     {
       "path": "pages/holdings/index",
       "style": {
-        "navigationBarTitleText": "持仓"
+        "navigationBarTitleText": "持有"
+      }
+    },
+    {
+      "path": "pages/calendar/index",
+      "style": {
+        "navigationBarTitleText": "记金日历"
       }
     },
     {
       "path": "pages/user/index",
       "style": {
         "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/user/settings",
+      "style": {
+        "navigationBarTitleText": "设置"
       }
     },
     {
@@ -38,16 +50,57 @@
       }
     },
     {
-      "path": "pages/holdings/calendar",
-      "style": {
-        "navigationBarTitleText": "记金日历"
-      }
-    },
-    {
       "path": "pages/holdings/calculator",
       "style": {
-        "navigationBarTitleText": "买前计算器"
+        "navigationBarTitleText": "买前算一算"
       }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "pages/macro",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "黄金温度与宏观"
+          }
+        },
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "指标详情"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/knowledge",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "黄金课堂"
+          }
+        },
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "知识详情"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/feedback",
+      "pages": [
+        {
+          "path": "index",
+          "style": {
+            "navigationBarTitleText": "意见反馈"
+          }
+        }
+      ]
     }
   ],
   "globalStyle": {

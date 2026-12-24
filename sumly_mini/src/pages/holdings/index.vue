@@ -8,6 +8,7 @@ import { onHide, onShow } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
 import { useHoldingAlerts } from "@/stores/holdingAlerts";
+import { navigateToCalculator, navigateToHoldingDetail, switchTab } from "@/stores/navigation";
 import { getSession } from "@/utils/sessionBridge";
 import { selectHoldings, type HoldingFilter, type HoldingSort } from "@/utils/holdings/selection";
 import { returnInput } from "@/utils/holdings/returns";
@@ -98,15 +99,15 @@ function openDisposal(id: string) {
 }
 
 function openCalendar() {
-  uni.navigateTo({ url: "/pages/holdings/calendar" });
+  switchTab("calendar");
 }
 
 function openCalculator() {
-  uni.navigateTo({ url: "/pages/holdings/calculator" });
+  navigateToCalculator();
 }
 
 function openDetail(id: string) {
-  uni.navigateTo({ url: `/pages/holdings/detail?id=${id}` });
+  navigateToHoldingDetail(id);
 }
 
 function isSelected(id: string): boolean {

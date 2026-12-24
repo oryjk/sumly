@@ -34,6 +34,25 @@ export interface GoldInstrument {
   contract?: string;
 }
 
+/** 人民币涨跌口径（盘中时段 session 或全天 day）。 */
+export interface QuoteMove {
+  close: number | null;
+  change: number | null;
+  percent: number | null;
+}
+
+/** 后端统一提供的人民币每克盘口与沪伦价差展示字段。 */
+export interface QuoteDisplay {
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  session?: QuoteMove | null;
+  day?: QuoteMove | null;
+  international?: number | null;
+  spread?: number | null;
+  spread_pct?: number | null;
+}
+
 /** 报价响应 data。 */
 export interface GoldQuote {
   symbol: string;
@@ -50,6 +69,53 @@ export interface GoldQuote {
   /** 上游报价时间，分钟精度 */
   source_time: string;
   instrument?: GoldInstrument;
+  /** 服务端统一计算的人民币盘口与沪伦实时价差 */
+  display?: QuoteDisplay | null;
+}
+
+/** 技术指标种类：主图叠加（MA/BOLL）与副图面板（MACD/RSI/KDJ）。 */
+export type TechnicalKind = "MA" | "BOLL" | "MACD" | "RSI" | "KDJ";
+
+/** 已收盘日线技术指标单日数据点（原生单位，展示时按口径折算）。 */
+export interface TechnicalPoint {
+  date: string;
+  ma5: number | null;
+  ma10: number | null;
+  ma20: number | null;
+  boll: [number, number, number] | null;
+  macd: [number, number, number] | null;
+  rsi: number | null;
+  kdj: [number, number, number] | null;
+}
+
+export type MarketRegimeState = "ranging" | "trending_up" | "trending_down" | "transition" | "unknown";
+export type MarketRegimeBreakout = "none" | "up" | "down" | "unknown";
+export type OscillatorSuitability = "high" | "medium" | "low" | "unknown";
+
+/** 后端基于全量日线计算的近 N 日走势形态与箱体区间。 */
+export interface MarketRegime {
+  state: MarketRegimeState;
+  window_days: number;
+  as_of_date?: string | null;
+  adx14?: number | null;
+  plus_di14?: number | null;
+  minus_di14?: number | null;
+  efficiency_ratio?: number | null;
+  box_start_date?: string | null;
+  box_end_date?: string | null;
+  box_low?: number | null;
+  box_high?: number | null;
+  box_width_pct?: number | null;
+  breakout_direction?: MarketRegimeBreakout;
+  oscillator_suitability?: OscillatorSuitability;
+}
+
+/** GET /market/gold/instruments/{instrument}/technicals 响应 data。 */
+export interface TechnicalSeries {
+  instrument: string;
+  unit: string;
+  points: TechnicalPoint[];
+  regime?: MarketRegime | null;
 }
 
 /** 实时走势的一个采样点。 */

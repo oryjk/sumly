@@ -83,7 +83,8 @@ function dateText(ms: number | null): string {
 }
 
 onLoad((options) => {
-  holdings.openWorkspace("guest");
+  const userID = session.currentUser.value?.id;
+  holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
   market.start("market");
   const id = options?.id;
   if (typeof id === "string" && id) {
