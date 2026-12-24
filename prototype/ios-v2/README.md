@@ -30,3 +30,11 @@
 [并排预览](http://172.16.60.233/sumly/ios-tabbar/#holdings/duo)左侧沿用 04 的黑金底栏，右侧参考 iOS 1.0.12（98）的 `GoldFloatingTabBar` 和 `GoldTabBarLayout`，用浏览器绘制悬浮胶囊和独立加号。两侧同步导航、滚动和示例数据。手机可通过「当前底栏」和「悬浮底栏」单屏切换。
 
 本地打开 `tabbar.html`，单屏链接片段为 `#home/current` 和 `#home/floating`。部署到独立的 `ios-tabbar/` 目录时使用 `tabbar.html` 作为 `index.html`，保留同目录的 CSS 和 JS 文件及构建记录。
+
+## 精简黑金与悬浮底栏 06
+
+[打磨版](http://172.16.60.233/sumly/ios-blackgold/)沿用 05 右侧的悬浮底栏。桌面默认多屏，手机默认单屏。可从页面顶部切换至[前后对比](http://172.16.60.233/sumly/ios-blackgold/#holdings/duo)，左边是 05 的精简黑金悬浮版，右边是 06。两边共用示例账本，按内容长度同步滚动进度。
+
+行情图按住拖动可查看示例时间和价格。持有页点金价可切换估值口径。记一笔会在确认按钮旁显示总成本。四个主页面分别记住选项和滚动位置，再点当前标签回到顶部。报价、日期和日历盈亏均为演示数据。
+
+本地入口为 `polish.html`。部署时在独立的 `ios-blackgold/` 使用该文件作为 `index.html`，保留同目录的 CSS、JS 和构建记录。

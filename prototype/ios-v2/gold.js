@@ -16,19 +16,20 @@ function composition(){
 function holdings(s){
   const t=total();
   const list=records().filter(r=>!s.sort||r.kind===kinds[s.sort-1]);
-  return pad(`${title('我的黄金',btn('go:books',esc(data.books[data.book])+icon('down',14),'book'))}
+  return pad(`${title('我的黄金',btn('go:books',(s.refined?'<span class="bookName">'+esc(data.books[data.book])+'</span>':esc(data.books[data.book]))+icon('down',14),'book'))}
     <section class="ticket dark balance${t.worth>=100000?' large':''}">
       ${engraving()}${bullion()}
-      <div class="inline">现在卖预计到手（元） ${eye()}</div>
+      <div class="inline">${s.refined?'预计到手（元）':'现在卖预计到手（元）'} ${eye()}
+        ${s.refined?btn('go:basis',quote().name+' '+num(quote().value)+icon('down',12),'valuation'):''}</div>
       <div class="amount">${cash(t.worth)}</div>
-      ${go('profit',`真实盈亏　${pnl(t.profit)} ${next}`,'inline gain')}
+      ${go('profit',s.refined?profitSummary(t):`真实盈亏　${pnl(t.profit)} ${next}`,'inline gain')}
       ${metrics(['总持有',grams(t.g)],['累计投入',cash(t.paid)],['保本价 / 克',cash(t.average)])}
     </section>
     <div class="shortcuts">${[['calculator','calculator','算一算'],['insights','ring','持仓分析'],['history','history','赠卖记录'],['alerts','bell','价格提醒']].map(([p,ic,l])=>go(p,icon(ic,22)+l)).join('')}</div>
     ${go('vault',`<div class="row"><div class="inline"><span class="medal">${icon('trophy',18)}</span><b>攒金盒</b></div><span>${grams(t.g)} / ${data.goal} g ${next}</span></div>
       ${progress(data.hidden?0:t.g*100/data.goal)}<div class="row"><small>${data.hidden?'隐私保护中':t.g>=data.goal?'目标已达成':('距离目标还差 '+grams(data.goal-t.g))}</small>
       <div class="miniAssets">${kinds.filter(k=>records().some(r=>r.kind===k)).map(k=>asset(k,24)).join('')}</div></div>`,'saving')}
-    ${sub('持仓明细',ib('go:filter','filter','筛选持仓','ghost'))}
+    ${sub('持仓明细'+(s.refined?'<small>'+list.length+' 笔</small>':''),s.refined?btn('go:filter','筛选'+icon('filter',16),'link'):ib('go:filter','filter','筛选持仓','ghost'))}
     ${s.sort?btn('set:sort:0',kinds[s.sort-1]+icon('close',14),'soft'):''}
     ${list.length?group(list.map(holdingRow).join('')):empty('暂无此类记录')}
     ${hint('根据所选示例金价估算，实际到账以回收结算为准。')}`);
@@ -80,10 +81,13 @@ function draft(s){
   if(!s.form)s.form={g:'',price:quote().value,fee:'',brand:'',note:'',date:today};
   return s.form;
 }
-function estimate(f){
+function estimate(f,refined=false){
   const t=total([{g:+f.g||0,price:+f.price||0,fee:+f.fee||0}]);
   const ref=+f.ref||quote().value;
-  return kv('买入总成本',num(t.paid)+' 元')+kv('保本价 / 克',num(t.average))+kv('按参考价卖出',num(ref*t.g)+' 元')+kv('预计盈亏',pnl(ref*t.g-t.paid));
+  if(refined&&!(t.g>0&&+f.price>0&&+f.fee>=0)){
+    return kv('保本价 / 克','—')+kv('按参考价卖出','—')+kv('预计盈亏','—');
+  }
+  return (refined?'':kv('买入总成本',num(t.paid)+' 元'))+kv('保本价 / 克',num(t.average))+kv('按参考价卖出',num(ref*t.g)+' 元')+kv('预计盈亏',pnl(ref*t.g-t.paid));
 }
 function formPage(s){
   const calc=s.page==='calculator', f=draft(s);
@@ -95,9 +99,9 @@ function formPage(s){
     </div>
     ${group(field('买入单价','price',f.price,'元/克')+field('工费及其他费用','fee',f.fee,'元')+(calc?field('卖出参考价','ref',f.ref??quote().value,'元/克'):field('买入日期','date',f.date,'','date')))}
     ${calc?'':group(field('银行 / 品牌','brand',f.brand,'','text','选填')+field('备注','note',f.note,'','text','添加备注'))}
-    ${sub(calc?'试算结果':'费用预览')}<div class="group" data-estimate>${estimate(f)}</div>
+    ${sub(calc?'试算结果':s.refined?'按当前金价估算':'费用预览')}<div class="group" data-estimate>${estimate(f,s.refined)}</div>
     ${calc?`${sub('不同金价下的盈亏')}<div class="group" data-scenarios>${scenario(f)}</div>`:''}
-    <div class="sticky">${primary('save',calc?'记入示例账本':s.editing!=null?'保存修改':'确认入库')}</div>`);
+    <div class="sticky">${s.refined?'<div class="orderTotal" aria-live="polite"></div>':''}${primary('save',calc?'记入示例账本':s.editing!=null?'保存修改':'确认入库')}</div>`);
 }
 function scenario(f){
   return [-5,0,5].map(n=>{const p=(+f.ref||quote().value)*(1+n/100);return kv((n>0?'+':'')+n+'%　'+num(p),pnl((p-f.price)*f.g-f.fee))}).join('');

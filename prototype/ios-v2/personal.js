@@ -12,6 +12,9 @@ function exampleMonth(s){
   });
   return {firstDay,values,sum:values.reduce((a,b)=>a+(b||0),0)};
 }
+function calendarValue(v,heat){
+  return v==null?null:[v,Math.round(v/18),Math.round(Math.abs(v/5)+33)][heat];
+}
 function calendar(s){
   const current=s.year===2026&&s.month===12;
   const year=s.period===1;
@@ -23,7 +26,7 @@ function calendar(s){
   const days=values.map((v,i)=>{
     const d=i+1,key=dateKey({...s,day:d});
     const active=records().some(r=>r.date===key)||transfers().some(r=>r.date===key);
-    let val=v==null?null:[v,Math.round(v/18),Math.round(Math.abs(v/5)+33)][s.heat];
+    const val=calendarValue(v,s.heat);
     let tone=s.heat===2?'warm':trend(val);
     let detail=val==null?'':s.heat===2?val+'°':(val>0?'+':'')+Math.round(val);
     if(data.hidden&&s.heat===0){tone='';detail=''}
@@ -34,16 +37,17 @@ function calendar(s){
   const head=title('攒金日历',eye()+ib('go:poster','share','日历海报'));
   const summary=`<div class="monthSummary row"><div><small>${year?s.year+' 年':'本月'}预计盈亏（元）</small>
        <h1>${pnl(result)}</h1><small>${year?'累计 12 个月':`<span class="up">盈 ${count} 天</span>　<span class="down">亏 ${values.filter(v=>v<0).length} 天</span>`}</small></div>
-       ${data.hidden?'':spark(year?monthly:values.filter(v=>v!=null).map((n,i,a)=>a.slice(0,i+1).reduce((x,y)=>x+y,0)),'#cf614b',127,58)}</div>`;
+       ${data.hidden?'':spark(year?monthly:values.filter(v=>v!=null).map((n,i,a)=>a.slice(0,i+1).reduce((x,y)=>x+y,0)),s.refined?(result<0?'var(--down)':'var(--up)'):'#cf614b',127,58)}</div>`;
   const chooser=`<div class="row monthPick"><div class="inline">${ib('month:-1','left','上个月','ghost')}<b>${monthTitle(s)}</b>${current?'':ib('month:1','right','下个月','ghost')}</div>${btn('today','今天','soft')}</div>`;
   const selected=values[s.day-1];
+  const dayInfo=s.refined?daySummary(s,selected):'';
   return pad(head+chip('period',['月历','年览','统计'],s.period)+(year?'':chooser)+summary+
     (year?`<div class="yearGrid">${monthly.map((v,i)=>btn('openMonth:'+(i+1),`${i+1} 月<b>${pnl(v)}</b>`,trend(v))).join('')}</div>`:
     stats?`${sub('本月概览')}${group(kv('盈利天数',count+' 天')+kv('单日最高',pnl(Math.max(...values)))+kv('单日最低',pnl(Math.min(...values))))}
        ${sub('持有分布')}${group(composition())}${more('insights','查看持仓分析')}`:
     `<div class="calGrid">${chip('heat',['盈亏','大盘','温度'],s.heat,'slim')}
       <div class="days">${'一二三四五六日'.split('').map(day=>'<small>'+day+'</small>').join('')}${'<div></div>'.repeat(firstDay)}${days}</div>
-      <div class="row key"><small>● 有记录</small><small>${['元 · 估算','元 / 克 · 示例','黄金温度 · 示例'][s.heat]}</small></div></div>
+      <div class="row key"><small>● 有记录</small>${dayInfo}<small>${['元 · 估算','元 / 克 · 示例','黄金温度 · 示例'][s.heat]}</small></div></div>
       ${sub(s.month+' 月 '+s.day+' 日',dateKey(s)<=today?go('edit',icon('plus',15)+' 补记','link'):'')}
       ${group((selected!=null?kv('当日预计盈亏',pnl(selected)):'')+tx.map(holdingRow).join('')+recent.map(r=>kv(r.action+' · '+r.kind,grams(r.g))).join('')+(!tx.length&&!recent.length?hint('当日没有交易记录'):''))}`));
 }
@@ -54,11 +58,11 @@ function poster(){
     ${metrics(['持有笔数',records().length+' 笔'],['目标进度',data.hidden?'•••':Math.floor(t.g/data.goal*100)+'%'])}
     <small>2026.12.24 · 预览样张</small></div>${btn('hide',data.hidden?'显示克重':'隐藏克重','primary')}`);
 }
-function user(){
+function user(s){
   const t=total();
   return `<div class="profile dark">${engraving()}${title('我的',ib('go:settings','settings','设置'))}
-    ${go('login',`<div class="avatar">${mark}</div><div class="grow"><h2>登录 / 注册</h2><small>本机游客 · 点击体验登录页</small></div>${next}`,'person')}
-    ${metrics(['黄金持有',grams(t.g)],['持仓笔数',records().length+' 笔'],['攒金陪伴','94 天'])}</div>
+    ${go('login',`<div class="avatar">${mark}</div><div class="grow"><h2>登录 / 注册</h2><small>${s.refined?'游客模式 · 当前账本未同步':'本机游客 · 点击体验登录页'}</small></div>${next}`,'person')}
+    ${metrics(['黄金持有',grams(t.g)],['持仓笔数',records().length+' 笔'],[s.refined?'攒金目标':'攒金陪伴',s.refined?grams(data.goal):'94 天'])}</div>
     <div class="paper profileBody">
       ${go('membership',`<div class="inline">${icon('crown',26)}<div><b>记金会员</b><small>查看会员权益</small></div></div><span>了解详情 ${next}</span>`,'member')}
       <div class="quickGrid">${[['vault','trophy','攒金盒'],['books','read','我的账本'],['alerts','bell','价格提醒'],['calculator','calculator','计算器']].map(([k,ic,l])=>go(k,icon(ic,24)+l)).join('')}</div>

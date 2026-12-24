@@ -8,15 +8,18 @@ const mobile=matchMedia('(max-width:680px)');
 const [first,requested]=location.hash.slice(1).split('/');
 let start=Object.hasOwn(labels,first)?first:'home';
 const themes=document.body.classList.contains('themes');
+const polish=document.body.classList.contains('polish');
 const tabReview=document.body.classList.contains('tabReview');
 const modes=$$('.modes button').map(button=>button.dataset.mode);
 const defaultMobile=tabReview?'floating':'gold';
-const initialMode=themes?(mobile.matches?defaultMobile:'duo'):(mobile.matches?'single':'gallery');
+const initialMode=themes&&!polish?(mobile.matches?defaultMobile:'duo'):(mobile.matches?'single':'gallery');
 let mode=modes.includes(requested)?requested:initialMode;
 const paired=()=>mode==='compare'||mode==='duo';
 const followers=screen=>mode==='duo'?screens.filter(other=>other!==screen):[];
 let screens=[];
-if(themes){
+let focusedScreen;
+const activeScreen=()=>polish&&mode==='gallery'&&screens.includes(focusedScreen)?focusedScreen:screens[0];
+if(themes&&!polish){
  const choice=$('#plain');
  const applyStyle=()=>{
    document.body.classList.toggle('plain',choice.checked);
@@ -51,7 +54,7 @@ function draw(screen,scroll=0){
  const {el,s,uid}=screen;
  const overlay=overlays.includes(s.page);
  const key=overlay?(s.stack.at(-1)?.page||fallbacks[s.page]):s.page;
- const body=(pages[key]||secondary)({...s,page:key},uid);
+ const body=(pages[key]||secondary)({...s,page:key,refined:screen.refined},uid);
  const top=lightStatus.includes(key)?' lightText':'';
  const main=rootPages.includes(key);
  const previous=el.querySelector('.floatingTabs [aria-current]')?.dataset.act;
@@ -59,10 +62,15 @@ function draw(screen,scroll=0){
  el.className='frame'+top+(mobile.matches&&!paired()?' handheld':'');
  el.innerHTML=status()+`<div class="scroll ${main?'main':''}" ${overlay?'inert':''}>${body}</div>`+bar+
     (overlay?secondary(s):'')+'<div class="handle"></div><output role="status"></output>';
+ if(screen.refined)refinePage(el,s,key);
  el.querySelector('.scroll').scrollTop=overlay?(s.stack.at(-1)?.scroll||0):scroll;
  if(screen.floating&&main&&previous)slideSelection(el,previous,key);
- const themeLabel=screen.gold?'黑金':'墨绿';
- const name=tabReview?(screen.floating?'悬浮底栏':'当前底栏'):themes?themeLabel:mode==='compare'?'新版':'';
+ let name='';
+ if(polish){
+   if(mode==='duo')name=screen.refined?'打磨后':'打磨前';
+ }else if(tabReview)name=screen.floating?'悬浮底栏':'当前底栏';
+ else if(themes)name=screen.gold?'黑金':'墨绿';
+ else if(mode==='compare')name='新版';
  el.parentElement.querySelector('figcaption').innerHTML=(name?name+' · ':'')+'<b>'+labels[s.page]+'</b>';
 }
 function notify(screen,text){
@@ -84,7 +92,7 @@ function shareState(screen,bookChanged){
  }
 }
 function syncIndex(){
- const key=screens[0].s.page;
+ const key=activeScreen().s.page;
  $('#quick').value=key;
  if(mode==='compare'){
    const old=oldPages.includes(key)?key:oldPages.includes(screens[0].s.stack[0]?.page)?screens[0].s.stack[0].page:'home';
@@ -100,7 +108,7 @@ function syncIndex(){
 }
 // Mode switches retain the current page, unsubmitted fields and scroll position.
 function switchView(nextMode){
- const current=screens[0];
+ const current=activeScreen();
  start=current.s.page;
  mode=nextMode;
  renderStage(themes?{
@@ -130,18 +138,22 @@ function renderStage(previous=null){
  const stage=$('#stage');
  stage.innerHTML=slots.map(k=>`<figure class="slot"><div class="frame">${k==='old'?'<img class="old" alt="上一版">':''}</div><figcaption></figcaption></figure>`).join('');
  screens=[];
- const sharedPage=themes?(previous?.s||state(start)):null;
+ focusedScreen=null;
+ const sharedPage=themes&&mode!=='gallery'?(previous?.s||state(start)):null;
  $$('.slot').forEach((figure,i)=>{
    if(slots[i]==='old')return;
    const el=figure.firstElementChild;
    const right=mode==='duo'&&i===1;
-   const gold=tabReview||mode==='gold'||right;
-   const floating=tabReview&&(mode==='floating'||right);
-   const screen={el,gold,floating,s:sharedPage||state(slots[i]),uid:i};
+   const gold=polish||tabReview||mode==='gold'||right;
+   const floating=polish||(tabReview&&(mode==='floating'||right));
+   const refined=polish&&(mode!=='duo'||right);
+   figure.classList.toggle('refined',refined);
+   const screen={el,gold,floating,refined,s:sharedPage||(i===0&&previous?.s)||state(slots[i]),uid:i};
    if(themes)figure.dataset.theme=gold?'gold':'green';
    screens.push(screen);
-   draw(screen,previous?.scroll);
-   if(previous){
+   const restore=previous&&(mode!=='gallery'||i===0);
+   draw(screen,restore?previous.scroll:0);
+   if(restore){
      for(const field of previous.fields)copyInput(screen,field);
      const sheet=el.querySelector('.sheet');
      if(sheet)sheet.scrollTop=previous.sheetScroll||0;
@@ -151,7 +163,12 @@ function renderStage(previous=null){
      if(!selector)return;
      for(const other of followers(screen)){
        const mirror=other.el.querySelector(selector);
-       if(mirror&&mirror.scrollTop!==e.target.scrollTop)mirror.scrollTop=e.target.scrollTop;
+       if(!mirror)continue;
+       if(polish){
+         const fraction=e.target.scrollTop/Math.max(1,e.target.scrollHeight-e.target.clientHeight);
+         const top=fraction*(mirror.scrollHeight-mirror.clientHeight);
+         if(Math.abs(top-mirror.scrollTop)>1)mirror.scrollTop=top;
+       }else if(mirror.scrollTop!==e.target.scrollTop)mirror.scrollTop=e.target.scrollTop;
      }
    },true);
    el.addEventListener('click',event=>{
@@ -162,7 +179,10 @@ function renderStage(previous=null){
      input(screen,event.target);
      for(const other of followers(screen))copyInput(other,event.target);
    });
-   el.addEventListener('pointerdown',e=>inspectPrice(e,screen));
+   el.addEventListener('pointerdown',e=>{
+     if(polish&&mode==='gallery'&&screen!==focusedScreen){focusedScreen=screen;syncIndex()}
+     inspectPrice(e,screen);
+   });
    el.addEventListener('pointermove',e=>{if(e.buttons===1)inspectPrice(e,screen)});
    for(const ev of ['pointerup','pointercancel'])el.addEventListener(ev,()=>{
      for(const target of [screen,...followers(screen)]){
@@ -196,6 +216,10 @@ function inspectPrice(e,screen){
  for(const target of [screen,...followers(screen)]){
    const cursor=target.el.querySelector('.cursor');
    cursor.hidden=false;
+   if(target.refined){
+     showPoint(target.el,values,x,target.s.range);
+     continue;
+   }
    cursor.style.left=x*.96+'%';
    cursor.firstElementChild.style.transform='translateX('+-x+'%)';
    cursor.firstElementChild.textContent=num(values[Math.round(x/100*(values.length-1))])+' 元';
@@ -207,7 +231,7 @@ function copyInput(screen,field){
  mirror.value=field.value;
  input(screen,mirror);
 }
-function input({s,el},field){
+function input({s,el,refined},field){
  if(field.name==='search'){
    let matches=0;
    el.querySelectorAll('.lesson').forEach(row=>{
@@ -220,7 +244,8 @@ function input({s,el},field){
  if(s.page==='calculator'||s.page==='edit'){
    const f=draft(s);
    f[field.name]=field.value;
-   el.querySelector('[data-estimate]').innerHTML=estimate(f);
+   el.querySelector('[data-estimate]').innerHTML=estimate(f,refined);
+   if(refined)updateOrder(el,f);
    if(s.page==='calculator')el.querySelector('[data-scenarios]').innerHTML=scenario(f);
  }
 }
@@ -254,7 +279,18 @@ function act(screen,action){
  }
  function tab(page){Object.assign(s,state(page));position=0}
  switch(cmd){
-   case 'tab':tab(k);break;
+   case 'tab':
+     if(polish&&rootPages.includes(s.page)){
+       if(s.page===k){position=0;break}
+       const tabs=s.tabs||{};
+       tabs[s.page]={scroll,range:s.range,overlay:s.overlay,chartStyle:s.chartStyle,
+         month:s.month,year:s.year,day:s.day,heat:s.heat,period:s.period,sort:s.sort};
+       tab(k);
+       const {scroll:last=0,...saved}=tabs[k]||{};
+       Object.assign(s,saved,{tabs});
+       position=last;
+     }else tab(k);
+     break;
    case 'go':open(k);break;
    case 'back':pop();break;
    case 'hide':data.hidden=!data.hidden;shared=true;break;
@@ -330,7 +366,12 @@ window.addEventListener('hashchange',()=>{
 });
 mobile.onchange=()=>switchView(mode);
 matchMedia('(min-width:1150px)').onchange=()=>{
- if(mode==='gallery'){start=screens[0].s.page;renderStage()}
+ if(mode==='gallery')switchView(mode)
 };
 window.addEventListener('resize',sizeFrames);
+if(polish)document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ const screen=screens.find(item=>item.el.contains(document.activeElement))||screens[0];
+ if(overlays.includes(screen.s.page))act(screen,'back');
+});
 renderStage();

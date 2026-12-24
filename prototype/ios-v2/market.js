@@ -33,21 +33,21 @@ function chart(s,uid){
   const axes=[['09:00','10:30','13:30','15:30'],['11/24','12/04','12/14','12/24'],['09/24','10/24','11/24','12/24'],['1月','4月','8月','12月'],['2022','2023','2025','2026']][s.range];
   const tag=(n,dy)=>{
     const xp=x(v.indexOf(n));
-    return `<text x="${Math.min(310,Math.max(xp,24))}" y="${y(n)+dy}" text-anchor="middle">${num(n)}</text>`;
+    return `<text class="extreme" x="${Math.min(310,Math.max(xp,24))}" y="${y(n)+dy}" text-anchor="middle">${num(n)}</text>`;
   };
   const avg=v.map((_,i)=>v.slice(Math.max(i-14,0),i+1)).map((a,i)=>(i?'L':'M')+point(x(i),y(a.reduce((a,b)=>a+b,0)/a.length))).join('');
-  return `<div class="chart" data-plot>
+  return `<div class="chart" data-plot data-low="${floor}" data-high="${ceiling}">
     <svg viewBox="0 0 350 206" role="img" aria-label="${rangeNames[s.range]}模拟金价，拖动查看价格">
       <defs><linearGradient id="tint${uid}" x2="0" y2="1"><stop stop-color="#f4c365" stop-opacity=".38"/><stop offset="1" stop-color="#dcb960" stop-opacity="0"/></linearGradient></defs>
       ${[28,71,114,157].map(n=>`<path d="M0 ${n}h350" stroke="#ffffff19" stroke-dasharray="2 4"/>`).join('')}
-      <path d="M0 ${y(reference)}h349" stroke="#d4dfcd70" stroke-dasharray="4 4"/>
+      <path class="reference" d="M0 ${y(reference)}h349" stroke="#d4dfcd70" stroke-dasharray="4 4"/>
       <path d="${path}V185H0Z" fill="url(#tint${uid})"/>
       ${s.chartStyle?`<path d="${avg}" fill="none" stroke="#f6f4e2" opacity=".7" stroke-width="1.2"/>`:''}
       <path d="${path}" stroke="#ffd881" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       ${tag(hi,-10)}${tag(lo,17)}
       ${s.overlay&&base&&!data.hidden?`<path d="M0 ${y(base)}h345" stroke="#90dcc4" stroke-dasharray="3 4"/><text x="186" y="${y(base)-7}">保本 ${num(base)}</text>`:''}
       <circle cx="336" cy="${y(v[end])}" r="9" fill="#ffdd8a47"/><circle cx="336" cy="${y(v[end])}" r="4.3" fill="#ffd376" stroke="#fff2c6" stroke-width="1.5"/>
-      ${axes.map((a,i)=>`<text x="${i*116}" y="201" text-anchor="${['start','middle','middle','end'][i]}" opacity=".66">${a}</text>`).join('')}
+      ${axes.map((a,i)=>`<text class="axis" x="${s.refined?i*112:i*116}" y="201" text-anchor="${['start','middle','middle','end'][i]}" opacity=".66">${a}</text>`).join('')}
     </svg>
     <div class="cursor" hidden><span></span></div></div>`;
 }
