@@ -8,8 +8,11 @@ const mobile=matchMedia('(max-width:680px)');
 const [first,requested]=location.hash.slice(1).split('/');
 let start=Object.hasOwn(labels,first)?first:'home';
 const themes=document.body.classList.contains('themes');
+const tabReview=document.body.classList.contains('tabReview');
 const modes=$$('.modes button').map(button=>button.dataset.mode);
-let mode=modes.includes(requested)?requested:themes?(mobile.matches?'gold':'duo'):(mobile.matches?'single':'gallery');
+const defaultMobile=tabReview?'floating':'gold';
+const initialMode=themes?(mobile.matches?defaultMobile:'duo'):(mobile.matches?'single':'gallery');
+let mode=modes.includes(requested)?requested:initialMode;
 const paired=()=>mode==='compare'||mode==='duo';
 const followers=screen=>mode==='duo'?screens.filter(other=>other!==screen):[];
 let screens=[];
@@ -51,11 +54,15 @@ function draw(screen,scroll=0){
  const body=(pages[key]||secondary)({...s,page:key},uid);
  const top=lightStatus.includes(key)?' lightText':'';
  const main=rootPages.includes(key);
+ const previous=el.querySelector('.floatingTabs [aria-current]')?.dataset.act;
+ const bar=main?(screen.floating?floatingDock(key):dock(key)):'';
  el.className='frame'+top+(mobile.matches&&!paired()?' handheld':'');
- el.innerHTML=status()+`<div class="scroll ${main?'main':''}" ${overlay?'inert':''}>${body}</div>`+(main?dock(key):'')+
+ el.innerHTML=status()+`<div class="scroll ${main?'main':''}" ${overlay?'inert':''}>${body}</div>`+bar+
     (overlay?secondary(s):'')+'<div class="handle"></div><output role="status"></output>';
  el.querySelector('.scroll').scrollTop=overlay?(s.stack.at(-1)?.scroll||0):scroll;
- const name=themes?(screen.gold?'黑金':'墨绿'):mode==='compare'?'新版':'';
+ if(screen.floating&&main&&previous)slideSelection(el,previous,key);
+ const themeLabel=screen.gold?'黑金':'墨绿';
+ const name=tabReview?(screen.floating?'悬浮底栏':'当前底栏'):themes?themeLabel:mode==='compare'?'新版':'';
  el.parentElement.querySelector('figcaption').innerHTML=(name?name+' · ':'')+'<b>'+labels[s.page]+'</b>';
 }
 function notify(screen,text){
@@ -127,8 +134,10 @@ function renderStage(previous=null){
  $$('.slot').forEach((figure,i)=>{
    if(slots[i]==='old')return;
    const el=figure.firstElementChild;
-   const gold=mode==='gold'||(mode==='duo'&&i===1);
-   const screen={el,gold,s:sharedPage||state(slots[i]),uid:i};
+   const right=mode==='duo'&&i===1;
+   const gold=tabReview||mode==='gold'||right;
+   const floating=tabReview&&(mode==='floating'||right);
+   const screen={el,gold,floating,s:sharedPage||state(slots[i]),uid:i};
    if(themes)figure.dataset.theme=gold?'gold':'green';
    screens.push(screen);
    draw(screen,previous?.scroll);

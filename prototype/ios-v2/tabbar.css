@@ -1,0 +1,46 @@
+/* Match GoldTabBarLayout in a 402 pt browser frame with a 34 pt bottom safe area. */
+.floatingDock{
+  --inset:26px;
+  --diameter:56px;
+  --gold:#f6c666;
+  position:absolute;z-index:3;inset:auto 0 0;
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  padding:16px 16px var(--inset);
+  background:linear-gradient(transparent,#0f1115b8 16%,#0f1115f0 37%,#0f1115fc 61%,#0f1115);
+  pointer-events:none;
+}
+.handheld .floatingDock{--inset:max(12px,calc(env(safe-area-inset-bottom) - 8px))}
+.floatingTabs,.floatingAdd{height:var(--diameter);pointer-events:auto}
+.floatingTabs{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  width:min(100% - var(--diameter) - 12px,372px);padding:4px;border-radius:28px;
+  background:#242830f7;backdrop-filter:blur(12px);
+  box-shadow:inset 0 0 0 1px #ffffff14,0 6px 14px #0006;
+}
+.floatingTabs button{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;font-size:12px;line-height:15px;font-weight:500;border-radius:24px;
+  color:#acb1bd;stroke-width:1.65;
+}
+.floatingTabs button[aria-current]{color:var(--gold);font-weight:600;stroke-width:2}
+.floatingTabs .selection{position:absolute;inset:0;background:#f6c6661f;border-radius:inherit;pointer-events:none}
+.floatingAdd{
+  display:grid;place-items:center;flex:none;width:var(--diameter);border-radius:50%;
+  color:#241b0e;background:var(--gold);box-shadow:0 4px 10px #f6c6662b;
+}
+.floatingAdd svg{width:33px;height:33px;stroke-width:1.8}
+@media(prefers-reduced-motion:no-preference){
+  .frame .floatingDock button{transition:transform .14s ease-out}
+  .floatingDock button:active{transform:scale(.93);opacity:1}
+}
+.tabReview .modes [data-mode=floating].active{color:#ffda8b}
+.tabReview figcaption:before{display:none}
+@media(max-width:680px){
+  .tabReview .modes button{padding-inline:6px}
+  .tabReview .wordmark b{display:none}
+  .tabReview .tools{gap:5px}
+}
+@media(max-width:355px){
+  .tabReview .modes button{padding-inline:4px}
+  .tabReview .wordmark:after{display:none}
+}

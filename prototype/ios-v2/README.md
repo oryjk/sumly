@@ -24,3 +24,9 @@
 [默认精简](http://172.16.60.233/sumly/ios-themes-04/#holdings/duo)与[显示装饰](http://172.16.60.233/sumly/ios-themes-04/?detail=1#holdings/duo)使用同一份页面和数据。顶部「精简」开关同时控制墨绿和黑金两侧，切换无需刷新。样式在 `plain.css`，保留含数据含义的图表、进度和涨跌色。
 
 本地入口仍为 `themes.html`。Nginx 另挂 `ios-themes-04/`，按 03 同样方式部署，原 03 地址保留。
+
+## 黑金版底栏对比 05
+
+[并排预览](http://172.16.60.233/sumly/ios-tabbar/#holdings/duo)左侧沿用 04 的黑金底栏，右侧参考 iOS 1.0.12（98）的 `GoldFloatingTabBar` 和 `GoldTabBarLayout`，用浏览器绘制悬浮胶囊和独立加号。两侧同步导航、滚动和示例数据。手机可通过「当前底栏」和「悬浮底栏」单屏切换。
+
+本地打开 `tabbar.html`，单屏链接片段为 `#home/current` 和 `#home/floating`。部署到独立的 `ios-tabbar/` 目录时使用 `tabbar.html` 作为 `index.html`，保留同目录的 CSS 和 JS 文件及构建记录。
