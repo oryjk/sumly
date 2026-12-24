@@ -3,7 +3,7 @@
   "appid": "touristappid",
   "description": "记金 - 记录你的黄金资产",
   "versionName": "0.1.0",
-  "versionCode": "10",
+  "versionCode": "100",
   "transformPx": false,
   "app-plus": {
     "usingComponents": true,

@@ -65,6 +65,8 @@ export async function runMiniRelease(
   const releaseEnvDir = mkdtempSync(path.join(tmpdir(), "sumly-release-env-"));
   try {
     production.SUMLY_RELEASE_ENV_DIR = releaseEnvDir;
+    // 一次性生产构建不依赖 inotify watch，默认启用 polling 避免在低 inotify 上限的 Linux 宿主机触发 EMFILE。
+    production.CHOKIDAR_USEPOLLING = production.CHOKIDAR_USEPOLLING || "1";
 
     const run = async (label, script, scriptArgs = []) => {
       console.log(`[mini-release] ${label}`);

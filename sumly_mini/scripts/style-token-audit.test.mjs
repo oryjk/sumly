@@ -183,7 +183,8 @@ describe("style token audit helpers", () => {
   test("reads the general scale from gold-tokens", () => {
     expect(scale.space.get("16")).toBe("--gold-space-16");
     expect(scale.font.get("28")).toBe("--gold-font-28");
-    expect(scale.radius.get("16")).toBe("--gold-radius-md");
+    expect(scale.radius.get("16")).toBe("--gold-radius-sm");
+    expect(scale.radius.get("20")).toBe("--gold-radius-md");
     expect(scale.radius.has("15")).toBe(false);
   });
 
@@ -245,18 +246,20 @@ describe("mini-program style token & architecture audit", () => {
     });
   }
 
-  test("shared design tokens have no duplicate declarations within the same CSS file", () => {
+  test("shared design tokens have no duplicate declarations across shared CSS files", () => {
     const cssFiles = [GOLD_TOKENS_PATH, UNI_CSS_PATH].filter((p) => existsSync(p));
     expect(cssFiles.length).toBeGreaterThan(0);
+    const allNames = [];
     for (const cssPath of cssFiles) {
       const css = readFileSync(cssPath, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       const globals = [
         ...css.matchAll(/(?:^|})\s*(?:(?:page|:root)\s*,\s*)*(?:page|:root)\s*\{([^}]*)/g),
       ].map((match) => match[1]);
       const names = [...globals.join("\n").matchAll(/(--gold-[\w-]+)\s*:/g)].map((match) => match[1]);
-      expect(names.length).toBeGreaterThan(0);
-      expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+      allNames.push(...names);
     }
+    expect(allNames.length).toBeGreaterThan(0);
+    expect(allNames.filter((name, index) => allNames.indexOf(name) !== index)).toEqual([]);
   });
 
   test(".vue files do not exceed the 600-line split threshold (or legacy ceiling)", () => {
