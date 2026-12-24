@@ -67,6 +67,8 @@ export interface HoldingRecord {
   recoveryDiscount: number;
   /** 回收固定费用。 */
   recoveryFixedFee: number;
+  /** 家庭持有人，个人持仓可省略。 */
+  holder?: string;
   /** 目标提醒配置，至多 4 条。 */
   alerts: HoldingAlert[];
 }

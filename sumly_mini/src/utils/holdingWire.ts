@@ -167,7 +167,18 @@ export function decodeHoldingSnapshot(rawJson: string): HoldingSnapshot {
   if (!data.document || typeof data.document !== "object") {
     throw new Error("持仓响应缺少文档");
   }
-  const document = validateDocument(data.document);
+  // Go 的 omitempty 会省略未处置时间、关联购入和实付总额，合并前统一为本机的 null。
+  const raw = data.document as { records?: unknown };
+  if (Array.isArray(raw.records)) {
+    for (const record of raw.records) {
+      if (record && typeof record === "object") {
+        record.disposedAt ??= null;
+        record.purchaseID ??= null;
+        record.purchaseTotalOverride ??= null;
+      }
+    }
+  }
+  const document = validateDocument(raw);
   return { revision: rawRevision, document };
 }
 

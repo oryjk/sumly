@@ -324,6 +324,7 @@ describe("请求层契约（request.ts & apiError.ts）", () => {
       getStorageSync: (key: string) => storage.get(key) ?? "",
       request: (opts: {
         header: Record<string, string>;
+        dataType?: string;
         success: (res: { statusCode: number; data: unknown }) => void;
       }) => {
         capturedHeaders.push(opts.header);
@@ -335,6 +336,7 @@ describe("请求层契约（request.ts & apiError.ts）", () => {
           opts.success({ statusCode: 401, data: { code: 401, message: "token 过期" } });
           return;
         }
+        expect(opts.dataType).toBe("text");
         opts.success({ statusCode: 200, data: '{"code":0,"data":{"revision":9223372036854775807}}' });
       },
     };

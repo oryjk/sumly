@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { decodeHoldingSnapshot } from "../src/utils/holdingWire";
 import { createHoldingsSync } from "../src/stores/holdingsSync";
 import { emptyWorkspace, type HoldingWorkspace, type WorkspaceKey } from "../src/utils/holdingStorage";
 import { emptyDocument, type HoldingDocument, type HoldingRecord } from "../src/types/holdings";
@@ -119,6 +120,16 @@ describe("正常同步", () => {
 });
 
 describe("409 冲突", () => {
+  it("连续 409 后停止重试，不推进基线", async () => {
+    const { sync, pushCount, store } = harness({
+      onPush: async () => { throw Object.assign(new Error("版本冲突"), { statusCode: 409 }); },
+    });
+    await sync.sync();
+    expect(sync.status.value).toBe("error");
+    expect(pushCount()).toBe(2);
+    expect(store.get("user:1")?.sync).toBeNull();
+  });
+
   it("重取后无冲突则重试成功", async () => {
     const { sync, pushCount, store } = harness({
       remote: { revision: "1", document: emptyDocument() },
@@ -180,7 +191,8 @@ describe("会话隔离", () => {
     const pending = original();
     bumpGeneration();
     await pending;
-    // 代际变化后不应写入
+    // 代际变化后不应写入，也不能阻塞下次同步
+    expect(sync.isSyncing.value).toBe(false);
     expect(store.get("user:1")?.document.records).toHaveLength(0);
   });
 
@@ -288,5 +300,95 @@ describe("推送期间的新编辑", () => {
     // 推送期间新增的记录必须仍在，且状态为未同步
     const saved = store.get("user:1")!;
     expect(saved.document.records.map((r) => r.id)).toContain(UUID_D);
+  });
+});
+
+describe("冲突选择只适用于用户看到的快照", () => {
+  function conflict() {
+    const account = emptyWorkspace("user:1");
+    account.document = doc([record({ note: "本机" })]);
+    account.sync = { revision: "1", base: doc([record()]) };
+    const options: Options = {
+      initialAccount: account,
+      remote: { revision: "2", document: doc([record({ note: "云端" })]) },
+    };
+    return { ...harness(options), options, account };
+  }
+
+  it("保留云端后落盘的文档与基线一致，旧本机记录不会覆盖选择", async () => {
+    const { sync, store, options } = conflict();
+    await sync.sync();
+    await sync.sync("remote");
+    expect(store.get("user:1")?.document).toEqual(options.remote!.document);
+    expect(store.get("user:1")?.sync?.base).toEqual(options.remote!.document);
+  });
+
+  it("本机、远端或会话改变后要重新确认", async () => {
+    for (const change of ["本机", "云端", "版本", "会话"]) {
+      const { sync, pushCount, account, options, bumpGeneration } = conflict();
+      await sync.sync();
+      if (change === "本机") account.document.records[0].note = "新本机";
+      if (change === "云端") options.remote!.document.records[0].note = "新云端";
+      if (change === "版本") options.remote!.revision = "9007199254740993";
+      if (change === "会话") bumpGeneration();
+      await sync.sync("local");
+      expect(sync.status.value).toBe("conflict");
+      expect(pushCount()).toBe(0);
+      await sync.sync("local");
+      expect(pushCount()).toBe(1);
+    }
+  });
+
+  it("409 后出现新冲突，停止推送并允许针对最新版本重新选择", async () => {
+    const { sync, pushCount, options, store } = conflict();
+    await sync.sync();
+    options.onPush = async () => {
+      options.remote = { revision: "3", document: doc([record({ note: "再次修改" })]) };
+      delete options.onPush;
+      throw Object.assign(new Error("冲突"), { statusCode: 409 });
+    };
+    await sync.sync("local");
+    expect(sync.status.value).toBe("conflict");
+    expect(pushCount()).toBe(1);
+    expect(store.get("user:1")?.sync?.revision).toBe("1");
+    await sync.sync("remote");
+    expect(pushCount()).toBe(2);
+    expect(store.get("user:1")?.document.records[0].note).toBe("再次修改");
+  });
+
+  it("选择保留云端时，上传期间新增的记录仍保留在本机", async () => {
+    const { sync, options, store, account } = conflict();
+    await sync.sync();
+    options.onPush = async (_, document) => {
+      store.set("user:1", { ...account, document: doc([...account.document.records, record({ id: B })]) });
+      return { revision: "3", document };
+    };
+    await sync.sync("remote");
+    expect(store.get("user:1")?.document.records.find(r => r.id === A)?.note).toBe("云端");
+    expect(store.get("user:1")?.document.records.some(r => r.id === B)).toBe(true);
+    expect(store.get("user:1")?.sync?.base.records).toHaveLength(1);
+  });
+});
+
+describe("云端持仓字段", () => {
+  it("Go 省略的空字段规范为 null，已处置记录仍须有处置时间", () => {
+    const payload = (disposition: HoldingRecord["disposition"]) => JSON.stringify({
+      code: 0, data: { revision: 1, document: doc([record({ disposition })]) },
+    }, (_, value) => value === null ? undefined : value);
+    expect(decodeHoldingSnapshot(payload("holding")).document).toEqual(doc([record()]));
+    expect(() => decodeHoldingSnapshot(payload("sold"))).toThrow();
+  });
+
+  it("另一台设备只改了持有人，也要与本机编辑一起判定冲突", async () => {
+    const account = emptyWorkspace("user:1");
+    account.document = doc([record({ note: "本机" })]);
+    account.sync = { revision: "1", base: doc([record()]) };
+    const { sync, pushCount } = harness({
+      initialAccount: account,
+      remote: { revision: "2", document: doc([record({ holder: "mother" })]) },
+    });
+    await sync.sync();
+    expect(sync.status.value).toBe("conflict");
+    expect(pushCount()).toBe(0);
   });
 });

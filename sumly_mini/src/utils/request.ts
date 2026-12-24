@@ -84,6 +84,8 @@ function send<TResponse, TBody extends RequestPayload>(
   return new Promise<TResponse>((resolve, reject) => {
     uni.request({
       url: requestUrl,
+      // uni.request 默认先解析 JSON，持仓的 int64 revision 会在解码前丢失精度。
+      ...(rawText ? { dataType: "text" } : {}),
       method: method as never,
       data: data as string | Record<string, unknown> | ArrayBuffer | undefined,
       timeout: options.timeout ?? REQUEST_TIMEOUT_MS,
@@ -97,7 +99,11 @@ function send<TResponse, TBody extends RequestPayload>(
         const body = response.data;
         if (statusCode >= 200 && statusCode < 300) {
           if (rawText) {
-            resolve((typeof body === "string" ? body : JSON.stringify(body)) as TResponse);
+            if (typeof body !== "string") {
+              reject(new ApiRequestError("未收到原始响应文本", statusCode));
+              return;
+            }
+            resolve(body as TResponse);
             return;
           }
           resolve(body as TResponse);

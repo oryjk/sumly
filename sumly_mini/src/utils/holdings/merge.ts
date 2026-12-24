@@ -46,6 +46,7 @@ function sameRecord(a: HoldingRecord, b: HoldingRecord): boolean {
     a.unitPriceCNY === b.unitPriceCNY &&
     a.note === b.note &&
     a.brand === b.brand &&
+    (a.holder ?? "") === (b.holder ?? "") &&
     a.bookName === b.bookName &&
     a.disposition === b.disposition &&
     a.disposalAmount === b.disposalAmount &&
