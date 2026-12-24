@@ -4,7 +4,7 @@
  * 关键约束：**只有落盘成功才发布新状态**。存储满或写入失败时，
  * 页面继续显示旧数据并暴露错误，不能让用户以为改动已保存。
  */
-import { computed, ref, shallowRef } from "vue";
+import { toRef, ref, shallowRef } from "vue";
 import { disposeHolding } from "@/utils/holdings/disposal";
 import { normalizeDocument, validateDocument } from "@/utils/holdings/document";
 import { DEFAULT_BOOK, type HoldingDisposition, type HoldingDocument } from "@/types/holdings";
@@ -28,7 +28,8 @@ export function createHoldingsStore(deps: HoldingsStoreDeps) {
   /** 最近一次落盘失败原因，成功后清空。 */
   const saveError = ref<string | null>(null);
 
-  const document = computed(() => workspace.value.document);
+  // 共享 store 的生命周期跨越 reLaunch，避免派生值随首个页面的 effectScope 一起停止。
+  const document = toRef(() => workspace.value.document);
 
   /** 切换工作区。游客与账户缓存互不干扰。 */
   function openWorkspace(key: WorkspaceKey): void {

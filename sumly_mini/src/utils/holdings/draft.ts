@@ -76,7 +76,7 @@ function parseNumber(text: string, optional = false): number | null {
 }
 
 export function createDraft(init: DraftInit = {}) {
-  const draft = {
+  return {
     assetType: init.assetType ?? "金条",
     gramsText: init.gramsText ?? "",
     priceText: init.priceText ?? "",
@@ -92,93 +92,62 @@ export function createDraft(init: DraftInit = {}) {
     deductionText: init.deductionText ?? "",
     discountText: init.discountText ?? "",
     fixedFeeText: init.fixedFeeText ?? "",
+    // 通过当前对象读取字段，让 Vue computed 能追踪每个参与校验和试算的输入。
+    input(): GoldReturnInput | null {
+      return parseDraft(this);
+    },
   };
+}
 
-  /** 从草稿解析收益输入；任一字段非法则返回 null。 */
-  function input(): GoldReturnInput | null {
-    const grams = parseNumber(draft.gramsText);
-    if (grams === null || grams <= 0 || grams > MAX_GRAMS) return null;
+function parseDraft(draft: Required<DraftInit>): GoldReturnInput | null {
+  const grams = parseNumber(draft.gramsText);
+  if (grams === null || grams <= 0 || grams > MAX_GRAMS) return null;
 
-    const labor = parseNumber(draft.laborText, true);
-    const other = parseNumber(draft.otherText, true);
-    const purity = parseNumber(draft.purityText);
-    const deduction = parseNumber(draft.deductionText, true);
-    const discount = parseNumber(draft.discountText, true);
-    const fixed = parseNumber(draft.fixedFeeText, true);
-    if (labor === null || other === null || purity === null) return null;
-    if (deduction === null || discount === null || fixed === null) return null;
-    if (purity <= 0 || purity > 100) return null;
-    // 折价率按百分数录入，必须小于 100
-    if (discount >= 100) return null;
+  const labor = parseNumber(draft.laborText, true);
+  const other = parseNumber(draft.otherText, true);
+  const purity = parseNumber(draft.purityText);
+  const deduction = parseNumber(draft.deductionText, true);
+  const discount = parseNumber(draft.discountText, true);
+  const fixed = parseNumber(draft.fixedFeeText, true);
+  if (labor === null || other === null || purity === null) return null;
+  if (deduction === null || discount === null || fixed === null) return null;
+  if (purity <= 0 || purity > 100) return null;
+  // 折价率按百分数录入，必须小于 100
+  if (discount >= 100) return null;
 
-    const laborFee = draft.laborPerGram ? labor * grams : labor;
+  const laborFee = draft.laborPerGram ? labor * grams : labor;
 
-    let total: number | null = null;
-    let price: number;
-    if (draft.costMode === "total") {
-      const value = parseNumber(draft.totalText);
-      if (value === null || value <= 0) return null;
-      total = value;
-      // 保留已有裸金单价；仅知总价时反推综合单价作为基础参考
-      const existing = parseNumber(draft.priceText);
-      price = existing !== null && existing > 0
-        ? existing
-        : Math.max(0, (value - laborFee - other) / grams);
-    } else {
-      const value = parseNumber(draft.priceText);
-      if (value === null || value <= 0 || value > MAX_PRICE) return null;
-      price = value;
-    }
-
-    const result: GoldReturnInput = {
-      grams,
-      purity: purity / 100,
-      unitPrice: price,
-      laborFee,
-      otherCost: other,
-      totalCostOverride: total,
-      rule: {
-        perGramDeduction: deduction,
-        discountRate: discount / 100,
-        fixedFee: fixed,
-      },
-    };
-    return isValidInput(result) ? result : null;
+  let total: number | null = null;
+  let price: number;
+  if (draft.costMode === "total") {
+    const value = parseNumber(draft.totalText);
+    if (value === null || value <= 0) return null;
+    total = value;
+    // 保留已有裸金单价；仅知总价时反推综合单价作为基础参考
+    const existing = parseNumber(draft.priceText);
+    price = existing !== null && existing > 0
+      ? existing
+      : Math.max(0, (value - laborFee - other) / grams);
+  } else {
+    const value = parseNumber(draft.priceText);
+    if (value === null || value <= 0 || value > MAX_PRICE) return null;
+    price = value;
   }
 
-  return {
-    get assetType() { return draft.assetType; },
-    set assetType(v: string) { draft.assetType = v; },
-    get gramsText() { return draft.gramsText; },
-    set gramsText(v: string) { draft.gramsText = v; },
-    get priceText() { return draft.priceText; },
-    set priceText(v: string) { draft.priceText = v; },
-    get totalText() { return draft.totalText; },
-    set totalText(v: string) { draft.totalText = v; },
-    get costMode() { return draft.costMode; },
-    set costMode(v: CostMode) { draft.costMode = v; },
-    get laborText() { return draft.laborText; },
-    set laborText(v: string) { draft.laborText = v; },
-    get laborPerGram() { return draft.laborPerGram; },
-    set laborPerGram(v: boolean) { draft.laborPerGram = v; },
-    get otherText() { return draft.otherText; },
-    set otherText(v: string) { draft.otherText = v; },
-    get purityText() { return draft.purityText; },
-    set purityText(v: string) { draft.purityText = v; },
-    get channel() { return draft.channel; },
-    set channel(v: string) { draft.channel = v; },
-    get brand() { return draft.brand; },
-    set brand(v: string) { draft.brand = v; },
-    get note() { return draft.note; },
-    set note(v: string) { draft.note = v; },
-    get deductionText() { return draft.deductionText; },
-    set deductionText(v: string) { draft.deductionText = v; },
-    get discountText() { return draft.discountText; },
-    set discountText(v: string) { draft.discountText = v; },
-    get fixedFeeText() { return draft.fixedFeeText; },
-    set fixedFeeText(v: string) { draft.fixedFeeText = v; },
-    input,
+  const result: GoldReturnInput = {
+    grams,
+    purity: purity / 100,
+    unitPrice: price,
+    laborFee,
+    otherCost: other,
+    totalCostOverride: total,
+    rule: {
+      perGramDeduction: deduction,
+      discountRate: discount / 100,
+      fixedFee: fixed,
+    },
   };
+  return isValidInput(result) ? result : null;
 }
 
 /** 由草稿新建的草稿（默认值）。 */

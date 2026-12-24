@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { computed, ref } from "vue";
 import { createDraft, draftFromRecord, draftToRecord } from "../src/utils/holdings/draft";
 import type { HoldingRecord } from "../src/types/holdings";
 
@@ -18,6 +19,22 @@ function filled(overrides: Partial<Record<string, string>> = {}) {
     ...overrides,
   });
 }
+
+it("编辑页和计算器的 computed 随表单输入重新校验和试算", () => {
+  const form = ref(createDraft());
+  const input = computed(() => form.value.input());
+  expect(input.value).toBeNull();
+  form.value.priceText = "900";
+  form.value.gramsText = "2";
+  expect(input.value?.unitPrice).toBe(900);
+  expect(input.value?.grams).toBe(2);
+  form.value.costMode = "total";
+  expect(input.value).toBeNull();
+  form.value.totalText = "1788";
+  expect(input.value?.totalCostOverride).toBe(1788);
+  form.value.gramsText = "";
+  expect(input.value).toBeNull();
+});
 
 describe("工费换算", () => {
   it("按克工费换算为总额", () => {
