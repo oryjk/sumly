@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * GoldTabBar —— 对齐 iOS 1.0.11 方案 A 悬浮双体底栏：
  * 左侧 4-Tab 深色悬浮胶囊（行情 / 持有 / 日历 / 我的）+ 右侧独立金色 `+` 按钮。
@@ -14,11 +15,11 @@ const props = withDefaults(
   { addEnabled: true },
 );
 
-const TABS: { key: TabKey; label: string; glyph: string }[] = [
-  { key: "market", label: "行情", glyph: "〰" },
-  { key: "holdings", label: "持有", glyph: "◈" },
-  { key: "calendar", label: "日历", glyph: "▦" },
-  { key: "account", label: "我的", glyph: "◉" },
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "market", label: "行情" },
+  { key: "holdings", label: "持有" },
+  { key: "calendar", label: "日历" },
+  { key: "account", label: "我的" },
 ];
 
 function onSelect(tab: TabKey) {
@@ -43,17 +44,17 @@ function onAdd() {
         <view
           v-for="tab in TABS"
           :key="tab.key"
-          class="gold-tabbar-item"
+          class="gold-tabbar-item" role="button" :aria-label="tab.label"
           :class="{ 'gold-tabbar-item-active': tab.key === active }"
           @tap="onSelect(tab.key)"
         >
-          <text class="gold-tabbar-glyph">{{ tab.glyph }}</text>
+          <view class="gold-tabbar-glyph"><GoldIcon :name="tab.key" /></view>
           <text class="gold-tabbar-label">{{ tab.label }}</text>
         </view>
       </view>
 
-      <view class="gold-tabbar-add" hover-class="gold-tabbar-add-hover" @tap="onAdd">
-        <text class="gold-tabbar-add-icon">＋</text>
+      <view aria-label="添加黄金" role="button" class="gold-tabbar-add" hover-class="gold-tabbar-add-hover" @tap="onAdd">
+        <view class="gold-tabbar-add-icon"><GoldIcon name="plus" /></view>
       </view>
     </view>
   </view>
@@ -66,9 +67,9 @@ function onAdd() {
   right: 0;
   bottom: 0;
   z-index: 100;
-  padding-left: var(--gold-space-24);
-  padding-right: var(--gold-space-24);
-  padding-bottom: calc(var(--gold-space-16) + var(--gold-safe-bottom));
+  padding-left: var(--gold-space-page);
+  padding-right: var(--gold-space-page);
+  padding-bottom: calc(var(--gold-space-24) + var(--gold-safe-bottom));
   pointer-events: none;
 }
 
@@ -78,7 +79,7 @@ function onAdd() {
   right: 0;
   bottom: 0;
   height: calc(var(--gold-component-tabbar-height) + var(--gold-safe-bottom) + var(--gold-space-40));
-  background: linear-gradient(180deg, rgba(27, 27, 29, 0) 0%, rgba(27, 27, 29, 0.92) 55%, var(--gold-color-bg) 100%);
+  background: var(--gold-color-scrim);
   pointer-events: none;
 }
 
@@ -120,7 +121,7 @@ function onAdd() {
 }
 
 .gold-tabbar-glyph {
-  font-size: var(--gold-font-28);
+  font-size: var(--gold-font-40);
   line-height: var(--gold-leading-none);
 }
 
@@ -131,7 +132,7 @@ function onAdd() {
 }
 
 .gold-tabbar-item-active .gold-tabbar-label {
-  font-weight: var(--gold-weight-bold);
+  font-weight: var(--gold-weight-semibold);
 }
 
 .gold-tabbar-add {
@@ -152,8 +153,8 @@ function onAdd() {
 }
 
 .gold-tabbar-add-icon {
-  font-size: var(--gold-font-44);
-  font-weight: var(--gold-weight-bold);
+  font-size: var(--gold-font-52);
+  font-weight: var(--gold-weight-semibold);
   color: var(--gold-color-on-accent);
   line-height: var(--gold-leading-none);
 }

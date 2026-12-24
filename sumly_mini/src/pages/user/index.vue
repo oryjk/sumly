@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tabPageInsets } from "@/utils/tabPageInsets";
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * 我的 —— 暗黑金个人攒金名片、账号权益、偏好与工具入口及显式登录编排。
  *
@@ -45,6 +47,7 @@ import {
   resolveAccountCloudBadge,
 } from "./helpers";
 
+const insets = tabPageInsets();
 const holdings = useHoldingsStore();
 const sync = useHoldingsSync();
 const preferences = usePreferencesStore();
@@ -308,14 +311,14 @@ onShow(() => {
 
 <template>
   <page-meta :page-style="pageLockStyle" />
-  <view class="page-container page-body">
+  <view class="page-container page-body" :style="insets">
     <view class="header-bar">
       <view class="header-copy">
         <text class="header-title">我的</text>
         <text class="header-subtitle">记下每一克，积累每一天</text>
       </view>
       <view class="settings-icon-btn" hover-class="row-hover" @tap="navigateToUserSettings()">
-        <text class="settings-glyph">⚙</text>
+        <GoldIcon name="settings" />
         <view
           v-if="cloudBadge.settingsAttention"
           class="settings-dot"
@@ -351,7 +354,7 @@ onShow(() => {
     </view>
 
     <view v-if="isMockEnabled()" class="mock-banner">
-      <text class="gold-hint">当前为 mock 模式（VITE_USE_MOCK=true），登录不请求真实后端。</text>
+      <text class="gold-hint">演示环境 · 数据仅用于预览，请勿填写真实账号信息。</text>
     </view>
 
     <view class="footer-box">
@@ -410,6 +413,8 @@ onShow(() => {
   color: var(--gold-color-text-secondary);
 }
 .settings-icon-btn {
+  color: var(--gold-color-text-secondary);
+  font-size: var(--gold-font-40);
   position: relative;
   width: 80rpx;
   height: 80rpx;

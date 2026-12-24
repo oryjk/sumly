@@ -5,7 +5,7 @@
 import { computed } from "vue";
 import type { KnowledgeArticle } from "@/types/knowledge";
 import { knowledgeCategoryLabel } from "@/utils/knowledge/catalog";
-import { knowledgeCategoryGlyph } from "../helpers";
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 
 const props = defineProps<{
   article: KnowledgeArticle;
@@ -16,7 +16,9 @@ const emit = defineEmits<{
 }>();
 
 const categoryLabel = computed(() => knowledgeCategoryLabel(props.article.category));
-const categoryGlyph = computed(() => knowledgeCategoryGlyph(props.article.category));
+const icons = {
+  market: "market", technical: "calculator", macro: "thermometer", positioning: "vault", holdings: "holdings",
+} as const;
 
 function handleSelect(): void {
   emit("select", props.article);
@@ -26,7 +28,7 @@ function handleSelect(): void {
 <template>
   <view class="article-card" hover-class="article-card--hover" @tap="handleSelect">
     <view class="article-icon">
-      <text class="article-icon-text">{{ categoryGlyph }}</text>
+      <GoldIcon :name="icons[article.category]" />
     </view>
 
     <view class="article-main">
@@ -71,11 +73,7 @@ function handleSelect(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.article-icon-text {
-  font-size: var(--gold-font-30);
-  font-weight: var(--gold-weight-bold);
+  font-size: var(--gold-font-36);
   color: var(--gold-color-accent);
 }
 

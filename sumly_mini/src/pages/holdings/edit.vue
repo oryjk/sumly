@@ -10,8 +10,9 @@
  * - 编辑保留原 id、创建时间与处置关联。
  */
 import { computed, ref } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
-import { ASSET_TYPES, createDraft, draftFromRecord, draftToRecord } from "@/utils/holdings/draft";
+import { onLoad, onUnload } from "@dcloudio/uni-app";
+import AssetTypePicker from "./components/AssetTypePicker.vue";
+import { createDraft, draftFromRecord, draftToRecord } from "@/utils/holdings/draft";
 import { assetFormProfile } from "@/utils/holdings/assetProfile";
 import { calculateReturn } from "@/utils/holdings/returns";
 import { formatMoney } from "@/utils/holdings/presentation";
@@ -199,6 +200,7 @@ onLoad((options) => {
     );
     if (found) {
       existing.value = found;
+      uni.setNavigationBarTitle({ title: "编辑持仓" });
       draft.value = draftFromRecord(found);
       selectedBook.value = found.bookName;
       selectedDay.value = found.timestamp;
@@ -214,25 +216,15 @@ onLoad((options) => {
       : holdings.document.value.books[0] ?? DEFAULT_BOOK;
   loadReference();
 });
+
+onUnload(() => market.stop("market"));
 </script>
 
 <template>
   <view class="page-container edit-page">
-    <text class="edit-page-title">{{ existing ? "编辑持仓" : "添加黄金" }}</text>
-
     <view class="gold-card">
       <text class="gold-card-title">资产类型与账本</text>
-      <view class="edit-types">
-        <view
-          v-for="item in ASSET_TYPES"
-          :key="item"
-          class="gold-capsule edit-chip"
-          :class="{ 'gold-capsule-active': draft.assetType === item }"
-          @tap="setAssetType(item)"
-        >
-          {{ item }}
-        </view>
-      </view>
+      <AssetTypePicker :selected="draft.assetType" @select="setAssetType" />
       <text class="edit-profile-hint">{{ profile.headlineHint }}</text>
 
       <view class="edit-sub-section">
@@ -412,21 +404,6 @@ onLoad((options) => {
 <style scoped>
 .edit-page {
   padding-bottom: var(--gold-space-64);
-}
-
-.edit-page-title {
-  display: block;
-  font-size: var(--gold-font-40);
-  font-weight: var(--gold-weight-extrabold);
-  color: var(--gold-color-text-primary);
-  padding: var(--gold-space-24) 0 var(--gold-space-20);
-}
-
-.edit-types {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gold-space-10);
-  margin-bottom: var(--gold-space-12);
 }
 
 .edit-chip {

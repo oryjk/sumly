@@ -3,6 +3,8 @@
  * 我的攒金盒与 6 档里程碑卡片（对齐 iOS 1.0.11 GoldVaultCard.swift）。
  * 纯展示组件：通过 props 接收当前账本记录与隐私遮罩状态，通过 emit 触发新增入库。
  */
+import { assetImages } from "./assetImages";
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 import { computed } from "vue";
 import {
   GOLD_MILESTONES,
@@ -13,7 +15,6 @@ import {
   vaultProgressPercentText,
   vaultTotalGramsText,
   visibleTrayTokens,
-  type VaultAssetKind,
 } from "@/utils/holdings/vault";
 import type { HoldingRecord } from "@/types/holdings";
 
@@ -38,25 +39,13 @@ const progressWidth = computed(() => {
   if (pct <= 0) return "0%";
   return `${Math.max(4, Math.min(100, pct))}%`;
 });
-
-const TOKEN_GLYPHS: Record<VaultAssetKind, string> = {
-  bar: "▬",
-  bean: "●",
-  jewelry: "❖",
-  accumulation: "▤",
-  other: "◆",
-};
-
-function tokenGlyph(kind: VaultAssetKind): string {
-  return TOKEN_GLYPHS[kind];
-}
 </script>
 
 <template>
   <view class="gold-card vault-card">
     <view class="vault-header">
       <view class="vault-title-group">
-        <text class="vault-icon">✦</text>
+        <view class="vault-icon"><GoldIcon name="vault" /></view>
         <text class="vault-title">我的攒金盒</text>
         <text
           v-if="summary.milestone.current && !hideAmounts"
@@ -89,14 +78,13 @@ function tokenGlyph(kind: VaultAssetKind): string {
       </view>
 
       <view v-else class="vault-tokens-row">
-        <view
+        <image
           v-for="token in tray.tokens"
           :key="token.id"
+          :src="assetImages[token.kind]"
           class="vault-token"
-          :class="`vault-token-${token.kind}`"
-        >
-          <text class="vault-token-glyph">{{ tokenGlyph(token.kind) }}</text>
-        </view>
+          mode="aspectFit"
+        />
         <view v-if="tray.overflowCount > 0" class="vault-overflow">
           <text class="vault-overflow-text">+{{ tray.overflowCount }}</text>
         </view>
@@ -106,7 +94,7 @@ function tokenGlyph(kind: VaultAssetKind): string {
     <scroll-view v-if="badges.length > 0" scroll-x class="vault-badges-scroll" :show-scrollbar="false">
       <view class="vault-badges-row">
         <view v-for="badge in badges" :key="badge.id" class="vault-badge">
-          <text class="vault-badge-dot">{{ tokenGlyph(badge.kind) }}</text>
+          <image class="vault-badge-dot" :src="assetImages[badge.kind]" mode="aspectFit" />
           <text class="vault-badge-text">{{ badge.text }}</text>
         </view>
       </view>
@@ -261,41 +249,8 @@ function tokenGlyph(kind: VaultAssetKind): string {
 }
 
 .vault-token {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: var(--gold-radius-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--gold-color-accent-bg);
-  border: var(--gold-border-width) solid var(--gold-color-accent-border);
-}
-
-.vault-token-bar {
-  background: var(--gold-color-accent-bg);
-}
-
-.vault-token-bean {
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-warm-bg);
-}
-
-.vault-token-jewelry {
-  background: var(--gold-color-up-bg);
-}
-
-.vault-token-accumulation {
-  background: var(--gold-color-freezing-bg);
-}
-
-.vault-token-other {
-  background: var(--gold-color-surface-elevated);
-}
-
-.vault-token-glyph {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-accent);
-  line-height: var(--gold-leading-none);
+  width: 64rpx;
+  height: 64rpx;
 }
 
 .vault-overflow {
@@ -317,12 +272,15 @@ function tokenGlyph(kind: VaultAssetKind): string {
 }
 
 .vault-badges-row {
-  display: inline-flex;
+  display: flex;
+  width: max-content;
   align-items: center;
   gap: var(--gold-space-10);
 }
 
 .vault-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: var(--gold-space-8);
@@ -333,8 +291,8 @@ function tokenGlyph(kind: VaultAssetKind): string {
 }
 
 .vault-badge-dot {
-  font-size: var(--gold-font-20);
-  color: var(--gold-color-accent);
+  width: 32rpx;
+  height: 32rpx;
 }
 
 .vault-badge-text {

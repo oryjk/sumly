@@ -3,6 +3,7 @@
  *
  * 隐私红线：排障上下文严禁包含任何持仓克重、金额、账本内容或用户凭据。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { API_BASE_URL } from "@/config/apiBase";
 import {
   MINI_PROGRAM_VERSION,
@@ -16,7 +17,7 @@ export const FEEDBACK_MAX_CONTENT_LENGTH = 1000;
 export const FEEDBACK_MAX_CONTACT_LENGTH = 120;
 export const FEEDBACK_MAX_ATTACHMENTS = 3;
 export const FEEDBACK_MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
-export const FEEDBACK_DEVICE_HASH_KEY = "sumly:feedback:device_hash:v1";
+export const FEEDBACK_DEVICE_HASH_KEY = storageKeyForBuild("sumly:feedback:device_hash:v1");
 
 export interface FeedbackCategoryOption {
   value: FeedbackCategory;

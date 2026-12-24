@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * HomeKnowledgeCard —— 首页「黄金课堂」学习入口卡（对齐 iOS HomeKnowledgeEntryCard）。
  */
@@ -14,7 +15,7 @@ const emit = defineEmits<{
     @tap="emit('open-knowledge-hub')"
   >
     <view class="knowledge-icon">
-      <text class="knowledge-icon-text">学</text>
+      <view class="knowledge-icon-text"><GoldIcon name="book" /></view>
     </view>
 
     <view class="knowledge-texts">

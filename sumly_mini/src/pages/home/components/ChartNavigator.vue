@@ -78,7 +78,7 @@ const MIN_SPAN = DAY_MS;
   <view class="chart-navigator">
     <view class="chart-navigator-track" @tap="reset">
       <svg v-if="polyline" class="chart-navigator-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <polyline :points="polyline" fill="none" stroke="#F2C512" stroke-width="1" vector-effect="non-scaling-stroke" />
+        <polyline :points="polyline" fill="none" stroke="#F6C666" stroke-width="1" vector-effect="non-scaling-stroke" />
       </svg>
       <view class="chart-navigator-window" :style="windowStyle">
         <view
@@ -118,7 +118,7 @@ const MIN_SPAN = DAY_MS;
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(242, 197, 18, 0.12);
+  background: rgba(246, 198, 102, 0.12);
   border-left: var(--gold-hairline) solid var(--gold-accent);
   border-right: var(--gold-hairline) solid var(--gold-accent);
 }

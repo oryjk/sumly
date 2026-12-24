@@ -39,10 +39,10 @@ const knowledgeId = computed(() => TECHNICAL_SPECS[props.plot.kind].knowledgeId)
 const SERIES_COLORS = [
   "#56B4E9" /* decorative */,
   "#F59E0B" /* decorative */,
-  "#3DD68C" /* decorative */,
+  "#48D5A0" /* decorative */,
 ];
-const UP_COLOR = "#FF5D5D" /* decorative */;
-const DOWN_COLOR = "#3DD68C" /* decorative */;
+const UP_COLOR = "#FF7474" /* decorative */;
+const DOWN_COLOR = "#48D5A0" /* decorative */;
 const REF_LINE_COLOR = "rgba(108, 108, 118, 0.55)" /* decorative */;
 const CURSOR_COLOR = "rgba(255, 224, 138, 0.72)" /* decorative */;
 

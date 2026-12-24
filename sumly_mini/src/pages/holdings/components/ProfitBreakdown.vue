@@ -100,23 +100,23 @@ const groups = computed(() => props.breakdown?.groups ?? []);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding-bottom: 10rpx;
+  padding-bottom: var(--gold-space-10);
   border-bottom: var(--gold-hairline) solid var(--gold-stroke);
 }
 
 .profit-breakdown-group-title {
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-muted);
 }
 
 .profit-breakdown-group-total {
-  font-size: 26rpx;
+  font-size: var(--gold-font-26);
   font-weight: 700;
   color: var(--gold-ink);
 }
 
 .profit-breakdown-item {
-  padding: 16rpx 0;
+  padding: var(--gold-space-16) 0;
 }
 
 .profit-breakdown-item-head {
@@ -126,19 +126,19 @@ const groups = computed(() => props.breakdown?.groups ?? []);
 }
 
 .profit-breakdown-item-title {
-  font-size: 27rpx;
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
 }
 
 .profit-breakdown-item-amount {
-  font-size: 27rpx;
+  font-size: var(--gold-font-28);
   color: var(--gold-muted);
 }
 
 .profit-breakdown-item-explain {
   display: block;
   margin-top: 10rpx;
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-faint);
   line-height: 1.6;
 }
@@ -146,7 +146,7 @@ const groups = computed(() => props.breakdown?.groups ?? []);
 .profit-breakdown-contributions {
   display: block;
   margin-top: 6rpx;
-  font-size: 21rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-faint);
 }
 
@@ -155,23 +155,23 @@ const groups = computed(() => props.breakdown?.groups ?? []);
   justify-content: space-between;
   align-items: baseline;
   margin-top: 16rpx;
-  padding-top: 16rpx;
+  padding-top: var(--gold-space-16);
   border-top: var(--gold-hairline) solid var(--gold-stroke);
 }
 
 .profit-breakdown-total-label {
-  font-size: 26rpx;
+  font-size: var(--gold-font-26);
   color: var(--gold-muted);
 }
 
 .profit-breakdown-total-value {
-  font-size: 32rpx;
+  font-size: var(--gold-font-32);
   font-weight: 800;
   color: var(--gold-accent);
 }
 
 .profit-breakdown-empty {
-  padding: 32rpx 0;
+  padding: var(--gold-space-32) 0;
   text-align: center;
 }
 </style>

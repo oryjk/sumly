@@ -2,12 +2,13 @@
  * 全局用户偏好 store（隐私金额遮罩、首页走势图持仓叠加开关、当前账本）。
  * 跨页面共享并持久化到本地存储，避免各页各自维护局部状态导致不同步。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { ref } from "vue";
 import { DEFAULT_BOOK } from "@/types/holdings";
 
-const HIDE_AMOUNTS_KEY = "sumly:pref:hideAmounts";
-const HOLDING_OVERLAY_KEY = "sumly:pref:showHoldingOverlay";
-const CURRENT_BOOK_KEY = "sumly:pref:currentBook";
+const HIDE_AMOUNTS_KEY = storageKeyForBuild("sumly:pref:hideAmounts");
+const HOLDING_OVERLAY_KEY = storageKeyForBuild("sumly:pref:showHoldingOverlay");
+const CURRENT_BOOK_KEY = storageKeyForBuild("sumly:pref:currentBook");
 
 function readBool(key: string, fallback: boolean): boolean {
   try {

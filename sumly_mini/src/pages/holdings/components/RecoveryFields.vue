@@ -101,11 +101,11 @@ function onFixedFeeInput(event: unknown) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14rpx 0;
+  padding: var(--gold-space-14) 0;
 }
 
 .draft-label {
-  font-size: 28rpx;
+  font-size: var(--gold-font-28);
   color: var(--gold-muted);
   flex-shrink: 0;
   margin-right: 20rpx;
@@ -117,8 +117,8 @@ function onFixedFeeInput(event: unknown) {
   background: var(--gold-cell);
   border: var(--gold-hairline) solid var(--gold-stroke);
   border-radius: var(--gold-radius-input);
-  padding: 0 20rpx;
-  font-size: 28rpx;
+  padding: 0 var(--gold-space-20);
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
   text-align: right;
 }
@@ -130,13 +130,13 @@ function onFixedFeeInput(event: unknown) {
 .draft-input-group {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--gold-space-12);
   flex: 1;
   justify-content: flex-end;
 }
 
 .draft-suffix {
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-faint);
   flex-shrink: 0;
 }
@@ -147,7 +147,7 @@ function onFixedFeeInput(event: unknown) {
 
 .draft-error {
   display: block;
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-up);
   margin: -8rpx 0 8rpx;
 }

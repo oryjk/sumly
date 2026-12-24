@@ -135,7 +135,7 @@ function save() {
 
 <style scoped>
 .alert-row {
-  padding: 20rpx 0;
+  padding: var(--gold-space-20) 0;
   border-bottom: var(--gold-hairline) solid var(--gold-stroke);
 }
 
@@ -146,13 +146,13 @@ function save() {
 }
 
 .alert-row-title {
-  font-size: 28rpx;
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
 }
 
 .alert-switch {
-  padding: 8rpx 20rpx;
-  border-radius: 999rpx;
+  padding: var(--gold-space-8) var(--gold-space-20);
+  border-radius: var(--gold-radius-round);
   background: var(--gold-cell);
   border: var(--gold-hairline) solid var(--gold-stroke);
 }
@@ -163,7 +163,7 @@ function save() {
 }
 
 .alert-switch-text {
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-muted);
 }
 
@@ -175,7 +175,7 @@ function save() {
 .alert-row-input {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--gold-space-12);
   margin-top: 16rpx;
 }
 
@@ -185,8 +185,8 @@ function save() {
   background: var(--gold-cell);
   border: var(--gold-hairline) solid var(--gold-stroke);
   border-radius: var(--gold-radius-input);
-  padding: 0 20rpx;
-  font-size: 27rpx;
+  padding: 0 var(--gold-space-20);
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
 }
 
@@ -195,7 +195,7 @@ function save() {
 }
 
 .alert-unit {
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-faint);
   width: 80rpx;
 }
@@ -204,19 +204,19 @@ function save() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20rpx 0;
+  padding: var(--gold-space-20) 0;
 }
 
 .alert-basis-options {
   display: flex;
-  gap: 12rpx;
+  gap: var(--gold-space-12);
 }
 
 .alert-basis-option {
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-muted);
-  padding: 8rpx 20rpx;
-  border-radius: 999rpx;
+  padding: var(--gold-space-8) var(--gold-space-20);
+  border-radius: var(--gold-radius-round);
   background: var(--gold-cell);
 }
 

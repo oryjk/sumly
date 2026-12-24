@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tabPageInsets } from "@/utils/tabPageInsets";
 /**
  * 持仓页 —— 总览、攒金盒、持仓洞察、多账本、云同步横幅、筛选排序、批量操作与部分赠卖。
  * 页面只做编排；成本、盈亏、攒金盒与洞察计算都在 utils/holdings 层，持久化由 store 负责。
@@ -29,6 +30,7 @@ import HoldingCard from "./components/HoldingCard.vue";
 import HoldingsInsightsCard from "./components/HoldingsInsightsCard.vue";
 import HoldingsOverviewBar from "./components/HoldingsOverviewBar.vue";
 
+const insets = tabPageInsets();
 const holdings = useHoldingsStore();
 const sync = useHoldingsSync();
 const market = useMarketStore();
@@ -307,7 +309,7 @@ onHide(() => {
 
 <template>
   <page-meta :page-style="pageLockStyle" />
-  <view class="page-container page-body">
+  <view class="page-container page-body" :style="insets">
     <HoldingsOverviewBar
       :show-sync-banner="showSyncBanner"
       :sync-status="sync.status.value"
@@ -343,7 +345,7 @@ onHide(() => {
           placeholder-class="holdings-placeholder"
           @input="onSearchInput"
         />
-        <view class="gold-capsule" @tap="openCalculator">买前算</view>
+        <view class="gold-capsule" @tap="openCalculator">买前算一算</view>
       </view>
 
       <view class="holdings-filters">
@@ -356,6 +358,8 @@ onHide(() => {
         >
           {{ item.label }}
         </view>
+      </view>
+      <view class="holdings-filters">
         <view
           v-for="item in SORTS"
           :key="item.key"
@@ -394,8 +398,7 @@ onHide(() => {
 
     <view class="holdings-entries">
       <view class="gold-capsule" @tap="openCalendar">记金日历</view>
-      <view class="gold-capsule" @tap="openCalculator">买前计算器</view>
-      <view class="gold-capsule" @tap="copySummary">复制摘要</view>
+      <view class="gold-capsule" @tap="openAdd">＋ 记一笔</view>
     </view>
 
     <view v-if="holdings.saveError.value" class="holdings-error">

@@ -44,8 +44,8 @@ function handleInput(event: unknown) {
   /* uni-input 默认 height 固定 1.4em 且overflow:hidden，
      必须显式给定高度，否则边框会把内部 input 压到不可点 */
   height: var(--gold-input-h);
-  padding: 0 24rpx;
-  font-size: 28rpx;
+  padding: 0 var(--gold-space-24);
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
 }
 </style>

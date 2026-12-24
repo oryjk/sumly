@@ -5,6 +5,7 @@
  * 同一提交单元写入——否则崩溃后会出现「本地文档已更新但基线还是旧的」，
  * 下次三方合并会把它当成两台设备的改动而制造假冲突。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { emptyDocument, type HoldingDocument } from "@/types/holdings";
 
 /** 工作区键：游客固定为 guest，账户为 user:<id>。 */
@@ -32,7 +33,7 @@ export interface StorageBackend {
   removeItem(key: string): void;
 }
 
-const PREFIX = "sumly:holdings:";
+const PREFIX = storageKeyForBuild("sumly:holdings:");
 
 /** 存储键。 */
 export function workspaceKey(key: WorkspaceKey): string {

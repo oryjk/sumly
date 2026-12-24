@@ -4,6 +4,7 @@
  *
  * 接口调用与会话写入归页面层（src/pages/user/index.vue）编排；组件层仅做表单校验与事件派发。
  */
+import { isPreview } from "@/config/preview";
 import { computed, ref } from "vue";
 import {
   codeProblem,
@@ -172,6 +173,7 @@ defineExpose({ clearResetPasswordFields });
 
 <template>
   <view class="auth-form">
+    <text v-if="isPreview" class="gold-hint">仅供界面预览，请勿填写真实账号或密码。</text>
     <view class="auth-modes">
       <view v-if="canWechat" class="gold-capsule" :class="{ 'gold-capsule-active': mode === 'wechat' }" @tap="mode = 'wechat'; resetFeedback()">
         微信
@@ -320,20 +322,20 @@ defineExpose({ clearResetPasswordFields });
 <style scoped>
 .auth-modes {
   display: flex;
-  gap: 12rpx;
+  gap: var(--gold-space-12);
   margin-bottom: 24rpx;
 }
 
 .auth-row {
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  padding: 12rpx 0;
+  gap: var(--gold-space-16);
+  padding: var(--gold-space-12) 0;
 }
 
 .auth-label {
   width: 120rpx;
-  font-size: 26rpx;
+  font-size: var(--gold-font-26);
   color: var(--gold-muted);
   flex-shrink: 0;
 }
@@ -344,8 +346,8 @@ defineExpose({ clearResetPasswordFields });
   background: var(--gold-cell);
   border: var(--gold-hairline) solid var(--gold-stroke);
   border-radius: var(--gold-radius-input);
-  padding: 0 20rpx;
-  font-size: 27rpx;
+  padding: 0 var(--gold-space-20);
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
 }
 
@@ -358,10 +360,10 @@ defineExpose({ clearResetPasswordFields });
 }
 
 .auth-send {
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-accent);
   flex-shrink: 0;
-  padding: 0 8rpx;
+  padding: 0 var(--gold-space-8);
 }
 
 .auth-send-disabled {
@@ -370,7 +372,7 @@ defineExpose({ clearResetPasswordFields });
 
 .auth-problem {
   display: block;
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-up);
   margin: -6rpx 0 8rpx;
 }
@@ -386,14 +388,14 @@ defineExpose({ clearResetPasswordFields });
 }
 
 .auth-link {
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-accent);
 }
 
 .auth-feedback {
   display: block;
   margin-top: 16rpx;
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   color: var(--gold-muted);
 }
 

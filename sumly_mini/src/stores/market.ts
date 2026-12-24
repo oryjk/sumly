@@ -8,6 +8,7 @@
  * - 缓存写入失败不推进游标，也不误报同步成功；
  * - 生命周期只持有一个轮询器，多个 owner 共享，没有 owner 时暂停。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { computed, ref, shallowRef } from "vue";
 import { getGoldQuote, getGoldRealtime, getMarketSync, getTechnicals } from "@/api/market";
 import { toCnyDailyBars, toCnyPoints, type DailyOhlcBar } from "@/utils/market/conversion";
@@ -41,9 +42,9 @@ export const REALTIME_INTERVAL_MS = 5_000;
 export const HOLDINGS_QUOTE_INTERVAL_MS = 3_000;
 export const HISTORY_INTERVAL_MS = 60_000;
 
-const BASIS_STORAGE_KEY = "sumly:market:basis";
-const TECH_SELECTION_STORAGE_KEY = "sumly:market:technicalSelection";
-const REGIME_BOX_STORAGE_KEY = "sumly:market:showRegimeBox";
+const BASIS_STORAGE_KEY = storageKeyForBuild("sumly:market:basis");
+const TECH_SELECTION_STORAGE_KEY = storageKeyForBuild("sumly:market:technicalSelection");
+const REGIME_BOX_STORAGE_KEY = storageKeyForBuild("sumly:market:showRegimeBox");
 
 /** store 依赖，便于测试注入确定实现。 */
 export interface MarketStoreDeps {

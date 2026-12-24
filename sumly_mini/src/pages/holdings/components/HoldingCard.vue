@@ -83,12 +83,12 @@ const dateText = computed(() => {
 .holding-card {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: var(--gold-space-16);
   background: var(--gold-card);
   border: var(--gold-hairline) solid var(--gold-stroke);
-  border-radius: var(--gold-radius-holding);
-  padding: 28rpx;
-  margin-bottom: 16rpx;
+  border-radius: var(--gold-component-card-radius);
+  padding: var(--gold-space-28);
+  margin-bottom: var(--gold-space-16);
 }
 
 .holding-card-selected {
@@ -107,43 +107,48 @@ const dateText = computed(() => {
 
 .holding-card-check-mark {
   color: var(--gold-accent);
-  font-size: 24rpx;
+  font-size: var(--gold-font-24);
   line-height: 1;
 }
 
 .holding-card-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
 }
 
 .holding-card-action {
-  padding: 12rpx 20rpx;
-  border-radius: var(--gold-radius-range);
+  padding: var(--gold-space-12) var(--gold-space-20);
+  border-radius: var(--gold-radius-round);
   background: var(--gold-cell);
   border: var(--gold-hairline) solid var(--gold-stroke);
 }
 
 .holding-card-action-text {
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-accent);
   line-height: 1.2;
 }
 
 .holding-card-main {
+  min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6rpx;
+  gap: var(--gold-space-6);
 }
 
 .holding-card-name {
-  font-size: 30rpx;
-  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--gold-font-30);
+  font-weight: var(--gold-weight-semibold);
   color: var(--gold-ink);
 }
 
 .holding-card-date {
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   color: var(--gold-faint);
 }
 
@@ -151,21 +156,21 @@ const dateText = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6rpx;
+  gap: var(--gold-space-6);
 }
 
 .holding-card-cost {
-  font-size: 26rpx;
+  font-size: var(--gold-font-26);
   color: var(--gold-muted);
 }
 
 .holding-card-profit {
-  font-size: 28rpx;
-  font-weight: 700;
+  font-size: var(--gold-font-28);
+  font-weight: var(--gold-weight-bold);
 }
 
 .holding-card-percent {
-  font-size: 22rpx;
+  font-size: var(--gold-font-22);
   margin-left: 8rpx;
   font-weight: 400;
 }

@@ -78,3 +78,17 @@ const pageLockStyle = computed(() => (pageScrollLocked.value ? "overflow: hidden
 - 微信专属能力（`uni.login` 换 code、订阅消息、`open-type` 等）必须用条件编译 `#ifdef MP-WEIXIN` / `#ifndef MP-WEIXIN` 隔离，并提供 H5 降级路径。
 - 样式统一 `rpx`（H5 `@media (min-width: 768px)` 桌面收敛规则除外）；不用 `:hover`，改用 `hover-class`。
 - 新增或修改动效时仅动画 `transform` 与 `opacity`，避免小程序重排卡顿。
+
+## 双端对照预览
+
+先在 iOS 验证视觉和组件状态，再将样式与交互同步到小程序和 H5。原生图形以 `GoldAssetGlyph` 的 56 pt、3 倍透明导出为准。微信端四个主页面使用自定义导航，正文需避开右上角胶囊。
+
+以下命令在 `sumly_mini` 下构建内网审查用 H5。
+
+```sh
+VITE_UI_PREVIEW=true VITE_USE_MOCK=true VITE_PUBLIC_BASE=/sumly/mini-preview/app/ bun run build:h5
+```
+
+- 将 `preview/index.html` 放在预览根目录，将 `dist/build/h5/` 的内容放在其 `app/` 下。页面通过 hash 路由运行，不需要改写其他站点的请求。
+- `ios/` 存放模拟器示例截图，文件名对应对照页下拉选项的值加 `.png`。仅使用示例账本，不提交截图和构建产物。
+- 浏览器第一次打开时写入示例账本，后续保留本机修改。预览用 `preview:sumly:` 键前缀，接口及反馈附件使用模拟数据。普通构建不设置 `VITE_UI_PREVIEW`。

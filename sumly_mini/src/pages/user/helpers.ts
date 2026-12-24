@@ -322,7 +322,7 @@ export function formatAccountMembership(
       notice ??
       (options.isLoggedIn
         ? "当前为标准账号，已支持跨设备持仓同步与行情工具"
-        : "登录账号即可同步云端持仓与已有赠送权益"),
+        : "登录后同步持仓和赠送权益"),
     expiryText: null,
     noticeText: notice,
   };

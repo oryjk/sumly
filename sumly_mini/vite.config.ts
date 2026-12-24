@@ -9,6 +9,9 @@ const releaseEnvDir = process.env.SUMLY_RELEASE_ENV_DIR;
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, releaseEnvDir || __dirname, "");
+  if (env.VITE_UI_PREVIEW === "true" && (env.VITE_USE_MOCK !== "true" || process.env.UNI_PLATFORM !== "h5")) {
+    throw new Error("界面预览仅允许在开启 VITE_USE_MOCK 的 H5 构建中使用");
+  }
   return {
     base: env.VITE_PUBLIC_BASE || "/",
     ...(releaseEnvDir ? { envDir: releaseEnvDir } : {}),

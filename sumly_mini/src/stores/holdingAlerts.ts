@@ -9,7 +9,8 @@
  * - 后台停止监测，恢复后由页面显式重新 start；
  * - 已处置记录不监测。
  */
-import { computed, ref, shallowRef } from "vue";
+import { storageKeyForBuild } from "@/config/preview";
+import { toRef, ref, shallowRef } from "vue";
 import { evaluateAlert, freshRuntime, type AlertRuntime } from "@/utils/holdings/alerts";
 import { returnInput } from "@/utils/holdings/returns";
 import type { HoldingRecord } from "@/types/holdings";
@@ -49,7 +50,7 @@ export function createAlertMonitor(deps: AlertMonitorDeps) {
   let eventSequence = 0;
   let workspace = "guest";
 
-  const isRunning = computed(() => running.value);
+  const isRunning = toRef(() => running.value);
 
   function setWorkspace(next: string): void {
     workspace = next;
@@ -164,7 +165,7 @@ export function createAlertMonitor(deps: AlertMonitorDeps) {
 
 /** 运行态存储的 uni 实现。 */
 function uniBackend() {
-  const PREFIX = "sumly:alerts:";
+  const PREFIX = storageKeyForBuild("sumly:alerts:");
   return {
     load(key: string): AlertRuntime | null {
       try {

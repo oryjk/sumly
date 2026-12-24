@@ -79,6 +79,10 @@ export function uploadFeedbackAttachment(
   filePath: string,
   options: UploadFeedbackAttachmentOptions = {},
 ): Promise<FeedbackUploadedAttachment> {
+  // 附件绕过 request，模拟环境只保留本地预览地址。
+  if (import.meta.env.VITE_USE_MOCK === "true") {
+    return Promise.resolve({ object_key: "mock/" + Date.now(), url: filePath });
+  }
   const uploadUrl = buildAppApiUrl(options.apiBaseUrl ?? API_BASE_URL, "/feedback/attachments");
   const authToken = typeof options.token === "string" ? options.token : getAccessToken();
   const deviceHash = options.deviceHash?.trim() ?? "";

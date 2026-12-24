@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * 暗黑金「个人攒金名片」Hero 卡展示组件。
  * 仅接收 props 并派发交互事件，不直接调用 API 或认证存储。
@@ -113,7 +114,7 @@ function handleCloudTap() {
     <view v-else class="hero-block">
       <view class="hero-top">
         <view class="gold-bag-badge">
-          <text class="gold-bag-glyph">金</text>
+          <view class="gold-bag-glyph"><GoldIcon name="holdings" /></view>
         </view>
         <view class="identity-col">
           <text class="guest-headline">让积累，有自己的名字</text>
@@ -126,7 +127,7 @@ function handleCloudTap() {
 
       <view class="value-tags">
         <view v-for="tag in guestValueTags" :key="tag" class="value-tag">
-          <view class="value-tag-dot" />
+          <GoldIcon name="check" />
           <text class="value-tag-text">{{ tag }}</text>
         </view>
       </view>
@@ -141,7 +142,7 @@ function handleCloudTap() {
     <view class="archive-section">
       <view class="archive-header">
         <view class="archive-title-wrap">
-          <text class="archive-spark">✦</text>
+          <view class="archive-spark"><GoldIcon name="vault" /></view>
           <text class="archive-title">我的攒金档案</text>
         </view>
         <view
@@ -179,8 +180,8 @@ function handleCloudTap() {
 
 <style scoped>
 .hero-card {
-  background: var(--gold-component-card-bg);
-  border: var(--gold-component-card-border);
+  background: var(--gold-color-hero);
+  border: var(--gold-border-width) solid var(--gold-color-accent-border);
   border-radius: var(--gold-component-card-radius);
   padding: var(--gold-space-32);
   margin-bottom: var(--gold-space-card-gap);
@@ -440,6 +441,8 @@ function handleCloudTap() {
 }
 
 .value-tag {
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-accent);
   display: flex;
   align-items: center;
   gap: var(--gold-space-8);

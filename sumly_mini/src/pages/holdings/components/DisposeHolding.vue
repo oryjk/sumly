@@ -195,13 +195,13 @@ function submit() {
   background: var(--gold-card);
   border-top-left-radius: var(--gold-radius-card);
   border-top-right-radius: var(--gold-radius-card);
-  padding: 32rpx;
-  padding-bottom: calc(32rpx + var(--gold-safe-bottom));
+  padding: var(--gold-space-32);
+  padding-bottom: calc(var(--gold-space-32) + var(--gold-safe-bottom));
 }
 
 .disposal-sheet-title {
   display: block;
-  font-size: 32rpx;
+  font-size: var(--gold-font-32);
   font-weight: 700;
   color: var(--gold-ink);
   margin-bottom: 24rpx;
@@ -209,7 +209,7 @@ function submit() {
 
 .disposal-kind {
   display: flex;
-  gap: 16rpx;
+  gap: var(--gold-space-16);
   margin-bottom: 16rpx;
 }
 
@@ -217,11 +217,11 @@ function submit() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16rpx 0;
+  padding: var(--gold-space-16) 0;
 }
 
 .disposal-input-label {
-  font-size: 28rpx;
+  font-size: var(--gold-font-28);
   color: var(--gold-muted);
 }
 
@@ -232,21 +232,21 @@ function submit() {
   background: var(--gold-cell);
   border: var(--gold-hairline) solid var(--gold-stroke);
   border-radius: var(--gold-radius-input);
-  padding: 0 20rpx;
-  font-size: 28rpx;
+  padding: 0 var(--gold-space-20);
+  font-size: var(--gold-font-28);
   color: var(--gold-ink);
   text-align: right;
 }
 
 .disposal-summary {
   margin-top: 16rpx;
-  padding-top: 8rpx;
+  padding-top: var(--gold-space-8);
   border-top: var(--gold-hairline) solid var(--gold-stroke);
 }
 
 .disposal-actions {
   display: flex;
-  gap: 16rpx;
+  gap: var(--gold-space-16);
   margin-top: 24rpx;
 }
 

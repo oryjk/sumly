@@ -176,7 +176,7 @@ function drawChart() {
 
     if (hasSecondaryAxis.value) {
       const secVal = secondaryBounds.max - ratio * (secondaryBounds.max - secondaryBounds.min);
-      ctx.setFillStyle("#ffe08a");
+      ctx.setFillStyle("#ffe1a3");
       ctx.setTextAlign("right");
       ctx.fillText(
         formatAxisTick(secVal, props.secondaryAxisKind),
@@ -289,7 +289,7 @@ function drawChart() {
       ctx.fill();
       ctx.beginPath();
       ctx.setLineWidth(1.5);
-      ctx.setStrokeStyle("#1b1b1d");
+      ctx.setStrokeStyle("#0f1115");
       ctx.arc(selX, selY, 4.5, 0, Math.PI * 2);
       ctx.stroke();
     }

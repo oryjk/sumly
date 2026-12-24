@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * HomeTopBar —— 首页顶栏三段布局（对齐 iOS 1.0.11）：
- * 左侧「温度计入口胶囊」、中间「国内 Au99.99 / 国际伦敦金」胶囊切换、右侧「算一算胶囊」。
+ * 左侧「温度计入口胶囊」、中间「国内金 / 伦敦金」胶囊切换、右侧「算一算胶囊」。
  */
 import { computed } from "vue";
 import type { MacroTemperatureReport } from "@/types/macro";
@@ -53,7 +54,7 @@ function onSelectBasis(next: MarketBasis) {
       hover-class="top-pill-hover"
       @tap="emit('open-macro')"
     >
-      <text class="top-pill-dot" />
+      <GoldIcon name="thermometer" />
       <text class="top-pill-text">{{ temperatureLabel }}</text>
     </view>
 
@@ -63,14 +64,14 @@ function onSelectBasis(next: MarketBasis) {
         :class="{ 'basis-option-active': basis === 'domestic' }"
         @tap="onSelectBasis('domestic')"
       >
-        <text class="basis-option-text">国内 Au99.99</text>
+        <text class="basis-option-text">国内金</text>
       </view>
       <view
         class="basis-option"
         :class="{ 'basis-option-active': basis === 'international' }"
         @tap="onSelectBasis('international')"
       >
-        <text class="basis-option-text">国际伦敦金</text>
+        <text class="basis-option-text">伦敦金</text>
       </view>
     </view>
 
@@ -79,7 +80,7 @@ function onSelectBasis(next: MarketBasis) {
       hover-class="top-pill-hover"
       @tap="emit('open-calculator')"
     >
-      <text class="top-pill-text">算一算</text>
+      <GoldIcon name="calculator" /><text class="top-pill-text">算一算</text>
     </view>
   </view>
 </template>
@@ -90,7 +91,7 @@ function onSelectBasis(next: MarketBasis) {
   align-items: center;
   justify-content: space-between;
   gap: var(--gold-space-12);
-  padding: var(--gold-space-16) 0 var(--gold-space-12);
+  padding: 0 0 var(--gold-space-18);
 }
 
 .top-pill {
@@ -98,8 +99,8 @@ function onSelectBasis(next: MarketBasis) {
   align-items: center;
   justify-content: center;
   gap: var(--gold-space-6);
-  height: 68rpx;
-  padding: 0 var(--gold-space-18);
+  height: 74rpx;
+  padding: 0 var(--gold-space-14);
   border-radius: var(--gold-radius-round);
   background: var(--gold-color-surface);
   border: var(--gold-border-card);
@@ -123,7 +124,7 @@ function onSelectBasis(next: MarketBasis) {
 }
 
 .top-pill-text {
-  font-size: var(--gold-font-24);
+  font-size: var(--gold-font-26);
   font-weight: var(--gold-weight-semibold);
   line-height: var(--gold-leading-none);
   white-space: nowrap;
@@ -172,7 +173,7 @@ function onSelectBasis(next: MarketBasis) {
 .basis-option {
   flex: 1;
   min-width: 0;
-  height: 56rpx;
+  height: 60rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -187,7 +188,7 @@ function onSelectBasis(next: MarketBasis) {
 }
 
 .basis-option-text {
-  font-size: var(--gold-font-24);
+  font-size: var(--gold-font-26);
   font-weight: var(--gold-weight-semibold);
   line-height: var(--gold-leading-none);
   white-space: nowrap;

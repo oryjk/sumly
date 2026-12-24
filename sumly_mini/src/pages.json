@@ -16,18 +16,21 @@
     {
       "path": "pages/holdings/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "持有"
       }
     },
     {
       "path": "pages/calendar/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "记金日历"
       }
     },
     {
       "path": "pages/user/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "我的"
       }
     },
@@ -106,9 +109,9 @@
   "globalStyle": {
     "navigationBarTextStyle": "white",
     "navigationBarTitleText": "记金",
-    "navigationBarBackgroundColor": "#1b1b1d",
-    "backgroundColor": "#1b1b1d",
-    "backgroundColorTop": "#1b1b1d",
-    "backgroundColorBottom": "#1b1b1d"
+    "navigationBarBackgroundColor": "#0f1115",
+    "backgroundColor": "#0f1115",
+    "backgroundColorTop": "#0f1115",
+    "backgroundColorBottom": "#0f1115"
   }
 }

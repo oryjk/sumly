@@ -4,10 +4,11 @@
  * 凭据作为一个**专属存储单元**保存——不存密码、验证码或微信 code。
  * 手动退出标记阻止启动时静默重登。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import type { AuthCredentials } from "@/types/auth";
 
-const CREDENTIALS_KEY = "sumly:auth:credentials";
-const MANUAL_LOGOUT_KEY = "sumly:auth:manual-logout";
+const CREDENTIALS_KEY = storageKeyForBuild("sumly:auth:credentials");
+const MANUAL_LOGOUT_KEY = storageKeyForBuild("sumly:auth:manual-logout");
 
 /** 读取凭据；不存在或损坏时返回 null。 */
 export function loadCredentials(): AuthCredentials | null {

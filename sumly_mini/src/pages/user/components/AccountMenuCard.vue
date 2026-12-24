@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * 账户页权益卡与「偏好与工具」分组卡片展示组件。
  *
@@ -36,7 +37,7 @@ function onSwitchPrivacy(event: unknown) {
     <view v-if="props.showMembershipSection" class="entitlement-card">
       <view class="entitlement-top">
         <view class="entitlement-badge-icon">
-          <text class="entitlement-glyph">★</text>
+          <GoldIcon name="crown" />
         </view>
         <view class="entitlement-copy">
           <text class="entitlement-title">{{ props.membershipCard.title }}</text>
@@ -71,7 +72,7 @@ function onSwitchPrivacy(event: unknown) {
       <view class="menu-card">
         <view class="menu-row">
           <view class="row-icon-box">
-            <text class="row-icon-text">{{ props.hideAmounts ? "隐" : "明" }}</text>
+            <GoldIcon :name="props.hideAmounts ? 'hidden' : 'eye'" />
           </view>
           <view class="row-text-col">
             <text class="row-title">隐私遮罩</text>
@@ -83,7 +84,7 @@ function onSwitchPrivacy(event: unknown) {
         <view class="menu-divider" />
 
         <view class="menu-row" hover-class="row-hover" @tap="emit('open-knowledge')">
-          <view class="row-icon-box"><text class="row-icon-text">课</text></view>
+          <view class="row-icon-box"><GoldIcon name="book" /></view>
           <view class="row-text-col">
             <text class="row-title">黄金课堂</text>
             <text class="row-sub">学习金价、宏观与记账知识</text>
@@ -94,7 +95,7 @@ function onSwitchPrivacy(event: unknown) {
         <view class="menu-divider" />
 
         <view class="menu-row" hover-class="row-hover" @tap="emit('open-feedback')">
-          <view class="row-icon-box"><text class="row-icon-text">评</text></view>
+          <view class="row-icon-box"><GoldIcon name="feedback" /></view>
           <view class="row-text-col">
             <text class="row-title">意见与反馈</text>
             <text class="row-sub">提交建议、报错或查看开发者回复</text>
@@ -105,7 +106,7 @@ function onSwitchPrivacy(event: unknown) {
         <view class="menu-divider" />
 
         <view class="menu-row" hover-class="row-hover" @tap="emit('open-settings')">
-          <view class="row-icon-box"><text class="row-icon-text">云</text></view>
+          <view class="row-icon-box"><GoldIcon name="cloud" /></view>
           <view class="row-text-col">
             <text class="row-title">账户与云同步设置</text>
             <text class="row-sub">云同步、默认口径、缓存与账号安全</text>
@@ -153,6 +154,8 @@ function onSwitchPrivacy(event: unknown) {
 }
 
 .entitlement-badge-icon {
+  font-size: var(--gold-font-36);
+  color: var(--gold-color-accent);
   width: 68rpx;
   height: 68rpx;
   border-radius: var(--gold-radius-sm);
@@ -271,6 +274,8 @@ function onSwitchPrivacy(event: unknown) {
 }
 
 .row-icon-box {
+  font-size: var(--gold-font-36);
+  color: var(--gold-color-accent);
   width: 64rpx;
   height: 64rpx;
   border-radius: var(--gold-radius-xs);

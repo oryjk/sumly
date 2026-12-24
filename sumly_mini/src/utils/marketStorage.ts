@@ -3,10 +3,11 @@
  * 按品种分别保存 points/cursor/unit/series；写入失败必须抛给调用方，
  * 由store 决定是否推进游标，不在这里静默吞掉错误。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import type { MarketSeries } from "@/types/market";
 import type { MarketCache } from "@/utils/market/sync";
 
-const PREFIX = "sumly:market:";
+const PREFIX = storageKeyForBuild("sumly:market:");
 
 /** 缓存读写键。 */
 function storageKey(series: MarketSeries): string {

@@ -3,6 +3,7 @@
  * QuoteHeader —— 报价主视觉区：消费 quote.display.day / session 人民币涨跌额与涨跌幅，
  * 展示实时状态与报价时间（口径切换已上提至 HomeTopBar）。
  */
+import { isMockEnabled } from "@/mock";
 import { computed } from "vue";
 import type { GoldQuote, MarketBasis, RealtimeState } from "@/types/market";
 import { buildQuoteDisplayView, formatCnyDash, formatSignedNumber } from "@/utils/market/quoteDisplay";
@@ -36,13 +37,13 @@ const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_
     <text class="quote-eyebrow">黄金价格 · {{ view.basisTitle }}</text>
 
     <view class="quote-price-row">
-      <text class="quote-price">{{ formatCnyDash(view.cnyPerGram, true) }}</text>
+      <text class="quote-price">{{ formatCnyDash(view.cnyPerGram, false) }}</text>
       <text class="quote-unit">元/克</text>
     </view>
 
     <view v-if="hasChange" class="quote-change-pill" :class="changePillClass">
       <text v-if="view.changeCny !== null" class="quote-change-text">
-        今日 {{ formatSignedNumber(view.changeCny) }}
+        {{ view.changeCny > 0 ? "↗" : view.changeCny < 0 ? "↘" : "" }} 今日 {{ formatSignedNumber(view.changeCny) }}
       </text>
       <text v-if="view.changePercent !== null" class="quote-change-text">
         ({{ formatSignedNumber(view.changePercent) }}%)
@@ -51,7 +52,7 @@ const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_
 
     <view class="quote-meta">
       <text class="quote-status" :class="{ 'quote-status-paused': status === 'paused' }">
-        {{ realtimeCaption(status) }}
+        {{ isMockEnabled() ? "模拟行情" : realtimeCaption(status) }}
       </text>
       <text v-if="sourceTimeText" class="quote-meta-sep">·</text>
       <text v-if="sourceTimeText" class="quote-time">报价 {{ sourceTimeText }}</text>
@@ -67,14 +68,14 @@ const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--gold-space-16) 0 var(--gold-space-20);
+  padding: var(--gold-space-16) 0 var(--gold-space-30);
   gap: var(--gold-space-10);
 }
 
 .quote-eyebrow {
   font-size: var(--gold-font-24);
   font-weight: var(--gold-weight-medium);
-  color: var(--gold-color-accent-soft);
+  color: var(--gold-color-text-secondary);
   line-height: var(--gold-leading-snug);
 }
 
@@ -86,15 +87,15 @@ const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_
 }
 
 .quote-price {
-  font-size: var(--gold-font-76);
-  font-weight: var(--gold-weight-extrabold);
+  font-size: var(--gold-font-display);
+  font-weight: var(--gold-weight-bold);
   color: var(--gold-color-accent);
   line-height: var(--gold-leading-tight);
 }
 
 .quote-unit {
   font-size: var(--gold-font-24);
-  color: var(--gold-color-accent-soft);
+  color: var(--gold-color-text-secondary);
 }
 
 .quote-change-pill {
@@ -135,26 +136,26 @@ const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_
 }
 
 .quote-status {
-  font-size: var(--gold-font-22);
+  font-size: var(--gold-font-24);
   color: var(--gold-color-text-secondary);
 }
 
 .quote-status-paused {
-  color: var(--gold-color-accent-soft);
+  color: var(--gold-color-text-secondary);
 }
 
 .quote-meta-sep {
-  font-size: var(--gold-font-22);
+  font-size: var(--gold-font-24);
   color: var(--gold-color-text-faint);
 }
 
 .quote-time {
-  font-size: var(--gold-font-22);
+  font-size: var(--gold-font-24);
   color: var(--gold-color-text-faint);
 }
 
 .quote-feedback {
-  font-size: var(--gold-font-22);
+  font-size: var(--gold-font-24);
   color: var(--gold-color-text-muted);
 }
 

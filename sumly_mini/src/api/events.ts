@@ -6,11 +6,12 @@
  * - 上报失败一律静默吞错返回 false，绝不阻塞或打断用户交互；
  * - props 按后端限制清洗（最多 8 个键，键匹配 ^[a-z0-9_]+$，值截断至 64 字符）。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { MINI_PROGRAM_VERSION } from "@/config/generatedMiniProgramVersion";
 import type { ProductEventPayload } from "@/types/config";
 import { requestApi } from "@/utils/request";
 
-export const EVENT_INSTALL_ID_STORAGE_KEY = "sumly:analytics:install_id:v1";
+export const EVENT_INSTALL_ID_STORAGE_KEY = storageKeyForBuild("sumly:analytics:install_id:v1");
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -3,6 +3,7 @@
  *
  * 远端缺失词条自动以内置词条补齐，刷新失败或脏响应静默保留当前内容，保证离线与首开零白屏。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { ref, shallowRef } from "vue";
 import { getKnowledgeArticles } from "@/api/knowledge";
 import type { KnowledgeArticle, KnowledgeCatalog } from "@/types/knowledge";
@@ -24,7 +25,7 @@ import {
 /** 同一语言成功刷新后的最短节流间隔（300 秒，对齐 iOS `GoldKnowledgeStore.refreshInterval`）。 */
 export const KNOWLEDGE_REFRESH_INTERVAL_MS = 300_000;
 
-const STORAGE_KEY_PREFIX = "sumly:knowledge:catalog:";
+const STORAGE_KEY_PREFIX = storageKeyForBuild("sumly:knowledge:catalog:");
 
 export type KnowledgeSource = "builtIn" | "cache" | "remote";
 

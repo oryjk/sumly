@@ -18,26 +18,26 @@ export const CHART_PAD_TOP = 16;
 export const CHART_PAD_BOTTOM = 16;
 
 /* decorative: Canvas 主图绘制色板（严格对应 gold-tokens.css 语义色） */
-const GOLD_COLOR = "#F2C512" /* decorative */;
-const GOLD_SOFT = "#FFE08A" /* decorative */;
-const GOLD_FILL = "rgba(242, 197, 18, 0.14)" /* decorative */;
-const UP_COLOR = "#FF5D5D" /* decorative */;
-const UP_FILL = "rgba(255, 93, 93, 0.16)" /* decorative */;
-const DOWN_COLOR = "#3DD68C" /* decorative */;
-const DOWN_FILL = "rgba(61, 214, 140, 0.16)" /* decorative */;
+const GOLD_COLOR = "#F6C666" /* decorative */;
+const GOLD_SOFT = "#FFE1A3" /* decorative */;
+const GOLD_FILL = "rgba(246, 198, 102, 0.14)" /* decorative */;
+const UP_COLOR = "#FF7474" /* decorative */;
+const UP_FILL = "rgba(255, 116, 116, 0.16)" /* decorative */;
+const DOWN_COLOR = "#48D5A0" /* decorative */;
+const DOWN_FILL = "rgba(72, 213, 160, 0.16)" /* decorative */;
 const GRID_COLOR = "rgba(255, 255, 255, 0.07)" /* decorative */;
 const REF_DASH = "rgba(255, 224, 138, 0.58)" /* decorative */;
-const BOX_FILL = "rgba(242, 197, 18, 0.07)" /* decorative */;
+const BOX_FILL = "rgba(246, 198, 102, 0.07)" /* decorative */;
 const BOX_STROKE = "rgba(255, 224, 138, 0.72)" /* decorative */;
 const CROSSHAIR = "rgba(255, 224, 138, 0.6)" /* decorative */;
-const BG_DOT = "#1B1B1D" /* decorative */;
+const BG_DOT = "#0F1115" /* decorative */;
 const LABEL_HIGH = "#F2F2F5" /* decorative */;
-const CONNECTOR_LINE = "rgba(255, 93, 93, 0.55)" /* decorative */;
-const CONNECTOR_DOT = "rgba(255, 93, 93, 0.72)" /* decorative */;
+const CONNECTOR_LINE = "rgba(255, 116, 116, 0.55)" /* decorative */;
+const CONNECTOR_DOT = "rgba(255, 116, 116, 0.72)" /* decorative */;
 const OVERLAY_COLORS = [
   "#56B4E9" /* decorative */,
   "#F59E0B" /* decorative */,
-  "#3DD68C" /* decorative */,
+  "#48D5A0" /* decorative */,
 ];
 
 export interface GoldChartRenderInput {

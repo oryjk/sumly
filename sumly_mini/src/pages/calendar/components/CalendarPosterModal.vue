@@ -24,7 +24,12 @@ const emit = defineEmits<{
 const instance = getCurrentInstance();
 const canvasId = "calendar-poster";
 const POSTER_W = 300;
-const POSTER_H = 440;
+// 31 天需要五行，最后一行结束于 y=428，另留分隔线和日期水印空间。
+const POSTER_H = 488;
+let saveLabel = "保存到相册";
+// #ifdef H5
+saveLabel = "预览大图";
+// #endif
 const saving = ref(false);
 
 function fillRoundRect(
@@ -55,33 +60,33 @@ function drawPoster() {
   const data = props.poster;
 
   // 1. 暗黑金底板（decorative canvas palette）
-  ctx.setFillStyle("#1B1B1D");
+  ctx.setFillStyle("#0F1115");
   ctx.fillRect(0, 0, POSTER_W, POSTER_H);
 
   // 外框卡片与描边
   fillRoundRect(ctx, 12, 12, POSTER_W - 24, POSTER_H - 24, 16);
-  ctx.setFillStyle("#282523");
+  ctx.setFillStyle("#1A1D23");
   ctx.fill();
   ctx.setLineWidth(1.5);
-  ctx.setStrokeStyle("rgba(242, 197, 18, 0.45)");
+  ctx.setStrokeStyle("rgba(246, 198, 102, 0.45)");
   ctx.stroke();
 
   // 2. 顶部品牌与陪伴徽章
-  ctx.setFillStyle("#F2C512");
+  ctx.setFillStyle("#F6C666");
   ctx.setFontSize(12);
   ctx.fillText("✦ 记金 · 攒金陪伴日历", 26, 38);
 
   const badgeText = data.companionBadge;
   const badgeWidth = Math.min(110, Math.max(76, badgeText.length * 10 + 18));
   fillRoundRect(ctx, POSTER_W - 24 - badgeWidth, 23, badgeWidth, 22, 11);
-  ctx.setFillStyle("#F2C512");
+  ctx.setFillStyle("#F6C666");
   ctx.fill();
   ctx.setFillStyle("#1A1A1A");
   ctx.setFontSize(10);
   ctx.fillText(badgeText, POSTER_W - 24 - badgeWidth + 10, 38);
 
   // 3. 周期标题与脱敏标识
-  ctx.setFillStyle("#F2F2F5");
+  ctx.setFillStyle("#F5F5F7");
   ctx.setFontSize(17);
   ctx.fillText(`${data.periodHeadline} 攒金战报`, 26, 72);
 
@@ -89,24 +94,24 @@ function drawPoster() {
     fillRoundRect(ctx, POSTER_W - 88, 56, 62, 20, 10);
     ctx.setFillStyle("#34312F");
     ctx.fill();
-    ctx.setFillStyle("#FFE08A");
+    ctx.setFillStyle("#FFE1A3");
     ctx.setFontSize(10);
     ctx.fillText("隐私脱敏", POSTER_W - 77, 70);
   }
 
   // 4. 累计克重与里程碑核心卡
   fillRoundRect(ctx, 24, 88, POSTER_W - 48, 104, 12);
-  ctx.setFillStyle("#1B1B1D");
+  ctx.setFillStyle("#0F1115");
   ctx.fill();
   ctx.setLineWidth(1);
   ctx.setStrokeStyle("rgba(255, 255, 255, 0.08)");
   ctx.stroke();
 
-  ctx.setFillStyle("#A3A3A3");
+  ctx.setFillStyle("#ACB1BD");
   ctx.setFontSize(11);
   ctx.fillText("累计有效持仓", 38, 110);
 
-  ctx.setFillStyle("#F2C512");
+  ctx.setFillStyle("#F6C666");
   ctx.setFontSize(28);
   ctx.fillText(data.totalGramsText, 38, 146);
 
@@ -114,9 +119,9 @@ function drawPoster() {
   const titleText = data.milestoneTitle;
   const pillW = Math.min(116, Math.max(72, titleText.length * 10 + 20));
   fillRoundRect(ctx, POSTER_W - 36 - pillW, 122, pillW, 24, 12);
-  ctx.setFillStyle("rgba(242, 197, 18, 0.16)");
+  ctx.setFillStyle("rgba(246, 198, 102, 0.16)");
   ctx.fill();
-  ctx.setFillStyle("#FFE08A");
+  ctx.setFillStyle("#FFE1A3");
   ctx.setFontSize(11);
   ctx.fillText(titleText, POSTER_W - 36 - pillW + 10, 138);
 
@@ -130,15 +135,15 @@ function drawPoster() {
   if (data.milestoneProgressRatio > 0) {
     const fillW = Math.max(10, Math.round(barW * Math.min(1, data.milestoneProgressRatio)));
     fillRoundRect(ctx, barX, barY, fillW, 8, 4);
-    ctx.setFillStyle("#F2C512");
+    ctx.setFillStyle("#F6C666");
     ctx.fill();
   }
 
   // 5. 区间 3 项汇总（购入 / 卖出 / 赠送）
   const stats = [
-    { label: "本期购入", count: `${data.buyCount} 笔`, grams: data.buyGramsText, color: "#F2C512" },
-    { label: "本期卖出", count: `${data.soldCount} 笔`, grams: data.soldGramsText, color: "#FF5D5D" },
-    { label: "本期赠送", count: `${data.giftCount} 笔`, grams: data.giftGramsText, color: "#3DD68C" },
+    { label: "本期购入", count: `${data.buyCount} 笔`, grams: data.buyGramsText, color: "#F6C666" },
+    { label: "本期卖出", count: `${data.soldCount} 笔`, grams: data.soldGramsText, color: "#FF7474" },
+    { label: "本期赠送", count: `${data.giftCount} 笔`, grams: data.giftGramsText, color: "#48D5A0" },
   ];
   const boxGap = 8;
   const boxW = (POSTER_W - 48 - boxGap * 2) / 3;
@@ -146,21 +151,21 @@ function drawPoster() {
     const x = 24 + index * (boxW + boxGap);
     const y = 206;
     fillRoundRect(ctx, x, y, boxW, 74, 10);
-    ctx.setFillStyle("#1B1B1D");
+    ctx.setFillStyle("#0F1115");
     ctx.fill();
     ctx.setFillStyle(item.color);
     ctx.setFontSize(10);
     ctx.fillText(item.label, x + 10, y + 20);
-    ctx.setFillStyle("#F2F2F5");
+    ctx.setFillStyle("#F5F5F7");
     ctx.setFontSize(13);
     ctx.fillText(item.grams, x + 10, y + 44);
-    ctx.setFillStyle("#A3A3A3");
+    ctx.setFillStyle("#ACB1BD");
     ctx.setFontSize(10);
     ctx.fillText(item.count, x + 10, y + 62);
   });
 
   // 6. 月度攒金足迹点阵
-  ctx.setFillStyle("#A3A3A3");
+  ctx.setFillStyle("#ACB1BD");
   ctx.setFontSize(11);
   ctx.fillText(`本月记金足迹（${data.activeDayIndices.length} 天有记录）`, 26, 304);
 
@@ -178,9 +183,9 @@ function drawPoster() {
     const cy = 314 + row * (cellSize + gapY);
     const hit = activeSet.has(day);
     fillRoundRect(ctx, cx, cy, cellSize, cellSize, 5);
-    ctx.setFillStyle(hit ? "#F2C512" : "#34312F");
+    ctx.setFillStyle(hit ? "#F6C666" : "#34312F");
     ctx.fill();
-    ctx.setFillStyle(hit ? "#1A1A1A" : "#6C6C76");
+    ctx.setFillStyle(hit ? "#1A1A1A" : "#9097A5");
     ctx.setFontSize(9);
     const label = String(day);
     ctx.fillText(label, cx + (label.length === 1 ? 6 : 3), cy + 12);
@@ -194,10 +199,10 @@ function drawPoster() {
   ctx.lineTo(POSTER_W - 26, POSTER_H - 42);
   ctx.stroke();
 
-  ctx.setFillStyle("#A3A3A3");
+  ctx.setFillStyle("#ACB1BD");
   ctx.setFontSize(10);
   ctx.fillText("记金 Sumly · 每一克都算数", 26, POSTER_H - 22);
-  ctx.setFillStyle("#6C6C76");
+  ctx.setFillStyle("#9097A5");
   ctx.fillText(data.watermarkDate, POSTER_W - 86, POSTER_H - 22);
 
   ctx.draw();
@@ -294,7 +299,7 @@ watch(
           :disabled="saving"
           @tap="savePoster"
         >
-          {{ saving ? "生成中…" : "保存到相册" }}
+          {{ saving ? "生成中…" : saveLabel }}
         </button>
       </view>
     </view>
@@ -322,6 +327,7 @@ watch(
   position: relative;
   width: 100%;
   max-width: 680rpx;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -335,6 +341,7 @@ watch(
 
 .poster-sheet-head {
   width: 100%;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -356,11 +363,10 @@ watch(
 }
 
 .poster-canvas-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  min-height: 0;
+  max-width: 100%;
   border-radius: var(--gold-radius-md);
-  overflow: hidden;
+  overflow: auto;
 }
 
 .poster-canvas {
@@ -368,6 +374,7 @@ watch(
 }
 
 .poster-actions {
+  flex-shrink: 0;
   width: 100%;
   display: flex;
   gap: var(--gold-space-16);

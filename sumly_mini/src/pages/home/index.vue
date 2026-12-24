@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tabPageInsets } from "@/utils/tabPageInsets";
 /**
  * 首页 —— 行情仪表盘（全面对齐 sumly_ios 1.0.11）。
  * 只做生命周期、状态组合、导航与弹框滚动锁编排。
@@ -67,6 +68,7 @@ import {
   homeTrendClass,
 } from "./helpers";
 
+const insets = tabPageInsets();
 const market = useMarketStore();
 const macro = useMacroStore();
 const knowledge = useKnowledgeStore();
@@ -319,7 +321,7 @@ onUnmounted(() => {
 
 <template>
   <page-meta :page-style="pageLockStyle" />
-  <view class="page-container page-body">
+  <view class="page-container page-body" :style="insets">
     <HomeTopBar
       :basis="market.basis.value"
       :switching="market.loading.value"
@@ -337,7 +339,7 @@ onUnmounted(() => {
       :error="market.error.value"
     />
 
-    <view class="gold-card">
+    <view class="gold-card chart-card">
       <view class="range-picker">
         <scroll-view scroll-x class="range-picker-scroll" :show-scrollbar="false">
           <view class="range-picker-inner">
@@ -519,9 +521,18 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.chart-card {
+  padding: var(--gold-space-24);
+}
+
+.range-picker-inner .gold-capsule {
+  padding: var(--gold-space-12) var(--gold-space-20);
+  border-color: transparent;
+}
+
 .range-picker-inner {
   display: inline-flex;
-  gap: var(--gold-space-12);
+  gap: var(--gold-space-4);
   padding-bottom: var(--gold-space-8);
 }
 
@@ -564,7 +575,7 @@ onUnmounted(() => {
 }
 
 .chart-statistics-time {
-  font-size: var(--gold-font-20);
+  font-size: var(--gold-font-22);
   color: var(--gold-color-text-faint);
   margin-left: var(--gold-space-12);
   font-weight: var(--gold-weight-normal);

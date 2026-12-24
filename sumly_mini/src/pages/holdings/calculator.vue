@@ -5,7 +5,8 @@
  */
 import { computed, ref } from "vue";
 import { onHide, onShow } from "@dcloudio/uni-app";
-import { ASSET_TYPES, createDraft, draftToRecord } from "@/utils/holdings/draft";
+import AssetTypePicker from "./components/AssetTypePicker.vue";
+import { createDraft, draftToRecord } from "@/utils/holdings/draft";
 import { scenarioPrices, scenarioReturn } from "@/utils/holdings/scenario";
 import { estimateBreakdown } from "@/utils/holdings/breakdown";
 import { formatMoney, formatPercent, formatSignedMoney } from "@/utils/holdings/presentation";
@@ -132,8 +133,6 @@ onHide(() => {
 
 <template>
   <view class="page-container calculator-page">
-    <text class="calculator-title">买前计算器</text>
-
     <view class="gold-card">
       <view class="calculator-card-head">
         <text class="gold-card-title calculator-card-title">参考行情</text>
@@ -163,17 +162,7 @@ onHide(() => {
 
     <view class="gold-card">
       <text class="gold-card-title">资产类型与目标账本</text>
-      <view class="calculator-chips">
-        <view
-          v-for="item in ASSET_TYPES"
-          :key="item"
-          class="gold-capsule calculator-chip"
-          :class="{ 'gold-capsule-active': draft.assetType === item }"
-          @tap="draft.assetType = item"
-        >
-          {{ item }}
-        </view>
-      </view>
+      <AssetTypePicker :selected="draft.assetType" @select="draft.assetType = $event" />
       <view class="calculator-book-row">
         <text class="calculator-book-label">保存至账本</text>
         <scroll-view scroll-x class="calculator-books-scroll" :show-scrollbar="false">
@@ -279,14 +268,6 @@ onHide(() => {
   padding-bottom: var(--gold-space-64);
 }
 
-.calculator-title {
-  display: block;
-  font-size: var(--gold-font-40);
-  font-weight: var(--gold-weight-extrabold);
-  color: var(--gold-color-text-primary);
-  padding: var(--gold-space-24) 0 var(--gold-space-20);
-}
-
 .calculator-card-head {
   display: flex;
   align-items: center;
@@ -330,13 +311,6 @@ onHide(() => {
 
 .calculator-placeholder {
   color: var(--gold-color-text-faint);
-}
-
-.calculator-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gold-space-10);
-  margin-bottom: var(--gold-space-16);
 }
 
 .calculator-chip {

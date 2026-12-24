@@ -3,10 +3,11 @@
  * 仅在 VITE_USE_MOCK=true 时使用，字段与真实后端契约一致，
  * 不得回落真实服务器。
  */
+import { isPreview } from "@/config/preview";
 import type { GoldQuote, GoldRealtime, MarketSeries, MarketSyncPage } from "@/types/market";
 
 /** 固定基准时间，保证 mock 输出可重复。 */
-const MOCK_NOW = Date.UTC(2026, 0, 2, 8, 0, 0);
+const MOCK_NOW = isPreview ? Date.now() : Date.UTC(2026, 0, 2, 8, 0, 0);
 const MOCK_USD_CNY = 7.1084;
 
 const MOCK_PRICE: Record<MarketSeries, number> = {
@@ -63,7 +64,10 @@ export function mockRealtime(series: MarketSeries): GoldRealtime {
   const points = [];
   for (let secondsAgo = 1200; secondsAgo >= 0; secondsAgo -= 5) {
     const time = MOCK_NOW - secondsAgo * 1000;
-    const drift = Math.sin(secondsAgo / 90) * base * 0.002;
+    // 固定形状的模拟分时，末点与报价一致。
+    const t = secondsAgo / 1200;
+    const drift = base * (-0.0046 * t + 0.0012 * Math.sin(t * 13) + 0.00051 * Math.sin(t * 39)
+      + 0.00028 * Math.sin(t * 93) + 0.00016 * Math.sin(t * 187) + 0.00011 * Math.sin(t * 481));
     points.push({
       time: iso(time),
       source_time: iso(time - 60_000),
@@ -84,7 +88,18 @@ const mockCursors = new Map<MarketSeries, string>();
 
 export function mockMarketSync(series: MarketSeries, cursor: string | undefined): MarketSyncPage {
   const unit = series === "au9999" ? "CNY/g" : "USD/troy_oz";
-  const nextCursor = `mock-${series}-1`;
+  const nextCursor = isPreview ? `preview-${series}-${iso(MOCK_NOW).slice(0, 10)}` : `mock-${series}-1`;
+  if (isPreview && cursor !== nextCursor) {
+    const points = Array.from({ length: 1096 }, (_, index) => {
+      const days = 1095 - index;
+      const close = MOCK_PRICE[series] * (1 - days * 0.00042 - 0.044 * Math.sin(days / 31)
+        + 0.018 * Math.sin(days / 7) - 0.009 * Math.sin(days * 1.86));
+      return { date: iso(MOCK_NOW - days * 86400000).slice(0, 10), granularity: "daily" as const,
+        open: close * (1 - 0.005 * Math.cos(days)), high: close * 1.008, low: close * 0.991,
+        close, source: series === "au9999" ? "sge" : "sina", deleted: false };
+    });
+    return { series, unit, cursor: nextCursor, reset: true, points };
+  }
   if (!cursor) {
     mockCursors.set(series, nextCursor);
     const points =

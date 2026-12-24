@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101216">
+  <title>记金 · 双端界面预览</title>
+  <style>
+    * { box-sizing:border-box }
+    :root { color-scheme:dark; --gold:#f6c666; --muted:#acb1bd; --border:#ffffff19 }
+    body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column;
+      background:radial-gradient(ellipse at 50% 60%,#24262c,#101216 75%); color:#f5f5f7;
+      font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif }
+    header, nav, .brand, .legend, main { display:flex; align-items:center }
+    header { padding:14px 3vw; border-bottom:1px solid var(--border); justify-content:space-between; gap:12px }
+    .brand, .note { flex:1; color:var(--muted); white-space:nowrap }
+    .brand { gap:12px }
+    strong { font-size:20px; color:var(--gold) }
+    svg { width:29px; color:var(--gold) }
+    .note { text-align:right; font-size:13px }
+    nav { background:#1e2127; border:1px solid var(--border); padding:4px; border-radius:30px }
+    button, select { cursor:pointer; color:inherit; font:inherit; border:0; background:transparent }
+    button { border-radius:24px; padding:6px 21px; color:var(--muted) }
+    button:hover, a:hover { color:white }
+    button[aria-pressed=true] { color:#211808; background:var(--gold); font-weight:600 }
+    main { justify-content:center; gap:clamp(20px,5vw,90px); flex:1; min-height:0; padding:14px 0 24px }
+    section { width:390px; height:min(100%,888px); display:flex; flex-direction:column; gap:10px }
+    .legend { justify-content:space-between; padding:0 6px; height:34px }
+    .legend span { font-weight:600; letter-spacing:.04em }
+    a, select { color:var(--gold); text-decoration:none; font-size:13px }
+    select { border-radius:10px; padding:5px 8px; background:#242830; border:1px solid var(--border) }
+    .screen { width:100%; flex:1; min-height:0; background:#0f1115; overflow:auto; border:0;
+      border-radius:26px; outline:1px solid #ffffff25; box-shadow:0 16px 44px #0005; scrollbar-width:thin }
+    img { display:block; width:100% }
+    [data-mode=h5] #ios { display:none }
+    [data-mode=ios] #h5 { position:absolute; visibility:hidden; pointer-events:none }
+    @media(max-width:880px) {
+      [data-view=both], .brand svg, .brand span, .note { display:none }
+      header { padding:7px 14px; padding-top:calc(7px + env(safe-area-inset-top)); background:#101216 }
+      button { padding:4px 14px; font-size:13px }
+      strong { font-size:17px }
+      main { padding:0 }
+      section { width:min(100%,430px); height:100%; gap:0 }
+      .legend { padding:0 14px; font-size:12px; color:var(--muted) }
+      select { padding:2px 6px }
+      .screen { border-radius:0; box-shadow:none; outline:0 }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 18h10l3 8H1zm16 0h10l2 8H16zM11 6h10l3 8H8z"/>
+      </svg>
+      <strong>记金</strong><span>界面预览</span>
+    </div>
+    <nav aria-label="预览方式">
+      <button data-view="h5">H5 交互</button>
+      <button data-view="both">双端对照</button>
+      <button data-view="ios">iOS 截图</button>
+    </nav>
+    <div class="note">两端使用独立示例数据</div>
+  </header>
+  <main>
+    <section id="h5">
+      <div class="legend"><span>小程序 · H5 交互版</span><a href="./app/" target="_blank" rel="noopener">单独打开 ↗</a></div>
+      <iframe class="screen" title="记金 H5 模拟数据预览" src="./app/"></iframe>
+    </section>
+    <section id="ios">
+      <div class="legend">
+        <span>iOS · 模拟器截图</span>
+        <select aria-label="选择 iOS 截图">
+          <option value="selected">行情选点</option>
+          <option value="native">持仓总览</option>
+          <option value="03-vault-and-glyphs">攒金盒</option>
+          <option value="01-quick-add">记一笔</option>
+          <option value="tabbar-calendar">日历</option>
+          <option value="account-guest">我的</option>
+          <option value="settings-guest">设置</option>
+        </select>
+      </div>
+      <div class="screen"><img alt=""></div>
+    </section>
+  </main>
+  <script>
+    const buttons = document.querySelectorAll("button");
+    const phone = matchMedia("(max-width:880px)");
+    const menu = document.querySelector("select");
+    const shot = document.querySelector("img");
+    const frame = document.querySelector("iframe");
+    const routes = {
+      "home/index":"selected", "holdings/index":"native", "holdings/edit":"01-quick-add",
+      "calendar/index":"tabbar-calendar", "user/index":"account-guest", "user/settings":"settings-guest"
+    };
+    function renderShot() {
+      shot.alt = "iOS 模拟器 · " + menu.selectedOptions[0].text;
+      shot.src = "./ios/" + menu.value + ".png";
+      shot.parentElement.scrollTop = 0;
+    }
+    function show(mode) {
+      if (mode === "both" && phone.matches) mode = "h5";
+      document.body.dataset.mode = mode;
+      buttons.forEach(button => button.setAttribute("aria-pressed", button.dataset.view === mode));
+    }
+    buttons.forEach(button => button.onclick = () => show(button.dataset.view));
+    menu.onchange = renderShot;
+    phone.onchange = () => show(document.body.dataset.mode);
+    show(location.hash === "#ios" ? "ios" : "both");
+    renderShot();
+    // uni-app uses history.replaceState for tab changes, which does not emit hashchange.
+    let previous = "";
+    setInterval(() => {
+      if (document.hidden || document.body.dataset.mode === "ios") return;
+      const route = frame.contentWindow.location.hash.split("?")[0].replace("#/pages/", "");
+      if (route !== previous && routes[route]) {
+        menu.value = routes[route];
+        renderShot();
+      }
+      previous = route;
+    }, 350);
+  </script>
+</body>
+</html>

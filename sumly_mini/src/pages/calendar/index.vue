@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tabPageInsets } from "@/utils/tabPageInsets";
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * 记金日历（独立第 3 Tab，对齐 iOS 1.0.11 HoldingsCalendarSheet）。
  * 支持日/月/年/全部 4 视图、月历打点网格、账本/类型/搜索筛选、区间统计、
@@ -31,6 +33,7 @@ import CalendarMonthGrid from "./components/CalendarMonthGrid.vue";
 import CalendarPeriodSummary from "./components/CalendarPeriodSummary.vue";
 import CalendarPosterModal from "./components/CalendarPosterModal.vue";
 
+const insets = tabPageInsets();
 const holdings = useHoldingsStore();
 const market = useMarketStore();
 const preferences = usePreferencesStore();
@@ -167,8 +170,8 @@ onHide(() => {
 
 <template>
   <page-meta :page-style="pageLockStyle" />
-  <view class="page-container page-body">
-    <view class="gold-card calendar-hero">
+  <view class="page-container page-body" :style="insets">
+    <view class="calendar-hero">
       <view class="calendar-hero-top">
         <view class="calendar-hero-info">
           <text class="calendar-hero-title">记金日历</text>
@@ -180,10 +183,10 @@ onHide(() => {
           </view>
         </view>
         <view class="calendar-hero-ops">
-          <text class="calendar-op-btn" @tap="preferences.toggleHideAmounts()">
-            {{ hidden ? "已隐藏" : "隐私" }}
-          </text>
-          <text class="calendar-poster-btn" @tap="showPoster = true">分享海报</text>
+          <view class="gold-round-action" :aria-label="hidden ? '显示金额' : '隐藏金额'" @tap="preferences.toggleHideAmounts()">
+            <GoldIcon :name="hidden ? 'hidden' : 'eye'" />
+          </view>
+          <view class="calendar-poster-btn" @tap="showPoster = true"><GoldIcon name="share" />海报</view>
         </view>
       </view>
 
@@ -199,13 +202,13 @@ onHide(() => {
         </view>
       </view>
 
-      <view v-if="period !== 'all'" class="calendar-stepper">
+      <view v-if="period === 'day' || period === 'year'" class="calendar-stepper">
         <text class="calendar-step-btn" @tap="shiftPeriod(-1)">
-          ‹ 上一{{ period === "day" ? "日" : period === "month" ? "月" : "年" }}
+          ‹ 上一{{ period === "day" ? "日" : "年" }}
         </text>
         <text class="calendar-step-title">{{ headline }}</text>
         <text class="calendar-step-btn" @tap="shiftPeriod(1)">
-          下一{{ period === "day" ? "日" : period === "month" ? "月" : "年" }} ›
+          下一{{ period === "day" ? "日" : "年" }} ›
         </text>
       </view>
     </view>
@@ -296,6 +299,7 @@ onHide(() => {
 
 <style scoped>
 .calendar-hero {
+  margin-bottom: var(--gold-space-24);
   display: flex;
   flex-direction: column;
   gap: var(--gold-space-18);
@@ -315,7 +319,7 @@ onHide(() => {
 }
 
 .calendar-hero-title {
-  font-size: var(--gold-font-36);
+  font-size: var(--gold-font-44);
   font-weight: var(--gold-weight-extrabold);
   color: var(--gold-color-text-primary);
 }
@@ -326,23 +330,18 @@ onHide(() => {
   gap: var(--gold-space-8);
 }
 
-.calendar-companion-badge {
-  padding: var(--gold-space-4) var(--gold-space-14);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-accent);
-  color: var(--gold-color-on-accent);
-  font-size: var(--gold-font-20);
-  font-weight: var(--gold-weight-bold);
+.calendar-companion-badge,
+.calendar-tier-badge {
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-muted);
 }
 
 .calendar-tier-badge {
-  padding: var(--gold-space-4) var(--gold-space-14);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-accent-bg);
-  border: var(--gold-border-width) solid var(--gold-color-accent-border);
-  color: var(--gold-color-accent-soft);
-  font-size: var(--gold-font-20);
-  font-weight: var(--gold-weight-semibold);
+  color: var(--gold-color-accent);
+}
+
+.calendar-tier-badge::before {
+  content: "·  ";
 }
 
 .calendar-hero-ops {
@@ -352,29 +351,24 @@ onHide(() => {
   flex-shrink: 0;
 }
 
-.calendar-op-btn {
-  padding: var(--gold-space-8) var(--gold-space-16);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-surface-elevated);
-  border: var(--gold-border-card);
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-secondary);
-}
-
 .calendar-poster-btn {
-  padding: var(--gold-space-8) var(--gold-space-18);
+  display: flex;
+  align-items: center;
+  gap: var(--gold-space-10);
+  height: 76rpx;
+  padding: 0 var(--gold-space-24);
   border-radius: var(--gold-radius-round);
-  background: var(--gold-color-accent);
-  color: var(--gold-color-on-accent);
-  font-size: var(--gold-font-22);
-  font-weight: var(--gold-weight-bold);
+  background: var(--gold-color-accent-bg);
+  color: var(--gold-color-accent);
+  font-size: var(--gold-font-26);
+  font-weight: var(--gold-weight-semibold);
 }
 
 .calendar-periods {
   display: flex;
   padding: var(--gold-space-6);
   border-radius: var(--gold-radius-round);
-  background: var(--gold-color-bg);
+  background: var(--gold-color-surface);
   border: var(--gold-border-card);
 }
 

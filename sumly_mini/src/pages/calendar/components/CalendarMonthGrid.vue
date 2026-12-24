@@ -175,24 +175,24 @@ function cellGramLabel(cell: CalendarDayCell): string {
 .grid-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: var(--gold-space-8);
+  gap: var(--gold-space-6);
 }
 
 .grid-cell {
-  min-height: 92rpx;
+  min-height: 94rpx;
   padding: var(--gold-space-8) var(--gold-space-4);
   border-radius: var(--gold-radius-xs);
-  background: var(--gold-color-bg);
-  border: var(--gold-border-subtle);
+  background: transparent;
+  border: var(--gold-border-width) solid transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: var(--gold-space-4);
 }
 
 .grid-cell-muted {
-  opacity: 0.35;
+  opacity: 0.48;
 }
 
 .grid-cell-active {
@@ -210,7 +210,7 @@ function cellGramLabel(cell: CalendarDayCell): string {
 }
 
 .grid-day-num {
-  font-size: var(--gold-font-24);
+  font-size: var(--gold-font-26);
   font-weight: var(--gold-weight-semibold);
   color: var(--gold-color-text-primary);
   line-height: var(--gold-leading-tight);

@@ -106,7 +106,7 @@ onPullDownRefresh(() => {
     <!-- 顶部工具条 -->
     <view class="toolbar-row">
       <view class="toolbar-left">
-        <text class="toolbar-title">黄金温度与宏观</text>
+        <text class="toolbar-title">宏观看板</text>
       </view>
       <view class="toolbar-actions">
         <view

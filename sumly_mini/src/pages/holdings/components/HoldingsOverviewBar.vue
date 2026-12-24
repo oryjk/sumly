@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
  * 持仓页头部编排组件：云同步状态/冲突横幅、持仓总览卡与多账本切换/新建条。
  * 纯展示 + 意图 emit，不直接访问 API 或认证存储。
@@ -78,23 +79,18 @@ function submitCreateBook() {
       </view>
     </view>
 
-    <view class="gold-card holdings-overview">
-      <view class="holdings-overview-head">
-        <text class="gold-card-title holdings-overview-title">持仓总览</text>
-        <view class="holdings-overview-ops">
-          <text class="holdings-op-chip" @tap="emit('toggle-hidden')">
-            {{ hidden ? "已隐藏" : "隐私" }}
-          </text>
-          <text class="holdings-op-chip" @tap="emit('copy-summary')">复制摘要</text>
+    <view class="holdings-overview-head">
+      <text class="holdings-overview-title">我的持仓</text>
+      <view class="holdings-overview-ops">
+        <view class="gold-round-action" aria-label="复制摘要" @tap="emit('copy-summary')"><GoldIcon name="copy" /></view>
+        <view class="gold-round-action" :aria-label="hidden ? '显示金额' : '隐藏金额'" @tap="emit('toggle-hidden')">
+          <GoldIcon :name="hidden ? 'hidden' : 'eye'" />
         </view>
       </view>
-
-      <view class="holdings-overview-row">
-        <text class="holdings-overview-label">预计到手</text>
-        <text class="holdings-overview-value">
-          {{ formatMoney(overview?.proceeds ?? null, hidden) }}
-        </text>
-      </view>
+    </view>
+    <view class="gold-card holdings-overview">
+      <text class="holdings-overview-label">现在卖预计到手（元）</text>
+      <view class="holdings-total">{{ formatMoney(overview?.proceeds ?? null, hidden) }}</view>
       <view class="holdings-overview-row">
         <text class="holdings-overview-label">真实盈亏</text>
         <text class="holdings-overview-profit" :class="trendClass">
@@ -102,16 +98,10 @@ function submitCreateBook() {
           <text class="holdings-overview-percent">{{ formatPercent(overview?.profitPercent, hidden) }}</text>
         </text>
       </view>
-      <view class="holdings-overview-row">
-        <text class="holdings-overview-label">总重量 / 投入</text>
-        <text class="holdings-overview-value">
-          {{ formatGrams(overview?.grams ?? null, hidden) }} ·
-          {{ formatMoney(overview?.totalCost ?? null, hidden) }}
-        </text>
-      </view>
-      <view v-if="overview?.breakEvenPrice" class="holdings-overview-row">
-        <text class="holdings-overview-label">保本价</text>
-        <text class="holdings-overview-value">{{ formatMoney(overview.breakEvenPrice, hidden) }} 元/克</text>
+      <view class="holdings-facts">
+        <view><text class="holdings-overview-label">总持有</text><view class="holdings-overview-value">{{ formatGrams(overview?.grams ?? null, hidden) }}</view></view>
+        <view><text class="holdings-overview-label">总投入</text><view class="holdings-overview-value">{{ formatMoney(overview?.totalCost ?? null, hidden) }}</view></view>
+        <view><text class="holdings-overview-label">保本价 / 克</text><view class="holdings-overview-value">{{ formatMoney(overview?.breakEvenPrice ?? null, hidden) }}</view></view>
       </view>
     </view>
 
@@ -213,11 +203,39 @@ function submitCreateBook() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--gold-space-12);
+  margin-bottom: var(--gold-space-24);
 }
 
 .holdings-overview-title {
-  margin-bottom: 0;
+  font-size: var(--gold-font-44);
+  font-weight: var(--gold-weight-bold);
+}
+
+.holdings-overview {
+  background: var(--gold-color-hero);
+  border-color: var(--gold-color-accent-border);
+}
+
+.holdings-total {
+  color: var(--gold-color-accent);
+  font-size: var(--gold-font-76);
+  font-weight: var(--gold-weight-bold);
+  line-height: var(--gold-leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.holdings-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr 1fr;
+  gap: var(--gold-space-12);
+  padding-top: var(--gold-space-22);
+  border-top: var(--gold-border-card);
+  margin-top: var(--gold-space-12);
+  overflow-wrap: anywhere;
+}
+
+.holdings-facts > view:last-child {
+  text-align: right;
 }
 
 .holdings-overview-ops {
@@ -226,14 +244,6 @@ function submitCreateBook() {
   gap: var(--gold-space-10);
 }
 
-.holdings-op-chip {
-  padding: var(--gold-space-6) var(--gold-space-16);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-surface-elevated);
-  border: var(--gold-border-card);
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-secondary);
-}
 
 .holdings-overview-row {
   display: flex;
@@ -243,12 +253,13 @@ function submitCreateBook() {
 }
 
 .holdings-overview-label {
-  font-size: var(--gold-font-26);
+  font-size: var(--gold-font-24);
   color: var(--gold-color-text-muted);
 }
 
 .holdings-overview-value {
-  font-size: var(--gold-font-30);
+  font-size: var(--gold-font-26);
+  margin-top: var(--gold-space-6);
   font-weight: var(--gold-weight-semibold);
   color: var(--gold-color-text-primary);
 }

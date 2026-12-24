@@ -21,7 +21,11 @@ page {
   min-height: 100%;
   background: var(--gold-color-bg);
   color: var(--gold-color-text-primary);
-  font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--gold-font-28);
+  line-height: var(--gold-leading-normal);
+  -webkit-font-smoothing: antialiased;
 }
 
 .page-container {
@@ -30,6 +34,10 @@ page {
 
 /* 页面内容区：底部留出自定义底栏 + 安全区的高度 */
 .page-body {
+  padding-top: calc(var(--status-bar-height, 0px) + var(--gold-space-32));
+  /* #ifdef MP-WEIXIN */
+  padding-top: calc(var(--gold-navigation-bottom, 88px) + var(--gold-space-16));
+  /* #endif */
   padding-bottom: calc(var(--gold-component-tabbar-height) + var(--gold-safe-bottom) + var(--gold-space-32));
 }
 
@@ -39,9 +47,11 @@ page {
   border-radius: var(--gold-component-card-radius);
   padding: var(--gold-component-card-padding);
   margin-bottom: var(--gold-component-card-gap);
+  box-shadow: var(--gold-component-card-shadow);
 }
 
 .gold-card-title {
+  display: block;
   font-size: var(--gold-font-34);
   font-weight: var(--gold-weight-semibold);
   color: var(--gold-color-text-primary);
@@ -109,7 +119,7 @@ page {
 
 .gold-capsule-active {
   background: var(--gold-component-capsule-active-bg);
-  border-color: var(--gold-color-accent);
+  border-color: var(--gold-color-accent-border);
   color: var(--gold-component-capsule-active-text);
   font-weight: var(--gold-weight-bold);
 }
@@ -149,3 +159,40 @@ page {
     font-size: 13px;
   }
 }
+
+.gold-primary-button, .gold-plain-button, .gold-capsule {
+  transition: background-color .15s, transform .15s, opacity .15s;
+}
+
+.gold-primary-button:active, .gold-plain-button:active, .gold-capsule:active {
+  transform: scale(.97);
+  opacity: .82;
+}
+
+.gold-capsule {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gold-round-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76rpx;
+  height: 76rpx;
+  font-size: var(--gold-font-36);
+  border-radius: var(--gold-radius-round);
+  background: var(--gold-color-surface-elevated);
+  color: var(--gold-color-text-secondary);
+  border: var(--gold-border-card);
+}
+
+/* #ifdef H5 */
+/* 页面转场使用本地阴影，移除默认远程阴影图的预加载。 */
+body::after {
+  animation: none;
+}
+.uni-page-head-shadow-grey::after {
+  background-image: linear-gradient(to right, transparent, var(--gold-color-bg));
+}
+/* #endif */

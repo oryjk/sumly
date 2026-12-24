@@ -7,6 +7,7 @@
  * - 过审后按后端 membership_paywall 配置与当前账号 AuthUser.membership 决定展示；
  * - 微信小程序端严禁渲染任何 Apple IAP 或微信虚拟支付购买按钮。
  */
+import { storageKeyForBuild } from "@/config/preview";
 import { computed, readonly, ref, type ComputedRef, type Ref } from "vue";
 import {
   DEFAULT_REMOTE_APP_CONFIG,
@@ -20,7 +21,7 @@ import {
 import type { UserMembershipGrant } from "@/types/auth";
 import type { MembershipPaywallConfig, RemoteAppConfig } from "@/types/config";
 
-export const APP_CONFIG_STORAGE_KEY = "sumly:remote_app_config:v1";
+export const APP_CONFIG_STORAGE_KEY = storageKeyForBuild("sumly:remote_app_config:v1");
 export const APP_CONFIG_CACHE_MS = 5 * 60_000;
 
 export interface AppConfigStorageLike {
