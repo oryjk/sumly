@@ -1,54 +1,77 @@
 <script setup lang="ts">
 /**
- * 同步状态：展示当前同步状态、冲突提示与游客数据导入。
- * 未同步时如实告知，不声称已上云。
+ * 同步状态展示与操作组件：展示云同步状态、冲突解决与游客数据导入。
+ * 未同步时如实告知，不声称已上云；不包含确认弹窗或 API 直调。
  */
-import { useHoldingsSync } from "@/stores/holdingsSync";
+import { computed } from "vue";
 import { useHoldingsStore } from "@/stores/holdings";
+import { useHoldingsSync } from "@/stores/holdingsSync";
 import { getSession } from "@/utils/sessionBridge";
 
+const props = withDefaults(
+  defineProps<{
+    guestRecordCount?: number;
+  }>(),
+  {
+    guestRecordCount: 0,
+  },
+);
+
 const emit = defineEmits<{
+  (e: "synced"): void;
   (e: "resolved"): void;
+  (e: "imported"): void;
 }>();
 
 const sync = useHoldingsSync();
 const holdings = useHoldingsStore();
 const session = getSession();
 
-function onSync() {
-  void sync.sync();
+const statusLabel = computed(() => {
+  if (sync.status.value === "syncing") return "同步中…";
+  if (sync.status.value === "conflict") return "存在冲突";
+  if (sync.status.value === "error") return "同步失败";
+  if (holdings.pendingSync.value) return "有未同步修改";
+  return "已同步";
+});
+
+async function onSync() {
+  if (sync.isSyncing.value) return;
+  await sync.sync();
+  emit("synced");
 }
 
-function resolveConflict(choice: "local" | "remote") {
-  void sync.sync(choice).then(() => emit("resolved"));
+async function resolveConflict(choice: "local" | "remote") {
+  if (sync.isSyncing.value) return;
+  await sync.sync(choice);
+  emit("resolved");
 }
 
-function importGuest() {
+async function importGuest() {
+  if (sync.isSyncing.value) return;
   if (sync.importGuest()) {
     uni.showToast({ title: "已导入游客记录", icon: "success" });
-    // 导入后仍是未同步状态，需要主动推送
-    void sync.sync();
+    emit("imported");
+    await sync.sync();
+    emit("synced");
   } else {
-    uni.showToast({ title: sync.lastError.value ?? "导入失败", icon: "none" });
+    uni.showToast({ title: sync.lastError.value ?? "暂无可导入游客记录", icon: "none" });
   }
-}
-
-function onUnmounted() {
-  // 组件离开时把冲突状态清掉，避免下次进入仍显示旧冲突
-  sync.markDirty();
 }
 </script>
 
 <template>
   <view v-if="session.isLoggedIn.value" class="sync-status">
     <view class="gold-field-row">
-      <text class="gold-field-label">云端同步</text>
-      <text class="gold-field-value" :class="{ 'sync-pending': holdings.pendingSync.value }">
-        <template v-if="sync.status.value === 'syncing'">同步中…</template>
-        <template v-else-if="sync.status.value === 'conflict'">需要确认</template>
-        <template v-else-if="sync.status.value === 'error'">同步失败</template>
-        <template v-else-if="holdings.pendingSync.value">有未同步修改</template>
-        <template v-else>已同步</template>
+      <text class="gold-field-label">云端同步状态</text>
+      <text
+        class="gold-field-value"
+        :class="{
+          'sync-pending': holdings.pendingSync.value && sync.status.value === 'idle',
+          'sync-danger': sync.status.value === 'conflict' || sync.status.value === 'error',
+        }"
+      >
+        {{ statusLabel }}
       </text>
     </view>
 
@@ -56,74 +79,114 @@ function onUnmounted() {
       {{ sync.lastError.value }}
     </text>
     <text v-if="holdings.pendingSync.value && sync.status.value !== 'syncing'" class="gold-hint">
-      本地修改尚未推送到云端，卸载小程序存储会丢失。
+      本地修改尚未推送到云端，清理存储或卸载小程序会导致未同步记录丢失。
     </text>
 
     <view v-if="sync.status.value === 'conflict'" class="sync-conflict">
       <text class="sync-conflict-text">
-        {{ sync.conflicts.value.length }} 条记录在其它设备上也被修改，请选择保留哪一份。
+        {{ sync.conflicts.value.length }} 条记录在其它设备上也被修改，请选择保留哪一份：
       </text>
       <view class="sync-conflict-actions">
-        <button class="gold-plain-button sync-action" @tap="resolveConflict('local')">保留本机</button>
-        <button class="gold-plain-button sync-action" @tap="resolveConflict('remote')">使用云端</button>
+        <button
+          class="gold-plain-button sync-action"
+          :class="{ 'sync-action-disabled': sync.isSyncing.value }"
+          :disabled="sync.isSyncing.value"
+          @tap="resolveConflict('local')"
+        >
+          保留本机
+        </button>
+        <button
+          class="gold-plain-button sync-action sync-action-danger"
+          :class="{ 'sync-action-disabled': sync.isSyncing.value }"
+          :disabled="sync.isSyncing.value"
+          @tap="resolveConflict('remote')"
+        >
+          使用云端
+        </button>
       </view>
     </view>
 
     <view class="sync-actions">
       <button
         class="gold-primary-button sync-action"
+        :class="{ 'sync-action-disabled': sync.isSyncing.value }"
         :disabled="sync.isSyncing.value"
         @tap="onSync"
       >
         {{ sync.isSyncing.value ? "同步中…" : "立即同步" }}
       </button>
-      <button class="gold-plain-button sync-action" @tap="importGuest">导入游客记录</button>
+      <button
+        class="gold-plain-button sync-action"
+        :class="{ 'sync-action-disabled': sync.isSyncing.value }"
+        :disabled="sync.isSyncing.value"
+        @tap="importGuest"
+      >
+        {{ props.guestRecordCount > 0 ? `导入游客记录 (${props.guestRecordCount})` : "导入游客记录" }}
+      </button>
     </view>
   </view>
 </template>
 
 <style scoped>
+.sync-status {
+  display: flex;
+  flex-direction: column;
+}
+
 .sync-pending {
-  color: var(--gold-accent);
+  color: var(--gold-color-accent);
+}
+
+.sync-danger {
+  color: var(--gold-color-danger);
 }
 
 .sync-error {
   display: block;
-  font-size: 22rpx;
-  color: var(--gold-up);
-  margin: -6rpx 0 8rpx;
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-danger);
+  margin-bottom: var(--gold-space-10);
 }
 
 .sync-conflict {
-  margin-top: 16rpx;
-  padding: 16rpx;
-  border-radius: var(--gold-radius-input);
-  background: var(--gold-cell);
+  margin-top: var(--gold-space-16);
+  padding: var(--gold-space-20);
+  border-radius: var(--gold-radius-sm);
+  background: var(--gold-color-bg);
+  border: var(--gold-border-width) solid var(--gold-color-danger);
 }
 
 .sync-conflict-text {
   display: block;
-  font-size: 24rpx;
-  color: var(--gold-ink);
-  line-height: 1.6;
+  font-size: var(--gold-font-24);
+  color: var(--gold-color-text-primary);
+  line-height: var(--gold-leading-loose);
 }
 
 .sync-conflict-actions {
   display: flex;
-  gap: 16rpx;
-  margin-top: 16rpx;
+  gap: var(--gold-space-16);
+  margin-top: var(--gold-space-16);
 }
 
 .sync-actions {
   display: flex;
-  gap: 16rpx;
-  margin-top: 20rpx;
+  gap: var(--gold-space-16);
+  margin-top: var(--gold-space-20);
 }
 
 .sync-action {
   flex: 1;
   margin: 0;
-  padding: 20rpx 0;
-  font-size: 26rpx;
+  padding: var(--gold-space-20) 0;
+  font-size: var(--gold-font-26);
+}
+
+.sync-action-danger {
+  color: var(--gold-color-danger);
+}
+
+.sync-action-disabled {
+  opacity: 0.45;
 }
 </style>
