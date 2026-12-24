@@ -4,7 +4,14 @@
  * 国际与国内走不同端点：国内使用 instruments 路径。
  */
 import { requestApi } from "@/utils/request";
-import type { GoldQuote, GoldRealtime, MarketBasis, MarketSeries, MarketSyncPage } from "@/types/market";
+import type {
+  GoldQuote,
+  GoldRealtime,
+  MarketBasis,
+  MarketSeries,
+  MarketSyncPage,
+  TechnicalSeries,
+} from "@/types/market";
 
 /** 口径对应的历史序列品种。 */
 export function seriesOf(basis: MarketBasis): MarketSeries {
@@ -32,7 +39,7 @@ export async function getGoldQuote(basis: MarketBasis): Promise<GoldQuote> {
   return requireData(data, "报价");
 }
 
-/** 拉取以最后有效行情为终点的二十分钟走势。 */
+/** 拉取以最后有效行情为终点的实时分时走势。 */
 export async function getGoldRealtime(basis: MarketBasis): Promise<GoldRealtime> {
   const data = await requestApi<GoldRealtime>({
     url: quotePath(basis, "realtime"),
@@ -47,4 +54,14 @@ export async function getMarketSync(series: MarketSeries, cursor?: string): Prom
     url: `/market/gold/sync${query}`,
   });
   return requireData(data, "历史同步");
+}
+
+/** 拉取已收盘日线技术指标与近 20 日走势形态（regime）。 */
+export async function getTechnicals(basis: MarketBasis, limit = 365): Promise<TechnicalSeries> {
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(10000, Math.floor(limit))) : 365;
+  const series = seriesOf(basis);
+  const data = await requestApi<TechnicalSeries>({
+    url: `/market/gold/instruments/${series}/technicals?limit=${safeLimit}`,
+  });
+  return requireData(data, "技术指标");
 }

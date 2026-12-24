@@ -1,11 +1,29 @@
 <script setup lang="ts">
 /**
- * 首页 —— 行情仪表盘。
- * 只做生命周期与事件编排，坐标变换、统计与抽样都在纯逻辑模块中。
+ * 首页 —— 行情仪表盘（全面对齐 sumly_ios 1.0.11）。
+ * 只做生命周期、状态组合、导航与弹框滚动锁编排。
  */
 import { computed, onUnmounted, ref, watch } from "vue";
 import { onHide, onShow } from "@dcloudio/uni-app";
+import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
+import {
+  navigateToCalculator,
+  navigateToHoldingDetail,
+  navigateToKnowledgeDetail,
+  navigateToKnowledgeHub,
+  navigateToMacroDashboard,
+} from "@/stores/navigation";
+import { usePreferencesStore } from "@/stores/preferences";
+import type { ChartPoint, MarketBasis, TechnicalKind } from "@/types/market";
+import { displayUnitFactor } from "@/utils/market/conversion";
+import {
+  buildMarketHoldingOverlay,
+  countOutOfViewportPurchases,
+  resolveHoldingMarkers,
+  type ResolvedHoldingMarker,
+} from "@/utils/market/holdingOverlay";
+import { buildQuoteDisplayView } from "@/utils/market/quoteDisplay";
 import {
   MARKET_RANGES,
   dataBounds,
@@ -13,43 +31,69 @@ import {
   rangeWindow,
   type MarketRange,
 } from "@/utils/market/ranges";
-import { windowStatistics, emptyStatistics } from "@/utils/market/statistics";
+import type { PriceScaleKind } from "@/utils/market/scale";
+import { emptyStatistics, windowStatistics } from "@/utils/market/statistics";
+import {
+  buildIndicatorPlot,
+  buildRegimePresentation,
+  computeRegimeBoxGeometry,
+  oscillatorRegimeBadge,
+  type IndicatorPlotData,
+} from "@/utils/market/technicals";
+import { formatUtcDate } from "@/utils/market/timing";
 import type { ChartWindow } from "@/utils/market/viewport";
-import type { ChartPoint } from "@/types/market";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
 import ChartNavigator from "./components/ChartNavigator.vue";
 import GoldChart from "./components/GoldChart.vue";
+import HomeKnowledgeCard from "./components/HomeKnowledgeCard.vue";
+import HomeMetricsCard from "./components/HomeMetricsCard.vue";
+import HomeTemperatureCard from "./components/HomeTemperatureCard.vue";
+import HomeTopBar from "./components/HomeTopBar.vue";
+import IndicatorPanelChart from "./components/IndicatorPanelChart.vue";
+import MarketRegimeBanner from "./components/MarketRegimeBanner.vue";
 import MarketSources from "./components/MarketSources.vue";
+import PurchaseMarkerSheet from "./components/PurchaseMarkerSheet.vue";
 import QuoteHeader from "./components/QuoteHeader.vue";
+import TechnicalToolbar from "./components/TechnicalToolbar.vue";
+import {
+  computeCombinedChartDomain,
+  formatHomePrice,
+  formatHomeStatTime,
+  homeTrendClass,
+} from "./helpers";
 
 const market = useMarketStore();
+const holdings = useHoldingsStore();
+const preferences = usePreferencesStore();
 
 const selectedRange = ref<MarketRange>("realtime");
+const scaleKind = ref<PriceScaleKind>("linear");
 const manualWindow = ref<ChartWindow | null>(null);
 const selectedPoint = ref<ChartPoint | null>(null);
+const selectedMarker = ref<ResolvedHoldingMarker | null>(null);
 
-/** 实时范围用实时窗口，其余范围用历史缓存。 */
-const activePoints = computed<ChartPoint[]>(() =>
-  selectedRange.value === "realtime" ? market.realtimePoints.value : market.points.value,
+const pageLockStyle = computed(() => (selectedMarker.value ? "overflow: hidden;" : ""));
+const dailyMode = computed(() => isDailyRange(selectedRange.value));
+
+const quoteDisplay = computed(() =>
+  buildQuoteDisplayView(market.quote.value, market.basis.value, market.domesticQuote.value),
 );
-
+const displayFactor = computed(() =>
+  displayUnitFactor(market.basis.value, market.quote.value?.usd_cny),
+);
+const activePoints = computed<ChartPoint[]>(() =>
+  dailyMode.value ? market.points.value : market.realtimePoints.value,
+);
 const bounds = computed(() => dataBounds(activePoints.value));
-
-/** 视窗：用户拖动后优先用手动的，否则按范围计算。 */
-const activeWindow = computed<ChartWindow | null>(() => {
-  if (manualWindow.value) return manualWindow.value;
-  return rangeWindow(selectedRange.value, activePoints.value, Date.now());
+const activeWindow = computed<ChartWindow | null>(() =>
+  manualWindow.value ?? rangeWindow(selectedRange.value, activePoints.value, Date.now()),
+);
+const visiblePoints = computed<ChartPoint[]>(() => {
+  const win = activeWindow.value;
+  if (!win) return [];
+  return activePoints.value.filter((point) => point.time >= win.start && point.time <= win.end);
 });
-
-const statistics = computed(() => {
-  const window = activeWindow.value;
-  if (!window) return emptyStatistics();
-  const visible = activePoints.value.filter(
-    (point) => point.time >= window.start && point.time <= window.end,
-  );
-  return windowStatistics(visible) ?? emptyStatistics();
-});
-
+const statistics = computed(() => windowStatistics(visiblePoints.value) ?? emptyStatistics());
 const statisticsRows = computed(() => {
   const stats = statistics.value;
   if (!stats.high) return [];
@@ -59,76 +103,174 @@ const statisticsRows = computed(() => {
   ];
 });
 
-function formatPrice(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
-  return value.toFixed(2);
-}
+const holdingOverlay = computed(() =>
+  buildMarketHoldingOverlay(holdings.document.value.records, preferences.currentBook.value),
+);
+const regimePresentation = computed(() =>
+  dailyMode.value ? buildRegimePresentation(market.regime.value, displayFactor.value) : null,
+);
+const showsBox = computed(
+  () => dailyMode.value && market.showRegimeBox.value && Boolean(regimePresentation.value?.canShowBox),
+);
+const mainIndicator = computed<IndicatorPlotData | null>(() => {
+  const mainKind = market.technicalSelection.value.main;
+  if (!dailyMode.value || !mainKind || Object.keys(market.technicals.value).length === 0) return null;
+  return buildIndicatorPlot(
+    mainKind,
+    visiblePoints.value,
+    market.technicals.value,
+    displayFactor.value,
+    selectedPoint.value?.time ?? null,
+  );
+});
+const subPanels = computed(() => {
+  if (!dailyMode.value || Object.keys(market.technicals.value).length === 0) return [];
+  return market.technicalSelection.value.panels.map((kind) => ({
+    plot: buildIndicatorPlot(
+      kind,
+      visiblePoints.value,
+      market.technicals.value,
+      displayFactor.value,
+      selectedPoint.value?.time ?? null,
+    ),
+    badge: oscillatorRegimeBadge(market.regime.value, kind),
+  }));
+});
+const chartDomain = computed(() =>
+  computeCombinedChartDomain({
+    visiblePoints: visiblePoints.value,
+    window: activeWindow.value,
+    daily: dailyMode.value,
+    scaleKind: scaleKind.value,
+    prevCloseCny: quoteDisplay.value.prevCloseCny,
+    mainIndicator: mainIndicator.value,
+    holdingOverlay: holdingOverlay.value,
+    showHoldingOverlay: preferences.showHoldingOverlay.value,
+    showsBox: showsBox.value,
+    regime: market.regime.value,
+    displayFactor: displayFactor.value,
+  }),
+);
+const boxGeometry = computed(() => {
+  if (!showsBox.value || !activeWindow.value) return null;
+  return computeRegimeBoxGeometry(
+    market.regime.value,
+    activeWindow.value,
+    chartDomain.value,
+    scaleKind.value,
+    displayFactor.value,
+  );
+});
+const resolvedMarkers = computed<ResolvedHoldingMarker[]>(() => {
+  if (!dailyMode.value || !preferences.showHoldingOverlay.value || !holdingOverlay.value) return [];
+  return resolveHoldingMarkers(
+    holdingOverlay.value.markers,
+    visiblePoints.value,
+    scaleKind.value,
+    chartDomain.value,
+    activeWindow.value,
+  );
+});
+const outOfViewportPurchaseCount = computed(() => {
+  if (!dailyMode.value || !preferences.showHoldingOverlay.value || !holdingOverlay.value) return 0;
+  return countOutOfViewportPurchases(holdingOverlay.value.markers, resolvedMarkers.value);
+});
+const activeDailyBar = computed(() => {
+  if (!dailyMode.value) return null;
+  const target = selectedPoint.value ?? visiblePoints.value[visiblePoints.value.length - 1];
+  if (!target || target.granularity !== "daily") return null;
+  const dateKey = formatUtcDate(target.time);
+  return market.dailyBars.value.find((bar) => bar.date === dateKey) ?? null;
+});
 
-function formatTime(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(parsed.getMonth() + 1)}.${pad(parsed.getDate())} ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
-}
-
-function trendClass(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value) || value === 0) return "";
-  return value > 0 ? "gold-up" : "gold-down";
+function syncTechnicals() {
+  void market.refreshTechnicals({
+    basis: market.basis.value,
+    dailyRange: dailyMode.value,
+    pointCount: market.points.value.length,
+  });
 }
 
 function onSelectRange(range: MarketRange) {
   selectedRange.value = range;
-  // 切换范围时重置手动窗口，避免沿用上一范围的越界视窗
   manualWindow.value = null;
   selectedPoint.value = null;
+  selectedMarker.value = null;
 }
 
 function onWindowChange(next: ChartWindow) {
   manualWindow.value = next;
 }
 
-function onSelectPoint(point: ChartPoint | null) {
-  selectedPoint.value = point;
+function onResetViewport() {
+  manualWindow.value = null;
+  selectedPoint.value = null;
 }
 
-function onSwitchBasis(basis: "domestic" | "international") {
-  void market.switchBasis(basis);
+function onSwitchBasis(nextBasis: MarketBasis) {
+  selectedPoint.value = null;
+  selectedMarker.value = null;
+  void market.switchBasis(nextBasis).then((ok) => {
+    if (ok) {
+      void market.refreshHistory(nextBasis);
+      syncTechnicals();
+    }
+  });
 }
 
-function onRetry() {
+function onToggleTechnical(kind: TechnicalKind) {
+  market.toggleTechnical(kind);
+}
+
+function onRetryQuote() {
   void market.refreshQuote().then(() => market.refreshRealtime());
 }
 
-// 范围或口径变化后，若手动窗口已越界则丢弃
+function onOpenHoldingDetail(id: string) {
+  selectedMarker.value = null;
+  navigateToHoldingDetail(id);
+}
+
 watch([activePoints, selectedRange], () => {
-  const window = manualWindow.value;
+  const win = manualWindow.value;
   const limit = bounds.value;
-  if (!window || !limit) return;
-  if (window.start < limit.start - 1 || window.end > limit.end + 1) {
+  if (!win || !limit) return;
+  if (win.start < limit.start - 1 || win.end > limit.end + 1) {
     manualWindow.value = null;
   }
 });
 
+watch(
+  [dailyMode, () => market.basis.value, () => market.technicalSelection.value, () => market.points.value.length],
+  () => {
+    syncTechnicals();
+  },
+  { deep: true },
+);
+
 onShow(() => {
   market.start("market");
+  if (dailyMode.value) syncTechnicals();
 });
-
 onHide(() => {
   market.stop("market");
+  selectedMarker.value = null;
 });
-
 onUnmounted(() => {
   market.stop("market");
 });
 </script>
 
 <template>
+  <page-meta :page-style="pageLockStyle" />
   <view class="page-container page-body">
-    <view class="home-header">
-      <text class="home-title">记金</text>
-      <text class="home-subtitle">记录你的黄金资产</text>
-    </view>
+    <HomeTopBar
+      :basis="market.basis.value"
+      :switching="market.loading.value"
+      @open-macro="navigateToMacroDashboard()"
+      @switch-basis="onSwitchBasis"
+      @open-calculator="navigateToCalculator()"
+    />
 
     <QuoteHeader
       :quote="market.quote.value"
@@ -136,7 +278,6 @@ onUnmounted(() => {
       :status="market.status.value"
       :switching="market.loading.value"
       :error="market.error.value"
-      @switch-basis="onSwitchBasis"
     />
 
     <view class="gold-card">
@@ -156,17 +297,46 @@ onUnmounted(() => {
         </scroll-view>
       </view>
 
+      <TechnicalToolbar
+        :daily="dailyMode"
+        :scale-kind="scaleKind"
+        :selection="market.technicalSelection.value"
+        :can-show-box="Boolean(regimePresentation?.canShowBox)"
+        :show-regime-box="market.showRegimeBox.value"
+        :has-holdings="holdingOverlay !== null"
+        :show-holding-overlay="preferences.showHoldingOverlay.value"
+        :can-reset="manualWindow !== null"
+        :loading="market.technicalsLoading.value"
+        :error="market.technicalsError.value"
+        @update-scale="scaleKind = $event"
+        @toggle-technical="onToggleTechnical"
+        @toggle-regime-box="market.toggleRegimeBox"
+        @toggle-holding-overlay="preferences.toggleHoldingOverlay"
+        @reset-viewport="onResetViewport"
+        @retry-technicals="syncTechnicals"
+        @open-knowledge="navigateToKnowledgeDetail"
+      />
+
+      <MarketRegimeBanner
+        v-if="dailyMode && regimePresentation"
+        :presentation="regimePresentation"
+        :shows-box="market.showRegimeBox.value"
+        :box-in-viewport="boxGeometry !== null"
+        @toggle-box="market.toggleRegimeBox"
+        @open-knowledge="navigateToKnowledgeDetail"
+      />
+
       <view v-if="!bounds" class="chart-empty">
         <text class="gold-hint">
           {{
             market.error.value
-              ? `${market.error.value}`
-              : selectedRange === "realtime"
-                ? "暂无实时走势，请稍候或下拉重试"
-                : "该品种暂无历史数据"
+              ? market.error.value
+              : dailyMode
+                ? "该品种暂无历史数据"
+                : "暂无实时走势，请稍候或重试"
           }}
         </text>
-        <button v-if="market.error.value" class="gold-plain-button chart-retry" @click="onRetry">
+        <button v-if="market.error.value" class="gold-plain-button chart-retry" @click="onRetryQuote">
           重试
         </button>
       </view>
@@ -175,28 +345,57 @@ onUnmounted(() => {
         <GoldChart
           :points="activePoints"
           :window="activeWindow"
-          :daily="isDailyRange(selectedRange)"
-          @select="onSelectPoint"
+          :domain="chartDomain"
+          :daily="dailyMode"
+          :scale-kind="scaleKind"
+          :reference-close="quoteDisplay.prevCloseCny"
+          :main-indicator="mainIndicator"
+          :box-geometry="boxGeometry"
+          :break-even-price="holdingOverlay?.breakEvenPrice ?? null"
+          :resolved-markers="resolvedMarkers"
+          :out-of-viewport-purchase-count="outOfViewportPurchaseCount"
+          :show-holding-overlay="preferences.showHoldingOverlay.value"
+          :active-bar="activeDailyBar"
+          @select="selectedPoint = $event"
           @window-change="onWindowChange"
+          @select-marker="selectedMarker = $event"
+        />
+
+        <IndicatorPanelChart
+          v-for="panel in subPanels"
+          :key="panel.plot.kind"
+          :plot="panel.plot"
+          :window="activeWindow"
+          :selected-time="selectedPoint?.time ?? null"
+          :regime-badge="panel.badge"
+          @open-knowledge="navigateToKnowledgeDetail"
         />
 
         <view class="chart-statistics">
           <view class="chart-statistics-row">
             <text class="gold-field-label">区间涨跌</text>
             <view class="chart-statistics-values">
-              <text class="chart-statistics-change" :class="trendClass(statistics.change)">
-                {{ statistics.change === null ? "--" : `${statistics.change >= 0 ? "+" : ""}${formatPrice(statistics.change)}` }}
+              <text class="chart-statistics-change" :class="homeTrendClass(statistics.change)">
+                {{
+                  statistics.change === null
+                    ? "—"
+                    : `${statistics.change >= 0 ? "+" : ""}${formatHomePrice(statistics.change)}`
+                }}
               </text>
-              <text class="chart-statistics-change" :class="trendClass(statistics.percent)">
-                {{ statistics.percent === null ? "--" : `${statistics.percent >= 0 ? "+" : ""}${formatPrice(statistics.percent)}%` }}
+              <text class="chart-statistics-change" :class="homeTrendClass(statistics.percent)">
+                {{
+                  statistics.percent === null
+                    ? "—"
+                    : `${statistics.percent >= 0 ? "+" : ""}${formatHomePrice(statistics.percent)}%`
+                }}
               </text>
             </view>
           </view>
           <view v-for="row in statisticsRows" :key="row.label" class="chart-statistics-row">
             <text class="gold-field-label">{{ row.label }}</text>
             <text class="chart-statistics-extreme">
-              {{ formatPrice(row.price) }}
-              <text class="chart-statistics-time">{{ formatTime(row.time) }}</text>
+              ¥{{ formatHomePrice(row.price) }}
+              <text class="chart-statistics-time">{{ formatHomeStatTime(row.time, dailyMode) }}</text>
             </text>
           </view>
         </view>
@@ -210,42 +409,39 @@ onUnmounted(() => {
       </template>
     </view>
 
+    <HomeMetricsCard
+      :quote="market.quote.value"
+      :basis="market.basis.value"
+      :fallback-spread-quote="market.domesticQuote.value"
+      @open-knowledge="navigateToKnowledgeDetail"
+    />
+
+    <HomeTemperatureCard
+      @open-macro="navigateToMacroDashboard()"
+      @open-knowledge="navigateToKnowledgeDetail"
+    />
+
+    <HomeKnowledgeCard @open-knowledge-hub="navigateToKnowledgeHub()" />
+
     <view class="gold-card">
       <text class="gold-card-title">数据说明</text>
       <MarketSources :basis="market.basis.value" :quote="market.quote.value" />
     </view>
 
-    <view class="gold-card">
-      <text class="gold-card-title">首页订阅</text>
-      <text class="gold-hint">金价订阅提醒暂未开放，请到持仓详情页设置持仓目标提醒。</text>
-    </view>
+    <PurchaseMarkerSheet
+      :resolved="selectedMarker"
+      :hide-amounts="preferences.hideAmounts.value"
+      @close="selectedMarker = null"
+      @open-detail="onOpenHoldingDetail"
+    />
 
     <GoldTabBar active="market" add-enabled />
   </view>
 </template>
 
 <style scoped>
-.home-header {
-  padding: 48rpx 0 8rpx;
-}
-
-.home-title {
-  display: block;
-  font-size: 52rpx;
-  font-weight: 800;
-  color: var(--gold-ink);
-  letter-spacing: 2rpx;
-}
-
-.home-subtitle {
-  display: block;
-  margin-top: 8rpx;
-  font-size: 26rpx;
-  color: var(--gold-muted);
-}
-
 .range-picker {
-  margin-bottom: 24rpx;
+  margin-bottom: var(--gold-space-18);
 }
 
 .range-picker-scroll {
@@ -254,60 +450,60 @@ onUnmounted(() => {
 
 .range-picker-inner {
   display: inline-flex;
-  gap: 12rpx;
-  padding-bottom: 8rpx;
+  gap: var(--gold-space-12);
+  padding-bottom: var(--gold-space-8);
 }
 
 .chart-empty {
-  padding: 64rpx 0;
+  padding: var(--gold-space-64) 0;
   text-align: center;
 }
 
 .chart-retry {
-  margin-top: 24rpx;
+  margin-top: var(--gold-space-24);
 }
 
 .chart-statistics {
-  margin-top: 24rpx;
-  border-top: var(--gold-hairline) solid var(--gold-stroke);
-  padding-top: 16rpx;
+  margin-top: var(--gold-space-24);
+  border-top: var(--gold-border-divider);
+  padding-top: var(--gold-space-16);
 }
 
 .chart-statistics-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10rpx 0;
+  padding: var(--gold-space-10) 0;
 }
 
 .chart-statistics-values {
   display: flex;
-  gap: 20rpx;
+  gap: var(--gold-space-20);
 }
 
 .chart-statistics-change {
-  font-size: 28rpx;
-  font-weight: 700;
+  font-size: var(--gold-font-28);
+  font-weight: var(--gold-weight-bold);
 }
 
 .chart-statistics-extreme {
-  font-size: 26rpx;
-  color: var(--gold-ink);
-  font-weight: 600;
+  font-size: var(--gold-font-26);
+  color: var(--gold-color-text-primary);
+  font-weight: var(--gold-weight-semibold);
 }
 
 .chart-statistics-time {
-  font-size: 20rpx;
-  color: var(--gold-faint);
-  margin-left: 12rpx;
-  font-weight: 400;
+  font-size: var(--gold-font-20);
+  color: var(--gold-color-text-faint);
+  margin-left: var(--gold-space-12);
+  font-weight: var(--gold-weight-normal);
 }
 
 .gold-up {
-  color: var(--gold-up);
+  color: var(--gold-color-up);
 }
 
 .gold-down {
-  color: var(--gold-down);
+  color: var(--gold-color-down);
 }
 </style>
