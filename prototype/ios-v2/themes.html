@@ -9,16 +9,17 @@
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="plain.css">
 </head>
-<body class="themes">
+<body class="themes plain">
   <header class="review">
-    <div class="wordmark"><span id="logo"></span><b>记金</b><span>iOS 配色对比</span><small>03</small><select id="quick" aria-label="跳转预览页面"></select></div>
+    <div class="wordmark"><span id="logo"></span><b>记金</b><span>iOS 配色对比</span><small>04</small><select id="quick" aria-label="跳转预览页面"></select></div>
     <div class="modes">
       <button data-mode="green">墨绿</button>
       <button data-mode="duo">并排对比</button>
       <button data-mode="gold">黑金</button>
     </div>
-    <div class="tools"><span id="hint">两侧操作同步 · 示例数据</span><button id="reset">重置</button></div>
+    <div class="tools"><span id="hint">同步 · 示例</span><label class="plainSwitch"><input id="plain" type="checkbox" checked>精简</label><button id="reset" aria-label="重置示例数据">重置</button></div>
   </header>
   <nav id="jump" aria-label="页面索引"></nav>
   <main id="stage"></main>

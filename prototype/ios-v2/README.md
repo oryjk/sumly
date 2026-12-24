@@ -18,3 +18,9 @@
 - 并排模式 `#holdings/duo` 左侧墨绿、右侧黑金。两边共用页面状态，联动滚动、输入、图表选点与记账操作。单屏模式为 `#holdings/green` 或 `#holdings/gold`。
 - 本地启动方法同上，打开 `http://127.0.0.1:5380/ios-v2/themes.html`。配色覆盖集中在 `themes.css` 中，应用于右侧或黑金单屏。
 - Nginx 的 `ios-themes/` 使用 `themes.html` 作为 `index.html`，同目录放置样式、脚本与构建记录。原有 `ios-v2/` 预览独立保留。
+
+## 精简配色对比 04
+
+[默认精简](http://172.16.60.233/sumly/ios-themes-04/#holdings/duo)与[显示装饰](http://172.16.60.233/sumly/ios-themes-04/?detail=1#holdings/duo)使用同一份页面和数据。顶部「精简」开关同时控制墨绿和黑金两侧，切换无需刷新。样式在 `plain.css`，保留含数据含义的图表、进度和涨跌色。
+
+本地入口仍为 `themes.html`。Nginx 另挂 `ios-themes-04/`，按 03 同样方式部署，原 03 地址保留。

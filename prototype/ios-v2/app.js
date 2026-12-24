@@ -13,6 +13,19 @@ let mode=modes.includes(requested)?requested:themes?(mobile.matches?'gold':'duo'
 const paired=()=>mode==='compare'||mode==='duo';
 const followers=screen=>mode==='duo'?screens.filter(other=>other!==screen):[];
 let screens=[];
+if(themes){
+ const choice=$('#plain');
+ const applyStyle=()=>{
+   document.body.classList.toggle('plain',choice.checked);
+   const url=new URL(location.href);
+   if(choice.checked)url.searchParams.delete('detail');
+   else url.searchParams.set('detail','1');
+   history.replaceState(null,'',url);
+ };
+ choice.checked=new URL(location.href).searchParams.get('detail')!=='1';
+ choice.onchange=applyStyle;
+ applyStyle();
+}
 $('#logo').innerHTML=mark;
 $('#quick').innerHTML='<option value="" disabled>页面</option>'+Object.entries(labels).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('');
 $('#quick').onchange=e=>{start=e.target.value;renderStage()};
@@ -95,7 +108,7 @@ function renderStage(previous=null){
  if(small&&mode==='gallery')mode='single';
  if(mode==='compare'&&!oldPages.includes(start))start=screens[0]?.s.stack.findLast(x=>oldPages.includes(x.page))?.page||'home';
  document.body.classList.toggle('compare',paired());
- if(themes)$('#hint').textContent=mode==='duo'?'两侧操作同步 · 示例数据':'示例数据';
+ if(themes)$('#hint').textContent=mode==='duo'?'联动 · 示例数据':'示例数据';
  $$('.modes button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  const menu=mode==='compare'?oldPages:Object.keys(labels);
  $('#jump').innerHTML=menu.slice(0,7).map(k=>`<button data-key="${k}">${labels[k]}</button>`).join('')+

@@ -1,0 +1,90 @@
+/* The same screens can be inspected with or without ornamental layers. */
+.plainSwitch{display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 1px;color:#343439;min-height:32px}
+.plainSwitch input{width:15px;height:15px;accent-color:#25252a;cursor:pointer;margin:0}
+@media(max-width:680px){
+  .themes .tools{gap:10px}
+  .themes .tools button{font-size:0;gap:0;padding:5px}
+  .themes .tools svg{display:block}
+  .plainSwitch{gap:4px;font-size:12px}
+  .plainSwitch input{width:13px;height:13px}
+}
+@media(max-width:355px){
+  .themes .wordmark b{display:none}
+  .themes .review{padding-inline:7px}
+  .themes .tools{gap:4px}
+}
+
+.plain [data-theme] .frame{
+  --round:15px;--base:#fff;--hero:#0b4037;--card:#103f36;--label:#c5d8ce;
+  --subtle:#e9ece7;--metal:#f1c676;--rim:none;--highlight:#efc26f;
+}
+.plain [data-theme=gold] .frame{
+  --base:#1c1c1f;--hero:#141416;--card:#202023;--label:#bababe;--paper:#101012;
+  --night:var(--hero);--subtle:#272729;--foil:#edc67e;--accent:#eac074;
+}
+.plain [data-theme] .frame :is(.engraving,.bullion,.miniAssets,.asset,.medal,.cover,.member .inline>svg,.top>.inline>svg,.types svg,svg[viewBox="0 0 120 120"]){display:none}
+.plain [data-theme] .frame :is(.primary,.soft,.choice,.choice button,.circle,.member,.saving,.profile,.ticket,.entry,.feature,.day,.avatar,.receipt,.paper,footer,footer .add,.tile,.book,.gaugeCard,.lesson,.group){box-shadow:none}
+.plain [data-theme] .frame :is(.dark,.ticket.dark,.entry.dark,.feature.dark){background:var(--card);--sub:var(--label)}
+.plain [data-theme] .frame :is(.profile,.marketHero,.onboarding){background:var(--hero)}
+.plain [data-theme] .lightText .status{background:var(--hero)}
+.plain [data-theme] .frame :is(.feature,.entry,.ticket,.lesson,.calGrid,.receipt,.saving,.gaugeCard,.member,.paper){border-radius:var(--round)}
+.plain [data-theme] .frame .paper{border-radius:var(--round) var(--round) 0 0}
+.plain [data-theme] .frame :is(.soft,.outline,.primary,.book,.day,.yearGrid button,.types button,.choice,.entry button){border-radius:10px}
+.plain [data-theme] .frame :is(.choice button,.badge){border-radius:7px}
+.plain [data-theme] .frame :is(.ghost,.circle,.book,.overlayBtn:not(.on),.tile){background:none;border-color:transparent;color:inherit}
+.plain [data-theme] .frame .tile{width:23px;color:var(--sub)}
+.plain [data-theme] .frame .book{padding-inline:0;color:var(--sub)}
+.plain [data-theme] .frame .section h3{font-size:17px;font-weight:600}
+.plain [data-theme] .frame .item .grow b{font-weight:500}
+.plain [data-theme] .frame :is(.price,.amount,.monthSummary h1){font-weight:550;letter-spacing:-.025em}
+.plain [data-theme] .frame .stat strong{font-weight:500;letter-spacing:0}
+.plain [data-theme] .frame :is(.shortcuts,.quickGrid) svg{stroke-width:1.6;color:var(--ink)}
+.plain [data-theme] .frame .balance>.inline{color:var(--label)}
+.plain [data-theme] .frame :is(.saving,.gaugeCard,.receipt,.member){background:var(--base);color:var(--ink);border-color:var(--rule)}
+.plain [data-theme] .frame :is(.saving,.member,.gaugeCard,.receipt) small{color:var(--sub)}
+.plain [data-theme] .frame .saving .row>span{font-family:var(--num);font-size:14px}
+.plain [data-theme] .frame .saving b{font-weight:600}
+.plain [data-theme] .frame .progress{background:var(--rule);height:4px}
+.plain [data-theme] .frame .progress i{background:var(--pine)}
+.plain [data-theme] .frame .dark .progress i{background:var(--highlight)}
+.plain [data-theme] .frame .dark .progress{background:#ffffff2b}
+.plain [data-theme] .frame .group:has(.holding){background:transparent;padding-inline:0}
+.plain [data-theme] .frame .holding{padding-block:12px}
+.plain [data-theme] .frame .holding .rightText b{font-weight:550}
+.plain [data-theme] .frame .holding small{font-weight:450}
+.plain [data-theme] .frame .chart path[fill^="url"]{display:none}
+.plain [data-theme] .frame .chart path[stroke="#ffd881"]{stroke-width:1.85;stroke:var(--highlight)}
+.plain [data-theme] .frame .chart text{fill:#eeedeb}
+.plain [data-theme] .frame .live{box-shadow:none}
+.plain [data-theme] .frame .range .on{background:#ffffff15;color:var(--highlight)}
+.plain [data-theme] .frame .range button:not(.on){color:var(--label)}
+.plain [data-theme] .frame .gaugeCard .score{color:var(--ink)}
+.plain [data-theme] .frame .avatar{background:#ffffff14;border:none;border-radius:50%;color:var(--highlight)}
+.plain [data-theme] .frame .intro .avatar{background:var(--base);color:var(--pine)}
+.plain [data-theme] .frame .member{box-shadow:inset 0 0 0 1px var(--rule)}
+.plain [data-theme] .frame .member small{display:none}
+.plain [data-theme] .frame .member span{color:var(--pine)}
+.plain [data-theme] .frame .member b{font-size:16px;font-weight:550}
+.plain [data-theme] .frame .primary,.plain [data-theme] .frame .outline{font-weight:600}
+.plain [data-theme] .frame :is(footer .add,.dark .primary){background:var(--metal);border-radius:13px}
+.plain [data-theme] .frame .types{padding:3px;gap:2px;background:var(--subtle);border-radius:11px}
+.plain [data-theme] .frame .types button{background:none;box-shadow:none;padding:9px 0;border:0;color:var(--sub);font-size:14px}
+.plain [data-theme] .frame .types .chosen{background:var(--base);border-radius:8px;color:var(--pine)}
+.plain [data-theme] .frame .entry button{background:#ffffff10;color:#f2f2f2}
+.plain [data-theme] .frame .sticky{background:var(--paper)}
+.plain [data-theme] .frame .entry input{color:white}
+.plain [data-theme] .frame .onboarding h1{margin-top:auto}
+.plain [data-theme] .frame .onboarding p{margin-bottom:auto}
+.plain [data-theme] .frame .onboarding button{margin-top:16px}
+.plain [data-theme] .frame .poster h1{margin:30px auto}
+.plain [data-theme] .frame .milestones>div{border-radius:10px}
+.plain [data-theme] .frame .milestones svg{display:none}
+.plain [data-theme] .frame .milestones .earned{background:var(--base);color:var(--pine)}
+.plain [data-theme=gold] .frame .price{color:var(--ink)}
+.plain [data-theme=gold] .frame .ticket .amount{color:var(--foil)}
+.plain [data-theme=gold] .frame .choice:not(.range):not(.slim) .on{background:#363637;color:var(--ink)}
+.plain [data-theme=gold] .frame .slim .on{background:var(--subtle);color:var(--foil)}
+.plain [data-theme=gold] .frame .calGrid .day.selected{background:var(--foil)}
+.plain [data-theme=gold] .frame .entry input::placeholder{color:#a9aaae}
+.plain [data-theme=gold] .frame footer{background:#19191b}
+.plain [data-theme=gold] .frame .primary{background:var(--foil)}
