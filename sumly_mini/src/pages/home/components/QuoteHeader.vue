@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * QuoteHeader —— 报价主视觉区：消费 quote.display.day / session 人民币涨跌额与涨跌幅，
- * 展示实时状态与报价时间（口径切换已上提至 HomeTopBar）。
+ * 展示实时状态与报价时间。
  */
 import { isMockEnabled } from "@/mock";
 import { computed } from "vue";
@@ -15,13 +15,22 @@ const props = defineProps<{
   status: RealtimeState;
   switching: boolean;
   error: string | null;
+  hasHoldings: boolean;
+  overlay: boolean;
 }>();
 
+const emit = defineEmits<{
+  (e: "switch-basis", basis: MarketBasis): void;
+  (e: "toggle-overlay"): void;
+}>();
+
+function selectBasis(event: { detail: { value: string | number } }) {
+  const next = Number(event.detail.value) === 0 ? "domestic" : "international";
+  if (!props.switching && props.basis !== next) emit("switch-basis", next);
+}
 const view = computed(() => buildQuoteDisplayView(props.quote, props.basis));
 
-const hasChange = computed(
-  () => view.value.changeCny !== null || view.value.changePercent !== null,
-);
+const hasChange = computed(() => view.value.changeCny !== null || view.value.changePercent !== null);
 
 const changePillClass = computed(() => {
   const change = view.value.changeCny ?? view.value.changePercent;
@@ -29,33 +38,52 @@ const changePillClass = computed(() => {
   return change > 0 ? "quote-change-up" : "quote-change-down";
 });
 
-const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_time));
+const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_time).slice(5).replace(".", "/"));
 </script>
 
 <template>
   <view class="quote-header">
-    <text class="quote-eyebrow">黄金价格 · {{ view.basisTitle }}</text>
+    <view class="gold-row quote-meta">
+      <picker
+        :disabled="switching"
+        :range="['国内金', '伦敦金']"
+        :value="basis === 'domestic' ? 0 : 1"
+        @change="selectBasis"
+      >
+        <text class="quote-basis">{{ basis === "domestic" ? "国内金" : "伦敦金" }} ﹀</text>
+        {{ basis === "domestic" ? "Au99.99" : "XAU/USD" }}
+      </picker>
+      <text>{{sourceTimeText}}</text>
+    </view>
 
     <view class="quote-price-row">
       <text class="quote-price">{{ formatCnyDash(view.cnyPerGram, false) }}</text>
       <text class="quote-unit">元/克</text>
     </view>
 
-    <view v-if="hasChange" class="quote-change-pill" :class="changePillClass">
-      <text v-if="view.changeCny !== null" class="quote-change-text">
-        {{ view.changeCny > 0 ? "↗" : view.changeCny < 0 ? "↘" : "" }} 今日 {{ formatSignedNumber(view.changeCny) }}
-      </text>
-      <text v-if="view.changePercent !== null" class="quote-change-text">
-        ({{ formatSignedNumber(view.changePercent) }}%)
-      </text>
-    </view>
+    <view class="gold-row change-row">
+      <view v-if="hasChange" class="quote-change-pill" :class="changePillClass">
+        <text v-if="view.changeCny !== null" class="quote-change-text">
+          {{ view.changeCny > 0 ? "↗" : view.changeCny < 0 ? "↘" : "" }} {{ formatSignedNumber(view.changeCny) }}
+        </text>
+        <text v-if="view.changePercent !== null" class="quote-change-text">
+          {{ formatSignedNumber(view.changePercent) }}%
+        </text>
+      </view>
 
+      <view v-else>—</view>
+      <view
+        v-if="hasHoldings"
+        class="overlay-toggle"
+        :class="{ 'overlay-on': overlay }"
+        @tap="emit('toggle-overlay')"
+        >保本线</view
+      >
+    </view>
     <view class="quote-meta">
       <text class="quote-status" :class="{ 'quote-status-paused': status === 'paused' }">
         {{ isMockEnabled() ? "模拟行情" : realtimeCaption(status) }}
       </text>
-      <text v-if="sourceTimeText" class="quote-meta-sep">·</text>
-      <text v-if="sourceTimeText" class="quote-time">报价 {{ sourceTimeText }}</text>
     </view>
 
     <text v-if="switching" class="quote-feedback">正在切换行情口径…</text>
@@ -64,102 +92,57 @@ const sourceTimeText = computed(() => formatQuoteSourceTime(props.quote?.source_
 </template>
 
 <style scoped>
-.quote-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--gold-space-16) 0 var(--gold-space-30);
-  gap: var(--gold-space-10);
-}
-
-.quote-eyebrow {
+.quote-meta,
+.quote-unit {
+  color: var(--gold-muted);
   font-size: var(--gold-font-24);
-  font-weight: var(--gold-weight-medium);
-  color: var(--gold-color-text-secondary);
-  line-height: var(--gold-leading-snug);
 }
-
+.quote-basis {
+  color: var(--gold-ink);
+  font-weight: var(--gold-weight-semibold);
+  font-size: var(--gold-font-30);
+}
 .quote-price-row {
   display: flex;
   align-items: baseline;
-  justify-content: center;
-  gap: var(--gold-space-8);
+  gap: var(--gold-space-16);
+  margin-top: var(--gold-space-18);
 }
-
 .quote-price {
-  font-size: var(--gold-font-display);
-  font-weight: var(--gold-weight-bold);
-  color: var(--gold-color-accent);
+  font-size: var(--gold-font-quote);
   line-height: var(--gold-leading-tight);
-}
-
-.quote-unit {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-secondary);
-}
-
-.quote-change-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gold-space-10);
-  padding: var(--gold-space-6) var(--gold-space-20);
-  border-radius: var(--gold-radius-round);
-}
-
-.quote-change-up {
-  color: var(--gold-color-up);
-  background: var(--gold-color-up-bg);
-}
-
-.quote-change-down {
-  color: var(--gold-color-down);
-  background: var(--gold-color-down-bg);
-}
-
-.quote-change-neutral {
-  color: var(--gold-color-text-secondary);
-  background: var(--gold-color-surface);
-}
-
-.quote-change-text {
-  font-size: var(--gold-font-24);
   font-weight: var(--gold-weight-semibold);
-  line-height: var(--gold-leading-snug);
 }
-
-.quote-meta {
+.change-row {
+  min-height: 60rpx;
+  margin-top: var(--gold-space-6);
+}
+.quote-change-pill {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--gold-space-8);
+  gap: var(--gold-space-12);
+  font-size: var(--gold-font-26);
+  font-weight: var(--gold-weight-medium);
 }
-
-.quote-status {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-secondary);
-}
-
-.quote-status-paused {
-  color: var(--gold-color-text-secondary);
-}
-
-.quote-meta-sep {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-faint);
-}
-
-.quote-time {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-faint);
-}
-
-.quote-feedback {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-muted);
-}
-
+.quote-change-up,
 .quote-feedback-error {
-  color: var(--gold-color-up);
+  color: var(--gold-up);
+}
+.quote-change-down {
+  color: var(--gold-down);
+}
+.overlay-toggle {
+  color: var(--gold-muted);
+  background: var(--gold-card);
+  padding: var(--gold-space-12) var(--gold-space-18);
+  border-radius: var(--gold-radius-sm);
+  font-size: var(--gold-font-24);
+}
+.overlay-on {
+  color: var(--gold-accent);
+  background: var(--gold-color-accent-bg);
+}
+
+.quote-header {
+  margin-bottom: var(--gold-space-14);
 }
 </style>

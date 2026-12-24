@@ -88,7 +88,7 @@ const mockCursors = new Map<MarketSeries, string>();
 
 export function mockMarketSync(series: MarketSeries, cursor: string | undefined): MarketSyncPage {
   const unit = series === "au9999" ? "CNY/g" : "USD/troy_oz";
-  const nextCursor = isPreview ? `preview-${series}-${iso(MOCK_NOW).slice(0, 10)}` : `mock-${series}-1`;
+  const nextCursor = isPreview ? `preview06-${series}-${iso(MOCK_NOW).slice(0, 10)}` : `mock-${series}-1`;
   if (isPreview && cursor !== nextCursor) {
     const points = Array.from({ length: 1096 }, (_, index) => {
       const days = 1095 - index;
@@ -98,7 +98,11 @@ export function mockMarketSync(series: MarketSeries, cursor: string | undefined)
         open: close * (1 - 0.005 * Math.cos(days)), high: close * 1.008, low: close * 0.991,
         close, source: series === "au9999" ? "sge" : "sina", deleted: false };
     });
-    return { series, unit, cursor: nextCursor, reset: true, points };
+    const weekdays = points.filter(point => {
+      const weekday = new Date(point.date).getUTCDay();
+      return weekday !== 0 && weekday !== 6;
+    });
+    return { series, unit, cursor: nextCursor, reset: true, points: weekdays };
   }
   if (!cursor) {
     mockCursors.set(series, nextCursor);

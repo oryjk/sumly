@@ -6,10 +6,7 @@ import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
  * 仅接收 props 并派发事件，不直接调用 API、导航或认证存储；
  * 严格遵循审核态显隐开关，不渲染任何 Apple IAP 或微信虚拟支付入口。
  */
-import type {
-  AccountCloudBadge,
-  MembershipEntitlementPresentation,
-} from "../helpers";
+import type { AccountCloudBadge, MembershipEntitlementPresentation } from "../helpers";
 
 const props = defineProps<{
   showMembershipSection: boolean;
@@ -23,6 +20,7 @@ const emit = defineEmits<{
   (e: "toggle-privacy", value: boolean): void;
   (e: "open-knowledge"): void;
   (e: "open-feedback"): void;
+  (e: "shortcut", target: "vault" | "books" | "alerts" | "calculator"): void;
   (e: "open-settings"): void;
 }>();
 
@@ -43,10 +41,7 @@ function onSwitchPrivacy(event: unknown) {
           <text class="entitlement-title">{{ props.membershipCard.title }}</text>
           <text class="entitlement-sub">{{ props.membershipCard.subtitle }}</text>
         </view>
-        <view
-          class="entitlement-pill"
-          :class="{ 'entitlement-pill-active': props.membershipCard.isActive }"
-        >
+        <view class="entitlement-pill" :class="{ 'entitlement-pill-active': props.membershipCard.isActive }">
           <text
             class="entitlement-pill-text"
             :class="{ 'entitlement-pill-text-active': props.membershipCard.isActive }"
@@ -56,19 +51,28 @@ function onSwitchPrivacy(event: unknown) {
         </view>
       </view>
       <text
-        v-if="
-          props.showFreeAccessNotice &&
-          props.membershipCard.noticeText &&
-          props.membershipCard.isActive
-        "
+        v-if="props.showFreeAccessNotice && props.membershipCard.noticeText && props.membershipCard.isActive"
         class="entitlement-notice"
       >
         {{ props.membershipCard.noticeText }}
       </text>
     </view>
 
+    <view class="gold-shortcuts">
+      <view class="gold-shortcut" @tap="emit('shortcut', 'vault')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="trophy" /></view>攒金盒</view
+      >
+      <view class="gold-shortcut" @tap="emit('shortcut', 'books')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="book" /></view>我的账本</view
+      >
+      <view class="gold-shortcut" @tap="emit('shortcut', 'alerts')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="bell" /></view>价格提醒</view
+      >
+      <view class="gold-shortcut" @tap="emit('shortcut', 'calculator')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="calculator" /></view>计算器</view
+      >
+    </view>
     <view class="section-block">
-      <text class="section-label">偏好与工具</text>
       <view class="menu-card">
         <view class="menu-row">
           <view class="row-icon-box">
@@ -76,31 +80,8 @@ function onSwitchPrivacy(event: unknown) {
           </view>
           <view class="row-text-col">
             <text class="row-title">隐私遮罩</text>
-            <text class="row-sub">隐藏全应用金额与持仓克重</text>
           </view>
-          <switch :checked="props.hideAmounts" color="#f2c512" @change="onSwitchPrivacy" />
-        </view>
-
-        <view class="menu-divider" />
-
-        <view class="menu-row" hover-class="row-hover" @tap="emit('open-knowledge')">
-          <view class="row-icon-box"><GoldIcon name="book" /></view>
-          <view class="row-text-col">
-            <text class="row-title">黄金课堂</text>
-            <text class="row-sub">学习金价、宏观与记账知识</text>
-          </view>
-          <text class="row-chevron">›</text>
-        </view>
-
-        <view class="menu-divider" />
-
-        <view class="menu-row" hover-class="row-hover" @tap="emit('open-feedback')">
-          <view class="row-icon-box"><GoldIcon name="feedback" /></view>
-          <view class="row-text-col">
-            <text class="row-title">意见与反馈</text>
-            <text class="row-sub">提交建议、报错或查看开发者回复</text>
-          </view>
-          <text class="row-chevron">›</text>
+          <switch :checked="props.hideAmounts" color="#f6c666" @change="onSwitchPrivacy" />
         </view>
 
         <view class="menu-divider" />
@@ -108,8 +89,7 @@ function onSwitchPrivacy(event: unknown) {
         <view class="menu-row" hover-class="row-hover" @tap="emit('open-settings')">
           <view class="row-icon-box"><GoldIcon name="cloud" /></view>
           <view class="row-text-col">
-            <text class="row-title">账户与云同步设置</text>
-            <text class="row-sub">云同步、默认口径、缓存与账号安全</text>
+            <text class="row-title">云同步与系统设置</text>
           </view>
           <view
             v-if="props.settingsAttention"
@@ -125,28 +105,35 @@ function onSwitchPrivacy(event: unknown) {
           </view>
           <text class="row-chevron">›</text>
         </view>
+        <view class="menu-divider" />
+
+        <view class="menu-row" hover-class="row-hover" @tap="emit('open-knowledge')">
+          <view class="row-icon-box"><GoldIcon name="book" /></view>
+          <view class="row-text-col">
+            <text class="row-title">黄金课堂</text>
+          </view>
+          <text class="row-chevron">›</text>
+        </view>
+      </view>
+      <view class="menu-card">
+        <view class="menu-row" hover-class="row-hover" @tap="emit('open-feedback')">
+          <view class="row-icon-box"><GoldIcon name="feedback" /></view>
+          <view class="row-text-col">
+            <text class="row-title">意见与反馈</text>
+          </view>
+          <text class="row-chevron">›</text>
+        </view>
       </view>
     </view>
   </view>
 </template>
 
 <style scoped>
-.account-sections {
-  display: flex;
-  flex-direction: column;
-}
-
 .entitlement-card {
-  background: var(--gold-component-card-bg);
-  border: var(--gold-border-width) solid var(--gold-color-accent-border);
-  border-radius: var(--gold-component-card-radius);
-  padding: var(--gold-space-24);
-  margin-bottom: var(--gold-space-card-gap);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-14);
+  padding: var(--gold-space-26) var(--gold-space-28);
+  border-radius: var(--gold-radius-panel);
+  background: var(--gold-card);
 }
-
 .entitlement-top {
   display: flex;
   align-items: center;
@@ -238,62 +225,32 @@ function onSwitchPrivacy(event: unknown) {
 .section-block {
   display: flex;
   flex-direction: column;
-  gap: var(--gold-space-14);
-  margin-bottom: var(--gold-space-card-gap);
+  gap: var(--gold-space-28);
 }
-
-.section-label {
-  font-size: var(--gold-font-26);
-  font-weight: var(--gold-weight-semibold);
-  color: var(--gold-color-text-secondary);
-  padding-left: var(--gold-space-8);
-}
-
 .menu-card {
-  background: var(--gold-component-card-bg);
-  border: var(--gold-component-card-border);
-  border-radius: var(--gold-component-card-radius);
+  background: var(--gold-card);
+  border-radius: var(--gold-radius-panel);
   overflow: hidden;
 }
-
 .menu-row {
   display: flex;
   align-items: center;
-  gap: var(--gold-space-20);
-  padding: var(--gold-space-24);
+  gap: var(--gold-space-22);
+  min-height: 102rpx;
+  padding: 0 var(--gold-space-28);
 }
-
 .row-hover {
-  opacity: 0.78;
+  background: var(--gold-cell);
 }
-
 .menu-divider {
-  height: var(--gold-border-width);
-  background: var(--gold-color-border);
-  margin-left: 108rpx;
+  background: var(--gold-stroke);
+  height: var(--gold-hairline);
+  margin-left: 96rpx;
 }
-
 .row-icon-box {
-  font-size: var(--gold-font-36);
-  color: var(--gold-color-accent);
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: var(--gold-radius-xs);
-  background: var(--gold-color-accent-bg);
-  border: var(--gold-border-width) solid var(--gold-color-accent-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  color: var(--gold-muted);
+  font-size: var(--gold-font-40);
 }
-
-.row-icon-text {
-  font-size: var(--gold-font-26);
-  font-weight: var(--gold-weight-bold);
-  color: var(--gold-color-accent);
-  line-height: var(--gold-leading-none);
-}
-
 .row-text-col {
   flex: 1;
   min-width: 0;

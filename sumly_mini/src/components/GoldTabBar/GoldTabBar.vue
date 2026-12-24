@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
- * GoldTabBar —— 对齐 iOS 1.0.11 方案 A 悬浮双体底栏：
+ * GoldTabBar —— 对齐 iOS 第 06 版 悬浮双体底栏：
  * 左侧 4-Tab 深色悬浮胶囊（行情 / 持有 / 日历 / 我的）+ 右侧独立金色 `+` 按钮。
  * 所有路径统一走 stores/navigation，样式严格消费三层 Gold Design Token。
  */
@@ -23,7 +23,10 @@ const TABS: { key: TabKey; label: string }[] = [
 ];
 
 function onSelect(tab: TabKey) {
-  if (tab === props.active) return;
+  if (tab === props.active) {
+    uni.pageScrollTo({ scrollTop: 0, duration: 200 });
+    return;
+  }
   switchTab(tab);
 }
 
@@ -44,7 +47,9 @@ function onAdd() {
         <view
           v-for="tab in TABS"
           :key="tab.key"
-          class="gold-tabbar-item" role="button" :aria-label="tab.label"
+          class="gold-tabbar-item"
+          role="button"
+          :aria-label="tab.label"
           :class="{ 'gold-tabbar-item-active': tab.key === active }"
           @tap="onSelect(tab.key)"
         >
@@ -53,7 +58,13 @@ function onAdd() {
         </view>
       </view>
 
-      <view aria-label="添加黄金" role="button" class="gold-tabbar-add" hover-class="gold-tabbar-add-hover" @tap="onAdd">
+      <view
+        aria-label="添加黄金"
+        role="button"
+        class="gold-tabbar-add"
+        hover-class="gold-tabbar-add-hover"
+        @tap="onAdd"
+      >
         <view class="gold-tabbar-add-icon"><GoldIcon name="plus" /></view>
       </view>
     </view>
@@ -67,9 +78,9 @@ function onAdd() {
   right: 0;
   bottom: 0;
   z-index: 100;
-  padding-left: var(--gold-space-page);
-  padding-right: var(--gold-space-page);
-  padding-bottom: calc(var(--gold-space-24) + var(--gold-safe-bottom));
+  padding-left: var(--gold-space-32);
+  padding-right: var(--gold-space-32);
+  padding-bottom: calc(var(--gold-space-32) + var(--gold-safe-bottom));
   pointer-events: none;
 }
 
@@ -87,7 +98,7 @@ function onAdd() {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--gold-space-16);
+  gap: var(--gold-space-22);
   pointer-events: auto;
 }
 
@@ -96,7 +107,8 @@ function onAdd() {
   display: flex;
   align-items: center;
   height: var(--gold-component-tabbar-height);
-  padding: var(--gold-space-8);
+  box-sizing: border-box;
+  padding: var(--gold-space-6);
   background: var(--gold-component-tabbar-bg);
   border: var(--gold-component-tabbar-border);
   border-radius: var(--gold-radius-round);

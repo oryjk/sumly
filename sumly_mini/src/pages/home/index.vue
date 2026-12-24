@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tabPageInsets } from "@/utils/tabPageInsets";
 /**
- * 首页 —— 行情仪表盘（全面对齐 sumly_ios 1.0.11）。
+ * 首页 —— 行情仪表盘（第 06 版）。
  * 只做生命周期、状态组合、导航与弹框滚动锁编排。
  */
 import { computed, onUnmounted, ref, watch } from "vue";
@@ -12,6 +12,7 @@ import { useMacroStore } from "@/stores/macro";
 import { useMarketStore } from "@/stores/market";
 import {
   navigateToCalculator,
+  openHoldingsPanel,
   navigateToHoldingDetail,
   navigateToKnowledgeDetail,
   navigateToKnowledgeHub,
@@ -29,13 +30,7 @@ import {
   type ResolvedHoldingMarker,
 } from "@/utils/market/holdingOverlay";
 import { buildQuoteDisplayView } from "@/utils/market/quoteDisplay";
-import {
-  MARKET_RANGES,
-  dataBounds,
-  isDailyRange,
-  rangeWindow,
-  type MarketRange,
-} from "@/utils/market/ranges";
+import { MARKET_RANGES, dataBounds, isDailyRange, rangeWindow, type MarketRange } from "@/utils/market/ranges";
 import type { PriceScaleKind } from "@/utils/market/scale";
 import { emptyStatistics, windowStatistics } from "@/utils/market/statistics";
 import {
@@ -48,7 +43,9 @@ import {
 import { formatUtcDate } from "@/utils/market/timing";
 import type { ChartWindow } from "@/utils/market/viewport";
 import GoldKnowledgeSheet from "@/components/GoldKnowledgeSheet/GoldKnowledgeSheet.vue";
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
+import ChartStatistics from "./components/ChartStatistics.vue";
 import ChartNavigator from "./components/ChartNavigator.vue";
 import GoldChart from "./components/GoldChart.vue";
 import HomeKnowledgeCard from "./components/HomeKnowledgeCard.vue";
@@ -61,12 +58,7 @@ import MarketSources from "./components/MarketSources.vue";
 import PurchaseMarkerSheet from "./components/PurchaseMarkerSheet.vue";
 import QuoteHeader from "./components/QuoteHeader.vue";
 import TechnicalToolbar from "./components/TechnicalToolbar.vue";
-import {
-  computeCombinedChartDomain,
-  formatHomePrice,
-  formatHomeStatTime,
-  homeTrendClass,
-} from "./helpers";
+import { computeCombinedChartDomain } from "./helpers";
 
 const insets = tabPageInsets();
 const market = useMarketStore();
@@ -76,6 +68,10 @@ const holdings = useHoldingsStore();
 const preferences = usePreferencesStore();
 const session = getSession();
 
+const toolsOpen = ref(false);
+const quickKeys: MarketRange[] = ["realtime", "month", "quarter", "year", "fiveYears"];
+const quickRanges = MARKET_RANGES.filter((item) => quickKeys.includes(item.key));
+const extraRanges = MARKET_RANGES.filter((item) => !quickKeys.includes(item.key));
 const selectedRange = ref<MarketRange>("realtime");
 const scaleKind = ref<PriceScaleKind>("linear");
 const manualWindow = ref<ChartWindow | null>(null);
@@ -113,15 +109,13 @@ const dailyMode = computed(() => isDailyRange(selectedRange.value));
 const quoteDisplay = computed(() =>
   buildQuoteDisplayView(market.quote.value, market.basis.value, market.domesticQuote.value),
 );
-const displayFactor = computed(() =>
-  displayUnitFactor(market.basis.value, market.quote.value?.usd_cny),
-);
+const displayFactor = computed(() => displayUnitFactor(market.basis.value, market.quote.value?.usd_cny));
 const activePoints = computed<ChartPoint[]>(() =>
   dailyMode.value ? market.points.value : market.realtimePoints.value,
 );
 const bounds = computed(() => dataBounds(activePoints.value));
-const activeWindow = computed<ChartWindow | null>(() =>
-  manualWindow.value ?? rangeWindow(selectedRange.value, activePoints.value, Date.now()),
+const activeWindow = computed<ChartWindow | null>(
+  () => manualWindow.value ?? rangeWindow(selectedRange.value, activePoints.value, Date.now()),
 );
 const visiblePoints = computed<ChartPoint[]>(() => {
   const win = activeWindow.value;
@@ -129,15 +123,6 @@ const visiblePoints = computed<ChartPoint[]>(() => {
   return activePoints.value.filter((point) => point.time >= win.start && point.time <= win.end);
 });
 const statistics = computed(() => windowStatistics(visiblePoints.value) ?? emptyStatistics());
-const statisticsRows = computed(() => {
-  const stats = statistics.value;
-  if (!stats.high) return [];
-  return [
-    { label: "最高", price: stats.high.price, time: stats.high.time },
-    { label: "最低", price: stats.low?.price ?? null, time: stats.low?.time ?? null },
-  ];
-});
-
 const holdingOverlay = computed(() =>
   buildMarketHoldingOverlay(holdings.document.value.records, preferences.currentBook.value),
 );
@@ -180,7 +165,7 @@ const chartDomain = computed(() =>
     prevCloseCny: quoteDisplay.value.prevCloseCny,
     mainIndicator: mainIndicator.value,
     holdingOverlay: holdingOverlay.value,
-    showHoldingOverlay: preferences.showHoldingOverlay.value,
+    showHoldingOverlay: preferences.showHoldingOverlay.value && !preferences.hideAmounts.value,
     showsBox: showsBox.value,
     regime: market.regime.value,
     displayFactor: displayFactor.value,
@@ -197,7 +182,13 @@ const boxGeometry = computed(() => {
   );
 });
 const resolvedMarkers = computed<ResolvedHoldingMarker[]>(() => {
-  if (!dailyMode.value || !preferences.showHoldingOverlay.value || !holdingOverlay.value) return [];
+  if (
+    !dailyMode.value ||
+    !preferences.showHoldingOverlay.value ||
+    preferences.hideAmounts.value ||
+    !holdingOverlay.value
+  )
+    return [];
   return resolveHoldingMarkers(
     holdingOverlay.value.markers,
     visiblePoints.value,
@@ -207,7 +198,13 @@ const resolvedMarkers = computed<ResolvedHoldingMarker[]>(() => {
   );
 });
 const outOfViewportPurchaseCount = computed(() => {
-  if (!dailyMode.value || !preferences.showHoldingOverlay.value || !holdingOverlay.value) return 0;
+  if (
+    !dailyMode.value ||
+    !preferences.showHoldingOverlay.value ||
+    preferences.hideAmounts.value ||
+    !holdingOverlay.value
+  )
+    return 0;
   return countOutOfViewportPurchases(holdingOverlay.value.markers, resolvedMarkers.value);
 });
 const activeDailyBar = computed(() => {
@@ -243,6 +240,7 @@ function onResetViewport() {
 }
 
 function onSwitchBasis(nextBasis: MarketBasis) {
+  manualWindow.value = null;
   selectedPoint.value = null;
   selectedMarker.value = null;
   void market.switchBasis(nextBasis).then((ok) => {
@@ -322,60 +320,20 @@ onUnmounted(() => {
 <template>
   <page-meta :page-style="pageLockStyle" />
   <view class="page-container page-body" :style="insets">
-    <HomeTopBar
-      :basis="market.basis.value"
-      :switching="market.loading.value"
-      :temperature="macro.temperature.value"
-      @open-macro="navigateToMacroDashboard()"
-      @switch-basis="onSwitchBasis"
-      @open-calculator="navigateToCalculator()"
-    />
-
+    <HomeTopBar @open-alerts="openHoldingsPanel('alerts')" @open-calculator="navigateToCalculator()" />
     <QuoteHeader
       :quote="market.quote.value"
       :basis="market.basis.value"
       :status="market.status.value"
+      :has-holdings="!!holdingOverlay && !preferences.hideAmounts.value"
+      :overlay="preferences.showHoldingOverlay.value && !preferences.hideAmounts.value"
+      @toggle-overlay="preferences.toggleHoldingOverlay"
+      @switch-basis="onSwitchBasis"
       :switching="market.loading.value"
       :error="market.error.value"
     />
 
-    <view class="gold-card chart-card">
-      <view class="range-picker">
-        <scroll-view scroll-x class="range-picker-scroll" :show-scrollbar="false">
-          <view class="range-picker-inner">
-            <view
-              v-for="item in MARKET_RANGES"
-              :key="item.key"
-              class="gold-capsule"
-              :class="{ 'gold-capsule-active': selectedRange === item.key }"
-              @tap="onSelectRange(item.key)"
-            >
-              {{ item.label }}
-            </view>
-          </view>
-        </scroll-view>
-      </view>
-
-      <TechnicalToolbar
-        :daily="dailyMode"
-        :scale-kind="scaleKind"
-        :selection="market.technicalSelection.value"
-        :can-show-box="Boolean(regimePresentation?.canShowBox)"
-        :show-regime-box="market.showRegimeBox.value"
-        :has-holdings="holdingOverlay !== null"
-        :show-holding-overlay="preferences.showHoldingOverlay.value"
-        :can-reset="manualWindow !== null"
-        :loading="market.technicalsLoading.value"
-        :error="market.technicalsError.value"
-        @update-scale="scaleKind = $event"
-        @toggle-technical="onToggleTechnical"
-        @toggle-regime-box="market.toggleRegimeBox"
-        @toggle-holding-overlay="preferences.toggleHoldingOverlay"
-        @reset-viewport="onResetViewport"
-        @retry-technicals="syncTechnicals"
-        @open-knowledge="onOpenKnowledgeSheet"
-      />
-
+    <view class="chart-card">
       <MarketRegimeBanner
         v-if="dailyMode && regimePresentation"
         :presentation="regimePresentation"
@@ -395,9 +353,7 @@ onUnmounted(() => {
                 : "暂无实时走势，请稍候或重试"
           }}
         </text>
-        <button v-if="market.error.value" class="gold-plain-button chart-retry" @click="onRetryQuote">
-          重试
-        </button>
+        <button v-if="market.error.value" class="gold-plain-button chart-retry" @click="onRetryQuote">重试</button>
       </view>
 
       <template v-else-if="activeWindow">
@@ -413,7 +369,7 @@ onUnmounted(() => {
           :break-even-price="holdingOverlay?.breakEvenPrice ?? null"
           :resolved-markers="resolvedMarkers"
           :out-of-viewport-purchase-count="outOfViewportPurchaseCount"
-          :show-holding-overlay="preferences.showHoldingOverlay.value"
+          :show-holding-overlay="preferences.showHoldingOverlay.value && !preferences.hideAmounts.value"
           :active-bar="activeDailyBar"
           @select="selectedPoint = $event"
           @window-change="onWindowChange"
@@ -430,36 +386,9 @@ onUnmounted(() => {
           @open-knowledge="onOpenKnowledgeSheet"
         />
 
-        <view class="chart-statistics">
-          <view class="chart-statistics-row">
-            <text class="gold-field-label">区间涨跌</text>
-            <view class="chart-statistics-values">
-              <text class="chart-statistics-change" :class="homeTrendClass(statistics.change)">
-                {{
-                  statistics.change === null
-                    ? "—"
-                    : `${statistics.change >= 0 ? "+" : ""}${formatHomePrice(statistics.change)}`
-                }}
-              </text>
-              <text class="chart-statistics-change" :class="homeTrendClass(statistics.percent)">
-                {{
-                  statistics.percent === null
-                    ? "—"
-                    : `${statistics.percent >= 0 ? "+" : ""}${formatHomePrice(statistics.percent)}%`
-                }}
-              </text>
-            </view>
-          </view>
-          <view v-for="row in statisticsRows" :key="row.label" class="chart-statistics-row">
-            <text class="gold-field-label">{{ row.label }}</text>
-            <text class="chart-statistics-extreme">
-              ¥{{ formatHomePrice(row.price) }}
-              <text class="chart-statistics-time">{{ formatHomeStatTime(row.time, dailyMode) }}</text>
-            </text>
-          </view>
-        </view>
-
+        <ChartStatistics v-if="toolsOpen" :statistics="statistics" :daily-mode="dailyMode" />
         <ChartNavigator
+          v-if="toolsOpen"
           :points="activePoints"
           :bounds="bounds"
           :window="activeWindow"
@@ -468,7 +397,57 @@ onUnmounted(() => {
       </template>
     </view>
 
+    <view class="range-picker">
+      <view
+        v-for="item in quickRanges"
+        :key="item.key"
+        class="range-item"
+        :class="{ 'range-on': selectedRange === item.key }"
+        @tap="onSelectRange(item.key)"
+        >{{ item.key === "realtime" ? "分时" : item.label }}</view
+      >
+      <view
+        class="range-toggle"
+        :class="{ 'range-on': toolsOpen || !quickKeys.includes(selectedRange) }"
+        role="button"
+        aria-label="图表设置"
+        @tap="toolsOpen = !toolsOpen"
+        ><GoldIcon name="sliders"
+      /></view>
+    </view>
+    <view v-if="toolsOpen" class="chart-options">
+      <view class="range-picker">
+        <view
+          v-for="item in extraRanges"
+          :key="item.key"
+          class="range-item"
+          :class="{ 'range-on': selectedRange === item.key }"
+          @tap="onSelectRange(item.key)"
+          >{{ item.label }}</view
+        >
+      </view>
+      <TechnicalToolbar
+        :daily="dailyMode"
+        :scale-kind="scaleKind"
+        :selection="market.technicalSelection.value"
+        :can-show-box="Boolean(regimePresentation?.canShowBox)"
+        :show-regime-box="market.showRegimeBox.value"
+        :has-holdings="!!holdingOverlay && !preferences.hideAmounts.value"
+        :show-holding-overlay="preferences.showHoldingOverlay.value && !preferences.hideAmounts.value"
+        :can-reset="manualWindow !== null"
+        :loading="market.technicalsLoading.value"
+        :error="market.technicalsError.value"
+        @update-scale="scaleKind = $event"
+        @toggle-technical="onToggleTechnical"
+        @toggle-regime-box="market.toggleRegimeBox"
+        @toggle-holding-overlay="preferences.toggleHoldingOverlay"
+        @reset-viewport="onResetViewport"
+        @retry-technicals="syncTechnicals"
+        @open-knowledge="onOpenKnowledgeSheet"
+      />
+    </view>
     <HomeMetricsCard
+      :expanded="toolsOpen"
       :quote="market.quote.value"
       :basis="market.basis.value"
       :fallback-spread-quote="market.domesticQuote.value"
@@ -514,28 +493,38 @@ onUnmounted(() => {
 
 <style scoped>
 .range-picker {
-  margin-bottom: var(--gold-space-18);
-}
-
-.range-picker-scroll {
-  white-space: nowrap;
-}
-
-.chart-card {
-  padding: var(--gold-space-24);
-}
-
-.range-picker-inner .gold-capsule {
-  padding: var(--gold-space-12) var(--gold-space-20);
-  border-color: transparent;
-}
-
-.range-picker-inner {
-  display: inline-flex;
+  display: flex;
+  align-items: center;
+  margin: var(--gold-space-14) 0 var(--gold-space-32);
   gap: var(--gold-space-4);
-  padding-bottom: var(--gold-space-8);
 }
-
+.range-item,
+.range-toggle {
+  flex: 1;
+  text-align: center;
+  border-radius: var(--gold-radius-sm);
+  padding: var(--gold-space-14) 0;
+  color: var(--gold-muted);
+  font-size: var(--gold-font-26);
+}
+.range-toggle {
+  flex: 0 0 72rpx;
+  display: flex;
+  justify-content: center;
+  font-size: var(--gold-font-36);
+}
+.range-on {
+  background: var(--gold-color-accent-bg);
+  color: var(--gold-accent);
+  font-weight: var(--gold-weight-semibold);
+}
+.chart-options {
+  margin-bottom: var(--gold-space-24);
+}
+.chart-options .range-item {
+  font-size: var(--gold-font-22);
+  flex: auto;
+}
 .chart-empty {
   padding: var(--gold-space-64) 0;
   text-align: center;
@@ -543,49 +532,5 @@ onUnmounted(() => {
 
 .chart-retry {
   margin-top: var(--gold-space-24);
-}
-
-.chart-statistics {
-  margin-top: var(--gold-space-24);
-  border-top: var(--gold-border-divider);
-  padding-top: var(--gold-space-16);
-}
-
-.chart-statistics-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--gold-space-10) 0;
-}
-
-.chart-statistics-values {
-  display: flex;
-  gap: var(--gold-space-20);
-}
-
-.chart-statistics-change {
-  font-size: var(--gold-font-28);
-  font-weight: var(--gold-weight-bold);
-}
-
-.chart-statistics-extreme {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-text-primary);
-  font-weight: var(--gold-weight-semibold);
-}
-
-.chart-statistics-time {
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-faint);
-  margin-left: var(--gold-space-12);
-  font-weight: var(--gold-weight-normal);
-}
-
-.gold-up {
-  color: var(--gold-color-up);
-}
-
-.gold-down {
-  color: var(--gold-color-down);
 }
 </style>

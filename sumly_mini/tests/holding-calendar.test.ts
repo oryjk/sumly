@@ -1,3 +1,4 @@
+import {calendarQuotes} from "../src/utils/holdings/calendarProfit";
 import { describe, expect, it } from "bun:test";
 import { calendarEvents, selectCalendarEvents } from "../src/utils/holdings/calendar";
 import type { HoldingRecord } from "../src/types/holdings";
@@ -134,5 +135,30 @@ describe("周期筛选", () => {
     const leap = [record({ id: UUID_A, timestamp: Date.UTC(2028, 1, 29, 5) })];
     const result = selectCalendarEvents(calendarEvents(leap, NO_FILTER), "month", Date.UTC(2028, 1, 15));
     expect(result).toHaveLength(1);
+  });
+});
+
+describe("攒金日历每日估算",()=>{
+  const bars=[{date:"2025-12-31",close:490},{date:"2026-01-15",close:510},{date:"2026-01-16",close:505}];
+  function quotes(records:HoldingRecord[],data=bars){
+    return calendarQuotes(records,data,"2026-01","2026-01-16");
+  }
+  it("购入不计工费和额外费用，结转按有效克重和前一交易日收盘价",()=>{
+    const q=quotes([record({purity:0.9})]);
+    expect(q["2026-01-15"].profit).toBeCloseTo(90);
+    expect(q["2026-01-16"].profit).toBeCloseTo(-45);
+    expect(q["2026-01-14"]).toBeUndefined();
+    expect(quotes([record({timestamp:T0-DAY,purity:1})])["2026-01-15"].profit).toBe(200);
+  });
+  it("卖出和赠送仅计至处置日，赠送不产生亏损",()=>{
+    const day=quotes([record({disposition:"gift",disposedAt:T0}),record({disposition:"sold",disposedAt:T0,disposalAmount:5100})]);
+    expect(day["2026-01-15"].profit).toBe(100);
+    expect(day["2026-01-16"].profit).toBeNull();
+    expect(quotes([record({purity:1,disposition:"sold",disposedAt:T0+DAY,disposalAmount:5070})])["2026-01-16"].profit).toBe(-30);
+  });
+  it("缺少昨收时不填零，不显示未来、空仓或无效价格的盈亏",()=>{
+    expect(quotes([record({timestamp:T0-DAY})],bars.slice(1))["2026-01-15"].profit).toBeNull();
+    expect(quotes([])["2026-01-15"].profit).toBeNull();
+    expect(quotes([],[{date:"2026-01-14",close:0},{date:"2026-01-17",close:550}])).toEqual({});
   });
 });

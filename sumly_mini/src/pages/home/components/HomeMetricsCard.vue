@@ -1,20 +1,17 @@
 <script setup lang="ts">
 /**
  * HomeMetricsCard —— 今日盘口参考卡（对齐 iOS HomeMarketMetricsCard）：
- * - 4 格人民币口径 今开 / 昨收 / 最高 / 最低（严格消费 quote.display，缺数显示 "—"，不补算）；
+ * - 4 格人民币口径 今开 / 最高 / 最低 / 昨收（严格消费 quote.display，缺数显示 "—"，不补算）；
  * - 沪伦实时价差（国内溢价红 / 折价绿）及 `?` 科普按钮（emit open-knowledge("shanghai-premium")）；
  * - 伦敦金美元现货与汇率参考行。
  */
 import { computed } from "vue";
 import type { GoldQuote, MarketBasis } from "@/types/market";
-import {
-  buildQuoteDisplayView,
-  formatCnyDash,
-  formatSignedNumber,
-} from "@/utils/market/quoteDisplay";
+import { buildQuoteDisplayView, formatCnyDash, formatSignedNumber } from "@/utils/market/quoteDisplay";
 
 const props = withDefaults(
   defineProps<{
+    expanded: boolean;
     quote: GoldQuote | null;
     basis: MarketBasis;
     fallbackSpreadQuote?: GoldQuote | null;
@@ -26,15 +23,13 @@ const emit = defineEmits<{
   (e: "open-knowledge", articleId: string): void;
 }>();
 
-const view = computed(() =>
-  buildQuoteDisplayView(props.quote, props.basis, props.fallbackSpreadQuote),
-);
+const view = computed(() => buildQuoteDisplayView(props.quote, props.basis, props.fallbackSpreadQuote));
 
 const cells = computed(() => [
-  { label: "今开", value: formatCnyDash(view.value.openCny), tone: "default" },
-  { label: "昨收", value: formatCnyDash(view.value.prevCloseCny), tone: "default" },
-  { label: "最高", value: formatCnyDash(view.value.highCny), tone: "up" },
-  { label: "最低", value: formatCnyDash(view.value.lowCny), tone: "down" },
+  { label: "今开", value: formatCnyDash(view.value.openCny, false), tone: "default" },
+  { label: "最高", value: formatCnyDash(view.value.highCny, false), tone: "up" },
+  { label: "最低", value: formatCnyDash(view.value.lowCny, false), tone: "down" },
+  { label: "昨收", value: formatCnyDash(view.value.prevCloseCny, false), tone: "default" },
 ]);
 
 const spreadText = computed(() => {
@@ -58,18 +53,11 @@ const referenceRowText = computed(() => {
   return "";
 });
 
-const referenceRowLabel = computed(() =>
-  view.value.usdPerOz !== null ? "伦敦金现货" : "美元兑人民币汇率",
-);
+const referenceRowLabel = computed(() => (view.value.usdPerOz !== null ? "伦敦金现货" : "美元兑人民币汇率"));
 </script>
 
 <template>
   <view class="metrics-card">
-    <view class="metrics-header">
-      <text class="metrics-title">今日盘口参考</text>
-      <text class="metrics-subtitle">{{ view.basisTitle }} · 元/克</text>
-    </view>
-
     <view class="metrics-grid">
       <view v-for="cell in cells" :key="cell.label" class="metric-cell">
         <text class="metric-label">{{ cell.label }}</text>
@@ -85,26 +73,19 @@ const referenceRowLabel = computed(() =>
       </view>
     </view>
 
-    <view v-if="view.spread" class="metrics-row metrics-row-divider">
+    <view v-if="expanded && view.spread" class="metrics-row metrics-row-divider">
       <view class="metrics-row-left">
         <text class="metrics-row-label">沪伦实时价差</text>
-        <view
-          class="guide-btn"
-          hover-class="guide-btn-hover"
-          @tap="emit('open-knowledge', 'shanghai-premium')"
-        >
+        <view class="guide-btn" hover-class="guide-btn-hover" @tap="emit('open-knowledge', 'shanghai-premium')">
           <text class="guide-btn-text">?</text>
         </view>
       </view>
-      <text
-        class="metrics-spread-value"
-        :class="view.spread.isPremium ? 'metric-up' : 'metric-down'"
-      >
+      <text class="metrics-spread-value" :class="view.spread.isPremium ? 'metric-up' : 'metric-down'">
         {{ spreadText }}
       </text>
     </view>
 
-    <view v-if="referenceRowText" class="metrics-row" :class="{ 'metrics-row-divider': !view.spread }">
+    <view v-if="expanded && referenceRowText" class="metrics-row" :class="{ 'metrics-row-divider': !view.spread }">
       <text class="metrics-row-label">{{ referenceRowLabel }}</text>
       <text class="metrics-ref-value">{{ referenceRowText }}</text>
     </view>
@@ -113,34 +94,18 @@ const referenceRowLabel = computed(() =>
 
 <style scoped>
 .metrics-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-18);
-  padding: var(--gold-space-28);
-  border-radius: var(--gold-radius-md);
-  background: var(--gold-color-surface);
-  border: var(--gold-border-card);
-  margin-bottom: var(--gold-space-card-gap);
+  border-top: var(--gold-border-divider);
+  border-bottom: var(--gold-border-divider);
+  padding: var(--gold-space-28) 0;
+  margin-bottom: var(--gold-space-40);
 }
-
-.metrics-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gold-space-12);
+.metric-cell:last-child {
+  text-align: right;
 }
-
-.metrics-title {
-  font-size: var(--gold-font-30);
-  font-weight: var(--gold-weight-semibold);
-  color: var(--gold-color-text-primary);
+.metric-cell:nth-child(2),
+.metric-cell:nth-child(3) {
+  text-align: center;
 }
-
-.metrics-subtitle {
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-muted);
-}
-
 .metrics-grid {
   display: flex;
   align-items: stretch;
@@ -162,7 +127,7 @@ const referenceRowLabel = computed(() =>
 }
 
 .metric-value {
-  font-size: var(--gold-font-26);
+  font-size: var(--gold-font-30);
   font-weight: var(--gold-weight-semibold);
   color: var(--gold-color-text-primary);
   white-space: nowrap;

@@ -5,7 +5,7 @@
 
 export type TabKey = "market" | "holdings" | "calendar" | "account";
 
-/** 底部四个主 Tab 对应的已注册页面（对齐 iOS 1.0.11 GoldFloatingTabBar）。 */
+/** 底部四个主 Tab 对应的已注册页面（对齐 iOS 第 06 版 GoldFloatingTabBar）。 */
 const TAB_PATHS: Record<TabKey, string> = {
   market: "/pages/home/index",
   holdings: "/pages/holdings/index",
@@ -43,13 +43,17 @@ export function switchTab(tab: TabKey): void {
   uni.reLaunch({ url: path });
 }
 
-export function navigateToHoldingEdit(id?: string): void {
-  const url = id ? `${APP_ROUTES.holdingEdit}?id=${encodeURIComponent(id)}` : APP_ROUTES.holdingEdit;
+export function navigateToHoldingEdit(id?: string, day?: number): void {
+  const url = id
+    ? `${APP_ROUTES.holdingEdit}?id=${encodeURIComponent(id)}`
+    : day !== undefined
+      ? `${APP_ROUTES.holdingEdit}?day=${day}`
+      : APP_ROUTES.holdingEdit;
   uni.navigateTo({ url });
 }
 
-export function navigateToHoldingDetail(id: string): void {
-  uni.navigateTo({ url: `${APP_ROUTES.holdingDetail}?id=${encodeURIComponent(id)}` });
+export function navigateToHoldingDetail(id: string, alerts = false): void {
+  uni.navigateTo({ url: `${APP_ROUTES.holdingDetail}?id=${encodeURIComponent(id)}${alerts ? "&alerts=1" : ""}` });
 }
 
 export function navigateToCalculator(): void {
@@ -80,4 +84,10 @@ export function navigateToFeedbackCenter(): void {
 
 export function navigateToUserSettings(): void {
   uni.navigateTo({ url: APP_ROUTES.userSettings });
+}
+
+export type HoldingsPanel = "books" | "alerts" | "vault";
+
+export function openHoldingsPanel(panel: HoldingsPanel): void {
+  uni.reLaunch({ url: `${TAB_PATHS.holdings}?panel=${panel}` });
 }

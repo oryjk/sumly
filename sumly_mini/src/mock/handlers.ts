@@ -1,3 +1,4 @@
+import { isPreview } from "@/config/preview";
 import { getMockUser, setMockNickname, type MockUser } from "@/mock/appData";
 import { mockMarketSync, mockQuote, mockRealtime } from "@/mock/marketData";
 import {
@@ -378,7 +379,16 @@ export function tryMockHandler(method: RequestMethod, url: string, data: unknown
     return success({
       range,
       model_version: "v2",
-      points: [
+      // 独立演示账本使用相对日期，避免各月的温度视图固定在旧样本月份。
+      points: isPreview ? Array.from({ length: 90 }, (_, i) => {
+        const days = 89 - i;
+        return {
+          date: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10),
+          score: [54.5, 53.3, 51.8, 52.1, 55.8, 56.9, 57.2][days % 7],
+          level: "neutral",
+          gold_price_usd: null,
+        };
+      }) : [
         { date: "2025-12-01", score: 51.0, level: "neutral", gold_price_usd: 4180.0 },
         { date: "2026-01-02", score: 54.5, level: "neutral", gold_price_usd: 4288.66 },
       ],

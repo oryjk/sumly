@@ -16,12 +16,13 @@ const emit = defineEmits<{
   (e: "change"): void;
 }>();
 
-const LABOR_MODES = [
-  { key: true, label: "按克" },
-  { key: false, label: "按总额" },
-] as const;
-
 const profile = computed(() => assetFormProfile(props.draft.assetType));
+const showPurity = ref(false);
+const weights = [1, 5, 10, 20, 50];
+function chooseWeight(grams: number) {
+  props.draft.gramsText = String(grams);
+  emit("change");
+}
 const showLaborOverride = ref(false);
 
 watch(
@@ -40,9 +41,7 @@ const shouldShowLaborRow = computed(
   () => !profile.value.softenLabor || hasNonZeroLabor.value || showLaborOverride.value,
 );
 
-const shouldRenderUnitPrice = computed(
-  () => props.showUnitPrice !== false && props.draft.costMode === "unit",
-);
+const shouldRenderUnitPrice = computed(() => props.showUnitPrice !== false && props.draft.costMode === "unit");
 
 const gramsError = computed(() => {
   const value = Number(props.draft.gramsText.trim());
@@ -93,140 +92,188 @@ function setLaborMode(perGram: boolean) {
 
 <template>
   <view class="purchase-fields">
-    <view class="draft-row">
-      <text class="draft-label">克数</text>
-      <view class="draft-input-group">
+    <view class="weight-panel">
+      <view class="gold-row weight-label" @tap="showPurity = !showPurity">
+        <text>购入克重</text>
+        <text
+          >{{ draft.purityText || "—" }}% · 工费 ¥{{ draft.laborText || 0
+          }}{{ draft.laborPerGram ? "/g" : "" }} ﹀</text
+        >
+      </view>
+      <view class="gold-row weight-input">
         <input
-          class="draft-input"
+          class="weight-number"
           type="digit"
           :value="draft.gramsText"
-          :placeholder="profile.gramsPlaceholder"
+          placeholder="0.00"
           placeholder-class="draft-placeholder"
           @input="onGramsInput"
         />
-        <text class="draft-suffix">克</text>
+        <text>g</text>
       </view>
-    </view>
-    <text v-if="gramsError" class="draft-error">{{ gramsError }}</text>
-    <text v-else class="draft-tip">{{ profile.gramsTip }}</text>
-
-    <view class="draft-row">
-      <text class="draft-label">纯度</text>
-      <view class="draft-input-group">
-        <input
-          class="draft-input draft-input-narrow"
-          type="digit"
-          :value="draft.purityText"
-          placeholder="99.99"
-          placeholder-class="draft-placeholder"
-          @input="onPurityInput"
-        />
-        <text class="draft-suffix">%</text>
+      <view class="gold-row">
+        <view
+          v-for="g in weights"
+          :key="g"
+          class="weight-preset"
+          :class="{ 'weight-on': draft.gramsText === String(g) }"
+          @tap="chooseWeight(g)"
+          >{{ g }}g</view
+        >
       </view>
-    </view>
-
-    <view class="draft-presets">
-      <view
-        v-for="preset in profile.purityPresets"
-        :key="preset"
-        class="draft-preset-chip"
-        :class="{ 'draft-preset-active': draft.purityText === preset }"
-        @tap="selectPurity(preset)"
-      >
-        <text class="draft-preset-text">{{ preset }}%</text>
-      </view>
-    </view>
-
-    <view v-if="shouldRenderUnitPrice" class="draft-row">
-      <text class="draft-label">购入单价</text>
-      <view class="draft-input-group">
-        <input
-          class="draft-input draft-input-narrow"
-          type="digit"
-          :value="draft.priceText"
-          placeholder="0.00"
-          placeholder-class="draft-placeholder"
-          @input="onPriceInput"
-        />
-        <text class="draft-suffix">元/克</text>
-      </view>
-    </view>
-
-    <view v-if="shouldShowLaborRow" class="draft-row">
-      <text class="draft-label">{{ profile.laborTitle }}</text>
-      <view class="draft-labor">
-        <view class="draft-labor-modes">
-          <view
-            v-for="mode in LABOR_MODES"
-            :key="String(mode.key)"
-            class="gold-capsule draft-labor-mode"
-            :class="{ 'gold-capsule-active': draft.laborPerGram === mode.key }"
-            @tap="setLaborMode(mode.key)"
-          >
-            {{ mode.label }}
+      <text v-if="gramsError" class="draft-error">{{ gramsError }}</text>
+      <template v-if="showPurity">
+        <text class="draft-tip">{{ profile.gramsTip }}</text>
+        <view class="draft-row">
+          <text class="draft-label">纯度</text>
+          <view class="draft-input-group">
+            <input
+              class="draft-input draft-input-narrow"
+              type="digit"
+              :value="draft.purityText"
+              placeholder="99.99"
+              placeholder-class="draft-placeholder"
+              @input="onPurityInput"
+            />
+            <text class="draft-suffix">%</text>
           </view>
         </view>
+
+        <view class="draft-presets">
+          <view
+            v-for="preset in profile.purityPresets"
+            :key="preset"
+            class="draft-preset-chip"
+            :class="{ 'draft-preset-active': draft.purityText === preset }"
+            @tap="selectPurity(preset)"
+          >
+            <text class="draft-preset-text">{{ preset }}%</text>
+          </view>
+        </view>
+      </template>
+    </view>
+    <view class="cost-panel">
+      <slot name="price" />
+      <view v-if="shouldRenderUnitPrice" class="draft-row">
+        <text class="draft-label">购入单价</text>
         <view class="draft-input-group">
           <input
             class="draft-input draft-input-narrow"
             type="digit"
-            :value="draft.laborText"
+            :value="draft.priceText"
             placeholder="0.00"
             placeholder-class="draft-placeholder"
-            @input="onLaborInput"
+            @input="onPriceInput"
           />
-          <text class="draft-suffix">元{{ draft.laborPerGram ? "/克" : "" }}</text>
+          <text class="draft-suffix">元/克</text>
         </view>
       </view>
-    </view>
-    <view v-else class="draft-soft-labor" @tap="showLaborOverride = true">
-      <text class="draft-soft-labor-text">积存金默认 0 工费（如需填写点此展开）</text>
-    </view>
 
-    <view class="draft-row">
-      <text class="draft-label">其他费用</text>
-      <view class="draft-input-group">
-        <input
-          class="draft-input draft-input-narrow"
-          type="digit"
-          :value="draft.otherText"
-          placeholder="0.00"
-          placeholder-class="draft-placeholder"
-          @input="onOtherInput"
-        />
-        <text class="draft-suffix">元</text>
+      <view v-if="shouldShowLaborRow" class="draft-row">
+        <view class="labor-link" @tap="setLaborMode(!draft.laborPerGram)"
+          >{{ profile.laborTitle }} · {{ draft.laborPerGram ? "按克" : "按总额" }} ﹀</view
+        >
+        <view class="draft-labor">
+          <view class="draft-input-group">
+            <input
+              class="draft-input draft-input-narrow"
+              type="digit"
+              :value="draft.laborText"
+              placeholder="0.00"
+              placeholder-class="draft-placeholder"
+              @input="onLaborInput"
+            />
+            <text class="draft-suffix">元{{ draft.laborPerGram ? "/克" : "" }}</text>
+          </view>
+        </view>
       </view>
+      <view v-else class="draft-soft-labor" @tap="showLaborOverride = true">
+        <text class="draft-soft-labor-text">积存金默认 0 工费（如需填写点此展开）</text>
+      </view>
+
+      <view class="draft-row">
+        <text class="draft-label">其他费用</text>
+        <view class="draft-input-group">
+          <input
+            class="draft-input draft-input-narrow"
+            type="digit"
+            :value="draft.otherText"
+            placeholder="0.00"
+            placeholder-class="draft-placeholder"
+            @input="onOtherInput"
+          />
+          <text class="draft-suffix">元</text>
+        </view>
+      </view>
+      <slot name="date" />
     </view>
   </view>
 </template>
 
 <style scoped>
+.weight-panel,
+.cost-panel {
+  margin-top: var(--gold-space-30);
+  background: var(--gold-card);
+  padding: var(--gold-space-28) var(--gold-space-30);
+  border-radius: var(--gold-radius-panel);
+}
+.cost-panel {
+  padding-top: 0;
+  padding-bottom: var(--gold-space-16);
+  margin-bottom: var(--gold-space-30);
+}
+.weight-label {
+  color: var(--gold-muted);
+  font-size: var(--gold-font-26);
+}
+.weight-input {
+  font-size: var(--gold-font-36);
+  color: var(--gold-muted);
+  margin: var(--gold-space-16) 0 var(--gold-space-24);
+}
+.weight-number {
+  flex: 1;
+  font-size: var(--gold-font-76);
+  font-weight: var(--gold-weight-semibold);
+  color: var(--gold-ink);
+  height: 100rpx;
+  line-height: var(--gold-leading-tight);
+}
+.weight-preset {
+  flex: 1;
+  text-align: center;
+  padding: var(--gold-space-18) 0;
+  background: var(--gold-cell);
+  border-radius: var(--gold-radius-sm);
+  font-size: var(--gold-font-26);
+}
+.weight-on {
+  color: var(--gold-accent);
+  background: var(--gold-color-accent-bg);
+}
 .draft-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--gold-space-14) 0;
+  min-height: 100rpx;
+  border-bottom: var(--gold-border-divider);
 }
-
-.draft-label {
-  font-size: var(--gold-font-28);
-  color: var(--gold-color-text-muted);
-  flex-shrink: 0;
-  margin-right: var(--gold-space-20);
-}
-
 .draft-input {
   flex: 1;
-  height: var(--gold-input-h);
-  background: var(--gold-color-surface-elevated);
-  border: var(--gold-border-card);
-  border-radius: var(--gold-radius-input);
-  padding: 0 var(--gold-space-20);
-  font-size: var(--gold-font-28);
-  color: var(--gold-color-text-primary);
+  min-width: 0;
   text-align: right;
+  height: 84rpx;
+  color: var(--gold-ink);
+  font-size: var(--gold-font-30);
 }
-
+.draft-label {
+  font-size: var(--gold-font-28);
+}
+.labor-link {
+  color: var(--gold-accent);
+  font-size: var(--gold-font-26);
+}
 .draft-input-narrow {
   max-width: 200rpx;
 }
@@ -250,17 +297,6 @@ function setLaborMode(perGram: boolean) {
   display: flex;
   align-items: center;
   gap: var(--gold-space-14);
-}
-
-.draft-labor-modes {
-  display: flex;
-  gap: var(--gold-space-8);
-  flex-shrink: 0;
-}
-
-.draft-labor-mode {
-  padding: var(--gold-space-8) var(--gold-space-18);
-  font-size: var(--gold-font-22);
 }
 
 .draft-presets {

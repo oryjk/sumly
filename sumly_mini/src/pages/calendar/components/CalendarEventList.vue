@@ -31,26 +31,18 @@ function eventDateText(ms: number): string {
 </script>
 
 <template>
-  <view class="gold-card events-card">
+  <view class="events-card">
     <view class="events-head">
-      <text class="events-title">{{ headline }} 明细</text>
-      <text class="events-count">共 {{ events.length }} 条</text>
+      <text class="events-title">{{ headline }}</text>
+      <text class="events-count" @tap="emit('add')">＋ 补记</text>
     </view>
 
     <view v-if="events.length === 0" class="events-empty">
       <text class="gold-hint">当前区间暂无记金记录</text>
-      <view class="events-empty-cta" @tap="emit('add')">
-        <text class="events-empty-cta-text">记入一笔黄金</text>
-      </view>
     </view>
 
     <view v-else class="events-list">
-      <view
-        v-for="item in events"
-        :key="item.id"
-        class="event-item"
-        @tap="emit('select', item)"
-      >
+      <view v-for="item in events" :key="item.id" class="event-item" @tap="emit('select', item)">
         <view class="event-left">
           <view class="event-title-row">
             <text class="event-kind-tag" :class="`event-kind-${item.kind}`">
@@ -64,7 +56,11 @@ function eventDateText(ms: number): string {
         <view class="event-right">
           <text class="event-grams">{{ formatGrams(item.grams, hidden) }}</text>
           <text class="event-amount">
-            {{ item.kind === "sold" ? `实收 ¥${formatMoney(item.proceeds, hidden)}` : `成本 ¥${formatMoney(item.cost, hidden)}` }}
+            {{
+              item.kind === "sold"
+                ? `实收 ¥${formatMoney(item.proceeds, hidden)}`
+                : `成本 ¥${formatMoney(item.cost, hidden)}`
+            }}
           </text>
         </view>
       </view>
@@ -74,6 +70,7 @@ function eventDateText(ms: number): string {
 
 <style scoped>
 .events-card {
+  margin: var(--gold-space-32) 0;
   display: flex;
   flex-direction: column;
   gap: var(--gold-space-16);
@@ -92,8 +89,8 @@ function eventDateText(ms: number): string {
 }
 
 .events-count {
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-faint);
+  font-size: var(--gold-font-28);
+  color: var(--gold-accent);
 }
 
 .events-empty {
@@ -102,18 +99,6 @@ function eventDateText(ms: number): string {
   align-items: center;
   gap: var(--gold-space-18);
   padding: var(--gold-space-32) 0;
-}
-
-.events-empty-cta {
-  padding: var(--gold-space-12) var(--gold-space-28);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-accent);
-}
-
-.events-empty-cta-text {
-  font-size: var(--gold-font-24);
-  font-weight: var(--gold-weight-bold);
-  color: var(--gold-color-on-accent);
 }
 
 .events-list {

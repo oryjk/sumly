@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { formatVaultGrams } from "@/utils/holdings/vault";
 import { tabPageInsets } from "@/utils/tabPageInsets";
 import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
 /**
- * 记金日历（独立第 3 Tab，对齐 iOS 1.0.11 HoldingsCalendarSheet）。
+ * 记金日历（第 06 版）。
  * 支持日/月/年/全部 4 视图、月历打点网格、账本/类型/搜索筛选、区间统计、
  * 全局隐私遮罩同步与暗黑金 Canvas 分享海报。
  */
 import { computed, ref } from "vue";
 import { onHide, onShow } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
+import { useMacroStore } from "@/stores/macro";
+import { calendarQuotes } from "@/utils/holdings/calendarProfit";
 import { useMarketStore } from "@/stores/market";
 import { usePreferencesStore } from "@/stores/preferences";
 import { navigateToHoldingDetail, navigateToHoldingEdit } from "@/stores/navigation";
@@ -39,7 +42,16 @@ const market = useMarketStore();
 const preferences = usePreferencesStore();
 const session = getSession();
 
-const period = ref<CalendarPeriod>("month");
+const filtersOpen = ref(false);
+const macro = useMacroStore();
+const temperatures = computed(() =>
+  Object.fromEntries(
+    (macro.temperatureHistory.value?.points ?? [])
+      .filter((p) => Number.isFinite(p.score))
+      .map((p) => [p.date, p.score]),
+  ),
+);
+const period = ref<CalendarPeriod>("day");
 const anchorMs = ref<number>(Date.now());
 const selectedBook = ref<string | null>(null);
 const kind = ref<string>("all");
@@ -51,10 +63,9 @@ const price = computed(() => market.quote.value?.cny_per_gram ?? null);
 const pageLockStyle = computed(() => (showPoster.value ? "overflow: hidden;" : ""));
 
 const PERIODS: { key: CalendarPeriod; label: string }[] = [
-  { key: "day", label: "日" },
-  { key: "month", label: "月" },
-  { key: "year", label: "年" },
-  { key: "all", label: "全部" },
+  { key: "month", label: "日历" },
+  { key: "year", label: "年览" },
+  { key: "all", label: "统计" },
 ];
 
 const KINDS: { key: string; label: string }[] = [
@@ -92,13 +103,30 @@ const monthCells = computed(() =>
   buildCalendarMonthGrid(anchorYear.value, anchorMonth.value, filteredEvents.value, Date.now()),
 );
 
-const periodEvents = computed(() =>
-  selectCalendarEvents(filteredEvents.value, period.value, anchorMs.value),
+const quotes = computed(() =>
+  calendarQuotes(
+    scopedRecords.value,
+    market.dailyBars.value,
+    selectedDayKey.value.slice(0, 7),
+    utcDayKey(Date.now()),
+  ),
 );
+const periodEvents = computed(() => selectCalendarEvents(filteredEvents.value, period.value, anchorMs.value));
 
-const summary = computed(() =>
-  calendarSummary(periodEvents.value, companion.value.activeGrams, price.value),
-);
+const yearMonths = computed(() => {
+  const months = Array.from({ length: 12 }, (_, i) => ({ number: i + 1, grams: 0, count: 0 }));
+  for (const event of periodEvents.value) {
+    const month = months[new Date(event.date).getUTCMonth()];
+    month.count++;
+    if (event.kind === "buy") month.grams += event.grams;
+  }
+  return months;
+});
+function selectMonth(number: number) {
+  anchorMs.value = Date.UTC(anchorYear.value, number - 1, 1, 12);
+  period.value = "month";
+}
+const summary = computed(() => calendarSummary(periodEvents.value, companion.value.activeGrams, price.value));
 
 const posterData = computed(() =>
   buildCalendarPosterData({
@@ -127,6 +155,7 @@ function onSelectDay(dateMs: number) {
 }
 
 function goToday() {
+  period.value = "day";
   anchorMs.value = Date.now();
 }
 
@@ -135,7 +164,7 @@ function openEventDetail(event: CalendarEvent) {
 }
 
 function openAdd() {
-  navigateToHoldingEdit();
+  navigateToHoldingEdit(undefined, period.value === "day" ? anchorMs.value : undefined);
 }
 
 function handleSavePermissionDenied() {
@@ -172,52 +201,111 @@ onHide(() => {
   <page-meta :page-style="pageLockStyle" />
   <view class="page-container page-body" :style="insets">
     <view class="calendar-hero">
-      <view class="calendar-hero-top">
-        <view class="calendar-hero-info">
-          <text class="calendar-hero-title">记金日历</text>
-          <view class="calendar-hero-badges">
-            <text class="calendar-companion-badge">
-              {{ companion.companionDays > 0 ? `陪伴第 ${companion.companionDays} 天` : "开启攒金之旅" }}
-            </text>
-            <text v-if="!hidden" class="calendar-tier-badge">{{ companion.milestoneTitle }}</text>
-          </view>
+      <view class="gold-page-head">
+        <text class="gold-page-title">攒金日历</text>
+        <view class="gold-actions">
+          <view
+            class="gold-round-action"
+            :class="{ 'filter-on': filtersOpen || keyword || kind !== 'all' || selectedBook }"
+            aria-label="筛选"
+            @tap="filtersOpen = !filtersOpen"
+            ><GoldIcon name="sliders"
+          /></view>
+          <view
+            class="gold-round-action"
+            :aria-label="hidden ? '显示金额' : '隐藏金额'"
+            @tap="preferences.toggleHideAmounts()"
+            ><GoldIcon :name="hidden ? 'hidden' : 'eye'"
+          /></view>
+          <view class="gold-round-action" aria-label="海报" @tap="showPoster = true"
+            ><GoldIcon name="share"
+          /></view>
         </view>
-        <view class="calendar-hero-ops">
-          <view class="gold-round-action" :aria-label="hidden ? '显示金额' : '隐藏金额'" @tap="preferences.toggleHideAmounts()">
-            <GoldIcon :name="hidden ? 'hidden' : 'eye'" />
+      </view>
+      <view v-if="filtersOpen" class="gold-card calendar-filters">
+        <input
+          class="calendar-search"
+          :value="keyword"
+          placeholder="搜索品牌、备注、渠道或交易方"
+          placeholder-class="calendar-placeholder"
+          @input="onSearchInput"
+        />
+
+        <scroll-view scroll-x class="calendar-scroll" :show-scrollbar="false">
+          <view class="calendar-chips-row">
+            <view
+              class="gold-capsule calendar-chip"
+              :class="{ 'gold-capsule-active': selectedBook === null }"
+              @tap="selectedBook = null"
+            >
+              全部账本
+            </view>
+            <view
+              v-for="item in books"
+              :key="item"
+              class="gold-capsule calendar-chip"
+              :class="{ 'gold-capsule-active': selectedBook === item }"
+              @tap="selectedBook = item"
+            >
+              {{ item }}
+            </view>
           </view>
-          <view class="calendar-poster-btn" @tap="showPoster = true"><GoldIcon name="share" />海报</view>
+        </scroll-view>
+
+        <view class="calendar-chips-row">
+          <view
+            v-for="item in KINDS"
+            :key="item.key"
+            class="gold-capsule calendar-chip"
+            :class="{ 'gold-capsule-active': kind === item.key }"
+            @tap="kind = item.key"
+          >
+            {{ item.label }}
+          </view>
         </view>
       </view>
 
-      <view class="calendar-periods">
+      <view class="gold-segments">
         <view
           v-for="item in PERIODS"
           :key="item.key"
-          class="calendar-period-tab"
-          :class="{ 'calendar-period-active': period === item.key }"
+          class="gold-segment"
+          :class="{ 'calendar-period-active': period === item.key || (period === 'day' && item.key === 'month') }"
           @tap="period = item.key"
+          >{{ item.label }}</view
         >
-          <text class="calendar-period-text">{{ item.label }}</text>
-        </view>
       </view>
-
-      <view v-if="period === 'day' || period === 'year'" class="calendar-stepper">
-        <text class="calendar-step-btn" @tap="shiftPeriod(-1)">
-          ‹ 上一{{ period === "day" ? "日" : "年" }}
-        </text>
+      <view v-if="period === 'year'" class="calendar-stepper">
+        <text class="calendar-step-btn" @tap="shiftPeriod(-1)"> ‹ 上一年 </text>
         <text class="calendar-step-title">{{ headline }}</text>
-        <text class="calendar-step-btn" @tap="shiftPeriod(1)">
-          下一{{ period === "day" ? "日" : "年" }} ›
-        </text>
+        <text class="calendar-step-btn" @tap="shiftPeriod(1)"> 下一年 › </text>
       </view>
     </view>
 
+    <view v-if="period === 'year'" class="gold-card">
+      <view class="gold-row year-header">每月购入 <text class="year-unit">点击月份查看明细</text></view>
+      <view class="year-grid">
+        <view
+          v-for="m in yearMonths"
+          :key="m.number"
+          class="year-month"
+          :class="{ 'year-record': m.count > 0 }"
+          @tap="selectMonth(m.number)"
+        >
+          <text>{{ m.number }} 月</text>
+          <text class="year-value">{{ hidden ? "••••" : m.count ? formatVaultGrams(m.grams) + " g" : "—" }}</text>
+        </view>
+      </view>
+    </view>
     <CalendarMonthGrid
       v-if="period === 'day' || period === 'month'"
       :year="anchorYear"
       :month="anchorMonth"
       :cells="monthCells"
+      :quotes="quotes"
+      :temperatures="temperatures"
+      :temperature-loading="macro.loadingHistory.value"
+      @temperature="macro.loadTemperatureHistory()"
       :selected-key="selectedDayKey"
       :hide-amounts="hidden"
       @select-day="onSelectDay"
@@ -227,55 +315,13 @@ onHide(() => {
     />
 
     <CalendarPeriodSummary
+      v-if="period !== 'day'"
       :summary="summary"
       :active-grams="companion.activeGrams"
       :price="price"
       :hide-amounts="hidden"
       :headline="headline"
     />
-
-    <view class="gold-card calendar-filters">
-      <input
-        class="calendar-search"
-        :value="keyword"
-        placeholder="搜索品牌、备注、渠道或交易方"
-        placeholder-class="calendar-placeholder"
-        @input="onSearchInput"
-      />
-
-      <scroll-view scroll-x class="calendar-scroll" :show-scrollbar="false">
-        <view class="calendar-chips-row">
-          <view
-            class="gold-capsule calendar-chip"
-            :class="{ 'gold-capsule-active': selectedBook === null }"
-            @tap="selectedBook = null"
-          >
-            全部账本
-          </view>
-          <view
-            v-for="item in books"
-            :key="item"
-            class="gold-capsule calendar-chip"
-            :class="{ 'gold-capsule-active': selectedBook === item }"
-            @tap="selectedBook = item"
-          >
-            {{ item }}
-          </view>
-        </view>
-      </scroll-view>
-
-      <view class="calendar-chips-row">
-        <view
-          v-for="item in KINDS"
-          :key="item.key"
-          class="gold-capsule calendar-chip"
-          :class="{ 'gold-capsule-active': kind === item.key }"
-          @tap="kind = item.key"
-        >
-          {{ item.label }}
-        </view>
-      </view>
-    </view>
 
     <CalendarEventList
       :headline="headline"
@@ -300,101 +346,46 @@ onHide(() => {
 <style scoped>
 .calendar-hero {
   margin-bottom: var(--gold-space-24);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-18);
 }
-
-.calendar-hero-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--gold-space-12);
+.filter-on {
+  color: var(--gold-accent);
 }
-
-.calendar-hero-info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-10);
-}
-
-.calendar-hero-title {
-  font-size: var(--gold-font-44);
-  font-weight: var(--gold-weight-extrabold);
-  color: var(--gold-color-text-primary);
-}
-
-.calendar-hero-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gold-space-8);
-}
-
-.calendar-companion-badge,
-.calendar-tier-badge {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-muted);
-}
-
-.calendar-tier-badge {
-  color: var(--gold-color-accent);
-}
-
-.calendar-tier-badge::before {
-  content: "·  ";
-}
-
-.calendar-hero-ops {
-  display: flex;
-  align-items: center;
-  gap: var(--gold-space-10);
-  flex-shrink: 0;
-}
-
-.calendar-poster-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--gold-space-10);
-  height: 76rpx;
-  padding: 0 var(--gold-space-24);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-accent-bg);
-  color: var(--gold-color-accent);
-  font-size: var(--gold-font-26);
+.calendar-period-active {
+  color: var(--gold-ink);
+  background: var(--gold-cell);
   font-weight: var(--gold-weight-semibold);
 }
-
-.calendar-periods {
+.year-header {
+  margin-bottom: var(--gold-space-24);
+  font-weight: var(--gold-weight-semibold);
+}
+.year-unit,
+.year-value {
+  font-size: var(--gold-font-22);
+  color: var(--gold-muted);
+}
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gold-space-12);
+}
+.year-month {
   display: flex;
-  padding: var(--gold-space-6);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-surface);
-  border: var(--gold-border-card);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gold-space-6);
+  padding: var(--gold-space-20) 0;
+  background: var(--gold-cell);
+  border-radius: var(--gold-radius-sm);
+  color: var(--gold-muted);
 }
-
-.calendar-period-tab {
-  flex: 1;
-  text-align: center;
-  padding: var(--gold-space-10) 0;
-  border-radius: var(--gold-radius-round);
+.year-record {
+  color: var(--gold-accent);
+  background: var(--gold-color-accent-bg);
 }
-
-.calendar-period-active {
-  background: var(--gold-color-accent);
-}
-
-.calendar-period-text {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-text-muted);
-  font-weight: var(--gold-weight-medium);
-}
-
-.calendar-period-active .calendar-period-text {
-  color: var(--gold-color-on-accent);
-  font-weight: var(--gold-weight-bold);
-}
-
 .calendar-stepper {
+  margin-top: var(--gold-space-24);
+  min-height: 72rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;

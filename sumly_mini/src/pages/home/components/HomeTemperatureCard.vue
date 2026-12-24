@@ -42,6 +42,13 @@ const hasValidReport = computed(() => {
   return true;
 });
 
+const ticks = Array.from({ length: 37 }, (_, i) => ({
+  angle: "rotate(" + (i * 5 - 90) + "deg)",
+  tone: ["freezing", "cool", "neutral", "warm", "hot"][Math.floor((i * 5) / 37)],
+}));
+const needle = computed(
+  () => "rotate(" + (Math.min(100, Math.max(0, props.temperature?.score ?? 0)) * 1.8 - 90) + "deg)",
+);
 const clampedScoreText = computed(() => {
   if (!props.temperature || !Number.isFinite(props.temperature.score)) return "—";
   const clamped = Math.min(100, Math.max(0, props.temperature.score));
@@ -121,7 +128,7 @@ const ma200DevText = computed(() => {
   <view class="temp-card">
     <view class="temp-header">
       <view class="temp-header-left" @tap="emit('open-macro')">
-        <text class="temp-title">黄金短期热度</text>
+        <text class="temp-title">黄金温度</text>
         <view
           class="guide-btn"
           hover-class="guide-btn-hover"
@@ -131,7 +138,7 @@ const ma200DevText = computed(() => {
         </view>
       </view>
       <view class="temp-header-right" hover-class="temp-tap-hover" @tap="emit('open-macro')">
-        <text class="temp-entry-text">宏观与美债 ›</text>
+        <text class="temp-entry-text">宏观看板 ›</text>
       </view>
     </view>
 
@@ -155,35 +162,46 @@ const ma200DevText = computed(() => {
 
       <template v-else-if="temperature && hasValidReport">
         <view class="loaded-main">
-          <view class="score-badge" :class="tempToneClass">
-            <text class="score-value">{{ clampedScoreText }}</text>
-            <text class="score-level">{{ tempLevelLabel }}</text>
+          <view
+            ><text class="horizon-tag">短期热度</text
+            ><view class="score-badge" :class="tempToneClass">
+              <text class="score-value">{{ clampedScoreText }}</text>
+              <text class="score-level">{{ tempLevelLabel }}</text>
+            </view>
           </view>
-
-          <view class="horizon-list">
-            <view class="horizon-item">
-              <text class="horizon-tag">短期热度</text>
-              <text class="horizon-title" :class="tempToneClass">
-                {{ temperature.action_guide?.title || tempLevelLabel }}
-              </text>
-            </view>
-            <text v-if="temperature.action_guide?.summary" class="horizon-note">
-              {{ temperature.action_guide.summary }}
-            </text>
-
-            <view class="horizon-divider" />
-
-            <view class="horizon-item">
-              <text class="horizon-tag">长期宏观</text>
-              <text class="horizon-title" :class="regimeToneClass">{{ regimeLabel }}</text>
-              <text v-if="Number.isFinite(temperature.macro_regime?.score)" class="horizon-score">
-                {{ Math.round(temperature.macro_regime.score) }}分
-              </text>
-            </view>
-            <text v-if="temperature.macro_regime?.summary" class="horizon-note">
-              {{ temperature.macro_regime.summary }}
+          <view class="dial" aria-hidden="true">
+            <view
+              v-for="(tick, i) in ticks"
+              :key="i"
+              class="tick"
+              :class="'tone-temp-' + tick.tone"
+              :style="{ transform: tick.angle }"
+            />
+            <view class="needle" :style="{ transform: needle }" /> </view
+        ></view>
+        <view class="horizon-list">
+          <view class="horizon-item">
+            <text class="horizon-tag">短期热度</text>
+            <text class="horizon-title" :class="tempToneClass">
+              {{ temperature.action_guide?.title || tempLevelLabel }}
             </text>
           </view>
+          <text v-if="temperature.action_guide?.summary" class="horizon-note">
+            {{ temperature.action_guide.summary }}
+          </text>
+
+          <view class="horizon-divider" />
+
+          <view class="horizon-item">
+            <text class="horizon-tag">长期宏观</text>
+            <text class="horizon-title" :class="regimeToneClass">{{ regimeLabel }}</text>
+            <text v-if="Number.isFinite(temperature.macro_regime?.score)" class="horizon-score">
+              {{ Math.round(temperature.macro_regime.score) }}分
+            </text>
+          </view>
+          <text v-if="temperature.macro_regime?.summary" class="horizon-note">
+            {{ temperature.macro_regime.summary }}
+          </text>
         </view>
 
         <view v-if="temperature.volatility_alert || temperature.degraded" class="flag-row">
@@ -209,9 +227,7 @@ const ma200DevText = computed(() => {
 
       <template v-else>
         <text class="empty-title">查看黄金温度与美债宏观看板</text>
-        <text class="empty-desc">
-          整合 0–100° 短期热度、长期宏观五支柱、美债财政压力与 CFTC 持仓
-        </text>
+        <text class="empty-desc"> 整合 0–100° 短期热度、长期宏观五支柱、美债财政压力与 CFTC 持仓 </text>
       </template>
     </view>
   </view>
@@ -219,16 +235,14 @@ const ma200DevText = computed(() => {
 
 <style scoped>
 .temp-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-18);
-  padding: var(--gold-space-28);
-  border-radius: var(--gold-radius-md);
-  background: var(--gold-color-surface);
-  border: var(--gold-border-card);
-  margin-bottom: var(--gold-space-card-gap);
+  margin-bottom: var(--gold-space-32);
 }
-
+.temp-body {
+  margin-top: var(--gold-space-24);
+  background: var(--gold-card);
+  padding: var(--gold-space-32);
+  border-radius: var(--gold-radius-panel);
+}
 .temp-header {
   display: flex;
   align-items: center;
@@ -245,7 +259,7 @@ const ma200DevText = computed(() => {
 .temp-title {
   font-size: var(--gold-font-30);
   font-weight: var(--gold-weight-bold);
-  color: var(--gold-color-accent);
+  color: var(--gold-ink);
 }
 
 .guide-btn {
@@ -277,7 +291,7 @@ const ma200DevText = computed(() => {
 
 .temp-entry-text {
   font-size: var(--gold-font-24);
-  color: var(--gold-color-text-secondary);
+  color: var(--gold-accent);
 }
 
 .temp-tap-hover {
@@ -331,33 +345,47 @@ const ma200DevText = computed(() => {
   color: var(--gold-color-accent-soft);
 }
 
-.loaded-main {
-  display: flex;
-  align-items: center;
-  gap: var(--gold-space-20);
-}
-
+.loaded-main,
 .score-badge {
-  width: 152rpx;
-  height: 152rpx;
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-bg);
-  border: var(--gold-border-width-strong) solid currentColor;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--gold-space-6);
-  flex-shrink: 0;
+  gap: var(--gold-space-12);
 }
-
+.loaded-main {
+  justify-content: space-between;
+}
 .score-value {
-  font-size: var(--gold-font-36);
-  font-weight: var(--gold-weight-extrabold);
-  color: var(--gold-color-text-primary);
-  line-height: var(--gold-leading-none);
+  font-size: var(--gold-font-52);
+  color: var(--gold-ink);
+  font-weight: var(--gold-weight-semibold);
 }
-
+.dial {
+  position: relative;
+  width: 244rpx;
+  height: 124rpx;
+  overflow: hidden;
+}
+.tick,
+.needle {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 5rpx;
+  height: 120rpx;
+  border-radius: var(--gold-radius-xs);
+  transform-origin: bottom center;
+}
+.tick::before {
+  content: "";
+  display: block;
+  height: 22rpx;
+  background: currentColor;
+  border-radius: var(--gold-radius-xs);
+}
+.needle {
+  background: var(--gold-ink);
+  height: 94rpx;
+}
 .score-level {
   font-size: var(--gold-font-22);
   font-weight: var(--gold-weight-semibold);

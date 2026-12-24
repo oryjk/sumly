@@ -39,7 +39,7 @@ const props = withDefaults(
   {
     daily: false,
     scaleKind: "linear",
-    height: 230,
+    height: 204,
     referenceClose: null,
     mainIndicator: null,
     boxGeometry: null,
@@ -71,15 +71,20 @@ const gestureStart = ref<{ x: number; window: ChartWindow } | null>(null);
 const markerScreenPoints = ref<HoldingMarkerScreenPoint[]>([]);
 
 const visible = computed(() =>
-  props.points.filter(
-    (point) => point.time >= props.window.start && point.time <= props.window.end,
-  ),
+  props.points.filter((point) => point.time >= props.window.start && point.time <= props.window.end),
 );
 const drawn = computed(() => pointsForDrawing(visible.value, props.daily));
 const stats = computed(() => windowStatistics(visible.value));
-const selectedTimeText = computed(() =>
-  selected.value ? formatChartPointTime(selected.value) : "",
-);
+const axis = computed(() => {
+  const { start, end } = props.window;
+  return Array.from({ length: props.daily ? 3 : 4 }, (_, i) => {
+    const d = new Date(start + ((end - start) * i) / (props.daily ? 2 : 3));
+    return props.daily
+      ? d.toISOString().slice(0, 10)
+      : [d.getHours(), d.getMinutes()].map((v) => String(v).padStart(2, "0")).join(":");
+  });
+});
+const selectedTimeText = computed(() => (selected.value ? formatChartPointTime(selected.value) : ""));
 
 function measureCanvas(callback?: () => void) {
   const query = instance ? uni.createSelectorQuery().in(instance) : uni.createSelectorQuery();
@@ -101,9 +106,7 @@ function measureCanvas(callback?: () => void) {
 }
 
 function draw() {
-  const ctx = instance
-    ? uni.createCanvasContext(canvasId, instance)
-    : uni.createCanvasContext(canvasId);
+  const ctx = instance ? uni.createCanvasContext(canvasId, instance) : uni.createCanvasContext(canvasId);
   markerScreenPoints.value = renderGoldChart({
     ctx,
     width: canvasRect.value.width,
@@ -247,9 +250,7 @@ watch(
       v-if="showHoldingOverlay && (breakEvenPrice || resolvedMarkers.length > 0 || outOfViewportPurchaseCount > 0)"
       class="holding-strip"
     >
-      <text v-if="breakEvenPrice" class="holding-strip-be">
-        保本 ¥{{ breakEvenPrice.toFixed(2) }}
-      </text>
+      <text v-if="breakEvenPrice" class="holding-strip-be"> 保本 ¥{{ breakEvenPrice.toFixed(2) }} </text>
       <view v-if="daily && resolvedMarkers.length > 0" class="holding-strip-dot-row">
         <view class="holding-red-dot" />
         <text class="holding-strip-note">轻点红点查看买入明细</text>
@@ -277,9 +278,9 @@ watch(
       </view>
     </view>
 
-    <text v-if="!selected" class="chart-tap-hint">
-      轻点图表查看真实报价 · 左右拖动平移视窗
-    </text>
+    <view class="gold-row chart-tap-hint"
+      ><text v-for="(label, i) in axis" :key="i">{{ label }}</text></view
+    >
   </view>
 </template>
 

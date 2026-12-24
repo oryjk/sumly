@@ -9,7 +9,7 @@
  * - 用户手动输入价格后，晚到的异步响应不得覆盖（由 purchaseReference 代际保护）；
  * - 编辑保留原 id、创建时间与处置关联。
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { onLoad, onUnload } from "@dcloudio/uni-app";
 import AssetTypePicker from "./components/AssetTypePicker.vue";
 import { createDraft, draftFromRecord, draftToRecord } from "@/utils/holdings/draft";
@@ -35,6 +35,7 @@ const existing = ref<HoldingRecord | null>(null);
 const selectedBook = ref<string>(DEFAULT_BOOK);
 const selectedDay = ref(Date.now());
 const saving = ref(false);
+const showRecovery = ref(false);
 
 const price = computed(() => market.quote.value?.cny_per_gram ?? null);
 const books = computed(() => holdings.document.value.books);
@@ -49,15 +50,15 @@ const selectedDayText = computed(() => {
 
 /** 参考价模型：手动输入与异步响应隔离由它内部保证。 */
 const reference = createPurchaseReference({
-  basis: "international",
+  basis: market.basis.value,
   now: () => Date.now(),
   getCachedDaily: async () => null,
   getDaily: async () => {
     const rate = market.quote.value?.usd_cny ?? 0;
-    if (rate <= 0) return [];
-    const factor = GRAMS_PER_TROY_OUNCE / rate;
+    if (market.basis.value === "international" && rate <= 0) return [];
+    const factor = market.basis.value === "domestic" ? 1 : GRAMS_PER_TROY_OUNCE / rate;
     return market.points.value
-      .filter((point) => point.source !== "usgs")
+      .filter((point) => point.granularity === "daily" && point.source !== "usgs")
       .map((point) => ({
         date: new Date(point.time).toISOString().slice(0, 10),
         close: point.price * factor,
@@ -74,6 +75,23 @@ const reference = createPurchaseReference({
   },
 });
 
+// 手动输入优先。切换日期、参考价到达时只同步未手动修改的价格。
+watch(
+  reference.priceText,
+  (value) => {
+    if (!reference.manual.value && !existing.value) draft.value.priceText = value;
+  },
+  { flush: "sync" },
+);
+watch(price, (next, previous) => {
+  if (next && !previous && !existing.value && !reference.manual.value) loadReference();
+});
+watch(
+  () => market.dailyBars.value.length,
+  (count, old) => {
+    if (count && !old && !existing.value && !reference.manual.value && !reference.reference.value) loadReference();
+  },
+);
 const preview = computed(() => {
   const input = draft.value.input();
   if (!input) return null;
@@ -195,9 +213,7 @@ onLoad((options) => {
 
   const id = options?.id;
   if (typeof id === "string" && id) {
-    const found = holdings.document.value.records.find(
-      (item) => item.id.toLowerCase() === id.toLowerCase(),
-    );
+    const found = holdings.document.value.records.find((item) => item.id.toLowerCase() === id.toLowerCase());
     if (found) {
       existing.value = found;
       uni.setNavigationBarTitle({ title: "编辑持仓" });
@@ -209,11 +225,12 @@ onLoad((options) => {
     }
   }
 
+  if (typeof options?.day === "string" && /^\d{10,13}$/.test(options.day)) selectedDay.value = Number(options.day);
   const prefBook = preferences.currentBook.value;
   selectedBook.value =
     prefBook && holdings.document.value.books.includes(prefBook)
       ? prefBook
-      : holdings.document.value.books[0] ?? DEFAULT_BOOK;
+      : (holdings.document.value.books[0] ?? DEFAULT_BOOK);
   loadReference();
 });
 
@@ -222,11 +239,100 @@ onUnload(() => market.stop("market"));
 
 <template>
   <view class="page-container edit-page">
-    <view class="gold-card">
-      <text class="gold-card-title">资产类型与账本</text>
-      <AssetTypePicker :selected="draft.assetType" @select="setAssetType" />
-      <text class="edit-profile-hint">{{ profile.headlineHint }}</text>
+    <AssetTypePicker :selected="draft.assetType" @select="setAssetType" />
+    <PurchaseFields :draft="draft" :show-unit-price="false">
+      <template #price>
+        <view class="edit-row">
+          <text class="edit-label">{{ draft.costMode === "total" ? "参考单价" : "买入单价" }}</text>
+          <view class="edit-input-group">
+            <input
+              class="edit-input edit-input-narrow"
+              type="digit"
+              :value="draft.priceText"
+              placeholder="0.00"
+              placeholder-class="edit-placeholder"
+              @input="onPriceInput"
+            />
+            <text class="edit-suffix">元/克</text>
+          </view>
+        </view>
 
+        <view v-if="draft.costMode === 'total'" class="edit-row">
+          <text class="edit-label">实付总价</text>
+          <view class="edit-input-group">
+            <input
+              class="edit-input edit-input-narrow"
+              type="digit"
+              :value="draft.totalText"
+              placeholder="0.00"
+              placeholder-class="edit-placeholder"
+              @input="onTotalInput"
+            />
+            <text class="edit-suffix">元</text>
+          </view>
+        </view>
+      </template>
+      <template #date>
+        <picker mode="date" :value="selectedDayText" @change="onDayChange">
+          <view class="edit-row">
+            <text class="edit-label">购入日期</text>
+            <text class="edit-value edit-date-link">{{ selectedDayText }} ›</text>
+          </view>
+        </picker>
+
+        <view class="gold-row ref-row">
+          <text class="edit-profile-hint" @tap="useReferencePrice"
+            >{{ referenceHint }}{{ reference.reference.value ? " · 填入" : "" }}</text
+          >
+          <text class="edit-reference-link" @tap="draft.costMode = draft.costMode === 'unit' ? 'total' : 'unit'">{{
+            draft.costMode === "unit" ? "实付总价" : "按单价"
+          }}</text>
+        </view>
+      </template>
+    </PurchaseFields>
+    <view class="gold-card extra-fields">
+      <view class="edit-row">
+        <text class="edit-label">{{ profile.brandLabel }}</text>
+        <input
+          class="edit-input"
+          :value="draft.brand"
+          placeholder="选填"
+          placeholder-class="edit-placeholder"
+          @input="onBrandInput"
+        />
+      </view>
+      <view v-if="profile.suggestedBrands.length > 0" class="edit-tags">
+        <text v-for="tag in profile.suggestedBrands" :key="tag" class="edit-tag" @tap="draft.brand = tag">
+          {{ tag }}
+        </text>
+      </view>
+
+      <view class="edit-row">
+        <text class="edit-label">{{ profile.channelLabel }}</text>
+        <input
+          class="edit-input"
+          :value="draft.channel"
+          placeholder="选填"
+          placeholder-class="edit-placeholder"
+          @input="onChannelInput"
+        />
+      </view>
+      <view v-if="profile.suggestedChannels.length > 0" class="edit-tags">
+        <text v-for="tag in profile.suggestedChannels" :key="tag" class="edit-tag" @tap="draft.channel = tag">
+          {{ tag }}
+        </text>
+      </view>
+
+      <view class="edit-row">
+        <text class="edit-label">备注</text>
+        <input
+          class="edit-input"
+          :value="draft.note"
+          placeholder="添加备注"
+          placeholder-class="edit-placeholder"
+          @input="onNoteInput"
+        />
+      </view>
       <view class="edit-sub-section">
         <text class="edit-sub-label">所属账本</text>
         <scroll-view scroll-x class="edit-books-scroll" :show-scrollbar="false">
@@ -243,131 +349,14 @@ onUnload(() => market.stop("market"));
           </view>
         </scroll-view>
       </view>
-
-      <view class="edit-row">
-        <text class="edit-label">{{ profile.brandLabel }}</text>
-        <input
-          class="edit-input"
-          :value="draft.brand"
-          :placeholder="profile.brandPlaceholder"
-          placeholder-class="edit-placeholder"
-          @input="onBrandInput"
-        />
-      </view>
-      <view v-if="profile.suggestedBrands.length > 0" class="edit-tags">
-        <text
-          v-for="tag in profile.suggestedBrands"
-          :key="tag"
-          class="edit-tag"
-          @tap="draft.brand = tag"
-        >
-          {{ tag }}
-        </text>
-      </view>
-
-      <view class="edit-row">
-        <text class="edit-label">{{ profile.channelLabel }}</text>
-        <input
-          class="edit-input"
-          :value="draft.channel"
-          :placeholder="profile.channelPlaceholder"
-          placeholder-class="edit-placeholder"
-          @input="onChannelInput"
-        />
-      </view>
-      <view v-if="profile.suggestedChannels.length > 0" class="edit-tags">
-        <text
-          v-for="tag in profile.suggestedChannels"
-          :key="tag"
-          class="edit-tag"
-          @tap="draft.channel = tag"
-        >
-          {{ tag }}
-        </text>
-      </view>
-
-      <view class="edit-row">
-        <text class="edit-label">备注</text>
-        <input
-          class="edit-input"
-          :value="draft.note"
-          :placeholder="profile.notePlaceholder"
-          placeholder-class="edit-placeholder"
-          @input="onNoteInput"
-        />
-      </view>
     </view>
-
     <view class="gold-card">
-      <view class="edit-card-head">
-        <text class="gold-card-title edit-card-title">购入信息</text>
-        <view class="edit-cost-modes">
-          <text
-            class="edit-mode-chip"
-            :class="{ 'edit-mode-active': draft.costMode === 'unit' }"
-            @tap="draft.costMode = 'unit'"
-          >
-            按单价
-          </text>
-          <text
-            class="edit-mode-chip"
-            :class="{ 'edit-mode-active': draft.costMode === 'total' }"
-            @tap="draft.costMode = 'total'"
-          >
-            按实付总价
-          </text>
-        </view>
-      </view>
-
-      <picker mode="date" :value="selectedDayText" @change="onDayChange">
-        <view class="edit-row">
-          <text class="edit-label">购入日期</text>
-          <text class="edit-value edit-date-link">{{ selectedDayText }} ›</text>
-        </view>
-      </picker>
-
-      <view class="edit-row">
-        <text class="edit-label">{{ draft.costMode === "total" ? "参考单价" : "买入单价" }}</text>
-        <view class="edit-input-group">
-          <input
-            class="edit-input edit-input-narrow"
-            type="digit"
-            :value="draft.priceText"
-            placeholder="0.00"
-            placeholder-class="edit-placeholder"
-            @input="onPriceInput"
-          />
-          <text class="edit-suffix">元/克</text>
-        </view>
-      </view>
-
-      <view v-if="draft.costMode === 'total'" class="edit-row">
-        <text class="edit-label">实付总价</text>
-        <view class="edit-input-group">
-          <input
-            class="edit-input edit-input-narrow"
-            type="digit"
-            :value="draft.totalText"
-            placeholder="0.00"
-            placeholder-class="edit-placeholder"
-            @input="onTotalInput"
-          />
-          <text class="edit-suffix">元</text>
-        </view>
-      </view>
-
-      <text v-if="referenceHint" class="gold-hint">{{ referenceHint }}</text>
-      <view v-if="reference.reference.value" class="edit-ref-wrap">
-        <text class="edit-reference-link" @tap="useReferencePrice">填入参考价</text>
-      </view>
-
-      <PurchaseFields :draft="draft" :show-unit-price="false" />
-    </view>
-
-    <view class="gold-card">
-      <text class="gold-card-title">回收参数</text>
-      <text class="edit-profile-hint">{{ profile.recoveryHint }}</text>
-      <RecoveryFields :draft="draft" />
+      <view class="gold-row" @tap="showRecovery = !showRecovery"
+        >回收参数 <text>{{ showRecovery ? "收起" : "展开" }}</text></view
+      ><template v-if="showRecovery">
+        <text class="edit-profile-hint">{{ profile.recoveryHint }}</text>
+        <RecoveryFields :draft="draft"
+      /></template>
     </view>
 
     <view v-if="preview" class="gold-card">
@@ -390,20 +379,28 @@ onUnload(() => market.stop("market"));
       </view>
     </view>
 
-    <button
-      class="gold-primary-button edit-save"
-      :class="{ 'edit-save-disabled': !canSave }"
-      :disabled="!canSave"
-      @tap="save"
+    <view class="save-dock"
+      ><view class="gold-row save-content">
+        <view
+          ><view class="edit-suffix">买入总成本 (元)</view
+          ><text class="edit-value">{{ formatMoney(preview?.totalCost, false) }}</text></view
+        >
+        <button
+          class="gold-primary-button edit-save"
+          :class="{ 'edit-save-disabled': !canSave }"
+          :disabled="!canSave"
+          @tap="save"
+        >
+          {{ saving ? "保存中…" : existing ? "保存修改" : "确认入库" }}
+        </button></view
+      ></view
     >
-      {{ saving ? "保存中…" : "保存" }}
-    </button>
   </view>
 </template>
 
 <style scoped>
 .edit-page {
-  padding-bottom: var(--gold-space-64);
+  padding-bottom: calc(var(--gold-safe-bottom) + var(--gold-tabbar-h) + var(--gold-space-64));
 }
 
 .edit-chip {
@@ -441,64 +438,38 @@ onUnload(() => market.stop("market"));
   gap: var(--gold-space-10);
 }
 
-.edit-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--gold-space-12);
-}
-
-.edit-card-title {
-  margin-bottom: 0;
-}
-
-.edit-cost-modes {
-  display: flex;
-  gap: var(--gold-space-8);
-}
-
-.edit-mode-chip {
-  padding: var(--gold-space-6) var(--gold-space-14);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-bg);
-  border: var(--gold-border-card);
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-muted);
-}
-
-.edit-mode-active {
-  background: var(--gold-color-accent-bg);
-  border-color: var(--gold-color-accent-border);
-  color: var(--gold-color-accent-soft);
-  font-weight: var(--gold-weight-bold);
-}
-
 .edit-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--gold-space-14) 0;
+  min-height: 100rpx;
+  border-bottom: var(--gold-border-divider);
 }
-
 .edit-label {
   font-size: var(--gold-font-28);
-  color: var(--gold-color-text-muted);
-  flex-shrink: 0;
-  margin-right: var(--gold-space-20);
+  margin-right: var(--gold-space-14);
 }
-
 .edit-input {
   flex: 1;
-  height: var(--gold-input-h);
-  background: var(--gold-color-surface-elevated);
-  border: var(--gold-border-card);
-  border-radius: var(--gold-radius-input);
-  padding: 0 var(--gold-space-20);
-  font-size: var(--gold-font-28);
-  color: var(--gold-color-text-primary);
+  min-width: 0;
+  height: 84rpx;
+  font-size: var(--gold-font-30);
   text-align: right;
+  color: var(--gold-ink);
 }
-
+.edit-sub-section {
+  margin-top: var(--gold-space-24);
+}
+.extra-fields {
+  padding-top: var(--gold-space-6);
+}
+.ref-row {
+  margin-top: var(--gold-space-16);
+}
+.ref-row .edit-profile-hint {
+  margin: 0;
+  flex: 1;
+}
 .edit-input-narrow {
   max-width: 200rpx;
 }
@@ -518,7 +489,10 @@ onUnload(() => market.stop("market"));
 }
 
 .edit-date-link {
-  color: var(--gold-color-accent-soft);
+  color: var(--gold-ink);
+  background: var(--gold-cell);
+  padding: var(--gold-space-14) var(--gold-space-24);
+  border-radius: var(--gold-radius-round);
 }
 
 .edit-suffix {
@@ -547,20 +521,30 @@ onUnload(() => market.stop("market"));
   color: var(--gold-color-text-secondary);
 }
 
-.edit-ref-wrap {
-  padding: var(--gold-space-8) 0;
-}
-
 .edit-reference-link {
   font-size: var(--gold-font-24);
-  color: var(--gold-color-accent);
-  font-weight: var(--gold-weight-semibold);
+  color: var(--gold-accent);
+  padding: var(--gold-space-14) 0;
 }
-
+.save-dock {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--gold-bg);
+  border-top: var(--gold-border-divider);
+  padding: var(--gold-space-22) var(--gold-space-32) calc(var(--gold-space-24) + var(--gold-safe-bottom));
+  z-index: 20;
+}
+.save-content {
+  max-width: 440px;
+  margin: 0 auto;
+}
 .edit-save {
-  margin-top: var(--gold-space-32);
+  width: 50%;
+  flex-shrink: 0;
+  margin: 0;
 }
-
 .edit-save-disabled {
   opacity: 0.45;
 }

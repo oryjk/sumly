@@ -4,7 +4,7 @@
  * 接入全局 hideAmounts 隐私状态；支持直接进入编辑并同步刷新。
  */
 import { computed, ref } from "vue";
-import { onLoad, onShow } from "@dcloudio/uni-app";
+import { onLoad, onShow, onReady } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useMarketStore } from "@/stores/market";
 import { useHoldingAlerts } from "@/stores/holdingAlerts";
@@ -133,15 +133,20 @@ function reloadRecord() {
   holdings.openWorkspace(userID === undefined ? "guest" : `user:${userID}`);
   if (recordId.value) {
     record.value =
-      holdings.document.value.records.find(
-        (item) => item.id.toLowerCase() === recordId.value.toLowerCase(),
-      ) ?? null;
+      holdings.document.value.records.find((item) => item.id.toLowerCase() === recordId.value.toLowerCase()) ??
+      null;
   }
 }
 
+let focusAlerts = false;
+onReady(() => {
+  if (focusAlerts && record.value && !isDisposed.value)
+    uni.pageScrollTo({ selector: "#holding-alerts", duration: 200 });
+});
 onLoad((options) => {
   market.start("market");
   const id = options?.id;
+  focusAlerts = options?.alerts === "1";
   if (typeof id === "string" && id) {
     recordId.value = id;
   }
@@ -164,7 +169,7 @@ onShow(() => {
         <view class="detail-head">
           <view class="detail-head-main">
             <text class="detail-name">{{ displayName(record) }}</text>
-            <text class="detail-type">{{ record.assetType }}</text>
+            <text v-if="displayName(record) !== record.assetType" class="detail-type">{{ record.assetType }}</text>
           </view>
           <view class="detail-head-ops">
             <text class="detail-chip" @tap="preferences.toggleHideAmounts()">
@@ -297,23 +302,16 @@ onShow(() => {
           <view v-for="item in scenarios" :key="item.label" class="detail-scenario-row">
             <text class="detail-scenario-label">{{ item.label }}</text>
             <text class="detail-scenario-price">{{ formatMoney(item.price, false) }} 元/克</text>
-            <text
-              class="detail-scenario-profit"
-              :class="(item.result?.profit ?? 0) >= 0 ? 'gold-up' : 'gold-down'"
-            >
+            <text class="detail-scenario-profit" :class="(item.result?.profit ?? 0) >= 0 ? 'gold-up' : 'gold-down'">
               {{ item.result ? formatSignedMoney(item.result.profit, hidden) : "--" }}
             </text>
           </view>
         </view>
       </view>
 
-      <view v-if="!isDisposed" class="gold-card">
+      <view id="holding-alerts" v-if="!isDisposed" class="gold-card">
         <text class="gold-card-title">目标提醒</text>
-        <HoldingAlerts
-          :record="record"
-          :basis="market.basis.value"
-          @save="saveAlerts"
-        />
+        <HoldingAlerts :record="record" :basis="market.basis.value" @save="saveAlerts" />
         <text class="gold-hint">
           提醒只在小程序前台监测；关闭小程序后不再检测。后台弹窗不代表微信消息已送达。
         </text>

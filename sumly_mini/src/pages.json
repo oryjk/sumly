@@ -24,7 +24,7 @@
       "path": "pages/calendar/index",
       "style": {
         "navigationStyle": "custom",
-        "navigationBarTitleText": "记金日历"
+        "navigationBarTitleText": "攒金日历"
       }
     },
     {
@@ -43,7 +43,7 @@
     {
       "path": "pages/holdings/edit",
       "style": {
-        "navigationBarTitleText": "添加黄金"
+        "navigationBarTitleText": "记一笔"
       }
     },
     {

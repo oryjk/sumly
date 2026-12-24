@@ -4,11 +4,11 @@ import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
  * 暗黑金「个人攒金名片」Hero 卡展示组件。
  * 仅接收 props 并派发交互事件，不直接调用 API 或认证存储。
  */
+import { evaluateMilestoneProgress } from "@/utils/holdings/vault";
 import { computed } from "vue";
 import type { AuthUser } from "@/types/auth";
 import {
   accountMonogram,
-  formatCompanionDays,
   formatMaskedAccountIdentifier,
   formatProfileCount,
   formatProfileGrams,
@@ -30,18 +30,17 @@ const emit = defineEmits<{
   (e: "open-guest-import"): void;
 }>();
 
-const guestValueTags = ["云同步", "多设备", "防丢失"];
-
 const displayName = computed(() => props.user?.nickname?.trim() || "记金用户");
 const monogram = computed(() => accountMonogram(props.user?.nickname));
 const providerLabel = computed(() => providerBadgeLabel(props.user?.provider));
-const maskedIdentifier = computed(() =>
-  props.user ? formatMaskedAccountIdentifier(props.user) : "",
-);
+const maskedIdentifier = computed(() => (props.user ? formatMaskedAccountIdentifier(props.user) : ""));
 const gramsText = computed(() => formatProfileGrams(props.summary.activeGrams, props.hideAmounts));
 const countText = computed(() => formatProfileCount(props.summary.activeCount, props.hideAmounts));
-const daysText = computed(() => formatCompanionDays(props.summary.companionDays));
-
+const goalText = computed(() => {
+  if (props.hideAmounts) return "••••";
+  const milestone = evaluateMilestoneProgress(props.summary.activeGrams);
+  return String(milestone.next?.targetGrams ?? milestone.current?.targetGrams ?? "—") + " g";
+});
 const cloudIconLabel = computed(() => {
   switch (props.cloudBadge.tone) {
     case "synced":
@@ -111,67 +110,31 @@ function handleCloudTap() {
       </view>
     </view>
 
-    <view v-else class="hero-block">
-      <view class="hero-top">
-        <view class="gold-bag-badge">
-          <view class="gold-bag-glyph"><GoldIcon name="holdings" /></view>
-        </view>
-        <view class="identity-col">
-          <text class="guest-headline">让积累，有自己的名字</text>
-          <view class="guest-status-row">
-            <view class="tone-dot tone-dot-guest" />
-            <text class="guest-mode-text">本地离线记账中</text>
-          </view>
-        </view>
+    <view v-else class="hero-top" role="button" @tap="emit('open-login')">
+      <view class="gold-bag-badge"
+        ><view class="gold-bag-glyph"><GoldIcon name="layers" /></view
+      ></view>
+      <view class="identity-col">
+        <text class="guest-headline">登录 / 注册</text>
+        <text class="identity-sub">游客模式 · 当前账本不同步</text>
       </view>
-
-      <view class="value-tags">
-        <view v-for="tag in guestValueTags" :key="tag" class="value-tag">
-          <GoldIcon name="check" />
-          <text class="value-tag-text">{{ tag }}</text>
-        </view>
-      </view>
-
-      <button class="gold-primary-button login-cta" @tap="emit('open-login')">
-        登录 / 注册
-      </button>
+      <text>›</text>
     </view>
-
-    <view class="hero-divider" />
-
     <view class="archive-section">
-      <view class="archive-header">
-        <view class="archive-title-wrap">
-          <view class="archive-spark"><GoldIcon name="vault" /></view>
-          <text class="archive-title">我的攒金档案</text>
-        </view>
-        <view
-          class="milestone-pill"
-          :class="{ 'milestone-pill-unlocked': props.summary.hasUnlockedMilestone }"
-        >
-          <text
-            class="milestone-text"
-            :class="{ 'milestone-text-unlocked': props.summary.hasUnlockedMilestone }"
-          >
-            {{ props.summary.milestoneTitle }}
-          </text>
-        </view>
-      </view>
-
       <view class="archive-metrics">
         <view class="metric-cell">
           <text class="metric-value metric-value-gold">{{ gramsText }}</text>
-          <text class="metric-label">累计有效克重</text>
+          <text class="metric-label">黄金持有</text>
         </view>
-        <view class="metric-sep" />
+
         <view class="metric-cell">
           <text class="metric-value">{{ countText }}</text>
           <text class="metric-label">持仓笔数</text>
         </view>
-        <view class="metric-sep" />
+
         <view class="metric-cell">
-          <text class="metric-value metric-value-soft">{{ daysText }}</text>
-          <text class="metric-label">陪伴天数</text>
+          <text class="metric-value metric-value-soft">{{ goalText }}</text>
+          <text class="metric-label">攒金目标</text>
         </view>
       </view>
     </view>
@@ -180,14 +143,8 @@ function handleCloudTap() {
 
 <style scoped>
 .hero-card {
-  background: var(--gold-color-hero);
-  border: var(--gold-border-width) solid var(--gold-color-accent-border);
-  border-radius: var(--gold-component-card-radius);
-  padding: var(--gold-space-32);
-  margin-bottom: var(--gold-space-card-gap);
-  box-shadow: var(--gold-shadow-card);
+  margin-bottom: var(--gold-space-40);
 }
-
 .hero-block {
   display: flex;
   flex-direction: column;
@@ -202,24 +159,18 @@ function handleCloudTap() {
 
 .avatar-circle,
 .gold-bag-badge {
-  width: 92rpx;
-  height: 92rpx;
+  width: 104rpx;
+  height: 104rpx;
   border-radius: var(--gold-radius-round);
-  border: var(--gold-border-width-strong) solid var(--gold-color-accent-border);
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--gold-cell);
   flex-shrink: 0;
 }
-
 .avatar-circle {
-  background: linear-gradient(135deg, var(--gold-color-accent-soft), var(--gold-color-accent));
+  background: var(--gold-accent);
 }
-
-.gold-bag-badge {
-  background: var(--gold-color-accent-bg);
-}
-
 .avatar-text,
 .gold-bag-glyph {
   font-size: var(--gold-font-40);
@@ -378,12 +329,22 @@ function handleCloudTap() {
   flex-shrink: 0;
 }
 
-.tone-dot-synced { background: var(--gold-color-success); }
+.tone-dot-synced {
+  background: var(--gold-color-success);
+}
 .tone-dot-syncing,
-.tone-dot-pending { background: var(--gold-color-accent); }
-.tone-dot-failed { background: var(--gold-color-temp-warm); }
-.tone-dot-conflict { background: var(--gold-color-danger); }
-.tone-dot-guest { background: var(--gold-color-text-faint); }
+.tone-dot-pending {
+  background: var(--gold-color-accent);
+}
+.tone-dot-failed {
+  background: var(--gold-color-temp-warm);
+}
+.tone-dot-conflict {
+  background: var(--gold-color-danger);
+}
+.tone-dot-guest {
+  background: var(--gold-color-text-faint);
+}
 
 .cloud-status-title {
   font-size: var(--gold-font-24);
@@ -423,146 +384,26 @@ function handleCloudTap() {
   flex-shrink: 0;
 }
 
-.guest-status-row {
-  display: flex;
-  align-items: center;
-  gap: var(--gold-space-10);
-}
-
-.guest-mode-text {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-text-secondary);
-}
-
-.value-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gold-space-12);
-}
-
-.value-tag {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-accent);
-  display: flex;
-  align-items: center;
-  gap: var(--gold-space-8);
-  padding: var(--gold-space-8) var(--gold-space-18);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-bg);
-  border: var(--gold-border-card);
-}
-
-.value-tag-dot {
-  width: 8rpx;
-  height: 8rpx;
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-accent);
-}
-
-.value-tag-text {
-  font-size: var(--gold-font-24);
-  font-weight: var(--gold-weight-medium);
-  color: var(--gold-color-accent-soft);
-}
-
-.login-cta {
-  width: 100%;
-}
-
-.hero-divider {
-  height: var(--gold-border-width);
-  background: var(--gold-color-border);
-  margin: var(--gold-space-24) 0;
-}
-
-.archive-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-18);
-}
-
-.archive-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gold-space-12);
-}
-
-.archive-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--gold-space-10);
-}
-
-.archive-spark {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-accent);
-}
-
-.archive-title {
-  font-size: var(--gold-font-26);
-  font-weight: var(--gold-weight-semibold);
-  color: var(--gold-color-text-secondary);
-}
-
-.milestone-pill {
-  padding: var(--gold-space-6) var(--gold-space-16);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-surface-elevated);
-  border: var(--gold-border-card);
-}
-
-.milestone-pill-unlocked {
-  background: var(--gold-color-accent-bg);
-  border-color: var(--gold-color-accent-border);
-}
-
-.milestone-text {
-  font-size: var(--gold-font-22);
-  font-weight: var(--gold-weight-semibold);
-  color: var(--gold-color-text-secondary);
-}
-
-.milestone-text-unlocked {
-  color: var(--gold-color-accent-soft);
-}
-
 .archive-metrics {
   display: flex;
   align-items: center;
-  padding: var(--gold-space-20) var(--gold-space-8);
-  border-radius: var(--gold-radius-sm);
-  background: var(--gold-color-bg);
-  border: var(--gold-border-card);
+  justify-content: space-between;
+  margin-top: var(--gold-space-40);
+  gap: var(--gold-space-16);
 }
-
 .metric-cell {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--gold-space-8);
-  min-width: 0;
+  text-align: center;
+  gap: var(--gold-space-6);
 }
-
-.metric-sep {
-  width: var(--gold-border-width);
-  height: 48rpx;
-  background: var(--gold-color-border);
-}
-
 .metric-value {
-  font-size: var(--gold-font-30);
-  font-weight: var(--gold-weight-bold);
-  color: var(--gold-color-text-primary);
-  line-height: var(--gold-leading-tight);
+  font-size: var(--gold-font-36);
+  font-weight: var(--gold-weight-semibold);
+  overflow-wrap: anywhere;
 }
-
-.metric-value-gold { color: var(--gold-color-accent); }
-.metric-value-soft { color: var(--gold-color-accent-soft); }
-
 .metric-label {
+  color: var(--gold-muted);
   font-size: var(--gold-font-22);
-  color: var(--gold-color-text-muted);
 }
 </style>

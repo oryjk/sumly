@@ -14,6 +14,9 @@ const props = defineProps<{
   syncStatus: SyncStatus;
   conflictCount: number;
   syncError: string | null;
+  panelOpen: boolean;
+  price: number | null;
+  basis: string;
   overview: GoldPortfolioReturn | null;
   hidden: boolean;
   book: string;
@@ -21,6 +24,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  (e: "toggle-books"): void;
+  (e: "change-basis"): void;
   (e: "sync-now"): void;
   (e: "open-settings"): void;
   (e: "toggle-hidden"): void;
@@ -34,7 +39,7 @@ const newBookName = ref("");
 
 const trendClass = computed(() => {
   const profit = props.overview?.profit;
-  if (profit === null || profit === undefined || profit === 0) return "";
+  if (props.hidden || profit === null || profit === undefined || profit === 0) return "";
   return profit > 0 ? "gold-up" : "gold-down";
 });
 
@@ -61,17 +66,11 @@ function submitCreateBook() {
         <text v-else-if="syncStatus === 'error'" class="sync-banner-text">
           同步暂未完成：{{ syncError ?? "网络异常" }}
         </text>
-        <text v-else-if="syncStatus === 'syncing'" class="sync-banner-text">
-          正在与云端同步持仓…
-        </text>
-        <text v-else class="sync-banner-text">
-          有本地修改待同步到云端
-        </text>
+        <text v-else-if="syncStatus === 'syncing'" class="sync-banner-text"> 正在与云端同步持仓… </text>
+        <text v-else class="sync-banner-text"> 有本地修改待同步到云端 </text>
       </view>
       <view class="sync-banner-actions">
-        <text v-if="syncStatus === 'conflict'" class="sync-banner-btn" @tap="emit('open-settings')">
-          去设置
-        </text>
+        <text v-if="syncStatus === 'conflict'" class="sync-banner-btn" @tap="emit('open-settings')"> 去设置 </text>
         <template v-else-if="syncStatus !== 'syncing'">
           <text class="sync-banner-btn" @tap="emit('sync-now')">立即同步</text>
           <text class="sync-banner-link" @tap="emit('open-settings')">设置</text>
@@ -79,67 +78,87 @@ function submitCreateBook() {
       </view>
     </view>
 
-    <view class="holdings-overview-head">
-      <text class="holdings-overview-title">我的持仓</text>
-      <view class="holdings-overview-ops">
-        <view class="gold-round-action" aria-label="复制摘要" @tap="emit('copy-summary')"><GoldIcon name="copy" /></view>
-        <view class="gold-round-action" :aria-label="hidden ? '显示金额' : '隐藏金额'" @tap="emit('toggle-hidden')">
-          <GoldIcon :name="hidden ? 'hidden' : 'eye'" />
+    <view class="gold-page-head">
+      <text class="gold-page-title">我的黄金</text>
+      <view class="book-link" @tap="emit('toggle-books')">{{ book || "全部账本" }} ﹀</view>
+    </view>
+    <view v-if="panelOpen">
+      <view class="holdings-toolbar">
+        <scroll-view scroll-x class="holdings-books" :show-scrollbar="false">
+          <view class="holdings-books-inner">
+            <view
+              class="gold-capsule"
+              :class="{ 'gold-capsule-active': book === '' }"
+              @tap="emit('select-book', '')"
+            >
+              全部
+            </view>
+            <view
+              v-for="item in books"
+              :key="item"
+              class="gold-capsule"
+              :class="{ 'gold-capsule-active': book === item }"
+              @tap="emit('select-book', item)"
+            >
+              {{ item }}
+            </view>
+            <view class="gold-capsule" @tap="showBookInput = true">＋ 新建</view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view v-if="showBookInput" class="gold-card holdings-book-create">
+        <input
+          class="holdings-book-input"
+          :value="newBookName"
+          placeholder="输入新账本名称"
+          placeholder-class="holdings-book-placeholder"
+          @input="onBookNameInput"
+        />
+        <view class="holdings-book-actions">
+          <button class="gold-plain-button holdings-book-action" @tap="showBookInput = false">取消</button>
+          <button class="gold-primary-button holdings-book-action" @tap="submitCreateBook">创建</button>
         </view>
       </view>
+
+      <view class="holdings-toolbar book-link" @tap="emit('copy-summary')">复制持仓摘要</view>
     </view>
     <view class="gold-card holdings-overview">
-      <text class="holdings-overview-label">现在卖预计到手（元）</text>
+      <view class="gold-row holdings-overview-label">
+        <view
+          class="holdings-overview-ops"
+          role="button"
+          :aria-label="hidden ? '显示金额' : '隐藏金额'"
+          @tap="emit('toggle-hidden')"
+          >预计到手 (元) <view class="eye"><GoldIcon :name="hidden ? 'hidden' : 'eye'" /></view
+        ></view>
+        <view @tap="emit('change-basis')"
+          >{{ basis === "domestic" ? "国内金" : "伦敦金" }} {{ formatMoney(price, false) }} ﹀</view
+        >
+      </view>
       <view class="holdings-total">{{ formatMoney(overview?.proceeds ?? null, hidden) }}</view>
       <view class="holdings-overview-row">
-        <text class="holdings-overview-label">真实盈亏</text>
+        <text class="holdings-overview-label">持有盈亏</text>
         <text class="holdings-overview-profit" :class="trendClass">
           {{ formatSignedMoney(overview?.profit ?? null, hidden) }}
           <text class="holdings-overview-percent">{{ formatPercent(overview?.profitPercent, hidden) }}</text>
         </text>
       </view>
       <view class="holdings-facts">
-        <view><text class="holdings-overview-label">总持有</text><view class="holdings-overview-value">{{ formatGrams(overview?.grams ?? null, hidden) }}</view></view>
-        <view><text class="holdings-overview-label">总投入</text><view class="holdings-overview-value">{{ formatMoney(overview?.totalCost ?? null, hidden) }}</view></view>
-        <view><text class="holdings-overview-label">保本价 / 克</text><view class="holdings-overview-value">{{ formatMoney(overview?.breakEvenPrice ?? null, hidden) }}</view></view>
-      </view>
-    </view>
-
-    <view class="holdings-toolbar">
-      <scroll-view scroll-x class="holdings-books" :show-scrollbar="false">
-        <view class="holdings-books-inner">
-          <view
-            class="gold-capsule"
-            :class="{ 'gold-capsule-active': book === '' }"
-            @tap="emit('select-book', '')"
-          >
-            全部
-          </view>
-          <view
-            v-for="item in books"
-            :key="item"
-            class="gold-capsule"
-            :class="{ 'gold-capsule-active': book === item }"
-            @tap="emit('select-book', item)"
-          >
-            {{ item }}
-          </view>
-          <view class="gold-capsule" @tap="showBookInput = true">＋ 新建</view>
-        </view>
-      </scroll-view>
-    </view>
-
-    <view v-if="showBookInput" class="gold-card holdings-book-create">
-      <input
-        class="holdings-book-input"
-        :value="newBookName"
-        placeholder="输入新账本名称"
-        placeholder-class="holdings-book-placeholder"
-        @input="onBookNameInput"
-      />
-      <view class="holdings-book-actions">
-        <button class="gold-plain-button holdings-book-action" @tap="showBookInput = false">取消</button>
-        <button class="gold-primary-button holdings-book-action" @tap="submitCreateBook">创建</button>
+        <view
+          ><text class="holdings-overview-label">总持有</text
+          ><view class="holdings-overview-value">{{ formatGrams(overview?.grams ?? null, hidden) }}</view></view
+        >
+        <view
+          ><text class="holdings-overview-label">累计投入</text
+          ><view class="holdings-overview-value">{{ formatMoney(overview?.totalCost ?? null, hidden) }}</view></view
+        >
+        <view
+          ><text class="holdings-overview-label">保本价 / 克</text
+          ><view class="holdings-overview-value">{{
+            formatMoney(overview?.breakEvenPrice ?? null, hidden)
+          }}</view></view
+        >
       </view>
     </view>
   </view>
@@ -199,26 +218,25 @@ function submitCreateBook() {
   color: var(--gold-color-accent-soft);
 }
 
-.holdings-overview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--gold-space-24);
+.book-link {
+  max-width: 54%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gold-service-text);
+  font-size: var(--gold-font-26);
+  padding: var(--gold-space-16) 0;
 }
-
-.holdings-overview-title {
-  font-size: var(--gold-font-44);
-  font-weight: var(--gold-weight-bold);
+.eye {
+  font-size: var(--gold-font-40);
 }
-
 .holdings-overview {
-  background: var(--gold-color-hero);
-  border-color: var(--gold-color-accent-border);
+  margin-bottom: 0;
 }
-
 .holdings-total {
   color: var(--gold-color-accent);
-  font-size: var(--gold-font-76);
+  margin-top: var(--gold-space-14);
+  font-size: var(--gold-font-display);
   font-weight: var(--gold-weight-bold);
   line-height: var(--gold-leading-snug);
   overflow-wrap: anywhere;
@@ -244,10 +262,9 @@ function submitCreateBook() {
   gap: var(--gold-space-10);
 }
 
-
 .holdings-overview-row {
   display: flex;
-  justify-content: space-between;
+  gap: var(--gold-space-14);
   align-items: baseline;
   padding: var(--gold-space-12) 0;
 }
@@ -258,7 +275,7 @@ function submitCreateBook() {
 }
 
 .holdings-overview-value {
-  font-size: var(--gold-font-26);
+  font-size: var(--gold-font-28);
   margin-top: var(--gold-space-6);
   font-weight: var(--gold-weight-semibold);
   color: var(--gold-color-text-primary);

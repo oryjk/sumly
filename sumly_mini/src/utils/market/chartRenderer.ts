@@ -20,11 +20,8 @@ export const CHART_PAD_BOTTOM = 16;
 /* decorative: Canvas 主图绘制色板（严格对应 gold-tokens.css 语义色） */
 const GOLD_COLOR = "#F6C666" /* decorative */;
 const GOLD_SOFT = "#FFE1A3" /* decorative */;
-const GOLD_FILL = "rgba(246, 198, 102, 0.14)" /* decorative */;
 const UP_COLOR = "#FF7474" /* decorative */;
-const UP_FILL = "rgba(255, 116, 116, 0.16)" /* decorative */;
 const DOWN_COLOR = "#48D5A0" /* decorative */;
-const DOWN_FILL = "rgba(72, 213, 160, 0.16)" /* decorative */;
 const GRID_COLOR = "rgba(255, 255, 255, 0.07)" /* decorative */;
 const REF_DASH = "rgba(255, 224, 138, 0.58)" /* decorative */;
 const BOX_FILL = "rgba(246, 198, 102, 0.07)" /* decorative */;
@@ -63,32 +60,6 @@ function setDash(ctx: UniApp.CanvasContext, pattern: number[]) {
   if (typeof ctx.setLineDash === "function") {
     ctx.setLineDash(pattern, 0);
   }
-}
-
-function drawRealtimeSegment(
-  ctx: UniApp.CanvasContext,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  baseY: number,
-  isUp: boolean,
-) {
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.lineTo(x2, baseY);
-  ctx.lineTo(x1, baseY);
-  ctx.closePath();
-  ctx.setFillStyle(isUp ? UP_FILL : DOWN_FILL);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.setLineWidth(1.9);
-  ctx.setStrokeStyle(isUp ? UP_COLOR : DOWN_COLOR);
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.stroke();
 }
 
 /**
@@ -184,43 +155,7 @@ export function renderGoldChart(input: GoldChartRenderInput): HoldingMarkerScree
   }
 
   // 4. 价格主曲线
-  if (!daily && refClose !== null && refY !== null && points.length >= 2) {
-    const clampedBaseY = Math.min(plotBottom, Math.max(plotTop, refY));
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const a = points[i];
-      const b = points[i + 1];
-      const ax = xOf(a.time);
-      const ay = yOfPrice(a.price);
-      const bx = xOf(b.time);
-      const by = yOfPrice(b.price);
-      const aUp = a.price >= refClose;
-      const bUp = b.price >= refClose;
-      if (aUp === bUp) {
-        drawRealtimeSegment(ctx, ax, ay, bx, by, clampedBaseY, aUp);
-      } else {
-        const denom = b.price - a.price;
-        const t = denom !== 0 ? (refClose - a.price) / denom : 0.5;
-        const mx = ax + (bx - ax) * t;
-        drawRealtimeSegment(ctx, ax, ay, mx, clampedBaseY, clampedBaseY, aUp);
-        drawRealtimeSegment(ctx, mx, clampedBaseY, bx, by, clampedBaseY, bUp);
-      }
-    }
-  } else if (points.length >= 2) {
-    const firstX = xOf(points[0].time);
-    const lastX = xOf(points[points.length - 1].time);
-    ctx.beginPath();
-    points.forEach((pt, idx) => {
-      const x = xOf(pt.time);
-      const y = yOfPrice(pt.price);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.lineTo(lastX, plotBottom);
-    ctx.lineTo(firstX, plotBottom);
-    ctx.closePath();
-    ctx.setFillStyle(GOLD_FILL);
-    ctx.fill();
-
+  if (points.length >= 2) {
     ctx.beginPath();
     ctx.setLineWidth(1.9);
     ctx.setStrokeStyle(GOLD_COLOR);
@@ -231,6 +166,11 @@ export function renderGoldChart(input: GoldChartRenderInput): HoldingMarkerScree
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
+    const last = points[points.length - 1];
+    ctx.beginPath();
+    ctx.setFillStyle(GOLD_COLOR);
+    ctx.arc(xOf(last.time), yOfPrice(last.price), 3, 0, 2 * Math.PI);
+    ctx.fill();
   } else if (points.length === 1) {
     ctx.beginPath();
     ctx.setFillStyle(GOLD_COLOR);

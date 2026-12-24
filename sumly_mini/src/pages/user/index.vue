@@ -28,6 +28,8 @@ import { useHoldingsStore } from "@/stores/holdings";
 import { useHoldingsSync } from "@/stores/holdingsSync";
 import {
   navigateToFeedbackCenter,
+  openHoldingsPanel,
+  navigateToCalculator,
   navigateToKnowledgeHub,
   navigateToUserSettings,
 } from "@/stores/navigation";
@@ -82,9 +84,7 @@ const cloudBadge = computed(() =>
     lastError: sync.lastError.value,
   }),
 );
-const visibility = computed(() =>
-  appConfig.resolveVisibility(currentUser.value?.membership ?? null),
-);
+const visibility = computed(() => appConfig.resolveVisibility(currentUser.value?.membership ?? null));
 const membershipCard = computed(() =>
   formatAccountMembership(currentUser.value?.membership ?? null, {
     paywall: appConfig.membershipPaywall.value,
@@ -147,11 +147,7 @@ async function completeLoginTransition() {
   void appConfig.refresh({ force: true });
 }
 
-async function runAuthAction(
-  action: () => Promise<void>,
-  failure: string,
-  completeLogin = false,
-) {
+async function runAuthAction(action: () => Promise<void>, failure: string, completeLogin = false) {
   if (authBusy.value) return;
   authBusy.value = true;
   clearFeedback();
@@ -204,9 +200,7 @@ function handleSendEmailCode(payload: { email: string; purpose: EmailPurpose }) 
 function handleSubmitEmailRegister(payload: { email: string; password: string; code: string }) {
   void runAuthAction(
     async () => {
-      session.applyLoginResult(
-        await registerWithEmail(payload.email, payload.password, payload.code),
-      );
+      session.applyLoginResult(await registerWithEmail(payload.email, payload.password, payload.code));
     },
     "邮箱注册失败",
     true,
@@ -312,12 +306,9 @@ onShow(() => {
 <template>
   <page-meta :page-style="pageLockStyle" />
   <view class="page-container page-body" :style="insets">
-    <view class="header-bar">
-      <view class="header-copy">
-        <text class="header-title">我的</text>
-        <text class="header-subtitle">记下每一克，积累每一天</text>
-      </view>
-      <view class="settings-icon-btn" hover-class="row-hover" @tap="navigateToUserSettings()">
+    <view class="gold-page-head">
+      <text class="gold-page-title">我的</text>
+      <view class="settings-icon-btn gold-round-action" aria-label="设置" @tap="navigateToUserSettings()">
         <GoldIcon name="settings" />
         <view
           v-if="cloudBadge.settingsAttention"
@@ -346,6 +337,7 @@ onShow(() => {
         :membership-card="membershipCard"
         :hide-amounts="preferences.hideAmounts.value"
         :settings-attention="cloudBadge.settingsAttention"
+        @shortcut="$event === 'calculator' ? navigateToCalculator() : openHoldingsPanel($event)"
         @toggle-privacy="handleTogglePrivacy"
         @open-knowledge="navigateToKnowledgeHub()"
         @open-feedback="navigateToFeedbackCenter()"
@@ -390,47 +382,8 @@ onShow(() => {
 </template>
 
 <style scoped>
-.header-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gold-space-16);
-  margin-bottom: var(--gold-space-24);
-}
-.header-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-6);
-}
-.header-title {
-  font-size: var(--gold-font-44);
-  font-weight: var(--gold-weight-bold);
-  color: var(--gold-color-text-primary);
-  line-height: var(--gold-leading-tight);
-}
-.header-subtitle {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-text-secondary);
-}
 .settings-icon-btn {
-  color: var(--gold-color-text-secondary);
-  font-size: var(--gold-font-40);
   position: relative;
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-surface);
-  border: var(--gold-border-width) solid var(--gold-color-accent-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.row-hover { opacity: 0.78; }
-.settings-glyph {
-  font-size: var(--gold-font-34);
-  color: var(--gold-color-accent-soft);
-  line-height: var(--gold-leading-none);
 }
 .settings-dot {
   position: absolute;
@@ -441,13 +394,16 @@ onShow(() => {
   border-radius: var(--gold-radius-round);
   background: var(--gold-color-accent);
 }
-.settings-dot-urgent { background: var(--gold-color-danger); }
+.settings-dot-urgent {
+  background: var(--gold-color-danger);
+}
 .stretch-wrap {
   display: flex;
   flex-direction: column;
   align-items: stretch;
 }
 .mock-banner {
+  margin-top: var(--gold-space-24);
   background: var(--gold-component-card-bg);
   border: var(--gold-component-card-border);
   border-radius: var(--gold-component-card-radius);

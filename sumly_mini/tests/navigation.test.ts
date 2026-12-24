@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { APP_ROUTES, openAddHolding, tabPath, type TabKey } from "../src/stores/navigation";
+import {
+  navigateToHoldingEdit,
+  navigateToHoldingDetail,
+  openHoldingsPanel,
+  APP_ROUTES,
+  openAddHolding,
+  tabPath,
+  type TabKey,
+} from "../src/stores/navigation";
 
 const TABS: TabKey[] = ["market", "holdings", "calendar", "account"];
 
@@ -26,4 +34,28 @@ describe("添加黄金与分包路由入口", () => {
     expect(APP_ROUTES.feedbackCenter).toBe("/pages/feedback/index");
     expect(APP_ROUTES.userSettings).toBe("/pages/user/settings");
   });
+});
+
+it("补记传递选中日期，编辑仍以记录为准，提醒入口定位到所选持仓", () => {
+  const globals = globalThis as Record<string, unknown>;
+  const original = globals.uni;
+  const calls: string[] = [];
+  const capture = ({ url }: { url: string }) => calls.push(url);
+  try {
+    globals.uni = { navigateTo: capture, reLaunch: capture };
+    const day = Date.UTC(2026, 11, 6, 12);
+    navigateToHoldingEdit(undefined, day);
+    navigateToHoldingEdit("a&b", day);
+    openHoldingsPanel("alerts");
+    navigateToHoldingDetail("a&b", true);
+    expect(calls).toEqual([
+      `/pages/holdings/edit?day=${day}`,
+      "/pages/holdings/edit?id=a%26b",
+      "/pages/holdings/index?panel=alerts",
+      "/pages/holdings/detail?id=a%26b&alerts=1",
+    ]);
+  } finally {
+    if (original === undefined) delete globals.uni;
+    else globals.uni = original;
+  }
 });

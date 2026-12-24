@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#101216">
-  <title>记金 · 双端界面预览</title>
+  <title>记金 · 第 06 版双端预览</title>
   <style>
     * { box-sizing:border-box }
     :root { color-scheme:dark; --gold:#f6c666; --muted:#acb1bd; --border:#ffffff19 }
     body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column;
-      background:radial-gradient(ellipse at 50% 60%,#24262c,#101216 75%); color:#f5f5f7;
+      background:#101216; color:#f5f5f7;
       font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif }
     header, nav, .brand, .legend, main { display:flex; align-items:center }
     header { padding:14px 3vw; border-bottom:1px solid var(--border); justify-content:space-between; gap:12px }
@@ -55,7 +55,7 @@
       <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 18h10l3 8H1zm16 0h10l2 8H16zM11 6h10l3 8H8z"/>
       </svg>
-      <strong>记金</strong><span>界面预览</span>
+      <strong>记金</strong><span>精简黑金 · 06</span>
     </div>
     <nav aria-label="预览方式">
       <button data-view="h5">H5 交互</button>
@@ -63,24 +63,22 @@
       <button data-view="ios">iOS 截图</button>
     </nav>
     <div class="note">两端使用独立示例数据</div>
-    <a class="compare-link" href="./compare/">前后对比 ↗</a>
+    <a class="compare-link" href="./compare/">历史对比 ↗</a>
   </header>
   <main>
     <section id="h5">
-      <div class="legend"><span>小程序 · H5 交互版</span><a href="./app/" target="_blank" rel="noopener">单独打开 ↗</a></div>
-      <iframe class="screen" title="记金 H5 模拟数据预览" src="./app/"></iframe>
+      <div class="legend"><span>小程序 · 06 交互预览</span><a href="./app/" target="_blank" rel="noopener">单独打开 ↗</a></div>
+      <iframe class="screen" title="记金 H5 模拟数据预览" src="./app/?v=06"></iframe>
     </section>
     <section id="ios">
       <div class="legend">
-        <span>iOS · 模拟器截图</span>
+        <span>iOS · 1.0.12 (99)</span>
         <select aria-label="选择 iOS 截图">
-          <option value="selected">行情选点</option>
-          <option value="native">持仓总览</option>
-          <option value="03-vault-and-glyphs">攒金盒</option>
-          <option value="01-quick-add">记一笔</option>
-          <option value="tabbar-calendar">日历</option>
-          <option value="account-guest">我的</option>
-          <option value="settings-guest">设置</option>
+          <option value="home">行情</option>
+          <option value="holdings">持有</option>
+          <option value="calendar">攒金日历</option>
+          <option value="user">我的</option>
+          <option value="edit">记一笔</option>
         </select>
       </div>
       <div class="screen"><img alt=""></div>
@@ -93,12 +91,12 @@
     const shot = document.querySelector("img");
     const frame = document.querySelector("iframe");
     const routes = {
-      "home/index":"selected", "holdings/index":"native", "holdings/edit":"01-quick-add",
-      "calendar/index":"tabbar-calendar", "user/index":"account-guest", "user/settings":"settings-guest"
+      "/":"home", "home/index":"home", "holdings/index":"holdings", "holdings/edit":"edit",
+      "calendar/index":"calendar", "user/index":"user"
     };
     function renderShot() {
       shot.alt = "iOS 模拟器 · " + menu.selectedOptions[0].text;
-      shot.src = "./ios/" + menu.value + ".png";
+      shot.src = "./ios06/" + menu.value + ".png";
       shot.parentElement.scrollTop = 0;
     }
     function show(mode) {
@@ -115,7 +113,7 @@
     let previous = "";
     setInterval(() => {
       if (document.hidden || document.body.dataset.mode === "ios") return;
-      const route = frame.contentWindow.location.hash.split("?")[0].replace("#/pages/", "");
+      const route = frame.contentWindow.location.hash.split("?")[0].replace(/^#(?:\/pages\/)?/, "") || "/";
       if (route !== previous && routes[route]) {
         menu.value = routes[route];
         renderShot();

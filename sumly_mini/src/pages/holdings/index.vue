@@ -5,13 +5,17 @@ import { tabPageInsets } from "@/utils/tabPageInsets";
  * 页面只做编排；成本、盈亏、攒金盒与洞察计算都在 utils/holdings 层，持久化由 store 负责。
  */
 import { computed, ref } from "vue";
-import { onHide, onShow } from "@dcloudio/uni-app";
+import GoldIcon from "@/components/GoldIcon/GoldIcon.vue";
+import { displayName } from "@/utils/holdings/selection";
+import { formatGrams, formatMoney } from "@/utils/holdings/presentation";
+import { onHide, onShow, onLoad } from "@dcloudio/uni-app";
 import { useHoldingsStore } from "@/stores/holdings";
 import { useHoldingsSync } from "@/stores/holdingsSync";
 import { useMarketStore } from "@/stores/market";
 import { useHoldingAlerts } from "@/stores/holdingAlerts";
 import { usePreferencesStore } from "@/stores/preferences";
 import {
+  type HoldingsPanel,
   navigateToCalculator,
   navigateToHoldingDetail,
   navigateToHoldingEdit,
@@ -26,6 +30,7 @@ import type { HoldingDisposition, HoldingRecord } from "@/types/holdings";
 import GoldTabBar from "@/components/GoldTabBar/GoldTabBar.vue";
 import DisposeHolding from "./components/DisposeHolding.vue";
 import GoldVaultCard from "./components/GoldVaultCard.vue";
+import HoldingsBatch from "./components/HoldingsBatch.vue";
 import HoldingCard from "./components/HoldingCard.vue";
 import HoldingsInsightsCard from "./components/HoldingsInsightsCard.vue";
 import HoldingsOverviewBar from "./components/HoldingsOverviewBar.vue";
@@ -38,6 +43,24 @@ const alerts = useHoldingAlerts();
 const preferences = usePreferencesStore();
 const session = getSession();
 
+const panel = ref<HoldingsPanel | "history" | "insights" | null>(null);
+const filtersOpen = ref(false);
+function togglePanel(next: HoldingsPanel | "history" | "insights") {
+  panel.value = panel.value === next ? null : next;
+}
+onLoad((options) => {
+  const key = options?.panel;
+  if (key === "vault" || key === "books" || key === "alerts") panel.value = key;
+});
+function changeBasis() {
+  if (market.loading.value) return;
+  uni.showActionSheet({
+    itemList: ["国内金", "伦敦金"],
+    success: ({ tapIndex }) => {
+      void market.switchBasis(tapIndex === 0 ? "domestic" : "international");
+    },
+  });
+}
 const search = ref("");
 const filter = ref<HoldingFilter>("all");
 const sort = ref<HoldingSort>("newest");
@@ -75,6 +98,13 @@ const bookScopedRecords = computed(() => {
   return holdings.document.value.records.filter((record) => record.bookName === currentBook);
 });
 
+const panelRecords = computed(() =>
+  bookScopedRecords.value
+    .filter((record) =>
+      panel.value === "alerts" ? record.disposition === "holding" : record.disposition !== "holding",
+    )
+    .sort((a, b) => (b.disposedAt ?? b.timestamp) - (a.disposedAt ?? a.timestamp)),
+);
 const visible = computed(() =>
   selectHoldings(holdings.document.value.records, {
     book: book.value,
@@ -154,8 +184,7 @@ function openDisposal(id: string) {
     toggleSelect(id);
     return;
   }
-  disposalTarget.value =
-    holdings.document.value.records.find((record) => record.id === id) ?? null;
+  disposalTarget.value = holdings.document.value.records.find((record) => record.id === id) ?? null;
 }
 
 function openCalendar() {
@@ -316,6 +345,11 @@ onHide(() => {
       :conflict-count="sync.conflicts.value.length"
       :sync-error="sync.lastError.value"
       :overview="overview"
+      :panel-open="panel === 'books'"
+      :price="price"
+      :basis="market.basis.value"
+      @toggle-books="togglePanel('books')"
+      @change-basis="changeBasis"
       :hidden="hidden"
       :book="book"
       :books="books"
@@ -323,20 +357,79 @@ onHide(() => {
       @open-settings="openSettings"
       @toggle-hidden="preferences.toggleHideAmounts()"
       @copy-summary="copySummary"
-      @select-book="book = $event"
+      @select-book="
+        book = $event;
+        panel = null;
+      "
       @create-book="createBook"
     />
 
-    <GoldVaultCard :records="bookScopedRecords" :hide-amounts="hidden" @add="openAdd" />
+    <view class="gold-shortcuts">
+      <view class="gold-shortcut" @tap="openCalculator"
+        ><view class="gold-shortcut-icon"><GoldIcon name="calculator" /></view>算一算</view
+      >
+      <view
+        class="gold-shortcut"
+        :class="{ 'gold-shortcut-on': panel === 'insights' }"
+        @tap="togglePanel('insights')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="pie" /></view>持仓分析</view
+      >
+      <view class="gold-shortcut" :class="{ 'gold-shortcut-on': panel === 'history' }" @tap="togglePanel('history')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="history" /></view>赠卖记录</view
+      >
+      <view class="gold-shortcut" :class="{ 'gold-shortcut-on': panel === 'alerts' }" @tap="togglePanel('alerts')"
+        ><view class="gold-shortcut-icon"><GoldIcon name="bell" /></view>价格提醒</view
+      >
+    </view>
+    <view v-if="panel === 'alerts' || panel === 'history'" class="gold-card">
+      <view class="gold-row"
+        ><text>{{ panel === "alerts" ? "选择持仓设置提醒" : "赠卖记录" }}</text
+        ><text class="panel-link" @tap="panel = null">收起</text></view
+      >
+      <text v-if="!panelRecords.length" class="gold-hint">{{
+        panel === "alerts" ? "暂无持仓，记一笔后可添加提醒" : "暂无赠卖记录"
+      }}</text>
+      <view
+        v-for="item in panelRecords"
+        :key="item.id"
+        class="gold-field-row"
+        @tap="navigateToHoldingDetail(item.id, panel === 'alerts')"
+      >
+        <text>{{ displayName(item) }} · {{ formatGrams(item.grams, hidden) }}</text>
+        <text class="panel-link" v-if="panel === 'alerts'"
+          >{{ item.alerts?.length ? "管理提醒" : "添加提醒" }} ›</text
+        >
+        <text v-else
+          >{{ item.disposition === "sold" ? "卖出 " + formatMoney(item.disposalAmount, hidden) : "赠送" }} ›</text
+        >
+      </view>
+    </view>
+    <GoldVaultCard
+      :expanded="panel === 'vault'"
+      @toggle="togglePanel('vault')"
+      :records="bookScopedRecords"
+      :hide-amounts="hidden"
+      @add="openAdd"
+    />
 
     <HoldingsInsightsCard
+      v-if="panel === 'insights'"
       :records="bookScopedRecords"
       :price="price"
       :hide-amounts="hidden"
       @open-market-overlay="openMarketWithOverlay"
     />
 
-    <view class="gold-card">
+    <view class="gold-row list-heading">
+      <view
+        >持仓明细 <text class="panel-link">{{ hidden ? "••" : visible.length }} 笔</text></view
+      >
+      <view class="gold-actions panel-link" @tap="filtersOpen = !filtersOpen"
+        >{{ filtersOpen ? "收起" : search || filter !== "all" || sort !== "newest" ? "已筛选" : "筛选" }}
+        <GoldIcon name="sliders"
+      /></view>
+    </view>
+    <view class="gold-card" v-if="filtersOpen">
       <view class="holdings-search">
         <input
           class="holdings-search-field"
@@ -345,7 +438,7 @@ onHide(() => {
           placeholder-class="holdings-placeholder"
           @input="onSearchInput"
         />
-        <view class="gold-capsule" @tap="openCalculator">买前算一算</view>
+        <view class="gold-capsule" @tap="selectionMode = true">批量管理</view>
       </view>
 
       <view class="holdings-filters">
@@ -372,35 +465,15 @@ onHide(() => {
       </view>
     </view>
 
-    <view v-if="selectionMode" class="gold-card holdings-batch">
-      <view class="holdings-batch-row">
-        <text class="gold-field-label">已选 {{ selectedIds.length }} 条</text>
-        <view class="holdings-batch-links">
-          <text class="holdings-batch-all" @tap="toggleSelectAll">全选可见</text>
-          <text class="holdings-batch-cancel" @tap="exitSelection">完成</text>
-        </view>
-      </view>
-      <view v-if="books.length > 0" class="holdings-batch-books">
-        <text class="holdings-batch-hint">迁移到账本：</text>
-        <view
-          v-for="target in books"
-          :key="target"
-          class="holdings-op-chip"
-          @tap="moveSelectedTo(target)"
-        >
-          {{ target }}
-        </view>
-      </view>
-      <view class="holdings-batch-actions">
-        <button class="gold-plain-button holdings-batch-action" @tap="confirmDelete">删除所选</button>
-      </view>
-    </view>
-
-    <view class="holdings-entries">
-      <view class="gold-capsule" @tap="openCalendar">记金日历</view>
-      <view class="gold-capsule" @tap="openAdd">＋ 记一笔</view>
-    </view>
-
+    <HoldingsBatch
+      v-if="selectionMode"
+      :books="books"
+      :count="selectedIds.length"
+      @all="toggleSelectAll"
+      @exit="exitSelection"
+      @delete="confirmDelete"
+      @move="moveSelectedTo"
+    />
     <view v-if="holdings.saveError.value" class="holdings-error">
       <text class="gold-hint gold-error">{{ holdings.saveError.value }}</text>
     </view>
@@ -416,13 +489,11 @@ onHide(() => {
     </view>
 
     <view v-else>
-      <view v-if="!selectionMode" class="holdings-select-hint" @tap="selectionMode = true">
-        <text class="gold-hint">轻点卡片查看详情，长按或点此进入批量管理</text>
-      </view>
       <HoldingCard
         v-for="record in visible"
         :key="record.id"
         :record="record"
+        :managing="filtersOpen && !selectionMode"
         :price="price"
         :hidden="hidden"
         :selected="isSelected(record.id)"
@@ -430,6 +501,14 @@ onHide(() => {
         @detail="selectionMode ? toggleSelect($event) : openDetail($event)"
         @dispose="openDisposal"
       />
+      <view v-if="!selectionMode" class="holdings-select-hint" @tap="selectionMode = true">
+        <text class="gold-hint">长按进入批量管理，点筛选可赠卖</text>
+      </view>
+    </view>
+
+    <view class="holdings-entries">
+      <view class="gold-capsule" @tap="openCalendar">攒金日历</view>
+      <view class="gold-capsule" @tap="openAdd">＋ 记一笔</view>
     </view>
 
     <DisposeHolding
@@ -444,6 +523,17 @@ onHide(() => {
 </template>
 
 <style scoped>
+.list-heading {
+  font-size: var(--gold-font-32);
+  font-weight: var(--gold-weight-semibold);
+  min-height: 68rpx;
+}
+.panel-link {
+  color: var(--gold-muted);
+  font-size: var(--gold-font-24);
+  font-weight: var(--gold-weight-normal);
+}
+
 .holdings-search {
   display: flex;
   align-items: center;
@@ -482,66 +572,6 @@ onHide(() => {
   flex-wrap: wrap;
   gap: var(--gold-space-12);
   margin-bottom: var(--gold-space-16);
-}
-
-.holdings-batch {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gold-space-16);
-}
-
-.holdings-batch-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.holdings-batch-links {
-  display: flex;
-  gap: var(--gold-space-20);
-}
-
-.holdings-batch-all {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-accent);
-}
-
-.holdings-batch-cancel {
-  font-size: var(--gold-font-26);
-  color: var(--gold-color-text-muted);
-}
-
-.holdings-batch-books {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gold-space-10);
-}
-
-.holdings-batch-hint {
-  font-size: var(--gold-font-24);
-  color: var(--gold-color-text-muted);
-}
-
-.holdings-op-chip {
-  padding: var(--gold-space-6) var(--gold-space-16);
-  border-radius: var(--gold-radius-round);
-  background: var(--gold-color-surface-elevated);
-  border: var(--gold-border-card);
-  font-size: var(--gold-font-22);
-  color: var(--gold-color-text-secondary);
-}
-
-.holdings-batch-actions {
-  display: flex;
-  gap: var(--gold-space-16);
-}
-
-.holdings-batch-action {
-  flex: 1;
-  margin: 0;
-  padding: var(--gold-space-18) 0;
-  font-size: var(--gold-font-26);
 }
 
 .holdings-select-hint {
