@@ -17,54 +17,61 @@ extension Color {
 /// 颜色/形状只允许引用本令牌，禁止在页面里散落硬编码。
 enum GoldTheme {
     // 底色与卡片
-    static let background = Color(hex: 0x0E0E10)
-    static let card = Color(hex: 0x1A1A1D)
-    static let calendarCell = Color(hex: 0x242428)
+    static let background = Color(hex: 0x0F1115)
+    static let card = Color(hex: 0x1A1D23)
+    static let calendarCell = Color(hex: 0x242830)
     static let cardStroke = Color.white.opacity(0.08)
 
+    static let heroStroke = Color(hex: 0xF6C666).opacity(0.20)
+    static let heroSurface = LinearGradient(
+        colors: [Color(hex: 0x302A22), card, Color(hex: 0x1B1F27)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+    static let panelShadow = Color.black.opacity(0.15)
+
     // 强调
-    static let gold = Color(hex: 0xF2C512)
-    static let goldSoft = Color(hex: 0xFFE08A)
-    static let onGold = Color(hex: 0x1A1A1A)
+    static let gold = Color(hex: 0xF6C666)
+    static let goldSoft = Color(hex: 0xFFE1A3)
+    static let onGold = Color(hex: 0x241B0E)
 
     // 文字
-    static let text = Color(hex: 0xF2F2F5)
-    static let textSecondary = Color(hex: 0xA3A3A3)
-    static let textFaint = Color(hex: 0x6C6C76)
+    static let text = Color(hex: 0xF5F5F7)
+    static let textSecondary = Color(hex: 0xACB1BD)
+    static let textFaint = Color(hex: 0x9097A5)
 
     // 涨跌（国内习惯：红涨绿跌）
-    static let up = Color(hex: 0xFF5D5D)
-    static let down = Color(hex: 0x3DD68C)
+    static let up = Color(hex: 0xFF7474)
+    static let down = Color(hex: 0x48D5A0)
 
     // 温度与宏观语义色
     static let tempFreezing = Color(hex: 0x56B4E9)
-    static let tempCool = Color(hex: 0x3DD68C)
-    static let tempNeutral = Color(hex: 0xFFE08A)
+    static let tempCool = Color(hex: 0x48D5A0)
+    static let tempNeutral = Color(hex: 0xFFE1A3)
     static let tempWarm = Color(hex: 0xF59E0B)
-    static let tempHot = Color(hex: 0xFF5D5D)
+    static let tempHot = Color(hex: 0xFF7474)
 
     // 图表
     static let gridline = Color.white.opacity(0.06)
     static let chartSecondary = Color(hex: 0x56B4E9)
     static let chartTertiary = Color(hex: 0xF59E0B)
 
-    static let holdingsCardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    static let holdingsCardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
     static let holdingPriceShape = UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 0, bottomTrailingRadius: 13, topTrailingRadius: 0)
     static let capsuleShape = Capsule()
     static let circleShape = Circle()
-    static let cardShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+    static let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
     static let subCardShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     static let badgeShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-    static let rangeShape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-    static let serviceText = Color(hex: 0xC4C4C4)
-    static let serviceStroke = Color.white.opacity(0.035)
-    static let chartFill = gold.opacity(0.13)
+    static let rangeShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    static let serviceText = Color(hex: 0xCBD0DA)
+    static let serviceStroke = Color.white.opacity(0.075)
+    static let chartFill = gold.opacity(0.11)
 
     // 底部悬浮导航栏
-    static let tabBarSurface = card.opacity(0.95)
-    static let tabBarHighlight = gold.opacity(0.14)
+    static let tabBarSurface = calendarCell.opacity(0.97)
+    static let tabBarHighlight = gold.opacity(0.12)
     static let tabBarShadow = Color.black.opacity(0.36)
-    static let addButtonShadow = gold.opacity(0.28)
+    static let addButtonShadow = gold.opacity(0.17)
 }
 
 /// 参考稿的圆钱袋轮廓，与购物袋图标区分。
@@ -95,18 +102,40 @@ struct GoldMoneyBagShape: Shape {
 // MARK: - 容器修饰符
 
 extension View {
+    /// 主卡右上角的弧线为装饰，保持正文对比度与点击区域。
+    func goldSummarySurface() -> some View {
+        background {
+            GoldTheme.cardShape.fill(GoldTheme.heroSurface)
+                .overlay(alignment: .topTrailing) {
+                    ZStack {
+                        ForEach(0..<12, id: \.self) { index in
+                            let side = CGFloat(74 + index * 11)
+                            GoldTheme.circleShape.stroke(GoldTheme.goldSoft.opacity(0.085), lineWidth: 0.7)
+                                .frame(width: side, height: side)
+                        }
+                    }
+                    .offset(x: 72, y: -94)
+                    .accessibilityHidden(true)
+                }
+                .clipShape(GoldTheme.cardShape)
+                .overlay(GoldTheme.cardShape.strokeBorder(GoldTheme.heroStroke, lineWidth: 1))
+                .shadow(color: GoldTheme.panelShadow, radius: 8, y: 4)
+                .allowsHitTesting(false)
+        }
+    }
+
     /// 深色软卡片：近黑卡底 + 极细描边。
     func goldCard(padding: CGFloat = 16) -> some View {
         self
             .padding(padding)
-            .background(GoldTheme.card, in: GoldTheme.cardShape)
+            .background(GoldTheme.cardShape.fill(GoldTheme.card).shadow(color: GoldTheme.panelShadow, radius: 8, y: 3))
             .overlay(GoldTheme.cardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 }
 
 // MARK: - 按钮样式
 
-/// 胶囊按钮：选中态金底深字，未选中卡底灰字（对齐参考稿的分段选择器）。
+/// 胶囊按钮：选中态浅金底金字，未选中卡底灰字（对齐参考稿的分段选择器）。
 struct GoldCapsuleStyle: ButtonStyle {
     var isSelected = false
 
@@ -115,16 +144,16 @@ struct GoldCapsuleStyle: ButtonStyle {
             .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
             .lineLimit(1)
             .minimumScaleFactor(0.82)
-            .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
+            .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.textSecondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .background(
-                isSelected ? AnyShapeStyle(GoldTheme.gold) : AnyShapeStyle(GoldTheme.card),
+                isSelected ? AnyShapeStyle(GoldTheme.tabBarHighlight) : AnyShapeStyle(GoldTheme.card),
                 in: GoldTheme.capsuleShape
             )
             .overlay(
                 GoldTheme.capsuleShape.strokeBorder(
-                    isSelected ? Color.clear : GoldTheme.cardStroke,
+                    isSelected ? GoldTheme.heroStroke : GoldTheme.cardStroke,
                     lineWidth: 1
                 )
             )

@@ -245,9 +245,7 @@ struct AccountView: View {
             HStack(spacing: 6) {
                 ForEach(AccountProfileCopy.guestValueTags, id: \.self) { tag in
                     HStack(spacing: 4) {
-                        GoldTheme.circleShape
-                            .fill(GoldTheme.gold)
-                            .frame(width: 4, height: 4)
+                        Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(GoldTheme.gold)
                         Text(tag)
                             .font(.system(.footnote, design: .rounded).weight(.medium))
                             .foregroundStyle(GoldTheme.goldSoft)
@@ -772,10 +770,7 @@ struct AccountHeroCardSurface<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GoldTheme.card, in: GoldTheme.cardShape)
-        .overlay(
-            GoldTheme.cardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
+        .goldSummarySurface()
     }
 }
 

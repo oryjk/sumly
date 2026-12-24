@@ -219,11 +219,11 @@ struct MarketHomeChartContent: View {
                 .frame(maxWidth: .infinity)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(model.price.map { $0.formatted(.number.precision(.fractionLength(2)).grouping(.never)) } ?? "—")
-                    .font(.system(size: 42, weight: .bold, design: .rounded))
+                    .font(.system(size: 46, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.2), value: model.price)
-                Text(L10n.tr("元/克")).font(.footnote)
+                Text(L10n.tr("元/克")).font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.textSecondary)
             }.foregroundStyle(GoldTheme.gold)
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .padding(.horizontal, 44)
@@ -233,6 +233,10 @@ struct MarketHomeChartContent: View {
                 let isUp = change >= 0
                 let tintColor = change == 0 ? GoldTheme.textSecondary : (isUp ? GoldTheme.up : GoldTheme.down)
                 HStack(spacing: 6) {
+                    if change != 0 {
+                        Image(systemName: isUp ? "arrow.up.right" : "arrow.down.right")
+                            .font(.caption.weight(.bold)).accessibilityHidden(true)
+                    }
                     Text(L10n.fmt("今日 %@", change.signedMoneyText))
                     Text("(\(percent.signedMoneyText)%)")
                 }

@@ -199,7 +199,7 @@ struct GoldCalendarMonthReportCard: View {
                             ? GoldCalendarFormat.signedCurrency(summary.totalPnL, hideAmounts: hideAmounts)
                             : GoldCalendarFormat.signedPercent(summary.marketMonthChangePercent)
                     )
-                    .font(.system(size: 25, weight: .bold, design: .rounded))
+                    .font(.system(size: 29, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(headlineColor)
                     .lineLimit(1)
@@ -262,13 +262,9 @@ struct GoldCalendarMonthReportCard: View {
                 .background(GoldTheme.background.opacity(0.75), in: GoldTheme.rangeShape)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
+        .goldSummarySurface()
     }
 }
 

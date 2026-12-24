@@ -313,7 +313,7 @@ struct HoldingsView: View {
                 Divider()
                 Button(L10n.tr("新建账本"), systemImage: "plus") { requestCreateNewBook() }
             } label: {
-                HStack(spacing: 7) { Text(HoldingRecord.localizedBookName(book)).font(.system(size: 18, weight: .bold)).lineLimit(1); Image(systemName: "arrowtriangle.down.fill").font(.system(size: 12)) }
+                HStack(spacing: 7) { Text(HoldingRecord.localizedBookName(book)).font(.system(size: 18, weight: .bold)).lineLimit(1); Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(GoldTheme.gold) }
                 .foregroundStyle(GoldTheme.text)
             }
             Spacer(minLength: 0)
@@ -323,16 +323,18 @@ struct HoldingsView: View {
                 if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(L10n.tr("清除搜索")) }
             }
             .font(.system(size: 13)).foregroundStyle(GoldTheme.textSecondary)
-            .padding(.horizontal, 12).frame(width: 126, height: 32).background(GoldTheme.card, in: GoldTheme.capsuleShape)
+            .padding(.horizontal, 12).frame(width: 132, height: 36).background(GoldTheme.card, in: GoldTheme.capsuleShape)
         }.frame(minHeight: 34)
     }
 
     private var summary: some View {
         let stats = model.returns(for: activeRecords)
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(L10n.tr("现在卖预计到手")).font(.subheadline)
-                Text(L10n.tr("估算")).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
+                Text(L10n.tr("估算")).font(.caption.weight(.medium)).foregroundStyle(GoldTheme.goldSoft)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(GoldTheme.tabBarHighlight, in: GoldTheme.badgeShape)
                 Spacer()
                 Button { hideAmounts.toggle() } label: { Image(systemName: hideAmounts ? "eye.slash" : "eye") }
                     .accessibilityLabel(hideAmounts ? L10n.tr("显示金额") : L10n.tr("隐藏金额")).frame(width: 44, height: 32)
@@ -386,7 +388,7 @@ struct HoldingsView: View {
                 Button(L10n.tr("赠卖记录"), systemImage: "clock") { sheet = .history }
             }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary).frame(minHeight: 32)
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
+            .goldSummarySurface()
             // Keep buttons independent within this List row.
             .buttonStyle(.plain)
             .listRowBackground(GoldTheme.background).listRowSeparator(.hidden)

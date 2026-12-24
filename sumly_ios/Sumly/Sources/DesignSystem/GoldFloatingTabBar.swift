@@ -123,11 +123,11 @@ struct GoldFloatingTabBar: View {
                         .frame(width: 20, height: 20)
                 } else {
                     Image(systemName: tab.symbol)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 19, weight: isSelected ? .semibold : .medium))
                         .frame(height: 20)
                 }
                 Text(tab.title)
-                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -161,7 +161,7 @@ struct GoldFloatingTabBar: View {
     private var addButton: some View {
         Button(action: onAdd) {
             Image(systemName: "plus")
-                .font(.system(size: 24, weight: .bold))
+                .font(.system(size: 26, weight: .medium))
                 .foregroundStyle(GoldTheme.onGold)
                 .frame(
                     width: GoldTabBarLayout.addButtonDiameter,
