@@ -1,0 +1,68 @@
+*{box-sizing:border-box}
+:root{
+  --pine:#093f35;--night:#062f28;--mint:#dceee5;--ink:#142f2b;--sub:#62746e;
+  --accent:#f6c76e;--ochre:#855519;--paper:#f6f6f1;--rule:#142f2b15;
+  --up:#c94836;--down:#098364;--soft:#edece3;--white:#fff;
+  --num:"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;background:#e6eae5;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit;outline-offset:2px;min-width:0}
+button{padding:0;background:none;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.68}
+button:focus-visible,a:focus-visible{outline:2px solid #e09c41}
+button:disabled{opacity:.45;cursor:default}
+svg{flex:none;vertical-align:middle}
+.defs{position:absolute;width:0;height:0;pointer-events:none}
+h1,h2,h3,h4,p,figure{margin:0}
+.review,.wordmark,.tools,.modes,#jump,#stage{display:flex;align-items:center}
+.review{height:68px;background:#fbfcfa;border-bottom:1px solid var(--rule);justify-content:space-between;padding:0 3vw;gap:14px}
+.wordmark,.tools{flex:1;gap:12px;white-space:nowrap}
+#logo{color:var(--pine)}
+.wordmark b{font-size:21px;letter-spacing:1px}
+.wordmark span:nth-of-type(2){border-left:1px solid #cbd3ce;padding-left:15px}
+.wordmark small{background:#ede3cc;color:#855519;font:700 12px var(--num);padding:3px 6px;border-radius:6px}
+.modes{padding:4px;background:#e9eee9;border-radius:12px;gap:2px}
+.modes button{padding:7px 19px;color:#4c635e;font-weight:500;border-radius:9px;font-size:13px}
+.modes button.active{background:var(--pine);color:white;box-shadow:0 2px 4px #13251f1a}
+.tools{justify-content:flex-end;color:var(--sub);font-size:13px}
+.tools button{display:flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #ced7ce;border-radius:9px;color:var(--pine)}
+#jump{height:56px;justify-content:center;gap:5px;overflow-x:auto;scrollbar-width:none;padding:0 14px}
+#jump button{white-space:nowrap;border-radius:8px;font-size:13px;color:#546c62;padding:6px 14px}
+#jump button.active,#jump button:hover{background:#ffffffb0;color:var(--night)}
+#jump select{color:#486158;border:0;background:none;max-width:117px;margin-left:10px;font-size:13px}
+#stage{height:calc(100dvh - 124px);justify-content:center;align-items:flex-start;gap:clamp(20px,3vw,52px);overflow:auto;padding:10px 0 18px}
+.slot{flex:none;text-align:left;position:relative}
+.frame{transform-origin:0 0;position:absolute;top:0;left:0;width:402px;height:874px;background:var(--paper);border-radius:49px;box-shadow:0 1px 0 4px #1a2421,0 0 0 6px #82918a,0 14px 30px #1b332628,0 28px 65px #18382d1a;overflow:hidden;isolation:isolate;contain:paint}
+.slot figcaption{display:flex;justify-content:center;gap:10px;align-items:center;color:#45645a;font-size:13px;margin-top:14px}
+.slot figcaption b{color:var(--pine)}
+.old{width:100%;height:100%;display:block}
+@media(max-width:990px){
+  .wordmark span:nth-of-type(2),.tools span{display:none}
+  #jump{justify-content:flex-start}
+}
+#quick{display:none}
+@media(max-width:680px){
+  body:not(.compare) .wordmark{position:relative}
+  body:not(.compare) .wordmark small{display:none}
+  body:not(.compare) .wordmark:after{content:"⌄";font-size:14px;margin:-7px 0 0 -3px}
+  body:not(.compare) #quick{display:block;position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+  body{background:var(--paper)}
+  .review{padding:env(safe-area-inset-top) 12px 0;gap:6px;height:calc(42px + env(safe-area-inset-top));font-size:12px}
+  .wordmark,.tools{gap:6px}
+  #logo svg{width:21px}
+  .wordmark b{font-size:15px}
+  .wordmark small{font-size:10px}
+  .tools button{padding:2px 5px;font-size:12px;border:0}
+  .modes{padding:2px;border-radius:7px}
+  .modes button{padding:4px 7px;font-size:11px;border-radius:6px}
+  [data-mode=gallery],.slot figcaption,#jump{display:none}
+  #stage{padding:0;display:block;height:calc(100dvh - 42px - env(safe-area-inset-top))}
+  .slot{width:100%;height:100%}
+  .frame{width:100%;height:100%;border-radius:0;box-shadow:none}
+  body.compare{background:#e6eae5}
+  .compare #jump{display:flex;height:45px;gap:2px;padding:0 8px}
+  .compare #jump button{padding:4px 9px}
+  .compare #stage{display:flex;align-items:center;gap:9px;height:calc(100dvh - 87px - env(safe-area-inset-top));padding:12px 0 40px}
+  .compare .frame{width:402px;height:874px;border-radius:44px}
+  .compare figcaption{display:flex;white-space:nowrap;font-size:11px}
+}
