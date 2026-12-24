@@ -8,7 +8,7 @@ const oldPages=[...rootPages,'edit','vault','settings'];
 const rangeNames=['分时','近一月','近三月','近一年','五年'];
 const quotes=[{name:'国内金',code:'Au99.99',value:907.53,change:7.53,rate:0.84,open:901.28,high:909.68,low:898.33},
   {name:'伦敦金',code:'XAU/USD',value:910.26,change:-3.72,rate:-0.41,open:912.12,high:915.85,low:904.98}];
-const palette=['#105847','#deab52','#a3bda2','#b3754b','#586778'];
+const palette=['#105847','#deab52','#a3bda2','#b3754b','#586778'].map((color,i)=>`var(--asset-${i},${color})`);
 const today='2026-12-24';
 const initData=()=>({
   books:['我的账本','家庭账本'],book:0,hidden:false,quote:0,alerts:[920],goal:50,

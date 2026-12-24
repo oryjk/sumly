@@ -7,7 +7,11 @@ const oldNames={home:'行情图表',holdings:'持有',calendar:'日历',user:'�
 const mobile=matchMedia('(max-width:680px)');
 const [first,requested]=location.hash.slice(1).split('/');
 let start=Object.hasOwn(labels,first)?first:'home';
-let mode=['compare','single','gallery'].includes(requested)?requested:(mobile.matches?'single':'gallery');
+const themes=document.body.classList.contains('themes');
+const modes=$$('.modes button').map(button=>button.dataset.mode);
+let mode=modes.includes(requested)?requested:themes?(mobile.matches?'gold':'duo'):(mobile.matches?'single':'gallery');
+const paired=()=>mode==='compare'||mode==='duo';
+const followers=screen=>mode==='duo'?screens.filter(other=>other!==screen):[];
 let screens=[];
 $('#logo').innerHTML=mark;
 $('#quick').innerHTML='<option value="" disabled>页面</option>'+Object.entries(labels).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('');
@@ -34,13 +38,17 @@ function draw(screen,scroll=0){
  const body=(pages[key]||secondary)({...s,page:key},uid);
  const top=lightStatus.includes(key)?' lightText':'';
  const main=rootPages.includes(key);
- el.className='frame'+top+(mobile.matches&&mode!=='compare'?' handheld':'');
+ el.className='frame'+top+(mobile.matches&&!paired()?' handheld':'');
  el.innerHTML=status()+`<div class="scroll ${main?'main':''}" ${overlay?'inert':''}>${body}</div>`+(main?dock(key):'')+
     (overlay?secondary(s):'')+'<div class="handle"></div><output role="status"></output>';
  el.querySelector('.scroll').scrollTop=overlay?(s.stack.at(-1)?.scroll||0):scroll;
- el.parentElement.querySelector('figcaption').innerHTML=(mode==='compare'?'新版 · ':'')+'<b>'+labels[s.page]+'</b>';
+ const name=themes?(screen.gold?'黑金':'墨绿'):mode==='compare'?'新版':'';
+ el.parentElement.querySelector('figcaption').innerHTML=(name?name+' · ':'')+'<b>'+labels[s.page]+'</b>';
 }
 function notify(screen,text){
+ for(const target of [screen,...followers(screen)])showToast(target,text);
+}
+function showToast(screen,text){
  const out=screen.el.querySelector('output');
  out.textContent=text;
  clearTimeout(screen.timer);
@@ -70,11 +78,24 @@ function syncIndex(){
  if(!$('#jump select').value)$('#jump select').selectedIndex=0;
  history.replaceState(null,'','#'+key+'/'+mode);
 }
-function renderStage(){
+// Mode switches retain the current page, unsubmitted fields and scroll position.
+function switchView(nextMode){
+ const current=screens[0];
+ start=current.s.page;
+ mode=nextMode;
+ renderStage(themes?{
+   s:current.s,
+   scroll:current.el.querySelector('.scroll').scrollTop,
+   sheetScroll:current.el.querySelector('.sheet')?.scrollTop,
+   fields:[...current.el.querySelectorAll('[name]')]
+ }:null);
+}
+function renderStage(previous=null){
  const small=mobile.matches;
  if(small&&mode==='gallery')mode='single';
  if(mode==='compare'&&!oldPages.includes(start))start=screens[0]?.s.stack.findLast(x=>oldPages.includes(x.page))?.page||'home';
- document.body.classList.toggle('compare',mode==='compare');
+ document.body.classList.toggle('compare',paired());
+ if(themes)$('#hint').textContent=mode==='duo'?'两侧操作同步 · 示例数据':'示例数据';
  $$('.modes button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  const menu=mode==='compare'?oldPages:Object.keys(labels);
  $('#jump').innerHTML=menu.slice(0,7).map(k=>`<button data-key="${k}">${labels[k]}</button>`).join('')+
@@ -85,31 +106,54 @@ function renderStage(){
    for(let i=0;i<n;i++)slots[i]=rootPages[(rootPages.indexOf(start)+i)%4];
  }
  if(mode==='compare')slots.unshift('old');
+ if(mode==='duo')slots.push(start);
  const stage=$('#stage');
  stage.innerHTML=slots.map(k=>`<figure class="slot"><div class="frame">${k==='old'?'<img class="old" alt="上一版">':''}</div><figcaption></figcaption></figure>`).join('');
  screens=[];
+ const sharedPage=themes?(previous?.s||state(start)):null;
  $$('.slot').forEach((figure,i)=>{
    if(slots[i]==='old')return;
-   const el=figure.firstElementChild,screen={el,s:state(slots[i]),uid:i};
+   const el=figure.firstElementChild;
+   const gold=mode==='gold'||(mode==='duo'&&i===1);
+   const screen={el,gold,s:sharedPage||state(slots[i]),uid:i};
+   if(themes)figure.dataset.theme=gold?'gold':'green';
    screens.push(screen);
-   draw(screen);
+   draw(screen,previous?.scroll);
+   if(previous){
+     for(const field of previous.fields)copyInput(screen,field);
+     const sheet=el.querySelector('.sheet');
+     if(sheet)sheet.scrollTop=previous.sheetScroll||0;
+   }
+   if(mode==='duo')el.addEventListener('scroll',e=>{
+     const selector=e.target.matches('.scroll')?'.scroll':e.target.matches('.sheet')?'.sheet':null;
+     if(!selector)return;
+     for(const other of followers(screen)){
+       const mirror=other.el.querySelector(selector);
+       if(mirror&&mirror.scrollTop!==e.target.scrollTop)mirror.scrollTop=e.target.scrollTop;
+     }
+   },true);
    el.addEventListener('click',event=>{
      const button=event.target.closest('[data-act]');
      if(button)act(screen,button.dataset.act);
    });
-   el.addEventListener('input',event=>input(screen,event.target));
+   el.addEventListener('input',event=>{
+     input(screen,event.target);
+     for(const other of followers(screen))copyInput(other,event.target);
+   });
    el.addEventListener('pointerdown',e=>inspectPrice(e,screen));
    el.addEventListener('pointermove',e=>{if(e.buttons===1)inspectPrice(e,screen)});
    for(const ev of ['pointerup','pointercancel'])el.addEventListener(ev,()=>{
-     const cursor=el.querySelector('.cursor');
-     if(cursor)cursor.hidden=true;
+     for(const target of [screen,...followers(screen)]){
+       const cursor=target.el.querySelector('.cursor');
+       if(cursor)cursor.hidden=true;
+     }
    });
  });
  sizeFrames();
  syncIndex();
 }
 function sizeFrames(){
- if(mobile.matches&&mode!=='compare')return;
+ if(mobile.matches&&!paired())return;
  const stage=$('#stage'), count=stage.childElementCount;
  const gap=parseFloat(getComputedStyle(stage).columnGap);
  const scale=Math.min(1,(innerWidth-(count-1)*gap-(mobile.matches?16:48))/(count*402),Math.max(.55,(stage.clientHeight-68)/874));
@@ -127,11 +171,19 @@ function inspectPrice(e,screen){
  const values=series(screen.s);
  const box=plot.getBoundingClientRect();
  const x=pct(100*(e.clientX-box.left)/box.width*350/336);
- const cursor=plot.querySelector('.cursor');
- cursor.hidden=false;
- cursor.style.left=x*.96+'%';
- cursor.firstElementChild.style.transform='translateX('+-x+'%)';
- cursor.firstElementChild.textContent=num(values[Math.round(x/100*(values.length-1))])+' 元';
+ for(const target of [screen,...followers(screen)]){
+   const cursor=target.el.querySelector('.cursor');
+   cursor.hidden=false;
+   cursor.style.left=x*.96+'%';
+   cursor.firstElementChild.style.transform='translateX('+-x+'%)';
+   cursor.firstElementChild.textContent=num(values[Math.round(x/100*(values.length-1))])+' 元';
+ }
+}
+function copyInput(screen,field){
+ const mirror=screen.el.querySelector('[name="'+field.name+'"]');
+ if(!mirror)return;
+ mirror.value=field.value;
+ input(screen,mirror);
 }
 function input({s,el},field){
  if(field.name==='search'){
@@ -234,13 +286,15 @@ function act(screen,action){
    case 'demo':return toast('仅供预览，未执行'+k);
  }
  draw(screen,position);
- if(shared)shareState(screen,previousBook!==data.book);
+ if(mode==='duo'){
+   for(const other of followers(screen))draw(other,position);
+ }else if(shared)shareState(screen,previousBook!==data.book);
  syncIndex();
 }
 $('.modes').onclick=e=>{
  const nextMode=e.target.dataset.mode;
  if(!nextMode)return;
- start=screens[0].s.page;mode=nextMode;renderStage();
+ switchView(nextMode);
 };
 $('#jump').onclick=e=>{if(e.target.dataset.key){start=e.target.dataset.key;renderStage()}};
 $('#jump').onchange=e=>{start=e.target.value;renderStage()};
@@ -249,10 +303,10 @@ window.addEventListener('hashchange',()=>{
  const [page,view]=location.hash.slice(1).split('/');
  if(!Object.hasOwn(labels,page))return;
  start=page;
- if(['single','gallery','compare'].includes(view))mode=view;
+ if(modes.includes(view))mode=view;
  renderStage();
 });
-mobile.onchange=()=>{start=screens[0].s.page;renderStage()};
+mobile.onchange=()=>switchView(mode);
 matchMedia('(min-width:1150px)').onchange=()=>{
  if(mode==='gallery'){start=screens[0].s.page;renderStage()}
 };

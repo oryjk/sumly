@@ -81,7 +81,7 @@ function home(s,uid){
 function gauge(){
   return `<svg viewBox="0 0 168 94" width="150" aria-label="模拟热度 54.5 度">
     ${Array.from({length:39},(_,i)=>`<path d="M84 9v${i%5===0?17:12}" transform="rotate(${i*4.6-87.4} 84 84)" stroke="${['#5895a5','#559e86','#e6bd63','#e19950','#de7253'][Math.floor(i/8)]}" stroke-width="3.2" stroke-linecap="round"/>`).join('')}
-    <path d="m80 78 12-48-4 49z" fill="#153c35"/><circle cx="84" cy="79" r="6" fill="#153c35"/><circle cx="84" cy="79" r="2" fill="#ffe4a2"/>
+    <path d="m80 78 12-48-4 49z" fill="var(--needle,#153c35)"/><circle cx="84" cy="79" r="6" fill="var(--needle,#153c35)"/><circle cx="84" cy="79" r="2" fill="#ffe4a2"/>
   </svg>`;
 }
 const markets=[
@@ -96,7 +96,7 @@ const markets=[
 const miniLine=[5,4,7,5,6,4,7,6,11,9,12,11,15,13,14,17];
 function indicatorRow(m,i){
   const isUp=m[2][0]==='+';
-  return btn('indicator:'+i,`<b class="grow">${m[0]}</b>${spark(isUp?miniLine:miniLine.slice().reverse(),isUp?'#d96449':'#108466',67,24)}<div class="rightText"><b>${m[1]}</b><small class="${isUp?'up':'down'}">${m[2]}</small></div>${next}`,'item');
+  return btn('indicator:'+i,`<b class="grow">${m[0]}</b>${spark(isUp?miniLine:miniLine.slice().reverse(),isUp?'var(--spark-up,#d96449)':'var(--spark-down,#108466)',67,24)}<div class="rightText"><b>${m[1]}</b><small class="${isUp?'up':'down'}">${m[2]}</small></div>${next}`,'item');
 }
 function macro(s){
   const indices=[[0,1,2],[3,4,1],[0,1,2,3,4,5,6]][s.section];

@@ -1,0 +1,116 @@
+/* Neutral review surface. The original green UI keeps its existing colors. */
+body.themes{background:#e9e9e8;color:#26262a}
+.themes .review{background:#fafaf9;border-color:#0001}
+.themes #logo,.themes .tools button,.themes #jump button.active,.themes figcaption b{color:#242429}
+.themes .tools,.themes #jump button,.themes #jump select,.themes figcaption{color:#606068}
+.themes .tools button{border-color:#d7d7da}
+.themes .modes{background:#ebebed}
+.themes .modes button{color:#54545b;min-width:92px}
+.themes .modes button.active{background:#252529;color:#fff}
+.themes [data-mode=green].active{background:#093f35}
+.themes [data-mode=gold].active{background:#242225;color:#ffda8b}
+.themes .frame{box-shadow:0 1px 0 4px #161619,0 0 0 6px #88888e,0 14px 30px #14142122,0 28px 65px #19191b14}
+.themes figcaption:before{content:"";width:10px;height:10px;border-radius:50%;background:#0c5142}
+[data-theme=gold] figcaption:before{background:#facca0;box-shadow:inset 0 0 0 2.5px #252127}
+@media(max-width:680px){
+  .themes .review{padding-inline:10px}
+  .themes .modes button{min-width:38px}
+  .themes .frame{box-shadow:none}
+  .themes .wordmark small{display:none}
+  .themes.compare #jump select{flex:none}
+  .themes.compare .wordmark{position:relative}
+  .themes.compare #quick{display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+  .themes.compare .wordmark:after{content:"⌄";font-size:14px;margin:-7px 0 0 -3px}
+}
+@media(max-width:355px){
+  .themes .tools svg{display:none}
+  .themes .wordmark{gap:4px}
+}
+
+/* Black gold. All dimensions are inherited from the common components. */
+[data-theme=gold] .frame{
+  color-scheme:dark;
+  --ink:#f6f4ef;--paper:#101013;--night:#141417;--panel:#1e1e23;--raised:#2a2a31;
+  --sub:#adaeb8;--rule:#ffffff17;--soft:#36363c;
+  --foil:#ffdb95;--accent:#f4c472;--pine:var(--foil);--bronze:#382c1c;
+  --metal:linear-gradient(118deg,#ffe1a2 0%,#f1c275 68%,#eab362);
+  --rim:inset 0 0 0 1px #ffffff0b;
+  --up:#ff8a7e;--down:#62d6ae;
+  --spark-up:var(--up);--spark-down:var(--down);--needle:#faf3e2;
+  --asset-0:#efbd6b;--asset-1:#d28955;--asset-2:#ebe0c7;--asset-3:#979dd3;--asset-4:#7f8496;
+  color:var(--ink);
+}
+[data-theme=gold] .status{color:var(--ink)}
+[data-theme=gold] .handle{background:#fff}
+[data-theme=gold] .dark{
+  --sub:#c4bfb5;--up:#ff9187;--down:#6adab6;
+  background:radial-gradient(ellipse at 95% 100%,#b57c3026,transparent 68%),linear-gradient(175deg,var(--night) 7%,#201f23 100%);
+  color:var(--ink);
+}
+[data-theme=gold] :is(.ticket,.entry,.feature).dark{
+  background:radial-gradient(ellipse at 98% 4%,#9c6c3359,transparent 58%),linear-gradient(130deg,#2a2622,#201e1e 56%,#29241e);
+  box-shadow:inset 0 0 0 1px #ebbf7840,inset 0 1px 0 #ffecbd26,0 10px 22px #0002;
+}
+[data-theme=gold] .engraving{color:#f1b85d;opacity:.19}
+[data-theme=gold] .bullion{filter:drop-shadow(0 10px 14px #0007)}
+[data-theme=gold] :is(.amount,.price,.score,.feature h1,.profile .stat strong,.ticket h1){color:var(--foil)}
+[data-theme=gold] .price small{color:#d6ccbd}
+[data-theme=gold] .balance>.inline{color:#d9d3c9}
+[data-theme=gold] .entry input::placeholder{color:#ccc0ae}
+[data-theme=gold] :is(.block,.group,.lesson,.calGrid,.search,textarea,.types button,.book,.circle,.sheet,.yearGrid button){
+  background:var(--panel);box-shadow:var(--rim)
+}
+[data-theme=gold] :is(.circle,.book,.soft,.tile,.asset,.cover,.medal,.badge.light,.monthPick>.soft){
+  background:#f4c67816;color:var(--foil)
+}
+[data-theme=gold] .asset{background:#372f24}
+[data-theme=gold] .item>svg:last-child{color:#9999a1}
+[data-theme=gold] :is(.link,.shortcuts svg,.quickGrid svg,.goal,.key small:first-child){color:var(--accent)}
+[data-theme=gold] :is(.shortcuts,.quickGrid) button{color:#dedde2}
+[data-theme=gold] .outline{border-color:#f0be664d;color:var(--foil)}
+[data-theme=gold] .primary,[data-theme=gold] footer .add{
+  background:var(--metal);color:#2b1c0d;box-shadow:0 4px 14px #c889301c,inset 0 1px 1px #ffefc9a6
+}
+[data-theme=gold] footer{background:#19191ded;border-top-color:var(--rule);box-shadow:0 -8px 26px #0002}
+[data-theme=gold] footer button{color:#a6a5ae}
+[data-theme=gold] footer .active{color:var(--foil)}
+[data-theme=gold] .choice:not(.range):not(.slim){background:var(--panel);box-shadow:var(--rim)}
+[data-theme=gold] .choice button{color:#bdbcc5}
+[data-theme=gold] .choice .on{background:#39332a;color:var(--foil);box-shadow:inset 0 0 0 1px #ebbd6d29}
+[data-theme=gold] .range .on,[data-theme=gold] .slim .on{background:var(--metal);color:#281e10}
+[data-theme=gold] :is(.overlayBtn,.entry button){color:#fbe0ad;background:#f3c77c14;border-color:#ffd88b33}
+[data-theme=gold] .overlayBtn.on{background:#f4c57830;border-color:#f5c97b99}
+[data-theme=gold] .live{background:#f6ce85;box-shadow:0 0 0 4px #fdca7116}
+[data-theme=gold] .chart text{fill:#f9e6c4}
+[data-theme=gold] .cursor span{background:var(--foil);color:#241c12}
+[data-theme=gold] .rise{box-shadow:0 -1px 0 #ffe2a31c}
+[data-theme=gold] :is(.gaugeCard,.saving,.receipt){
+  background:linear-gradient(116deg,#322b22,#23211f 78%);color:var(--foil);border-color:#e4b67140
+}
+[data-theme=gold] .saving{box-shadow:inset 0 0 0 1px #f4be5f30}
+[data-theme=gold] :is(.saving,.receipt,.gaugeCard) small{color:#d7c298}
+[data-theme=gold] .member{background:linear-gradient(116deg,#ffe5af,#eac07d);color:#412805;box-shadow:0 8px 20px #0003}
+[data-theme=gold] .member small{color:#624516}
+[data-theme=gold] .progress{background:#dbc09233}
+[data-theme=gold] .progress i{background:linear-gradient(90deg,#c78c3a,#ffdc92)}
+[data-theme=gold] .donut b{background:var(--panel)}
+[data-theme=gold] .milestones>div{background:var(--panel);color:var(--sub)}
+[data-theme=gold] .milestones .earned,[data-theme=gold] .types .chosen{background:var(--bronze);color:var(--foil);border-color:var(--accent)}
+[data-theme=gold] .types button:not(.chosen){color:#cccbd0}
+[data-theme=gold] .field:focus-within{box-shadow:inset 0 -1px var(--accent)}
+[data-theme=gold] :is(input,textarea){caret-color:var(--accent)}
+[data-theme=gold] :is(input,textarea)::placeholder{color:#9d9da7}
+[data-theme=gold] .day{background:#28282f;color:#a5a5b0}
+[data-theme=gold] :is(.day,.yearGrid button).up{background:#482a2b;color:var(--up)}
+[data-theme=gold] :is(.day,.yearGrid button).down{background:#193c34;color:var(--down)}
+[data-theme=gold] .yearGrid b span{background:none}
+[data-theme=gold] .day.warm{background:#413523;color:var(--foil)}
+[data-theme=gold] .day i{background:#ffdb88}
+[data-theme=gold] .calGrid .day.selected{background:var(--metal);color:#2d1e08;box-shadow:0 3px 10px #d3922a28}
+[data-theme=gold] .day.selected span{color:#473214}
+[data-theme=gold] .day.selected i{background:#754813}
+[data-theme=gold] .toggle,[data-theme=gold] .grab{background:#4e4e56}
+[data-theme=gold] .toggle.on{background:var(--metal)}
+[data-theme=gold] .toggle.on:before{background:#382a17}
+[data-theme=gold] .mask{background:#0009}
+[data-theme=gold] output{background:#37332ffa;color:#fff2d9;box-shadow:var(--rim),0 6px 24px #0004}
