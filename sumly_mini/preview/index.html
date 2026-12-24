@@ -18,6 +18,7 @@
     strong { font-size:20px; color:var(--gold) }
     svg { width:29px; color:var(--gold) }
     .note { text-align:right; font-size:13px }
+    .compare-link { margin-left:12px }
     nav { background:#1e2127; border:1px solid var(--border); padding:4px; border-radius:30px }
     button, select { cursor:pointer; color:inherit; font:inherit; border:0; background:transparent }
     button { border-radius:24px; padding:6px 21px; color:var(--muted) }
@@ -37,7 +38,8 @@
     @media(max-width:880px) {
       [data-view=both], .brand svg, .brand span, .note { display:none }
       header { padding:7px 14px; padding-top:calc(7px + env(safe-area-inset-top)); background:#101216 }
-      button { padding:4px 14px; font-size:13px }
+      .compare-link { font-size:12px; margin-left:0 }
+      button { padding:4px 9px; font-size:13px }
       strong { font-size:17px }
       main { padding:0 }
       section { width:min(100%,430px); height:100%; gap:0 }
@@ -61,6 +63,7 @@
       <button data-view="ios">iOS 截图</button>
     </nav>
     <div class="note">两端使用独立示例数据</div>
+    <a class="compare-link" href="./compare/">前后对比 ↗</a>
   </header>
   <main>
     <section id="h5">
