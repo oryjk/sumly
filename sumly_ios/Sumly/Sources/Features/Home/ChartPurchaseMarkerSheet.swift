@@ -418,7 +418,7 @@ struct ChartPurchaseMarkerSheet: View {
                         .foregroundStyle(GoldTheme.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text("¥\(marker.averageUnitPrice.moneyText)")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .font(.system(size: 24, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                             .lineLimit(1)
@@ -451,7 +451,7 @@ struct ChartPurchaseMarkerSheet: View {
                         .foregroundStyle(GoldTheme.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(resolvedMarker.marketAnchorPrice.map { "¥\($0.moneyText)" } ?? "—")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .font(.system(size: 24, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.gold)
                             .lineLimit(1)
@@ -476,7 +476,7 @@ struct ChartPurchaseMarkerSheet: View {
                     Image(systemName: spread.sentiment.symbolName)
                         .font(.caption.weight(.bold))
                     Text(spread.capsuleText)
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .font(.system(.footnote).weight(.semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -568,7 +568,6 @@ struct ChartPurchaseMarkerSheet: View {
             ZStack {
                 GoldTheme.subCardShape
                     .fill(GoldTheme.background)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                 GoldAssetGlyph(type: item.resolvedAssetType, size: 30, emphasized: true)
             }
             .frame(width: 42, height: 42)
@@ -628,7 +627,7 @@ struct ChartPurchaseMarkerSheet: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
                         Text("¥\(item.effectiveUnitCost.moneyText)")
-                            .font(.system(.subheadline, design: .rounded).bold())
+                            .font(.system(.subheadline).bold())
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                         Text("/g")
@@ -639,7 +638,7 @@ struct ChartPurchaseMarkerSheet: View {
 
                     if let itemSpread {
                         Text(itemSpread.compactText)
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                            .font(.system(.caption).weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(spreadColor(itemSpread))
                             .lineLimit(1)
@@ -657,7 +656,6 @@ struct ChartPurchaseMarkerSheet: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .contentShape(GoldTheme.holdingsCardShape)
     }
 

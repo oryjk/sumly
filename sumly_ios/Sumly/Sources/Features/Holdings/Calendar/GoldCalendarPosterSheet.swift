@@ -142,20 +142,12 @@ struct GoldCalendarPosterCardView: View {
         }
         .padding(18)
         .background(
-            LinearGradient(
-                colors: [GoldTheme.card, GoldTheme.background],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
+            GoldTheme.card,
             in: GoldTheme.cardShape
         )
         .overlay(
             GoldTheme.cardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.goldSoft.opacity(0.65), GoldTheme.gold.opacity(0.26), GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
+                GoldTheme.cardStroke,
                 lineWidth: 1.2
             )
         )
@@ -175,17 +167,13 @@ struct GoldCalendarPosterCardView: View {
             Spacer(minLength: 4)
 
             Text(GoldCalendarFormat.headerCompanionBadge(companionDays: snapshot.companion.companionDays, hasRecords: snapshot.hasHoldings))
-                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .font(.system(size: 10.5, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.onGold)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 3.5)
                 .background(
-                    LinearGradient(
-                        colors: [GoldTheme.goldSoft, GoldTheme.gold],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
+                    GoldTheme.gold,
                     in: GoldTheme.capsuleShape
                 )
         }
@@ -202,7 +190,7 @@ struct GoldCalendarPosterCardView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L10n.fmt("%@年%lld月 战报", String(snapshot.year), Int64(snapshot.month)))
-                    .font(.system(.headline, design: .rounded).bold())
+                    .font(.system(.headline).bold())
                     .foregroundStyle(GoldTheme.text)
                 Spacer()
                 if hideAmounts && isPnL {
@@ -223,7 +211,7 @@ struct GoldCalendarPosterCardView: View {
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text("\(redDays)")
-                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .font(.system(size: 32, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.up)
                         Text(L10n.tr("天"))
@@ -240,7 +228,7 @@ struct GoldCalendarPosterCardView: View {
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(GoldTheme.textSecondary)
                         Text("\(greenDays)")
-                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .font(.system(size: 32, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.down)
                         Text(L10n.tr("天"))
@@ -265,7 +253,7 @@ struct GoldCalendarPosterCardView: View {
                                 ? GoldCalendarFormat.signedCurrency(m.totalPnL, hideAmounts: false)
                                 : GoldCalendarFormat.signedPercent(m.marketMonthChangePercent)
                         )
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .font(.system(size: 30, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(color)
                         .lineLimit(1)
@@ -280,12 +268,12 @@ struct GoldCalendarPosterCardView: View {
                             Text("·").foregroundStyle(GoldTheme.textFaint)
                             Text(L10n.fmt("绿 %lld天", Int64(greenDays))).foregroundStyle(GoldTheme.down).fontWeight(.bold)
                         }
-                        .font(.system(size: 11.5, design: .rounded))
+                        .font(.system(size: 11.5))
                         .monospacedDigit()
 
                         if let buySubtitle = snapshot.monthlyBuySubtitle {
                             Text(buySubtitle)
-                                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                     }
@@ -297,7 +285,6 @@ struct GoldCalendarPosterCardView: View {
         }
         .padding(12)
         .background(GoldTheme.background.opacity(0.85), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private var monthlyMiniCalendar: some View {
@@ -334,7 +321,6 @@ struct GoldCalendarPosterCardView: View {
         }
         .padding(10)
         .background(GoldTheme.background.opacity(0.7), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func posterDayCell(dayKey: CalendarDayKey, inMonth: Bool, snap: GoldCalendarDaySnapshot?) -> some View {
@@ -380,7 +366,7 @@ struct GoldCalendarPosterCardView: View {
         return VStack(spacing: 1.5) {
             HStack(spacing: 1) {
                 Text(inMonth ? "\(dayKey.day)" : "")
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10.5, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(inMonth ? (snap?.status == .future ? GoldTheme.textFaint.opacity(0.45) : GoldTheme.text) : .clear)
                 Spacer(minLength: 0)
@@ -397,7 +383,7 @@ struct GoldCalendarPosterCardView: View {
             .padding(.horizontal, 3)
 
             Text(subLabel)
-                .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 8.5, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(subColor)
                 .lineLimit(1)
@@ -424,7 +410,7 @@ struct GoldCalendarPosterCardView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L10n.fmt("%@年 攒金足迹", String(y.year)))
-                    .font(.system(.headline, design: .rounded).bold())
+                    .font(.system(.headline).bold())
                     .foregroundStyle(GoldTheme.text)
                 Spacer()
                 if hideAmounts && isPnL {
@@ -440,13 +426,13 @@ struct GoldCalendarPosterCardView: View {
             if isPnL && hideAmounts {
                 HStack(alignment: .lastTextBaseline, spacing: 10) {
                     Text(L10n.fmt("红 %lld天", Int64(redDays)))
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(GoldTheme.up)
                     Text("·")
                         .font(.title3.bold())
                         .foregroundStyle(GoldTheme.textFaint)
                     Text(L10n.fmt("绿 %lld天", Int64(greenDays)))
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .font(.system(size: 26, weight: .bold))
                         .foregroundStyle(GoldTheme.down)
                     Spacer()
                 }
@@ -466,7 +452,7 @@ struct GoldCalendarPosterCardView: View {
                                 ? GoldCalendarFormat.signedCurrency(y.totalPnL, hideAmounts: false)
                                 : GoldCalendarFormat.signedPercent(y.marketYearChangePercent)
                         )
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 28, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(color)
                         .lineLimit(1)
@@ -475,12 +461,12 @@ struct GoldCalendarPosterCardView: View {
                     Spacer(minLength: 6)
                     VStack(alignment: .trailing, spacing: 3) {
                         Text(L10n.fmt("红 %lld天 · 绿 %lld天", Int64(redDays), Int64(greenDays)))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(size: 11, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.textSecondary)
                         if let buySubtitle = snapshot.yearlyBuySubtitle {
                             Text(buySubtitle)
-                                .font(.system(size: 10, design: .rounded))
+                                .font(.system(size: 10))
                                 .foregroundStyle(GoldTheme.goldSoft)
                         }
                     }
@@ -492,7 +478,6 @@ struct GoldCalendarPosterCardView: View {
         }
         .padding(12)
         .background(GoldTheme.background.opacity(0.85), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private var yearlyCompactHeatmap: some View {
@@ -525,7 +510,7 @@ struct GoldCalendarPosterCardView: View {
                     HStack(spacing: 3) {
                         GoldTheme.circleShape.fill(dotColor).frame(width: 5, height: 5)
                         Text(L10n.fmt("%lld月", Int64(m.month)))
-                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .font(.system(size: 9.5, weight: .medium))
                             .foregroundStyle(GoldTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -536,7 +521,6 @@ struct GoldCalendarPosterCardView: View {
         }
         .padding(10)
         .background(GoldTheme.background.opacity(0.75), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func posterYearCellColor(_ cell: GoldCalendarYearHeatCell) -> Color {
@@ -570,11 +554,7 @@ struct GoldCalendarPosterCardView: View {
     private var posterDivider: some View {
         Rectangle()
             .fill(
-                LinearGradient(
-                    colors: [.clear, GoldTheme.gold.opacity(0.35), .clear],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
+                GoldTheme.cardStroke
             )
             .frame(height: 1)
     }
@@ -593,7 +573,7 @@ struct GoldCalendarPosterCardView: View {
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(GoldTheme.gold.opacity(0.85))
                     Text(L10n.tr("记金 App"))
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(GoldTheme.goldSoft.opacity(0.88))
                 }
                 .padding(.horizontal, 7)
@@ -693,7 +673,7 @@ struct GoldCalendarPosterSheet: View {
                                 mode = item
                             } label: {
                                 Text(item.posterTabTitle)
-                                    .font(.system(.subheadline, design: .rounded).weight(selected ? .bold : .medium))
+                                    .font(.system(.subheadline).weight(selected ? .bold : .medium))
                                     .foregroundStyle(selected ? GoldTheme.onGold : GoldTheme.textSecondary)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 36)
@@ -704,7 +684,6 @@ struct GoldCalendarPosterSheet: View {
                     }
                     .padding(3)
                     .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
                     // 默认开启的隐私脱敏开关
                     Toggle(isOn: $maskSensitiveAmounts) {
@@ -721,7 +700,6 @@ struct GoldCalendarPosterSheet: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(GoldTheme.card, in: GoldTheme.subCardShape)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
                     // 去水印（会员）开关
                     Toggle(isOn: removeWatermarkBinding) {
@@ -747,12 +725,10 @@ struct GoldCalendarPosterSheet: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(GoldTheme.card, in: GoldTheme.subCardShape)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                     .accessibilityIdentifier("poster.removeWatermark")
 
                     // 海报实时预览
                     GoldCalendarPosterCardView(snapshot: effectiveSnapshot, mode: mode)
-                        .shadow(color: GoldTheme.tabBarShadow, radius: 18, y: 10)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
@@ -786,7 +762,7 @@ struct GoldCalendarPosterSheet: View {
                                 Image(systemName: "square.and.arrow.up")
                                 Text(L10n.tr("分享 / 保存高清海报"))
                             }
-                            .font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .font(.system(.subheadline).weight(.bold))
                             .foregroundStyle(GoldTheme.onGold)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)

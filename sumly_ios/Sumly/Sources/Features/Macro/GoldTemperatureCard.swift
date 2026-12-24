@@ -94,7 +94,7 @@ struct GoldTemperatureGauge: View {
     /// 仪表盘内档位标签：紧凑版受圆环内径限制保留 caption2（配合 lineLimit + minimumScaleFactor）。
     private var levelLabelFont: Font {
         let style: Font.TextStyle = compact ? .caption2 : .footnote
-        return Font.system(style, design: .rounded).weight(.semibold)
+        return Font.system(style).weight(.semibold)
     }
 
     var body: some View {
@@ -149,7 +149,7 @@ struct GoldTemperatureGauge: View {
             let resolvedLabel = MacroLocalization.temperatureLevelLabel(level: level, fallback: levelLabel)
             VStack(spacing: compact ? 2 : 4) {
                 Text(String(format: "%.1f°", g.clampedScore))
-                    .font(.system(size: compact ? 23 : 38, weight: .bold, design: .rounded))
+                    .font(.system(size: compact ? 23 : 38, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.text)
                     .contentTransition(.numericText())
@@ -212,12 +212,13 @@ struct GoldTemperatureCard: View {
                     loadingContent
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .goldCard(padding: 16)
             .contentShape(Rectangle())
             .onTapGesture {
                 onOpenDashboard()
             }
         }
-        .goldCard(padding: 16)
         .sheet(isPresented: $showingGuideHelp) {
             MacroTemperatureGuideSheet(
                 help: temperature?.resolvedGuideHelp ?? .defaultGuide,
@@ -232,9 +233,7 @@ struct GoldTemperatureCard: View {
     private var headerRow: some View {
         HStack(spacing: 6) {
             Button(action: onOpenDashboard) {
-                Label(L10n.tr("黄金短期热度"), systemImage: "thermometer.medium")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(GoldTheme.gold)
+                Text(L10n.tr("黄金温度")).font(GoldTheme.sectionTitle).foregroundStyle(GoldTheme.text)
             }
             .buttonStyle(.plain)
 
@@ -260,15 +259,16 @@ struct GoldTemperatureCard: View {
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(GoldTheme.gold)
                     }
-                    Text(L10n.tr("宏观与美债"))
+                Text(L10n.tr("宏观看板"))
                         .font(.footnote.weight(.medium))
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.bold))
                 }
-                .foregroundStyle(showsMembershipLock ? GoldTheme.goldSoft : GoldTheme.textSecondary)
+            .foregroundStyle(GoldTheme.gold)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("home.macroEntryButton")
             .accessibilityLabel(L10n.tr("进入黄金温度与美国国债专题页"))
         }
     }
@@ -336,73 +336,53 @@ struct GoldTemperatureCard: View {
         .padding(.vertical, 4)
     }
 
+    private func dial(_ score: Double) -> some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height - 6)
+            let radius = min(center.x - 2, center.y - 2)
+            func point(_ value: Double, _ length: CGFloat) -> CGPoint {
+                let angle = Double.pi * value
+                return CGPoint(x: center.x - cos(angle) * length, y: center.y - sin(angle) * length)
+            }
+            let palette = [GoldTheme.tempFreezing, GoldTheme.tempCool, GoldTheme.gold, GoldTheme.tempWarm, GoldTheme.up]
+            for i in 0...38 {
+                var tick = Path()
+                let position = Double(i) / 38
+                tick.move(to: point(position, radius - 11))
+                tick.addLine(to: point(position, radius))
+                context.stroke(tick, with: .color(palette[i * palette.count / 39]),
+                               style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            }
+            var needle = Path()
+            needle.move(to: center)
+            needle.addLine(to: point(score / 100, radius - 16))
+            context.stroke(needle, with: .color(GoldTheme.text), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            context.fill(Path(ellipseIn: CGRect(x: center.x - 4, y: center.y - 4, width: 8, height: 8)), with: .color(GoldTheme.goldSoft))
+        }
+        .frame(maxWidth: 130).frame(height: 73).accessibilityHidden(true)
+    }
+
     private func loadedContent(_ report: MacroTemperatureReport) -> some View {
         let dual = MacroPresentation.dualHorizonSummary(for: report)
         let shortTint = MacroPresentation.temperatureColor(for: dual.shortTermLevel)
-        let longTint = MacroPresentation.regimeColor(for: dual.longTermRegime)
 
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 14) {
-                GoldTemperatureGauge(
-                    score: report.score,
-                    level: report.level,
-                    levelLabel: dual.shortTermLevelLabel,
-                    compact: true
-                )
-
-                VStack(alignment: .leading, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            horizonMicroTag(L10n.tr("短期热度"))
-                            Text(dual.shortTermCompactTitle)
-                                .font(.system(.subheadline, design: .rounded).weight(.bold))
-                                .foregroundStyle(shortTint)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                        }
-
-                        Text(dual.shortTermPlainNote)
-                            .font(.footnote)
-                            .foregroundStyle(GoldTheme.textSecondary)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.85)
-                            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L10n.tr("短期热度"))
+                    HStack(spacing: 6) {
+                        Text(String(format: "%.1f°", report.clampedScore))
+                            .font(.system(size: 30, weight: .semibold)).monospacedDigit().foregroundStyle(GoldTheme.text)
+                        Text(dual.shortTermLevelLabel).foregroundStyle(shortTint)
+                            .padding(4).background(shortTint.opacity(0.1), in: GoldTheme.badgeShape)
                     }
-
-                    Rectangle()
-                        .fill(GoldTheme.cardStroke)
-                        .frame(height: 1)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            horizonMicroTag(L10n.tr("长期宏观"))
-                            Text(dual.longTermState)
-                                .font(.system(.subheadline, design: .rounded).weight(.bold))
-                                .foregroundStyle(longTint)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-
-                            Spacer(minLength: 4)
-
-                            Text(dual.longTermScoreText)
-                                .font(.system(.caption, design: .rounded).weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(GoldTheme.textFaint)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
-
-                        Text(dual.longTermPlainNote)
-                            .font(.footnote)
-                            .foregroundStyle(GoldTheme.textSecondary)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.85)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text(L10n.tr("长期环境") + " " + dual.longTermState)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(GoldTheme.caption).foregroundStyle(GoldTheme.textSecondary)
+                .lineLimit(1).minimumScaleFactor(0.72).layoutPriority(1)
+                Spacer(minLength: 0)
+                dial(report.clampedScore)
             }
-
             if report.volatilityAlert || report.degraded {
                 HStack(spacing: 6) {
                     if report.volatilityAlert {
@@ -435,7 +415,7 @@ struct GoldTemperatureCard: View {
 
     private func horizonMicroTag(_ title: String) -> some View {
         Text(title)
-            .font(.system(.caption, design: .rounded).weight(.semibold))
+            .font(.system(.caption).weight(.semibold))
             .lineLimit(1)
             .foregroundStyle(GoldTheme.textSecondary)
             .padding(.horizontal, 6)
@@ -472,7 +452,7 @@ struct GoldTemperatureCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .font(.system(.subheadline).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -482,7 +462,6 @@ struct GoldTemperatureCard: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 }
 

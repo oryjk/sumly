@@ -106,7 +106,7 @@ struct MacroDashboardView: View {
                     }
                 } label: {
                     Text(tab.localizedTitle)
-                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
@@ -176,7 +176,7 @@ struct MacroDashboardView: View {
                             .minimumScaleFactor(0.85)
 
                         Text(L10n.tr("短期 · 交易热度"))
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                            .font(.system(.caption).weight(.semibold))
                             .foregroundStyle(shortTint)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2.5)
@@ -273,7 +273,6 @@ struct MacroDashboardView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func volatilityAlertCard(_ note: String) -> some View {
@@ -319,7 +318,7 @@ struct MacroDashboardView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(String(format: "%.1f", clamped))
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: 24, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.text)
                 Text(L10n.tr("/ 100分"))
@@ -413,7 +412,6 @@ struct MacroDashboardView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
             Text(dual.combinedSummary)
                 .font(.footnote)
@@ -447,7 +445,7 @@ struct MacroDashboardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
             Text(value)
-                .font(.system(.headline, design: .rounded).bold())
+                .font(.system(.headline).bold())
                 .monospacedDigit()
                 .foregroundStyle(tint)
             Text(note.isEmpty ? L10n.tr("暂无补充说明") : note)
@@ -460,7 +458,6 @@ struct MacroDashboardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     // MARK: - 金价 vs 黄金温度 历史联动曲线
@@ -612,11 +609,7 @@ struct MacroDashboardView: View {
                                 yEnd: .value(L10n.tr("温度"), point.score)
                             )
                             .foregroundStyle(
-                                LinearGradient(
-                                    colors: [GoldTheme.chartSecondary.opacity(0.18), GoldTheme.chartSecondary.opacity(0.0)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
+                                GoldTheme.chartSecondary.opacity(0.08)
                             )
                             .interpolationMethod(.monotone)
 
@@ -752,7 +745,6 @@ struct MacroDashboardView: View {
         }
         .padding(12)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     // MARK: - Tab 2: 美国国债专题
@@ -818,7 +810,7 @@ struct MacroDashboardView: View {
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(GoldTheme.textSecondary)
                     Text(MacroPresentation.formatTrillionUSD(s.totalDebtTrillionUSD))
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .font(.system(size: 30, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.gold)
                 }
@@ -878,7 +870,7 @@ struct MacroDashboardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .font(.system(.subheadline).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -887,7 +879,6 @@ struct MacroDashboardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func treasuryDebtChartCard(_ series: [MacroTimePoint]) -> some View {
@@ -937,11 +928,7 @@ struct MacroDashboardView: View {
                             yEnd: .value(L10n.tr("规模"), plotY)
                         )
                         .foregroundStyle(
-                            LinearGradient(
-                                colors: [GoldTheme.chartFill, GoldTheme.gold.opacity(0)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
+                            GoldTheme.chartFill
                         )
                         .interpolationMethod(.monotone)
 
@@ -1523,7 +1510,7 @@ struct MacroDashboardView: View {
                     onSelect(item)
                 } label: {
                     Text(item.title)
-                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
@@ -1545,7 +1532,7 @@ struct MacroDashboardView: View {
                     onSelect(item)
                 } label: {
                     Text(item.title)
-                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
@@ -1680,7 +1667,7 @@ struct MacroIndicatorRowCard: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(MacroPresentation.formatValue(summary.latestValue, unit: summary.unit))
-                        .font(.system(.title3, design: .rounded).bold())
+                        .font(.system(.title3).bold())
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
 

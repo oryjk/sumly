@@ -14,6 +14,7 @@ struct MarketHomeChartContent: View {
     var highlightedMarkerID: Date? = nil
     var onToggleHoldingOverlay: (() -> Void)? = nil
     var onSelectPurchaseMarker: ((ChartHoldingMarkerResolver.ResolvedMarker) -> Void)? = nil
+    @State private var showTools = false
     @State private var markerTapFeedbackTrigger = 0
 
     @State private var technical = TechnicalChartState()
@@ -95,10 +96,9 @@ struct MarketHomeChartContent: View {
                 resolvedMarkers: resolvedMarkers
             )
         }()
-        MarketDashboardLayout(availableHeight: availableHeight, minimumChartHeight: panels.isEmpty ? 140 : 195) {
+        VStack(spacing: 8) {
             quoteHeader
-            chartControls
-            VStack(alignment: .leading, spacing: 6) {
+            if showTools || model.canReset {
                 if model.range != .realtime {
                     TechnicalTools(state: technical, model: model)
                     if let regime {
@@ -115,23 +115,7 @@ struct MarketHomeChartContent: View {
                 }
                 chartCaption
                 HStack(spacing: 6) {
-                    if model.range == .realtime, !model.canReset,
-                       let ref = model.realtimeReferenceClose,
-                       let latestPrice = model.windowPoints.last?.price {
-                        let diff = latestPrice - ref
-                        let pct = diff / ref * 100
-                        let roundedDiff = (diff * 100).rounded() / 100
-                        let roundedPct = (pct * 100).rounded() / 100
-                        let diffText = (roundedDiff > 0 ? "+" : "") + String(format: "%.2f", roundedDiff == 0 ? 0 : roundedDiff)
-                        let pctText = (roundedPct > 0 ? "+" : "") + String(format: "%.2f", roundedPct == 0 ? 0 : roundedPct)
-                        Text(L10n.fmt("较昨收 %@ 元/克（%@%%）", diffText, pctText))
-                            .font(.footnote.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(diff > 0 ? GoldTheme.up : diff < 0 ? GoldTheme.down : GoldTheme.textSecondary)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .accessibilityIdentifier("chart.windowChange")
-                    } else {
-                        ChartWindowSummary(statistics: model.windowStatistics)
-                    }
+                    ChartWindowSummary(statistics: model.windowStatistics)
                     if showHoldingOverlay, let breakEven = holdingOverlay?.breakEvenPrice {
                         Text(L10n.fmt("· 保本 ¥%@", breakEven.moneyText))
                             .font(.footnote.weight(.medium)).monospacedDigit()
@@ -162,19 +146,22 @@ struct MarketHomeChartContent: View {
                     }
                 }
                 .minimumScaleFactor(0.82)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-
-            if model.range == .realtime {
-                realtimeIntradayChart
-                    .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
-            } else if model.range.dateBounds() != nil {
-                trendChart(data: visibleData, domain: priceDomain, indicator: indicator, boxGeometry: boxGeometry, resolvedMarkers: resolvedMarkers)
-                    .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
-            } else {
-                Text(L10n.tr("今年暂无已收盘数据，首个交易日收盘后更新"))
-                    .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            Group {
+                if model.range == .realtime {
+                    realtimeIntradayChart
+                        .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
+                } else if model.range.dateBounds() != nil {
+                    trendChart(data: visibleData, domain: priceDomain, indicator: indicator, boxGeometry: boxGeometry, resolvedMarkers: resolvedMarkers)
+                        .accessibilityLabel(L10n.fmt("%@黄金价格走势图，当前区间%lld个行情点", rangeTitle(model.range), Int64(model.windowPoints.count)))
+                } else {
+                    Text(L10n.tr("今年暂无已收盘数据，首个交易日收盘后更新"))
+                        .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(height: max(190, min(250, availableHeight * 0.34)))
+            chartControls
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(panels, id: \.kind) { panel in
                     Divider()
@@ -185,7 +172,7 @@ struct MarketHomeChartContent: View {
                                                 end: model.endChartGesture, select: model.selectChart, reset: model.resetViewport)
                         }
                 }
-                navigator
+                if showTools || model.canReset { navigator }
             }
         }
         .task(id: request) { await technical.load(request) }
@@ -213,88 +200,65 @@ struct MarketHomeChartContent: View {
     }
 
     private var quoteHeader: some View {
-        VStack(spacing: 4) {
-            Text(L10n.tr("黄金价格"))
-                .font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.goldSoft)
-                .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(model.price.map { $0.formatted(.number.precision(.fractionLength(2)).grouping(.never)) } ?? "—")
-                    .font(.system(size: 46, weight: .bold, design: .rounded))
+                    .font(.system(size: 54, weight: .semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.2), value: model.price)
                 Text(L10n.tr("元/克")).font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.textSecondary)
-            }.foregroundStyle(GoldTheme.gold)
-                .lineLimit(1).minimumScaleFactor(0.75)
-                .padding(.horizontal, 44)
-                .frame(maxWidth: .infinity)
+            }.foregroundStyle(GoldTheme.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityLabel(L10n.fmt("黄金价格，%@ 元每克", model.price.map { String(format: "%.2f", $0) } ?? L10n.tr("暂无报价")))
-            if let snapshot = quoteSnapshot, let change = snapshot.changeCNY, let percent = snapshot.changePercent {
-                let isUp = change >= 0
-                let tintColor = change == 0 ? GoldTheme.textSecondary : (isUp ? GoldTheme.up : GoldTheme.down)
-                HStack(spacing: 6) {
-                    if change != 0 {
-                        Image(systemName: isUp ? "arrow.up.right" : "arrow.down.right")
-                            .font(.caption.weight(.bold)).accessibilityHidden(true)
+            HStack(spacing: 5) {
+                if let snapshot = quoteSnapshot, let change = snapshot.changeCNY, let percent = snapshot.changePercent {
+                    let isUp = change >= 0
+                    let tintColor = change == 0 ? GoldTheme.textSecondary : (isUp ? GoldTheme.up : GoldTheme.down)
+                    HStack(spacing: 6) {
+                        if change != 0 {
+                            Image(systemName: isUp ? "arrow.up.right" : "arrow.down.right")
+                                .font(.caption.weight(.bold)).accessibilityHidden(true)
+                        }
+                        Text(change.signedMoneyText)
+                        Text("\(percent.signedMoneyText)%")
+                        Text(L10n.tr("较昨收")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
                     }
-                    Text(L10n.fmt("今日 %@", change.signedMoneyText))
-                    Text("(\(percent.signedMoneyText)%)")
+                    .font(.system(.footnote).weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .foregroundStyle(tintColor)
+                    .accessibilityIdentifier("chart.windowChange")
                 }
-                .font(.system(.footnote, design: .rounded).weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .foregroundStyle(tintColor)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
-                .background(tintColor.opacity(0.12), in: GoldTheme.capsuleShape)
+                Spacer(minLength: 0)
+                holdingOverlayToggle
+            }.frame(minHeight: 32)
+            if let message = model.message {
+                Button(message) { Task { await model.refresh() } }
+                    .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            ZStack {
-                if let message = model.message {
-                    Button(message) { Task { await model.refresh() } }
-                        .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }.frame(maxWidth: .infinity, minHeight: 20, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : 20)
         }
     }
 
     @ViewBuilder private var chartControls: some View {
-        VStack(spacing: 8) {
+        HStack(spacing: 3) {
             quickRangeBar
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 8) {
-                    rangeMenu
-                        .padding(3)
-                        .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-                    HStack(spacing: 6) {
-                        scalePicker
-                        Spacer(minLength: 0)
-                        holdingOverlayToggle
-                        resetButton
-                    }
-                    .padding(3)
-                    .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-                }
-            } else {
-                HStack(spacing: 4) {
-                    rangeMenu
-                    Rectangle().fill(GoldTheme.cardStroke).frame(width: 1, height: 16)
-                        .accessibilityHidden(true)
-                    scalePicker
-                    holdingOverlayToggle
-                    resetButton
-                }
-                .padding(3)
-                .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+            Button { showTools.toggle() } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundStyle(showTools ? GoldTheme.gold : GoldTheme.text)
+                    .frame(width: 38, height: 40)
+            }.accessibilityLabel(L10n.tr("图表设置"))
+        }
+        if showTools {
+            ViewThatFits(in: .horizontal) {
+                HStack { rangeMenu; Spacer(); scalePicker; resetButton }
+                VStack { rangeMenu; HStack { scalePicker; resetButton } }
             }
         }
     }
-
     private var quickRangeBar: some View {
         HStack(spacing: 6) {
             ForEach(Self.quickRanges, id: \.self) { range in
@@ -305,15 +269,13 @@ struct MarketHomeChartContent: View {
                     }
                 } label: {
                     Text(rangeTitle(range))
-                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .padding(.horizontal, 2)
-                        .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 36, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : 36)
-                        .background(isSelected ? GoldTheme.gold : GoldTheme.card, in: GoldTheme.capsuleShape)
-                        .overlay(GoldTheme.capsuleShape.strokeBorder(isSelected ? Color.clear : GoldTheme.cardStroke, lineWidth: 1))
+                        .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(isSelected ? GoldTheme.tabBarHighlight : Color.clear, in: GoldTheme.rangeShape)
                 }
                 .buttonStyle(.plain)
             }
@@ -324,16 +286,15 @@ struct MarketHomeChartContent: View {
         if holdingOverlay != nil, let onToggleHoldingOverlay {
             Button(action: onToggleHoldingOverlay) {
                 HStack(spacing: 3) {
-                    Image(systemName: showHoldingOverlay ? "checkmark.circle.fill" : "circle")
-                        .font(.caption)
-                    Text(L10n.tr("持仓"))
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    Image(systemName: "square.3.layers.3d").font(.caption)
+                    Text(L10n.tr("保本线"))
+                        .font(.system(.footnote).weight(.semibold))
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 8)
                 .frame(minHeight: 32)
-                .foregroundStyle(showHoldingOverlay ? GoldTheme.onGold : GoldTheme.goldSoft)
-                .background(showHoldingOverlay ? GoldTheme.gold : GoldTheme.background, in: GoldTheme.capsuleShape)
+                .foregroundStyle(showHoldingOverlay ? GoldTheme.text : GoldTheme.textSecondary)
+                .background(GoldTheme.card, in: GoldTheme.rangeShape)
             }
             .buttonStyle(.plain)
             .fixedSize()
@@ -353,7 +314,7 @@ struct MarketHomeChartContent: View {
             let isQuick = Self.quickRanges.contains(model.range)
             HStack(spacing: 4) {
                 Text(isQuick ? L10n.tr("更多区间") : rangeTitle(model.range))
-                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .font(.system(.footnote).weight(.semibold))
                 Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
             .foregroundStyle(isQuick ? GoldTheme.textSecondary : GoldTheme.goldSoft)
@@ -373,7 +334,7 @@ struct MarketHomeChartContent: View {
                 let isSelected = model.priceScale == scale
                 Button { model.priceScale = scale } label: {
                     Text(scale.localizedTitle)
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .font(.system(.footnote).weight(.semibold))
                         .lineLimit(1)
                         .padding(.horizontal, 7)
                         .frame(minWidth: 40, minHeight: 32)
@@ -396,7 +357,7 @@ struct MarketHomeChartContent: View {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.caption.weight(.semibold))
                 Text(L10n.tr("复位"))
-                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .font(.system(.footnote).weight(.semibold))
             }
             .lineLimit(1)
             .padding(.horizontal, 7)
@@ -468,6 +429,7 @@ struct MarketHomeChartContent: View {
     }
 
     private func rangeTitle(_ range: MarketRange) -> String {
+        if range == .realtime { return L10n.tr("分时") }
         if model.basis == .domestic, range == .history { return L10n.tr("全部历史") }
         return range.localizedTitle
     }
@@ -524,7 +486,8 @@ struct MarketHomeChartContent: View {
                 onReset: model.resetViewport,
                 pointTimeLabel: { date in
                     model.realtimeTiming.timestamp(date)
-                }
+                },
+                showsScale: showTools || model.canReset
             )
             if projected.isEmpty {
                 Text(model.chartLoading ? L10n.tr("正在加载走势…") : L10n.tr("暂无最新走势"))
@@ -554,20 +517,12 @@ struct MarketHomeChartContent: View {
         let activeMarkerID = highlightedMarkerID ?? inspectedMarkerMatch?.resolved.id
 
         let timeAxisLabel = L10n.tr("时间")
-        let baselineAxisLabel = L10n.tr("基线")
         let priceScaleAxisLabel = L10n.tr("价格刻度")
         let breakEvenAxisLabel = L10n.tr("保本价")
 
         return ZStack {
             Chart {
                 ForEach(data, id: \.date) { point in
-                    AreaMark(x: .value(timeAxisLabel, point.date),
-                             yStart: .value(baselineAxisLabel, baseline),
-                             yEnd: .value(priceScaleAxisLabel, model.priceScale.value(point.price) ?? domain.lowerBound))
-                        .foregroundStyle(LinearGradient(
-                            colors: [GoldTheme.chartFill, GoldTheme.gold.opacity(0)],
-                            startPoint: .top, endPoint: .bottom))
-                        .interpolationMethod(.monotone)
                     LineMark(x: .value(timeAxisLabel, point.date), y: .value(priceScaleAxisLabel, model.priceScale.value(point.price) ?? domain.lowerBound))
                         .foregroundStyle(GoldTheme.gold)
                         .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
@@ -594,7 +549,7 @@ struct MarketHomeChartContent: View {
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                             .annotation(position: .top, alignment: .leading) {
                                 Text(L10n.fmt("保本 ¥%@", breakEven.moneyText))
-                                    .font(.system(.caption2, design: .rounded).weight(.semibold))
+                                    .font(.system(.caption2).weight(.semibold))
                                     .lineLimit(1)
                                     .monospacedDigit()
                                     .foregroundStyle(GoldTheme.onGold)
@@ -712,7 +667,7 @@ struct MarketHomeChartContent: View {
                                 let badgeCenterY = min(max(frame.minY + screenPoint.point.y - 11, frame.minY + 10), frame.maxY - 10)
                                 // 小圆角标几何固定，字号保持 11pt 安全下限而不跟随 Dynamic Type。
                                 Text(badge)
-                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .font(.system(size: 11, weight: .bold))
                                     .monospacedDigit()
                                     .foregroundStyle(isActive ? GoldTheme.onGold : GoldTheme.text)
                                     .padding(.horizontal, badge.count > 1 ? 4 : 0)
@@ -877,14 +832,14 @@ struct MarketHomeChartContent: View {
 
                 HStack(spacing: 6) {
                     Text(tooltipContent.primaryMetric)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                     if let spread = tooltipContent.spread {
                         Text(spread.compactText)
-                            .font(.system(.caption2, design: .rounded).weight(.semibold))
+                            .font(.system(.caption2).weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(spread.sentiment.color)
                             .lineLimit(1)
@@ -918,7 +873,6 @@ struct MarketHomeChartContent: View {
         .padding(.vertical, 8)
         .frame(width: targetWidth, alignment: .leading)
         .background(GoldTheme.card.opacity(0.96), in: GoldTheme.rangeShape)
-        .overlay(GoldTheme.rangeShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .offset(x: clampedLeft, y: 4)
         .allowsHitTesting(false)
@@ -951,7 +905,7 @@ struct MarketHomeChartContent: View {
                 avoidPoints: avoid
             )
             Text(placement.text)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -989,41 +943,6 @@ struct MarketHomeChartContent: View {
         }
     }
 
-}
-
-/// Measure fixed controls first, then give the chart the actual remaining height.
-/// Large accessibility text can exceed the screen and use the parent scroll view.
-private struct MarketDashboardLayout: Layout {
-    let availableHeight: CGFloat
-    private let spacing: CGFloat = 10
-    let minimumChartHeight: CGFloat
-
-    private func measurements(width: CGFloat, subviews: Subviews) -> (heights: [CGFloat], total: CGFloat) {
-        let proposal = ProposedViewSize(width: width, height: nil)
-        var heights = subviews.enumerated().map { index, view in
-            index == 3 ? 0 : view.sizeThatFits(proposal).height
-        }
-        let fixedHeight = heights.reduce(0, +) + spacing * CGFloat(max(0, subviews.count - 1))
-        if heights.indices.contains(3) {
-            heights[3] = max(minimumChartHeight, availableHeight - fixedHeight)
-        }
-        return (heights, heights.reduce(0, +) + spacing * CGFloat(max(0, subviews.count - 1)))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 320
-        return CGSize(width: width, height: measurements(width: width, subviews: subviews).total)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let heights = measurements(width: bounds.width, subviews: subviews).heights
-        var y = bounds.minY
-        for (index, view) in subviews.enumerated() {
-            view.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                       proposal: ProposedViewSize(width: bounds.width, height: heights[index]))
-            y += heights[index] + spacing
-        }
-    }
 }
 
 /// 走势图买入红点与当日大盘曲线落点的纯计算逻辑（Sendable，独立可测）。

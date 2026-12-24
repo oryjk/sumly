@@ -168,23 +168,16 @@ extension View {
     }
 }
 
-/// 认证页次级模式切换按钮（如「已有账户，去登录」「注册邮箱账户」）：描边胶囊 + 轻金底色，明确呈现可点击反馈。
 struct AuthSecondaryCapsuleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .font(.system(.subheadline).weight(.semibold))
             .foregroundStyle(GoldTheme.gold)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
             .padding(.horizontal, 16)
-            .background(GoldTheme.gold.opacity(0.10), in: GoldTheme.capsuleShape)
-            .overlay(
-                GoldTheme.capsuleShape.strokeBorder(
-                    GoldTheme.gold.opacity(0.45),
-                    lineWidth: 1
-                )
-            )
-            .contentShape(GoldTheme.capsuleShape)
+            .background(GoldTheme.tabBarHighlight, in: GoldTheme.actionShape)
+            .contentShape(GoldTheme.actionShape)
             .opacity(configuration.isPressed ? 0.72 : 1)
             .scaleEffect(configuration.isPressed ? 0.99 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)

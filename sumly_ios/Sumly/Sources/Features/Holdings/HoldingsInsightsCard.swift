@@ -1,14 +1,14 @@
 import SwiftUI
 import Charts
 
-/// 持仓洞察区：持仓结构分布（Swift Charts 环形图，默认折叠保持持有页轻盈）。
+/// 按品类或品牌展示当前账本的持仓克重。
 struct HoldingsInsightsSection: View {
     let records: [HoldingRecord]
     let currentGrams: Double
     let referencePrice: Double?
     let hideAmounts: Bool
+    let onSelect: (HoldingRecord) -> Void
 
-    @AppStorage("holdings.allocationExpanded") private var expanded: Bool = false
     @State private var grouping: HoldingsInsights.Grouping = .assetType
 
     private var entries: [HoldingsInsights.Entry] {
@@ -18,14 +18,6 @@ struct HoldingsInsightsSection: View {
     private var slices: [HoldingAllocationSlice] {
         HoldingsInsights.allocations(from: entries, grouping: grouping)
     }
-
-    private static let palette: [Color] = [
-        GoldTheme.gold,
-        GoldTheme.goldSoft,
-        GoldTheme.up,
-        GoldTheme.down,
-        GoldTheme.textSecondary
-    ]
 
     var body: some View {
         Group {
@@ -37,104 +29,93 @@ struct HoldingsInsightsSection: View {
     }
 
     private var allocationCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Label(L10n.tr("持仓结构"), systemImage: "chart.pie.fill")
-                            .font(.subheadline.bold())
-                            .foregroundStyle(GoldTheme.text)
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GoldTheme.textSecondary)
-                    }
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-
-                if expanded {
-                    HStack(spacing: 4) {
-                        ForEach(HoldingsInsights.Grouping.allCases) { mode in
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.18)) { grouping = mode }
-                            } label: {
-                                Text(mode.localizedTitle)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(grouping == mode ? GoldTheme.onGold : GoldTheme.textSecondary)
-                                    .padding(.horizontal, 9)
-                                    .frame(height: 26)
-                                    .background(grouping == mode ? GoldTheme.gold : GoldTheme.background, in: GoldTheme.capsuleShape)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-
-            if expanded {
-                HStack(alignment: .center, spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 20) {
+                if !hideAmounts {
                     Chart(Array(slices.enumerated()), id: \.element.id) { index, slice in
-                        SectorMark(
-                            angle: .value(L10n.tr("克重"), slice.grams),
-                            innerRadius: .ratio(0.62),
-                            angularInset: 1.5
-                        )
-                        .cornerRadius(4)
-                        .foregroundStyle(color(at: index))
+                        SectorMark(angle: .value(L10n.tr("克重"), slice.grams), innerRadius: .ratio(0.72))
+                            .foregroundStyle(GoldAllocationBar.color(index))
                     }
-                    .frame(width: 96, height: 96)
+                    .frame(width: 152, height: 152)
                     .overlay {
-                        VStack(spacing: 2) {
-                            Text(L10n.fmt("%lld类", Int64(slices.count)))
-                                .font(.caption.bold())
-                                .foregroundStyle(GoldTheme.text)
-                            Text(hideAmounts ? "••g" : "\(currentGrams.formatted(.number.precision(.fractionLength(0...1))))g")
-                                .font(.system(.caption, design: .rounded).weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(GoldTheme.goldSoft)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
+                        Text(GoldVaultSummary.formatGrams(currentGrams) + " g")
+                            .font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(maxWidth: 100)
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(slices.prefix(4).enumerated()), id: \.element.id) { index, slice in
-                            HStack(spacing: 8) {
-                                Circle()
-                                    .fill(color(at: index))
-                                    .frame(width: 8, height: 8)
-                                Text(slice.label)
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(GoldTheme.text)
-                                    .lineLimit(1)
-                                Spacer(minLength: 4)
-                                Text(hideAmounts ? "••%" : "\(Int((slice.gramShare * 100).rounded()))%")
-                                    .font(.footnote.weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(GoldTheme.goldSoft)
-                                Text(hideAmounts ? "••g" : "\(slice.grams.formatted(.number.precision(.fractionLength(0...2))))g")
-                                    .font(.caption)
-                                    .monospacedDigit()
-                                    .foregroundStyle(GoldTheme.textSecondary)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    GoldAllocationBar(weights: slices.map(\.grams))
+                } else {
+                    Label(L10n.tr("隐私遮罩"), systemImage: "eye.slash").foregroundStyle(GoldTheme.textSecondary)
+                }
+            }.frame(maxWidth: .infinity).goldCard(padding: 22)
+            HStack {
+                Text(L10n.tr("持仓结构")).font(GoldTheme.sectionTitle)
+                Spacer()
+                ForEach(HoldingsInsights.Grouping.allCases) { mode in
+                    Button(mode.localizedTitle) { grouping = mode }
+                        .buttonStyle(GoldCapsuleStyle(isSelected: grouping == mode))
                 }
             }
+            let groups = Dictionary(grouping: records) {
+                HoldingsInsights.allocationLabel(for: $0.insightEntry, grouping: grouping)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(slices.enumerated()), id: \.element.id) { index, slice in
+                    if index > 0 { Divider() }
+                    let items = groups[slice.label] ?? []
+                    DisclosureGroup {
+                        ForEach(items) { record in
+                            Button { onSelect(record) } label: {
+                                HoldingRowView(record: record, result: GoldReturnCalculator.calculate(record.returnInput, referencePrice: referencePrice),
+                                               hideAmounts: hideAmounts)
+                            }.buttonStyle(.plain)
+                        }
+                    } label: {
+                        categoryRow(slice: slice, index: index, items: items)
+                    }.tint(GoldTheme.textSecondary)
+                }
+            }.padding(.horizontal, 16).goldCard(padding: 0)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
-    private func color(at index: Int) -> Color {
-        Self.palette[index % Self.palette.count]
+    private func categoryRow(slice: HoldingAllocationSlice, index: Int, items: [HoldingRecord]) -> some View {
+        let result = GoldReturnCalculator.aggregate(items.map(\.returnInput), referencePrice: referencePrice)
+        return HStack {
+            GoldTheme.circleShape.fill(GoldAllocationBar.color(index)).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(slice.label + (hideAmounts ? "" : "  " + GoldVaultSummary.formatGrams(slice.grams) + " g"))
+                Text(L10n.tr("持有均价") + " " + GoldTheme.amount(slice.costPerGram, hidden: hideAmounts))
+                    .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 5) {
+                Text(GoldTheme.amount(result?.profit, hidden: hideAmounts, signed: true))
+                    .foregroundStyle(GoldTheme.change(result?.profit, hidden: hideAmounts))
+                Text(hideAmounts ? "••%" : "\(Int((slice.gramShare * 100).rounded()))%")
+                    .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            }
+        }.lineLimit(1).minimumScaleFactor(0.68).font(.subheadline).monospacedDigit().frame(minHeight: 65)
+    }
+}
+
+struct GoldAllocationBar: View {
+    let weights: [Double]
+
+    static func color(_ index: Int) -> Color {
+        let colors = GoldTheme.allocationPalette
+        return colors[index % colors.count]
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let total = weights.reduce(0, +)
+            guard total > 0 else { return }
+            var x: CGFloat = 0
+            for (index, weight) in weights.enumerated() {
+                let width = size.width * weight / total
+                let rect = CGRect(x: x, y: 0, width: max(0, width - 1), height: size.height)
+                context.fill(Path(rect), with: .color(Self.color(index)))
+                x += width
+            }
+        }.frame(height: 12).clipShape(GoldTheme.capsuleShape).accessibilityHidden(true)
     }
 }

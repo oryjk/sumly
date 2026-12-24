@@ -74,7 +74,7 @@ enum HoldingCostMode: String, CaseIterable, Identifiable, Sendable {
 
 /// 新增、编辑、买前计算共享表单草稿；非法中间输入不参与计算。
 struct HoldingDraft: Sendable {
-    static let quickGramOptions: [Double] = [1, 5, 10, 20, 50, 100]
+    static let quickGramOptions: [Double] = [1, 5, 10, 20, 50]
 
     var assetType = GoldAssetType.bar
     var gramsText = ""

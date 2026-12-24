@@ -44,6 +44,7 @@ struct GoldFloatingTabBar: View {
     @Binding var selectedTab: Int
     let layout: GoldTabBarLayout
     let onAdd: () -> Void
+    var onReselect: (GoldPrimaryTab) -> Void = { _ in }
 
     @Namespace private var tabHighlight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,8 +70,8 @@ struct GoldFloatingTabBar: View {
         LinearGradient(
             stops: [
                 .init(color: GoldTheme.background.opacity(0), location: 0.0),
-                .init(color: GoldTheme.background.opacity(0.72), location: 0.16),
-                .init(color: GoldTheme.background.opacity(0.94), location: 0.37),
+                .init(color: GoldTheme.background.opacity(0.90), location: 0.16),
+                .init(color: GoldTheme.background.opacity(0.98), location: 0.37),
                 .init(color: GoldTheme.background.opacity(0.99), location: 0.61),
                 .init(color: GoldTheme.background, location: 1.0)
             ],
@@ -114,7 +115,8 @@ struct GoldFloatingTabBar: View {
     private func tabItem(_ tab: GoldPrimaryTab) -> some View {
         let isSelected = selectedTab == tab.rawValue
         return Button {
-            selectedTab = tab.rawValue
+            if isSelected { onReselect(tab) }
+            else { selectedTab = tab.rawValue }
         } label: {
             VStack(spacing: 3) {
                 if tab.usesMoneyBagIcon {
@@ -220,6 +222,34 @@ private struct GoldTabBarContentSafeAreaModifier: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+
+private struct GoldTabScrollRequestsKey: EnvironmentKey {
+    static let defaultValue: [GoldPrimaryTab: Int] = [:]
+}
+
+extension EnvironmentValues {
+    var goldTabScrollRequests: [GoldPrimaryTab: Int] {
+        get { self[GoldTabScrollRequestsKey.self] }
+        set { self[GoldTabScrollRequestsKey.self] = newValue }
+    }
+}
+
+/// A repeated tap scrolls only the selected root. Switching tabs preserves all four scroll positions.
+struct GoldTabScrollToTop: ViewModifier {
+    let tab: GoldPrimaryTab
+    @Environment(\.goldTabScrollRequests) private var requests
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: requests[tab]) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+                    proxy.scrollTo(tab, anchor: .top)
+                }
+            }
         }
     }
 }

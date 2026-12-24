@@ -46,13 +46,18 @@ struct GoldScenarioSheet: View {
                                 .disabled(option != .breakEven && referencePrice == nil)
                         }
                     }
-                    GoldResultMetric(title: L10n.tr("现在卖预计到手 · 情景估算"), value: GoldReturnPresentation.money(result?.proceeds, hidden: hidden), color: GoldTheme.gold)
-                    GoldResultMetric(title: L10n.tr("真实盈亏"), value: GoldReturnPresentation.money(result?.profit, hidden: hidden, signed: true), color: (result?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
-                    GoldResultMetric(title: L10n.tr("真实收益率"), value: GoldReturnPresentation.percent(result?.profitPercent, hidden: hidden))
+                    VStack(spacing: 0) {
+                        GoldValueRow(title: L10n.tr("现在卖预计到手 · 情景估算"), value: GoldTheme.amount(result?.proceeds, hidden: hidden))
+                        Divider()
+                        GoldValueRow(title: L10n.tr("真实盈亏"), value: GoldTheme.amount(result?.profit, hidden: hidden, signed: true),
+                                     color: GoldTheme.change(result?.profit, hidden: hidden))
+                        Divider()
+                        GoldValueRow(title: L10n.tr("真实收益率"), value: GoldReturnPresentation.percent(result?.profitPercent, hidden: hidden))
+                    }.padding(.horizontal, 16).goldCard(padding: 0)
                     Text(GoldReturnPresentation.status(price: price, breakEven: result?.breakEvenPrice, hidden: hidden)).font(.subheadline).foregroundStyle(GoldTheme.gold)
                     Text(L10n.tr("情景计算使用这笔持仓的纯度和回收规则，不改变实际持仓，也不预测未来金价。"))
                         .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-                }.padding(16)
+                }.padding(GoldTheme.gutter)
             }.background(GoldTheme.background)
                 .goldKeyboardDismissable()
                 .navigationTitle(L10n.tr("情景测算")).navigationBarTitleDisplayMode(.inline)

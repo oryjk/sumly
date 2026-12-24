@@ -87,3 +87,17 @@ import Testing
     #expect(GoldReturnCalculator.calculate(input, referencePrice: 900) == nil)
     #expect(GoldReturnCalculator.aggregate([input], referencePrice: 900) == nil)
 }
+
+@MainActor @Test func portfolioAmountSeparatesHiddenMissingAndSignedValues() {
+    #expect(GoldTheme.amount(nil, hidden: false) == "—")
+    #expect(GoldTheme.amount(.nan, hidden: false) == "—")
+    #expect(GoldTheme.amount(1200, hidden: true, signed: true) == "••••")
+    #expect(GoldTheme.amount(10.25, hidden: false, signed: true).hasPrefix("+"))
+    #expect(GoldTheme.amount(-0.001, hidden: false, signed: true) == GoldTheme.amount(0, hidden: false))
+    #expect(GoldTheme.change(-100, hidden: true) == GoldTheme.textSecondary)
+}
+
+@Test func allocationPriceUsesTheCombinedWeight() {
+    let slice = HoldingAllocationSlice(id: "a", label: "a", grams: 5, totalCost: 4500, count: 2, gramShare: 1, costShare: 1)
+    #expect(slice.costPerGram == 900)
+}

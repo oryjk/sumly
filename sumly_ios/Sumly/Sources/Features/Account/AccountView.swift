@@ -1,11 +1,32 @@
 import SwiftUI
 import SwiftData
 
+struct AccountHoldingsProfileBridge<Content: View>: View {
+    @Query private var records: [HoldingRecord]
+    @ViewBuilder let content: ([HoldingRecord]) -> Content
+
+    var body: some View { content(records) }
+}
 struct AccountView: View {
     @Bindable var session: AuthSession
     var cloud: HoldingsCloud? = nil
     var membership: MembershipStore? = nil
     var remoteConfig: RemoteAppConfigStore? = nil
+    var quoteStore: LiveGoldQuoteStore?
+    var onCalculator: (() -> Void)?
+    var onAdd: (() -> Void)?
+    var records: [HoldingRecord] = []
+    @AppStorage("holdings.currentBook") private var book = "默认账本"
+    @AppStorage("holdings.books") private var savedBooks = "默认账本"
+    @State private var showingBooks = false
+    @State private var showingVault = false
+    @State private var showingAlerts = false
+    @State private var pendingAdd = false
+
+    private var basis: GoldMarketBasis { GoldMarketBasis(rawValue: marketBasisRaw) ?? .domestic }
+    private var summary: GoldVaultSummary {
+        GoldVaultSummary(records: records.filter { $0.disposition == "holding" && $0.bookName == book })
+    }
     var isActive: Bool = true
     var onOpenMembership: (() -> Void)? = nil
     var onOpenChanlun: (() -> Void)? = nil
@@ -59,8 +80,8 @@ struct AccountView: View {
             ? AccountCloudStatusBadge.from(session: session, cloud: cloud)
             : AccountCloudStatusBadge.resolve(isSignedIn: session.user != nil)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                headerBar(badge: badge)
+            VStack(alignment: .leading, spacing: 14) {
+                headerBar(badge: badge).id(GoldPrimaryTab.account)
                 profileHeroSection(badge: badge)
                 preferencesGroup(badge: badge)
                 supportGroup
@@ -70,13 +91,22 @@ struct AccountView: View {
                 feedbackSection
                 footerSection
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.horizontal, GoldTheme.gutter)
             .padding(.bottom, 26)
         }
+        .modifier(GoldTabScrollToTop(tab: .account))
         .background(GoldTheme.background)
         .foregroundStyle(GoldTheme.text)
         .sensoryFeedback(.selection, trigger: hideAmounts)
+        .sheet(isPresented: $showingAlerts) {
+            GoldAlertsList(basis: basis, membership: membership, remoteConfig: remoteConfig)
+        }
+        .sheet(isPresented: $showingVault, onDismiss: {
+            if pendingAdd { pendingAdd = false; onAdd?() }
+        }) {
+            GoldVaultCard(summary: summary, hideAmounts: hideAmounts, referencePrice: quoteStore?.quote(for: basis)?.cnyPerGram,
+                          onAddTap: { pendingAdd = true; showingVault = false }, detailOnly: true)
+        }
         .sheet(isPresented: $showLogin) {
             AuthenticationSheet(session: session, reauthentication: reauthentication)
         }
@@ -117,28 +147,12 @@ struct AccountView: View {
 
     private func headerBar(badge: AccountCloudStatusBadge) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(AccountProfileCopy.pageTitle)
-                    .font(.title2.bold())
-                    .foregroundStyle(GoldTheme.text)
-                Text(AccountProfileCopy.pageSubtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(GoldTheme.textSecondary)
-            }
-            Spacer(minLength: 8)
+            Text(L10n.tr("我的")).goldHeader()
             Button { showSettings = true } label: {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "gearshape")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(GoldTheme.goldSoft)
-                        .frame(width: 44, height: 44)
-                        .background(GoldTheme.card, in: GoldTheme.circleShape)
-                        .overlay(
-                            GoldTheme.circleShape.strokeBorder(
-                                GoldTheme.gold.opacity(0.32),
-                                lineWidth: 1
-                            )
-                        )
+                    .foregroundStyle(GoldTheme.text).frame(width: 40, height: 44)
                     if let attention = badge.settingsAttention {
                         GoldTheme.circleShape
                             .fill(attention.isUrgent ? GoldTheme.up : GoldTheme.gold)
@@ -159,20 +173,8 @@ struct AccountView: View {
 
     // MARK: - 2. 暗黑金「个人攒金名片」Hero 卡片
 
-    @ViewBuilder
     private func profileHeroSection(badge: AccountCloudStatusBadge) -> some View {
-        if let cloud {
-            AccountHoldingsProfileBridge { summary in
-                heroCard(summary: summary, badge: badge)
-            }
-            .modelContainer(cloud.container)
-        } else {
-            heroCard(summary: .empty, badge: badge)
-        }
-    }
-
-    private func heroCard(summary: AccountGoldProfileSummary, badge: AccountCloudStatusBadge) -> some View {
-        AccountHeroCardSurface {
+        VStack(alignment: .leading, spacing: 21) {
             if let user = session.user {
                 AccountSignedInHeroHeader(
                     user: user,
@@ -189,9 +191,10 @@ struct AccountView: View {
                 guestHeroHeader
             }
 
-            GoldTheme.cardStroke.frame(height: 1)
-
-            AccountGoldProfileArchiveStrip(summary: summary, hideAmounts: hideAmounts)
+            AccountGoldProfileArchiveStrip(
+                summary: AccountGoldProfileSummary(records: records.filter { $0.bookName == book }),
+                hideAmounts: hideAmounts
+            ).padding(.bottom, 8)
         }
     }
 
@@ -208,61 +211,32 @@ struct AccountView: View {
     }
 
     private var guestHeroHeader: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                ZStack {
-                    GoldTheme.circleShape
-                        .fill(GoldTheme.gold.opacity(0.14))
-                    GoldTheme.circleShape
-                        .strokeBorder(GoldTheme.gold.opacity(0.42), lineWidth: 1)
-                    GoldMoneyBagShape()
-                        .fill(
-                            LinearGradient(
-                                colors: [GoldTheme.goldSoft, GoldTheme.gold],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .frame(width: 22, height: 24)
-                }
-                .frame(width: 46, height: 46)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(AccountProfileCopy.guestHeadline)
-                        .font(.headline.bold())
-                        .foregroundStyle(GoldTheme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
-                        AccountCloudToneIndicator(tone: .guest)
-                        Text(AccountProfileCopy.guestModeLabel)
-                            .font(.subheadline)
-                            .foregroundStyle(GoldTheme.textSecondary)
-                    }
+        Button { openLogin() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "square.2.layers.3d.fill")
+                    .font(.title).foregroundStyle(GoldTheme.gold)
+                    .frame(width: 56, height: 56).background(GoldTheme.calendarCell, in: GoldTheme.circleShape)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L10n.tr("登录 / 注册")).font(.title3.weight(.semibold))
+                    Text(L10n.tr("游客模式 · 当前账本不同步")).font(GoldTheme.caption).foregroundStyle(GoldTheme.textSecondary)
                 }
                 Spacer(minLength: 0)
-            }
+                Image(systemName: "chevron.right").font(.footnote)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("account.login")
+    }
 
-            HStack(spacing: 6) {
-                ForEach(AccountProfileCopy.guestValueTags, id: \.self) { tag in
-                    HStack(spacing: 4) {
-                        Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(GoldTheme.gold)
-                        Text(tag)
-                            .font(.system(.footnote, design: .rounded).weight(.medium))
-                            .foregroundStyle(GoldTheme.goldSoft)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                    }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+    private var shortcuts: some View {
+        HStack(spacing: 0) {
+            Button { showingVault = true } label: { GoldShortcut(L10n.tr("攒金盒"), symbol: "trophy") }
+            Button { showingBooks = true } label: { GoldShortcut(L10n.tr("我的账本"), symbol: "book") }
+                .sheet(isPresented: $showingBooks) {
+                    let names = Set(savedBooks.components(separatedBy: "\n") + records.map(\.bookName) + [book, "默认账本"])
+                    GoldLedgerSheet(books: names.sorted(), cloud: cloud, membership: membership, remoteConfig: remoteConfig)
                 }
-            }
-
-            Button(AccountProfileCopy.loginActionTitle) { openLogin() }
-                .buttonStyle(GoldPrimaryButtonStyle())
-                .accessibilityIdentifier("account.login")
-        }
+            Button { showingAlerts = true } label: { GoldShortcut(L10n.tr("价格提醒"), symbol: "bell") }
+            Button { onCalculator?() } label: { GoldShortcut(L10n.tr("计算器"), symbol: "plus.forwardslash.minus") }
+        }.buttonStyle(.plain).padding(.vertical, 5)
     }
 
     // MARK: - 3. 「偏好与工具」分组卡片
@@ -279,11 +253,7 @@ struct AccountView: View {
             proFeaturesGateEnabled: proFeaturesGateEnabled,
             isMemberActive: isMemberActive
         )
-        let showOnboarding = onOpenOnboarding != nil
-        return VStack(alignment: .leading, spacing: 8) {
-            AccountSectionHeader(title: AccountProfileCopy.preferencesSectionTitle)
-
-            VStack(spacing: 0) {
+        return VStack(alignment: .leading, spacing: 14) {
                 if showMembership {
                     Button {
                         if let onOpenMembership {
@@ -296,20 +266,15 @@ struct AccountView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("account.membership")
-
-                    rowDivider
-                }
-
-                // 隐私遮罩开关
+            }
+            shortcuts
+            VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    AccountRowIconBadge(systemName: hideAmounts ? "eye.slash.fill" : "eye.fill")
+                    AccountRowIconBadge(systemName: hideAmounts ? "eye.slash" : "eye")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AccountProfileCopy.privacyMaskTitle)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(GoldTheme.text)
-                        Text(AccountProfileCopy.privacyMaskSubtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(GoldTheme.textSecondary)
                     }
                     Spacer(minLength: 8)
                     Toggle("", isOn: $hideAmounts)
@@ -320,19 +285,6 @@ struct AccountView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 13)
 
-                if showOnboarding, let onOpenOnboarding {
-                    rowDivider
-                    Button(action: onOpenOnboarding) {
-                        actionRowContent(
-                            icon: "sparkles",
-                            title: AccountProfileCopy.onboardingTitle,
-                            subtitle: AccountProfileCopy.onboardingSubtitle
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("account.onboarding")
-                }
-
                 rowDivider
 
                 Button { showSettings = true } label: {
@@ -342,16 +294,11 @@ struct AccountView: View {
                             Text(AccountProfileCopy.cloudSettingsTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(GoldTheme.text)
-                            Text(AccountProfileCopy.cloudSettingsSubtitle)
-                                .font(.subheadline)
-                                .foregroundStyle(GoldTheme.textSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
                         }
                         Spacer(minLength: 8)
                         if let attention = badge.settingsAttention {
                             Text(attention.text)
-                                .font(.system(.caption, design: .rounded).weight(.semibold))
+                                .font(.system(.caption).weight(.semibold))
                                 .foregroundStyle(attention.isUrgent ? GoldTheme.up : GoldTheme.goldSoft)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
@@ -376,10 +323,13 @@ struct AccountView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                rowDivider
+                Button { showKnowledgeHub = true } label: {
+                    actionRowContent(icon: "book", title: L10n.tr("黄金课堂"), subtitle: L10n.tr("搜索并学习金价、技术指标、宏观与记账知识"))
+                }.buttonStyle(.plain).accessibilityIdentifier("account.knowledgeHub")
             }
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
             .clipShape(GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -387,24 +337,10 @@ struct AccountView: View {
 
     private var supportGroup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AccountSectionHeader(title: AccountProfileCopy.supportSectionTitle)
-
             VStack(spacing: 0) {
-                Button { showKnowledgeHub = true } label: {
-                    actionRowContent(
-                        icon: "book.pages.fill",
-                        title: L10n.tr("黄金课堂"),
-                        subtitle: L10n.tr("搜索并学习金价、技术指标、宏观与记账知识")
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("account.knowledgeHub")
-
-                rowDivider
-
                 Button { showFeedback = true } label: {
                     actionRowContent(
-                        icon: "bubble.left.and.text.bubble.right.fill",
+                        icon: "bubble.left.and.text.bubble.right",
                         title: FeedbackCopy.entryTitle,
                         subtitle: FeedbackCopy.entrySubtitle
                     )
@@ -416,7 +352,7 @@ struct AccountView: View {
 
                 Link(destination: SumlyProductionEndpoints.privacyPolicyURL) {
                     actionRowContent(
-                        icon: "hand.raised.fill",
+                        icon: "hand.raised",
                         title: AccountProfileCopy.privacyPolicyTitle,
                         subtitle: AccountProfileCopy.privacyPolicySubtitle,
                         trailingSymbol: "arrow.up.right"
@@ -425,8 +361,13 @@ struct AccountView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("account.privacyPolicy")
 
+                if let onOpenOnboarding {
+                    rowDivider
+                    Button(action: onOpenOnboarding) {
+                        actionRowContent(icon: "questionmark.circle", title: AccountProfileCopy.onboardingTitle, subtitle: AccountProfileCopy.onboardingSubtitle)
+                    }.buttonStyle(.plain).accessibilityIdentifier("account.onboarding")
+                }
                 rowDivider
-
                 Link(destination: URL(string: "mailto:oryjk@qq.com")!) {
                     actionRowContent(
                         icon: "envelope.fill",
@@ -452,7 +393,6 @@ struct AccountView: View {
                 .accessibilityHint(L10n.tr("打开工信部备案查询系统"))
             }
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -518,7 +458,6 @@ struct AccountView: View {
                 .buttonStyle(.plain)
             }
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
             .disabled(deleting)
         }
     }
@@ -540,7 +479,6 @@ struct AccountView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GoldTheme.card, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
         if let error {
             HStack(spacing: 8) {
@@ -583,56 +521,13 @@ struct AccountView: View {
     }
 
     private func membershipRowContent(isMemberActive: Bool) -> some View {
-        let subtitle = membership?.entitlement.statusSummary() ?? AccountProfileCopy.membershipSubtitle
-        let priceBadge = membership?.entryPriceBadgeText ?? L10n.fmt("%@/年起", MembershipPlan.yearly.fallbackDisplayPrice)
-        return HStack(spacing: 12) {
-            AccountRowIconBadge(systemName: "crown.fill", style: .gold)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AccountProfileCopy.membershipTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GoldTheme.goldSoft)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(GoldTheme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            Spacer(minLength: 8)
-            if isMemberActive {
-                HStack(spacing: 4) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption.weight(.bold))
-                    Text(MembershipCopy.activeBadgeTitle)
-                        .font(.system(.caption, design: .rounded).weight(.bold))
-                }
-                .foregroundStyle(GoldTheme.down)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(GoldTheme.down.opacity(0.14), in: GoldTheme.capsuleShape)
-                .overlay(
-                    GoldTheme.capsuleShape.strokeBorder(GoldTheme.down.opacity(0.38), lineWidth: 0.8)
-                )
-                .fixedSize(horizontal: true, vertical: false)
-            } else {
-                Text(priceBadge)
-                    .font(.system(.caption, design: .rounded).weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(GoldTheme.goldSoft)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(GoldTheme.gold.opacity(0.16), in: GoldTheme.capsuleShape)
-                    .overlay(
-                        GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.42), lineWidth: 0.8)
-                    )
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            Image(systemName: "chevron.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(GoldTheme.textFaint)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 13)
-        .contentShape(Rectangle())
+        HStack {
+            Text(AccountProfileCopy.membershipTitle).font(GoldTheme.sectionTitle)
+            Spacer()
+            Text(isMemberActive ? MembershipCopy.activeBadgeTitle : L10n.tr("了解详情"))
+                .font(.footnote).foregroundStyle(GoldTheme.gold)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(GoldTheme.gold)
+        }.goldCard(padding: 16)
     }
 
     private func chanlunRowContent(
@@ -663,7 +558,7 @@ struct AccountView: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(GoldTheme.gold)
                     Text(AccountProfileCopy.chanlunMemberBadge)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
                 .padding(.horizontal, 7)
@@ -675,7 +570,7 @@ struct AccountView: View {
                 .fixedSize(horizontal: true, vertical: false)
             } else if !requiresMembership && !noticeBadge.isEmpty {
                 Text(noticeBadge)
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.caption).weight(.semibold))
                     .foregroundStyle(GoldTheme.goldSoft)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -708,10 +603,9 @@ struct AccountView: View {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(GoldTheme.text)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(GoldTheme.textSecondary)
-                    .lineLimit(1)
+                if subtitle == AccountProfileCopy.icpNumber {
+                    Text(subtitle).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                }
             }
             Spacer(minLength: 8)
             Image(systemName: trailingSymbol)
@@ -719,8 +613,9 @@ struct AccountView: View {
                 .foregroundStyle(GoldTheme.textFaint)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 13)
+        .frame(minHeight: 57)
         .contentShape(Rectangle())
+        .accessibilityHint(subtitle)
     }
 
     private func openLogin() {
@@ -745,17 +640,6 @@ struct AccountView: View {
         } catch {
             self.error = error.localizedDescription
         }
-    }
-}
-
-// MARK: - 轻量 SwiftData 持仓桥接（仅在存在 ModelContainer 时挂载）
-
-private struct AccountHoldingsProfileBridge<Content: View>: View {
-    @Query private var records: [HoldingRecord]
-    let content: (AccountGoldProfileSummary) -> Content
-
-    var body: some View {
-        content(AccountGoldProfileSummary(records: records))
     }
 }
 
@@ -784,20 +668,10 @@ struct AccountSignedInHeroHeader: View {
         let displayName = user.nickname.isEmpty ? L10n.tr("记金用户") : user.nickname
         HStack(alignment: .center, spacing: 14) {
             ZStack {
-                GoldTheme.circleShape
-                    .fill(
-                        LinearGradient(
-                            colors: [GoldTheme.goldSoft, GoldTheme.gold, GoldTheme.tempWarm],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                GoldTheme.circleShape
-                    .strokeBorder(GoldTheme.goldSoft.opacity(0.65), lineWidth: 1)
-                    .padding(2)
+                GoldTheme.circleShape.fill(GoldTheme.gold)
                 if let monogram = AccountAvatarPresentation.monogram(for: user.nickname) {
                     Text(monogram)
-                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(GoldTheme.onGold)
                 } else {
                     Image(systemName: "person.fill")
@@ -816,7 +690,7 @@ struct AccountSignedInHeroHeader: View {
                         .minimumScaleFactor(0.85)
                         .truncationMode(.tail)
                     Text(user.provider.loginPillTitle)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -925,7 +799,7 @@ struct AccountCloudSyncIconButton: View {
 
                     if let conflictText = badge.conflictBadgeText {
                         Text(conflictText)
-                            .font(.system(.caption, design: .rounded).weight(.bold))
+                            .font(.system(.caption).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                             .padding(.horizontal, conflictText.count > 1 ? 4 : 0)
@@ -1030,88 +904,6 @@ struct AccountGuestImportCallout: View {
     }
 }
 
-struct AccountGoldProfileArchiveStrip: View {
-    let summary: AccountGoldProfileSummary
-    let hideAmounts: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(GoldTheme.gold)
-                Text(AccountProfileCopy.profileSectionTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GoldTheme.textSecondary)
-                Spacer(minLength: 4)
-                HStack(spacing: 4) {
-                    if summary.hasUnlockedMilestone {
-                        Image(systemName: "crown.fill")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GoldTheme.gold)
-                    }
-                    Text(summary.milestoneTitle)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
-                        .foregroundStyle(summary.hasUnlockedMilestone ? GoldTheme.goldSoft : GoldTheme.textSecondary)
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(
-                    summary.hasUnlockedMilestone ? GoldTheme.gold.opacity(0.16) : GoldTheme.calendarCell,
-                    in: GoldTheme.capsuleShape
-                )
-                .overlay(
-                    GoldTheme.capsuleShape.strokeBorder(
-                        summary.hasUnlockedMilestone ? GoldTheme.gold.opacity(0.45) : GoldTheme.cardStroke,
-                        lineWidth: 0.9
-                    )
-                )
-            }
-
-            HStack(spacing: 0) {
-                metricCell(
-                    label: AccountProfileCopy.activeGramsLabel,
-                    value: summary.formattedActiveGrams(hideAmounts: hideAmounts),
-                    valueColor: GoldTheme.gold
-                )
-                GoldTheme.cardStroke
-                    .frame(width: 1, height: 28)
-                metricCell(
-                    label: AccountProfileCopy.activeCountLabel,
-                    value: summary.formattedActiveCount(hideAmounts: hideAmounts),
-                    valueColor: GoldTheme.text
-                )
-                GoldTheme.cardStroke
-                    .frame(width: 1, height: 28)
-                metricCell(
-                    label: AccountProfileCopy.companionDaysLabel,
-                    value: summary.formattedCompanionDays(),
-                    valueColor: GoldTheme.goldSoft
-                )
-            }
-            .padding(.vertical, 11)
-            .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-        }
-    }
-
-    private func metricCell(label: String, value: String, valueColor: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.system(.subheadline, design: .rounded).bold())
-                .monospacedDigit()
-                .foregroundStyle(valueColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-            Text(label)
-                .font(.footnote)
-                .foregroundStyle(GoldTheme.textSecondary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
 struct AccountSectionHeader: View {
     let title: String
 
@@ -1131,7 +923,7 @@ struct AccountRowIconBadge: View {
     }
 
     let systemName: String
-    var style: Style = .gold
+    var style: Style = .neutral
 
     private var iconColor: Color {
         switch style {
@@ -1141,29 +933,11 @@ struct AccountRowIconBadge: View {
         }
     }
 
-    private var fillColor: Color {
-        switch style {
-        case .gold: GoldTheme.gold.opacity(0.12)
-        case .neutral: GoldTheme.background
-        case .destructive: GoldTheme.up.opacity(0.12)
-        }
-    }
-
-    private var strokeColor: Color {
-        switch style {
-        case .gold: GoldTheme.gold.opacity(0.24)
-        case .neutral: GoldTheme.cardStroke
-        case .destructive: GoldTheme.up.opacity(0.28)
-        }
-    }
-
     var body: some View {
         Image(systemName: systemName)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 17))
             .foregroundStyle(iconColor)
-            .frame(width: 34, height: 34)
-            .background(fillColor, in: GoldTheme.badgeShape)
-            .overlay(GoldTheme.badgeShape.strokeBorder(strokeColor, lineWidth: 0.8))
+            .frame(width: 22, height: 24)
     }
 }
 
@@ -1210,5 +984,29 @@ struct AccountCloudToneIndicator: View {
                 .fill(GoldTheme.textFaint)
                 .frame(width: 7, height: 7)
         }
+    }
+}
+
+struct AccountGoldProfileArchiveStrip: View {
+    let summary: AccountGoldProfileSummary
+    let hideAmounts: Bool
+    @AppStorage("holdings.savingGoalGrams") private var goalGrams: Double = 0
+
+    var body: some View {
+        let target = goalGrams > 0 ? goalGrams : summary.milestoneProgress.next?.targetGrams
+        HStack {
+            metric(summary.formattedActiveGrams(hideAmounts: hideAmounts), L10n.tr("黄金持有"))
+            Spacer()
+            metric(summary.formattedActiveCount(hideAmounts: hideAmounts), L10n.tr("持仓笔数"))
+            Spacer()
+            metric(hideAmounts ? "••••" : target.map { GoldVaultSummary.formatGrams($0) + " g" } ?? "—", L10n.tr("攒金目标"))
+        }
+    }
+
+    private func metric(_ value: String, _ title: String) -> some View {
+        VStack(spacing: 6) {
+            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+            Text(title).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+        }.lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children: .combine)
     }
 }

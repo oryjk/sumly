@@ -91,7 +91,7 @@ struct HoldingAlertSheet: View {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                         }.foregroundStyle(GoldTheme.gold)
                     }
-                }.padding(16).foregroundStyle(GoldTheme.text)
+                }.padding(GoldTheme.gutter).foregroundStyle(GoldTheme.text)
             }.background(GoldTheme.background)
                 .goldKeyboardDismissable(showToolbar: false)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -183,5 +183,53 @@ struct HoldingAlertSheet: View {
             dismiss()
         }
         catch { context.rollback(); self.error = L10n.tr("提醒保存失败，请重试。") }
+    }
+}
+
+struct GoldAlertsList: View {
+    let basis: GoldMarketBasis
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("holdings.currentBook") private var book = "默认账本"
+    @AppStorage("holdings.hideAmounts") private var hidden = false
+    @Query(sort: \HoldingRecord.timestamp, order: .reverse) private var records: [HoldingRecord]
+    @State private var selected: HoldingRecord?
+
+    var body: some View {
+        let active = records.filter { $0.bookName == book && $0.disposition == "holding" }
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if active.isEmpty {
+                        ContentUnavailableView(L10n.tr("还没有记金记录"), systemImage: "bell")
+                    } else {
+                        Text(L10n.tr("选择持仓设置提醒")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
+                        ForEach(active) { record in
+                            Button { selected = record } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(record.displayName).foregroundStyle(GoldTheme.text)
+                                        Text(HoldingsSelection.dateText(record.timestamp) + (hidden ? "" : "  ·  " + record.grams.moneyText + " g"))
+                                            .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: record.alerts.contains(where: { $0.enabled }) ? "bell.fill" : "bell")
+                                        .foregroundStyle(GoldTheme.gold)
+                                }.padding(.vertical, 14).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                            GoldTheme.cardStroke.frame(height: 0.5)
+                        }
+                    }
+                }.padding(GoldTheme.gutter)
+            }
+            .background(GoldTheme.background)
+            .navigationTitle(L10n.tr("价格提醒")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.tr("完成")) { dismiss() } } }
+        }
+        .tint(GoldTheme.gold)
+        .sheet(item: $selected) { record in
+            HoldingAlertSheet(record: record, basis: basis, membership: membership, remoteConfig: remoteConfig)
+        }
     }
 }

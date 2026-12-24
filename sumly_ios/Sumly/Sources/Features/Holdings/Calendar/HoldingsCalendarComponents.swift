@@ -3,91 +3,25 @@ import SwiftUI
 // MARK: - 1. 顶部陪伴头与 3 档分段视图栏
 
 struct GoldCalendarHeaderView: View {
-    let companionDays: Int
-    let hasRecords: Bool
-    let showTodayButton: Bool
+    @AppStorage("holdings.hideAmounts") private var hideAmounts = false
     let hasActiveFilter: Bool
-    let onTodayTap: () -> Void
     let onShareTap: () -> Void
     let onFilterTap: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            Text(L10n.tr("攒金日历"))
-                .font(.title3.bold())
-                .foregroundStyle(GoldTheme.text)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-
-            HStack(spacing: 4) {
-                Image(systemName: hasRecords ? "sparkles" : "waveform.path.ecg")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(GoldTheme.gold)
-                Text(GoldCalendarFormat.headerCompanionBadge(companionDays: companionDays, hasRecords: hasRecords))
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(GoldTheme.goldSoft)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-            .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.32), lineWidth: 1))
-            .fixedSize(horizontal: true, vertical: false)
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 6) {
-                if showTodayButton {
-                    Button(action: onTodayTap) {
-                        Text(L10n.tr("今"))
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(GoldTheme.gold)
-                            .frame(width: 32, height: 32)
-                            .background(GoldTheme.card, in: GoldTheme.circleShape)
-                            .overlay(GoldTheme.circleShape.strokeBorder(GoldTheme.gold.opacity(0.45), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.tr("回到今天"))
-                }
-
-                Button(action: onShareTap) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(GoldTheme.goldSoft)
-                        .frame(width: 32, height: 32)
-                        .background(GoldTheme.card, in: GoldTheme.circleShape)
-                        .overlay(GoldTheme.circleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("分享日历海报"))
-
-                Button(action: onFilterTap) {
-                    ZStack(alignment: .topTrailing) {
-                        Image(systemName: "line.3.horizontal.decrease")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(hasActiveFilter ? GoldTheme.gold : GoldTheme.text)
-                            .frame(width: 32, height: 32)
-                            .background(GoldTheme.card, in: GoldTheme.circleShape)
-                            .overlay(
-                                GoldTheme.circleShape.strokeBorder(
-                                    hasActiveFilter ? GoldTheme.gold.opacity(0.55) : GoldTheme.cardStroke,
-                                    lineWidth: 1
-                                )
-                            )
-                        if hasActiveFilter {
-                            GoldTheme.circleShape
-                                .fill(GoldTheme.gold)
-                                .frame(width: 7, height: 7)
-                                .offset(x: -1, y: 1)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("筛选记录"))
-            }
-        }
+        HStack(spacing: 0) {
+            Text(L10n.tr("攒金日历")).goldHeader()
+            Button(action: onFilterTap) {
+                Image(systemName: "slider.horizontal.3").foregroundStyle(hasActiveFilter ? GoldTheme.gold : GoldTheme.text)
+                    .frame(width: 40, height: 44)
+            }.accessibilityLabel(L10n.tr("筛选记录"))
+            Button { hideAmounts.toggle() } label: {
+                Image(systemName: hideAmounts ? "eye.slash" : "eye").frame(width: 40, height: 44)
+            }.accessibilityLabel(L10n.tr("隐私遮罩"))
+            Button(action: onShareTap) {
+                Image(systemName: "square.and.arrow.up").frame(width: 38, height: 44)
+            }.accessibilityLabel(L10n.tr("分享日历海报"))
+        }.buttonStyle(.plain).foregroundStyle(GoldTheme.text)
     }
 }
 
@@ -102,21 +36,17 @@ struct GoldCalendarSegmentedBar: View {
                     activeTab = tab
                 } label: {
                     Text(tab.localizedTitle)
-                        .font(.system(.subheadline, design: .rounded).weight(selected ? .bold : .medium))
-                        .foregroundStyle(selected ? GoldTheme.onGold : GoldTheme.textSecondary)
+                        .font(.system(.subheadline).weight(selected ? .bold : .medium))
+                        .foregroundStyle(selected ? GoldTheme.text : GoldTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 36)
-                        .background(
-                            selected ? GoldTheme.gold : Color.clear,
-                            in: GoldTheme.capsuleShape
-                        )
+                        .background(selected ? GoldTheme.selectedSurface : Color.clear, in: GoldTheme.rangeShape)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(3)
-        .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+        .background(GoldTheme.card, in: GoldTheme.subCardShape)
     }
 }
 
@@ -126,8 +56,8 @@ struct GoldCalendarMonthReportCard: View {
     let summary: GoldCalendarMonthSummary
     let companion: GoldCalendarCompanionStats
     let layer: GoldCalendarLayer
-    let basis: GoldMarketBasis
     let hideAmounts: Bool
+    let days: [GoldCalendarDaySnapshot]
 
     private var isPnLMode: Bool {
         layer == .pnl && companion.hasAnyRecords
@@ -158,113 +88,45 @@ struct GoldCalendarMonthReportCard: View {
         }
     }
 
-    private var subtitleText: String {
-        if isPnLMode {
-            if summary.newBuyGrams > 1e-9 {
-                if hideAmounts {
-                    return L10n.fmt("本月新攒 •••• · %lld笔", Int64(summary.newBuyCount))
-                }
-                return L10n.fmt("本月新攒 +%@g · %lld笔", GoldVaultSummary.formatGrams(summary.newBuyGrams), Int64(summary.newBuyCount))
-            }
-            if hideAmounts {
-                return L10n.fmt("在库 •••• · 陪伴第 %lld 天", Int64(max(1, companion.companionDays)))
-            }
-            return L10n.fmt("在库 %@g · 陪伴第 %lld 天", GoldVaultSummary.formatGrams(summary.endOfMonthHoldingGrams), Int64(max(1, companion.companionDays)))
-        } else {
-            if let ref = summary.latestReferencePriceCNY {
-                return L10n.fmt("%@参考价 ¥%@/g", basis.title, ref.moneyText)
-            }
-            return L10n.fmt("%@行情加载中", basis.title)
-        }
-    }
-
-    private var bannerText: String? {
-        GoldCalendarFormat.monthCompanionBanner(
-            monthSummary: summary,
-            companion: companion,
-            hideAmounts: hideAmounts
-        )
+    private var trend: [Double] {
+        guard isPnLMode else { return days.compactMap(\.referencePriceCNY) }
+        guard !hideAmounts else { return [] }
+        return HoldingCalendarLogic.cumulativeProfit(days.map(\.dailyPnL))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(isPnLMode ? L10n.fmt("%lld月预估盈亏", Int64(summary.month)) : L10n.fmt("%lld月金价涨跌", Int64(summary.month)))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(GoldTheme.textSecondary)
-
-                    Text(
-                        isPnLMode
-                            ? GoldCalendarFormat.signedCurrency(summary.totalPnL, hideAmounts: hideAmounts)
-                            : GoldCalendarFormat.signedPercent(summary.marketMonthChangePercent)
-                    )
-                    .font(.system(size: 29, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(headlineColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-
-                    Text(subtitleText)
-                        .font(.caption2)
-                        .foregroundStyle(GoldTheme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(alignment: .trailing, spacing: 7) {
-                    HStack(spacing: 6) {
-                        HStack(spacing: 2) {
-                            Text(isPnLMode ? L10n.tr("红") : L10n.tr("涨"))
-                                .foregroundStyle(GoldTheme.textSecondary)
-                            Text(L10n.fmt("%lld天", Int64(redDays)))
-                                .foregroundStyle(GoldTheme.up)
-                                .fontWeight(.bold)
-                        }
-                        Text("·")
-                            .foregroundStyle(GoldTheme.textFaint)
-                        HStack(spacing: 2) {
-                            Text(isPnLMode ? L10n.tr("绿") : L10n.tr("跌"))
-                                .foregroundStyle(GoldTheme.textSecondary)
-                            Text(L10n.fmt("%lld天", Int64(greenDays)))
-                                .foregroundStyle(GoldTheme.down)
-                                .fontWeight(.bold)
-                        }
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(isPnLMode ? L10n.tr("本月预计盈亏（元）") : L10n.fmt("%lld月金价涨跌", Int64(summary.month)))
+                    .foregroundStyle(GoldTheme.textSecondary)
+                Text(isPnLMode ? GoldTheme.amount(summary.totalPnL, hidden: hideAmounts, signed: true)
+                     : GoldCalendarFormat.signedPercent(summary.marketMonthChangePercent))
+                    .font(.system(size: 32, weight: .semibold)).foregroundStyle(headlineColor)
+                if !isPnLMode || !hideAmounts {
+                    HStack(spacing: 12) {
+                        Text((isPnLMode ? L10n.tr("盈") : L10n.tr("涨")) + " " + L10n.fmt("%lld天", Int64(redDays))).foregroundStyle(GoldTheme.up)
+                        Text((isPnLMode ? L10n.tr("亏") : L10n.tr("跌")) + " " + L10n.fmt("%lld天", Int64(greenDays))).foregroundStyle(GoldTheme.down)
                     }
-                    .font(.system(size: 12, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-
-                    GoldCalendarRatioBar(redCount: redDays, greenCount: greenDays)
-                        .frame(width: 118, height: 6)
-
-                    Text(isPnLMode ? L10n.tr("持仓红绿战绩") : L10n.tr("大盘收红收绿"))
-                        .font(.system(size: 10))
-                        .foregroundStyle(GoldTheme.textFaint)
                 }
-            }
-
-            if let bannerText {
-                HStack(spacing: 6) {
-                    Image(systemName: hideAmounts ? "lock.fill" : "sparkles")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(GoldTheme.gold)
-                    Text(bannerText)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(GoldTheme.goldSoft)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(GoldTheme.background.opacity(0.75), in: GoldTheme.rangeShape)
+            }.font(GoldTheme.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.72).layoutPriority(1)
+            Spacer(minLength: 0)
+            let values = trend
+            if values.count > 1, let low = values.min(), let high = values.max() {
+                Canvas { context, size in
+                    var line = Path()
+                    for (index, value) in values.enumerated() {
+                        let x = size.width * CGFloat(index) / CGFloat(values.count - 1)
+                        let y = high == low ? size.height / 2 : size.height * (high - value) / (high - low)
+                        let point = CGPoint(x: x, y: y)
+                        if index == 0 { line.move(to: point) } else { line.addLine(to: point) }
+                    }
+                    context.stroke(line, with: .color(headlineColor), lineWidth: 1.7)
+                    line.addLine(to: CGPoint(x: size.width, y: size.height))
+                    line.addLine(to: CGPoint(x: 0, y: size.height))
+                    context.fill(line, with: .color(headlineColor.opacity(0.08)))
+                }.frame(maxWidth: 128).frame(height: 54).accessibilityHidden(true)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .goldSummarySurface()
     }
 }
 
@@ -298,8 +160,6 @@ struct GoldCalendarRatioBar: View {
 // MARK: - 3. 「红绿热力 × 攒金印记」月历网格卡片（双行顶栏，375pt 零截断）
 
 struct GoldCalendarMonthGridCard: View {
-    let year: Int
-    let month: Int
     let focusedMonthDate: Date
     let selectedDayKey: CalendarDayKey
     let availableLayers: [GoldCalendarLayer]
@@ -309,57 +169,12 @@ struct GoldCalendarMonthGridCard: View {
     let snapshotProvider: (Date) -> GoldCalendarDaySnapshot?
     let onSelectLayer: (GoldCalendarLayer) -> Void
     let onShiftMonth: (Int) -> Void
-    let onOpenYearMonthPicker: () -> Void
     let onSelectDay: (Date) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
     var body: some View {
         VStack(spacing: 10) {
-            // 第 1 行：月份导航（< | 2026年11月 | >）
-            HStack {
-                Button { onShiftMonth(-1) } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(GoldTheme.text)
-                        .frame(width: 36, height: 34)
-                        .background(GoldTheme.background.opacity(0.6), in: GoldTheme.circleShape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("上一月"))
-
-                Spacer()
-
-                Button(action: onOpenYearMonthPicker) {
-                    HStack(spacing: 4) {
-                        Text(L10n.fmt("%@年%lld月", String(year), Int64(month)))
-                            .font(.system(.headline, design: .rounded).bold())
-                            .monospacedDigit()
-                            .foregroundStyle(GoldTheme.text)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(GoldTheme.goldSoft)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("选择年月"))
-
-                Spacer()
-
-                Button { onShiftMonth(1) } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(GoldTheme.text)
-                        .frame(width: 36, height: 34)
-                        .background(GoldTheme.background.opacity(0.6), in: GoldTheme.circleShape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("下一月"))
-            }
-
-            // 第 2 行：紧凑图层切换胶囊（28pt 高）+ 口径单位提示
             HStack(spacing: 8) {
                 HStack(spacing: 3) {
                     ForEach(availableLayers) { layer in
@@ -368,32 +183,21 @@ struct GoldCalendarMonthGridCard: View {
                             onSelectLayer(layer)
                         } label: {
                             Text(layer.localizedTitle)
-                                .font(.system(size: 11, weight: selected ? .bold : .medium, design: .rounded))
-                                .foregroundStyle(selected ? GoldTheme.onGold : GoldTheme.textSecondary)
-                                .padding(.horizontal, 10)
-                                .frame(height: 24)
-                                .background(selected ? GoldTheme.gold : Color.clear, in: GoldTheme.capsuleShape)
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? GoldTheme.gold : GoldTheme.textSecondary)
+                            .padding(.horizontal, 12).frame(minHeight: 32)
+                            .background(selected ? GoldTheme.tabBarHighlight : Color.clear, in: GoldTheme.rangeShape)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(2)
-                .frame(height: 28)
-                .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
                 Spacer(minLength: 4)
-
-                Text(effectiveLayer.unitHint)
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(GoldTheme.textFaint)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
             }
 
             // 星期抬头
             HStack(spacing: 4) {
-                ForEach(Array([L10n.tr("日"), L10n.tr("一"), L10n.tr("二"), L10n.tr("三"), L10n.tr("四"), L10n.tr("五"), L10n.tr("六")].enumerated()), id: \.offset) { _, label in
+                ForEach(Array([L10n.tr("一"), L10n.tr("二"), L10n.tr("三"), L10n.tr("四"), L10n.tr("五"), L10n.tr("六"), L10n.tr("日")].enumerated()), id: \.offset) { _, label in
                     Text(label)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(GoldTheme.textFaint)
@@ -402,25 +206,15 @@ struct GoldCalendarMonthGridCard: View {
             }
             .padding(.top, 2)
 
-            // 月历热力网格（若第 6 行整行均为下月则自动收起为 5 行，提升首屏空间利用率）
-            let rawDays = HoldingCalendarLogic.days(in: focusedMonthDate)
-            let visibleDays: [Date] = {
-                guard rawDays.count == 42 else { return rawDays }
-                let sixthRowHasTargetMonth = rawDays[35..<42].contains { day in
-                    let key = CalendarDayKey(date: day)
-                    return key.year == year && key.month == month
-                }
-                return sixthRowHasTargetMonth ? rawDays : Array(rawDays[0..<35])
-            }()
+            let grid = HoldingCalendarLogic.monthGrid(focusedMonthDate)
             LazyVGrid(columns: columns, spacing: 5) {
-                ForEach(visibleDays, id: \.self) { day in
+                ForEach(0..<grid.offset, id: \.self) { _ in Color.clear.frame(height: 48) }
+                ForEach(grid.days, id: \.self) { day in
                     let dayKey = CalendarDayKey(date: day)
-                    let inFocusedMonth = (dayKey.year == year && dayKey.month == month)
                     let snap = snapshotProvider(day)
                     GoldCalendarDayCellView(
                         day: day,
                         dayKey: dayKey,
-                        inFocusedMonth: inFocusedMonth,
                         isSelected: dayKey == selectedDayKey,
                         snapshot: snap,
                         layer: effectiveLayer,
@@ -432,7 +226,7 @@ struct GoldCalendarMonthGridCard: View {
 
             // 底部单行图例与客观口径脚注
             VStack(alignment: .leading, spacing: 5) {
-                legendRow
+                legendRow(day: grid.days.first { CalendarDayKey(date: $0) == selectedDayKey })
                 Text(GoldCalendarFormat.basisFootnote(basis: basis))
                     .font(.system(size: 10))
                     .foregroundStyle(GoldTheme.textFaint)
@@ -441,8 +235,7 @@ struct GoldCalendarMonthGridCard: View {
             .padding(.top, 4)
         }
         .padding(12)
-        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+        .background(GoldTheme.card, in: GoldTheme.cardShape)
         .simultaneousGesture(
             DragGesture(minimumDistance: 36, coordinateSpace: .local)
                 .onEnded { value in
@@ -452,56 +245,27 @@ struct GoldCalendarMonthGridCard: View {
         )
     }
 
-    private var legendRow: some View {
-        HStack(spacing: 6) {
-            if effectiveLayer == .temperature {
-                HStack(spacing: 3) {
-                    Text(L10n.tr("冷"))
-                        .foregroundStyle(GoldTheme.textFaint)
-                    ForEach([GoldTheme.tempFreezing, GoldTheme.tempCool, GoldTheme.tempNeutral, GoldTheme.tempWarm, GoldTheme.tempHot], id: \.self) { color in
-                        GoldTheme.rangeShape
-                            .fill(color.opacity(0.65))
-                            .frame(width: 9, height: 9)
-                    }
-                    Text(L10n.tr("热"))
-                        .foregroundStyle(GoldTheme.textFaint)
-                }
-            } else {
-                HStack(spacing: 3) {
-                    Text(L10n.tr("跌"))
-                        .foregroundStyle(GoldTheme.down)
-                    ForEach([0.26, 0.16, 0.08], id: \.self) { alpha in
-                        GoldTheme.rangeShape
-                            .fill(GoldTheme.down.opacity(alpha))
-                            .frame(width: 8, height: 8)
-                    }
-                    ForEach([0.08, 0.16, 0.26], id: \.self) { alpha in
-                        GoldTheme.rangeShape
-                            .fill(GoldTheme.up.opacity(alpha))
-                            .frame(width: 8, height: 8)
-                    }
-                    Text(L10n.tr("涨"))
-                        .foregroundStyle(GoldTheme.up)
-                    Text(L10n.tr("· 休市"))
-                        .foregroundStyle(GoldTheme.textFaint)
+    private func legendRow(day: Date?) -> some View {
+        HStack(spacing: 5) {
+            GoldTheme.circleShape.fill(GoldTheme.gold).frame(width: 6, height: 6)
+            Text(L10n.tr("有记录")).foregroundStyle(GoldTheme.gold)
+            Spacer(minLength: 2)
+            if let day {
+                let snapshot = snapshotProvider(day)
+                Text(day, format: .dateTime.month(.twoDigits).day(.twoDigits))
+                switch effectiveLayer {
+                case .pnl:
+                    Text(GoldTheme.amount(snapshot?.dailyPnL, hidden: hideAmounts, signed: true))
+                        .foregroundStyle(GoldTheme.change(snapshot?.dailyPnL, hidden: hideAmounts))
+                case .market:
+                    Text(GoldCalendarFormat.signedPercent(snapshot?.marketChangePercent))
+                        .foregroundStyle(GoldTheme.change(snapshot?.marketChangePercent, hidden: false))
+                case .temperature:
+                    Text(GoldCalendarFormat.compactCellTemperature(snapshot?.temperatureScore))
                 }
             }
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 6) {
-                HStack(spacing: 3) {
-                    GoldTheme.circleShape.fill(GoldTheme.gold).frame(width: 5, height: 5)
-                    Text(L10n.tr("记金"))
-                }
-                HStack(spacing: 2) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(GoldTheme.goldSoft)
-                    Text(L10n.tr("里程碑"))
-                }
-            }
-            .foregroundStyle(GoldTheme.textFaint)
+            Spacer(minLength: 2)
+            Text(effectiveLayer.unitHint).foregroundStyle(GoldTheme.textSecondary)
         }
         .font(.system(size: 10))
         .lineLimit(1)
@@ -512,7 +276,6 @@ struct GoldCalendarMonthGridCard: View {
 private struct GoldCalendarDayCellView: View {
     let day: Date
     let dayKey: CalendarDayKey
-    let inFocusedMonth: Bool
     let isSelected: Bool
     let snapshot: GoldCalendarDaySnapshot?
     let layer: GoldCalendarLayer
@@ -534,80 +297,43 @@ private struct GoldCalendarDayCellView: View {
     }
 
     private var heatTintColor: Color {
-        guard inFocusedMonth, status == .trading, let snapshot else { return .clear }
+        guard status == .trading, let snapshot else { return .clear }
         switch layer {
         case .pnl:
-            guard let pnl = snapshot.dailyPnL else { return .clear }
-            let dir = GoldCalendarDirection.from(pnl)
-            guard dir != .flat else { return .clear }
-            let base = (dir == .up) ? GoldTheme.up : GoldTheme.down
-            if hideAmounts {
-                // 隐私模式：统一单档低饱和方向底色，不按振幅分深浅。
-                return base.opacity(0.12)
+            guard !hideAmounts else { return .clear }
+            switch snapshot.pnlDirection {
+            case .up: return GoldTheme.positiveCell
+            case .down: return GoldTheme.negativeCell
+            case .flat: return .clear
             }
-            let level = snapshot.pnlHeatLevel == .none ? .mild : snapshot.pnlHeatLevel
-            return base.opacity(level.fillOpacity)
         case .market:
-            guard let pct = snapshot.marketChangePercent else { return .clear }
-            let dir = GoldCalendarDirection.from(pct)
-            guard dir != .flat else { return .clear }
-            let base = (dir == .up) ? GoldTheme.up : GoldTheme.down
-            let level = snapshot.marketHeatLevel == .none ? .mild : snapshot.marketHeatLevel
-            return base.opacity(level.fillOpacity)
+            switch snapshot.marketDirection {
+            case .up: return GoldTheme.positiveCell
+            case .down: return GoldTheme.negativeCell
+            case .flat: return .clear
+            }
         case .temperature:
             guard let level = snapshot.temperatureLevel else { return .clear }
             return MacroPresentation.temperatureColor(for: level).opacity(0.22)
         }
     }
 
-    private var cellBaseBackground: Color {
-        if !inFocusedMonth || isFuture {
-            return GoldTheme.background.opacity(0.45)
-        }
-        if status == .closed || status == .noMarketData {
-            return GoldTheme.calendarCell.opacity(0.6)
-        }
-        return GoldTheme.calendarCell
-    }
-
     private var primaryValueText: String {
-        guard inFocusedMonth else { return "" }
-        if isFuture {
-            return HoldingCalendarLogic.lunar(day)
-        }
-        guard let snapshot else {
-            return HoldingCalendarLogic.lunar(day)
-        }
-        switch status {
-        case .future:
-            return HoldingCalendarLogic.lunar(day)
-        case .closed:
-            return HoldingCalendarLogic.lunar(day)
-        case .noMarketData:
-            return HoldingCalendarLogic.lunar(day)
-        case .trading:
-            switch layer {
-            case .pnl:
-                if snapshot.dailyPnL != nil {
-                    return GoldCalendarFormat.compactCellPnL(snapshot.dailyPnL, hideAmounts: hideAmounts)
-                }
-                return HoldingCalendarLogic.lunar(day)
-            case .market:
-                if snapshot.marketChangePercent != nil {
-                    return GoldCalendarFormat.compactCellPercent(snapshot.marketChangePercent)
-                }
-                return HoldingCalendarLogic.lunar(day)
-            case .temperature:
-                if snapshot.temperatureScore != nil {
-                    return GoldCalendarFormat.compactCellTemperature(snapshot.temperatureScore)
-                }
-                return HoldingCalendarLogic.lunar(day)
-            }
+        guard status == .trading, let snapshot else { return "" }
+        switch layer {
+        case .pnl:
+            guard snapshot.dailyPnL != nil, !hideAmounts else { return "" }
+            return GoldCalendarFormat.compactCellPnL(snapshot.dailyPnL, hideAmounts: false)
+        case .market:
+            guard snapshot.marketChangePercent != nil else { return "" }
+            return GoldCalendarFormat.compactCellPercent(snapshot.marketChangePercent)
+        case .temperature:
+            guard snapshot.temperatureScore != nil else { return "" }
+            return GoldCalendarFormat.compactCellTemperature(snapshot.temperatureScore)
         }
     }
-
     private var primaryValueColor: Color {
-        guard inFocusedMonth, status == .trading, let snapshot else {
+        guard status == .trading, let snapshot else {
             return GoldTheme.textFaint.opacity(isFuture ? 0.5 : 0.85)
         }
         switch layer {
@@ -631,110 +357,36 @@ private struct GoldCalendarDayCellView: View {
         }
     }
 
-    private var dayNumberColor: Color {
-        if !inFocusedMonth { return GoldTheme.textFaint.opacity(0.45) }
-        if isFuture { return GoldTheme.textFaint.opacity(0.55) }
-        if isSelected { return GoldTheme.gold }
-        if isToday { return GoldTheme.goldSoft }
-        if status == .closed { return GoldTheme.textSecondary }
-        return GoldTheme.text
-    }
-
-    /// 右上角微标严格上限 2 个，优先级：里程碑星芒 ✦ > 买入小金豆 ● > 卖出/赠送点。
-    @ViewBuilder
-    private var topRightBadges: some View {
-        if inFocusedMonth, let snapshot {
-            let showMilestone = snapshot.hasMilestone && !hideAmounts
-            let showBuy = snapshot.hasBuy
-            let showSold = snapshot.hasSold
-            let showGift = snapshot.hasGift
-            let badge1IsMilestone = showMilestone
-            let remainingSlots = badge1IsMilestone ? 1 : 2
-
-            HStack(spacing: 2) {
-                if badge1IsMilestone {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 7.5, weight: .bold))
-                        .foregroundStyle(GoldTheme.goldSoft)
-                }
-                if showBuy && remainingSlots >= 1 {
-                    GoldTheme.circleShape
-                        .fill(GoldTheme.gold)
-                        .frame(width: 4.5, height: 4.5)
-                }
-                let used = (badge1IsMilestone ? 1 : 0) + (showBuy ? 1 : 0)
-                if used < 2 {
-                    if showSold {
-                        GoldTheme.circleShape
-                            .fill(GoldTheme.up)
-                            .frame(width: 4.5, height: 4.5)
-                    } else if showGift {
-                        GoldTheme.circleShape
-                            .fill(GoldTheme.textSecondary)
-                            .frame(width: 4.5, height: 4.5)
-                    }
-                }
-            }
-        }
-    }
-
     var body: some View {
+        let value = primaryValueText
+        let color = isSelected ? GoldTheme.onGold : (value.isEmpty ? GoldTheme.textSecondary : primaryValueColor)
         Button(action: onSelect) {
             VStack(spacing: 3) {
-                HStack(alignment: .top, spacing: 1) {
-                    Text("\(dayKey.day)")
-                        .font(.system(size: 13.5, weight: isSelected || isToday ? .bold : .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(dayNumberColor)
-                    Spacer(minLength: 0)
-                    topRightBadges
-                }
-                .padding(.horizontal, 4)
-
-                Spacer(minLength: 0)
-
-                Text(primaryValueText)
-                    .font(.system(size: 10, weight: status == .trading ? .semibold : .regular, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(primaryValueColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.62)
-                    .padding(.horizontal, 2)
-
-                if inFocusedMonth && isToday {
-                    GoldTheme.capsuleShape
-                        .fill(GoldTheme.gold)
-                        .frame(width: 12, height: 2)
-                } else if inFocusedMonth && status == .closed {
-                    Text(L10n.tr("休"))
-                        .font(.system(size: 8, weight: .medium))
-                        .foregroundStyle(GoldTheme.textFaint.opacity(0.7))
-                        .frame(height: 8)
-                } else {
-                    Color.clear.frame(height: 4)
+                Text("\(dayKey.day)").font(.system(size: 14, weight: .semibold))
+                if !value.isEmpty {
+                    Text(value).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
-            .padding(.top, 5)
-            .padding(.bottom, 4)
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(
-                ZStack {
-                    GoldTheme.rangeShape.fill(cellBaseBackground)
-                    GoldTheme.rangeShape.fill(heatTintColor)
+            .monospacedDigit().foregroundStyle(color)
+            .frame(maxWidth: .infinity).frame(height: 48)
+            .background {
+                GoldTheme.tileShape.fill(GoldTheme.calendarCell)
+                GoldTheme.tileShape.fill(isSelected ? GoldTheme.gold : heatTintColor)
+            }
+            .overlay(alignment: .topTrailing) {
+                if snapshot?.hasEvents == true {
+                    GoldTheme.circleShape.fill(isSelected ? GoldTheme.onGold : GoldTheme.gold)
+                        .frame(width: 4, height: 4).padding(4)
                 }
-            )
+            }
             .overlay {
-                if isSelected && inFocusedMonth {
-                    GoldTheme.rangeShape.strokeBorder(GoldTheme.gold, lineWidth: 1.5)
-                } else if isToday && inFocusedMonth {
-                    GoldTheme.rangeShape.strokeBorder(GoldTheme.goldSoft.opacity(0.55), lineWidth: 1)
-                }
+                if isToday && !isSelected { GoldTheme.tileShape.strokeBorder(GoldTheme.gold, lineWidth: 1) }
             }
         }
         .buttonStyle(.plain)
         .disabled(isFuture)
         .accessibilityLabel(HoldingsSelection.dateText(day))
+        .accessibilityValue(value)
     }
 }
 
@@ -758,8 +410,8 @@ struct GoldCalendarDayJournalCard: View {
             // 头部：日期 + 农历 + 里程碑徽章 + 补记按钮
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(GoldCalendarFormat.fullChineseDateHeader(snapshot.date))
-                        .font(.subheadline.bold())
+                    Text(snapshot.date, format: .dateTime.month().day())
+                        .font(GoldTheme.sectionTitle)
                         .foregroundStyle(GoldTheme.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -786,13 +438,8 @@ struct GoldCalendarDayJournalCard: View {
                         HStack(spacing: 3) {
                             Image(systemName: "plus")
                                 .font(.system(size: 10, weight: .bold))
-                            Text(L10n.tr("补记这天"))
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                        }
-                        .foregroundStyle(GoldTheme.onGold)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
+                        Text(L10n.tr("补记")).font(.subheadline)
+                    }.foregroundStyle(GoldTheme.gold).frame(minHeight: 36)
                     }
                     .buttonStyle(.plain)
                 }
@@ -818,17 +465,10 @@ struct GoldCalendarDayJournalCard: View {
                         .foregroundStyle(GoldTheme.textSecondary)
                         .lineLimit(2)
                     Spacer(minLength: 4)
-                    if snapshot.status != .future {
-                        Button(L10n.tr("补记一笔"), action: onAddForDay)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(GoldTheme.gold)
-                            .buttonStyle(.plain)
-                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .background(GoldTheme.background.opacity(0.75), in: GoldTheme.subCardShape)
-                .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
             } else {
                 VStack(spacing: 8) {
                     ForEach(snapshot.events) { event in
@@ -837,9 +477,6 @@ struct GoldCalendarDayJournalCard: View {
                 }
             }
         }
-        .padding(14)
-        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -946,7 +583,7 @@ struct GoldCalendarDayJournalCard: View {
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
             Text("\(Int(score.rounded()))°")
-                .font(.system(.subheadline, design: .rounded).bold())
+                .font(.system(.subheadline).bold())
                 .monospacedDigit()
                 .foregroundStyle(tempColor)
                 .lineLimit(1)
@@ -964,7 +601,6 @@ struct GoldCalendarDayJournalCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(GoldTheme.background.opacity(0.82), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func metricTile(
@@ -981,13 +617,13 @@ struct GoldCalendarDayJournalCard: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(value)
-                .font(.system(.subheadline, design: .rounded).bold())
+                .font(.system(.subheadline).bold())
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.68)
             Text(subValue)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .font(.system(size: 10, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(subColor)
                 .lineLimit(1)
@@ -996,7 +632,6 @@ struct GoldCalendarDayJournalCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(GoldTheme.background.opacity(0.82), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -1035,7 +670,6 @@ struct GoldCalendarDayJournalCard: View {
         }
         .padding(10)
         .background(GoldTheme.background.opacity(0.75), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
         if let record = recordLookup(event.recordID) {
             NavigationLink {
@@ -1129,7 +763,7 @@ struct GoldCalendarYearOverviewView: View {
                 Spacer()
 
                 Text(L10n.fmt("%@年 攒金年览", String(yearSnapshot.year)))
-                    .font(.system(.headline, design: .rounded).bold())
+                    .font(.system(.headline).bold())
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.text)
 
@@ -1174,7 +808,7 @@ struct GoldCalendarYearOverviewView: View {
                             ? GoldCalendarFormat.signedCurrency(yearSnapshot.totalPnL, hideAmounts: hideAmounts)
                             : GoldCalendarFormat.signedPercent(yearSnapshot.marketYearChangePercent)
                     )
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: 24, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(valueColor)
                     .lineLimit(1)
@@ -1199,7 +833,7 @@ struct GoldCalendarYearOverviewView: View {
                         Text("·").foregroundStyle(GoldTheme.textFaint)
                         Text(L10n.fmt("绿 %lld天", Int64(greenDays))).foregroundStyle(GoldTheme.down).fontWeight(.bold)
                     }
-                    .font(.system(size: 12, design: .rounded))
+                    .font(.system(size: 12))
                     .monospacedDigit()
 
                     GoldCalendarRatioBar(redCount: redDays, greenCount: greenDays)
@@ -1213,9 +847,6 @@ struct GoldCalendarYearOverviewView: View {
         }
         .padding(14)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
     }
 
     private var yearHeatmapCard: some View {
@@ -1236,7 +867,7 @@ struct GoldCalendarYearOverviewView: View {
                             heatmapMode = mode
                         } label: {
                             Text(label)
-                                .font(.system(size: 10.5, weight: selected ? .bold : .medium, design: .rounded))
+                                .font(.system(size: 10.5, weight: selected ? .bold : .medium))
                                 .foregroundStyle(selected ? GoldTheme.onGold : GoldTheme.textSecondary)
                                 .padding(.horizontal, 9)
                                 .frame(height: 24)
@@ -1247,7 +878,6 @@ struct GoldCalendarYearOverviewView: View {
                 }
                 .padding(2)
                 .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
             }
 
             HStack(alignment: .top, spacing: 6) {
@@ -1274,7 +904,7 @@ struct GoldCalendarYearOverviewView: View {
                                 let label = monthLabelForWeek(week, previousWeek: index > 0 ? yearSnapshot.weeks[index - 1] : nil)
                                 if !label.isEmpty {
                                     Text(label)
-                                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                                        .font(.system(size: 9, weight: .medium))
                                         .foregroundStyle(GoldTheme.textFaint)
                                         .fixedSize()
                                         .offset(x: CGFloat(index) * colStep)
@@ -1319,7 +949,6 @@ struct GoldCalendarYearOverviewView: View {
         }
         .padding(14)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private var twelveMonthGridCard: some View {
@@ -1347,7 +976,6 @@ struct GoldCalendarYearOverviewView: View {
         }
         .padding(14)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func monthCard(_ summary: GoldCalendarMonthSummary) -> some View {
@@ -1388,7 +1016,7 @@ struct GoldCalendarYearOverviewView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text(L10n.fmt("%lld月", Int64(summary.month)))
-                    .font(.system(.caption, design: .rounded).bold())
+                    .font(.system(.caption).bold())
                     .foregroundStyle(GoldTheme.text)
                 Spacer(minLength: 2)
                 if !summary.unlockedMilestones.isEmpty && !hideAmounts {
@@ -1403,7 +1031,7 @@ struct GoldCalendarYearOverviewView: View {
             }
 
             Text(mainText)
-                .font(.system(.subheadline, design: .rounded).bold())
+                .font(.system(.subheadline).bold())
                 .monospacedDigit()
                 .foregroundStyle(accent)
                 .lineLimit(1)
@@ -1423,7 +1051,7 @@ struct GoldCalendarYearOverviewView: View {
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
             }
-            .font(.system(size: 9.5, design: .rounded))
+            .font(.system(size: 9.5))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -1436,7 +1064,6 @@ struct GoldCalendarYearOverviewView: View {
                 GoldTheme.subCardShape.fill(tintBackground)
             }
         )
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func monthLabelForWeek(_ week: [GoldCalendarYearHeatCell], previousWeek: [GoldCalendarYearHeatCell]?) -> String {
@@ -1550,7 +1177,7 @@ struct GoldCalendarYearMonthPickerSheet: View {
                             dismiss()
                         } label: {
                             Text(L10n.fmt("%lld月", Int64(m)))
-                                .font(.system(.subheadline, design: .rounded).weight(selected ? .bold : .medium))
+                                .font(.system(.subheadline).weight(selected ? .bold : .medium))
                                 .foregroundStyle(selected ? GoldTheme.onGold : GoldTheme.text)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)

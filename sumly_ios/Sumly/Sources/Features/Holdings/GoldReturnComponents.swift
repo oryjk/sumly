@@ -250,7 +250,7 @@ struct GoldResultMetric: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-            Text(value).font(.system(.title3, design: .rounded).bold()).monospacedDigit()
+            Text(value).font(.system(.title3).bold()).monospacedDigit()
                 .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
         }.frame(maxWidth: .infinity, alignment: .leading).goldCard()
     }
@@ -294,3 +294,145 @@ enum GoldReturnPresentation {
     }
 }
 
+
+extension GoldTheme {
+    static func amount(_ value: Double?, hidden: Bool, signed: Bool = false) -> String {
+        guard !hidden else { return "••••" }
+        guard let value, value.isFinite else { return "—" }
+        let rounded = (value * 100).rounded() / 100
+        let number = (rounded == 0 ? 0 : rounded).formatted(.number.precision(.fractionLength(2)).locale(AppLanguage.currentLocale))
+        return signed && rounded > 0 ? "+" + number : number
+    }
+
+    static func change(_ value: Double?, hidden: Bool) -> Color {
+        guard !hidden, let value, value != 0 else { return textSecondary }
+        return value > 0 ? up : down
+    }
+}
+
+extension GoldMarketBasis {
+    var goldTitle: String {
+        self == .domestic ? L10n.tr("国内金") : L10n.tr("伦敦金")
+    }
+}
+
+private struct GoldBasisSelectionKey: EnvironmentKey {
+    static var defaultValue: Binding<GoldMarketBasis>? { nil }
+}
+
+extension EnvironmentValues {
+    var goldBasisSelection: Binding<GoldMarketBasis>? {
+        get { self[GoldBasisSelectionKey.self] }
+        set { self[GoldBasisSelectionKey.self] = newValue }
+    }
+}
+
+struct GoldAssetSelector: View {
+    let selected: GoldAssetType
+    let select: (GoldAssetType) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach([GoldAssetType.bar, .jewelry, .bean, .accumulation, .other]) { type in
+                let active = selected == type
+                Button { select(type) } label: {
+                    Text(type.displayName).font(.subheadline.weight(active ? .semibold : .regular))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .foregroundStyle(active ? GoldTheme.gold : GoldTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(active ? GoldTheme.tabBarHighlight : Color.clear, in: GoldTheme.rangeShape)
+                }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }.padding(3).background(GoldTheme.card, in: GoldTheme.subCardShape)
+    }
+}
+
+
+struct GoldWeightInput: View {
+    @Binding var draft: HoldingDraft
+    let fallbackUnitPrice: Double?
+    var onFocusDetails: (() -> Void)?
+    @State private var quickGramPulse = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                Text(L10n.tr("购入克重"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GoldTheme.textSecondary)
+                Spacer(minLength: 6)
+                if let onFocusDetails {
+                    Button(action: onFocusDetails) {
+                        HStack(spacing: 4) {
+                            Text(draft.defaultsSummaryText)
+                            Image(systemName: "slider.horizontal.3").font(.caption.weight(.semibold))
+                        }.font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.tr("展开并定位到纯度与费用细节"))
+                }
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                TextField(
+                    "",
+                    text: Binding(
+                        get: { draft.gramsText },
+                        set: { draft.updateGrams($0) }
+                    ),
+                    prompt: Text("0.00").foregroundStyle(GoldTheme.textFaint)
+                )
+                .keyboardType(.decimalPad)
+                .font(GoldTheme.heroNumber)
+                .foregroundStyle(GoldTheme.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(L10n.tr("购入克重"))
+
+                Text("g")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(GoldTheme.textSecondary)
+            }
+
+            // 一键快捷克重胶囊（1g / 5g / 10g / 20g / 50g / 100g）
+            HStack(spacing: 6) {
+                ForEach(HoldingDraft.quickGramOptions, id: \.self) { grams in
+                    let isChosen = draft.parsedGrams.map { abs($0 - grams) < 0.0001 } ?? false
+                    Button {
+                        quickGramPulse += 1
+                        draft.applyQuickGrams(
+                            grams,
+                            fallbackUnitPrice: fallbackUnitPrice
+                        )
+                    } label: {
+                        Text("\(HoldingDraft.formatGrams(grams))g")
+                            .font(.system(.footnote).weight(isChosen ? .bold : .semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .foregroundStyle(isChosen ? GoldTheme.gold : GoldTheme.text)
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background(isChosen ? GoldTheme.tabBarHighlight : GoldTheme.calendarCell, in: GoldTheme.tileShape)
+                            .overlay { if isChosen { GoldTheme.tileShape.strokeBorder(GoldTheme.gold.opacity(0.4)) } }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }.goldCard(padding: 16)
+        .sensoryFeedback(.selection, trigger: quickGramPulse)
+    }
+}
+
+struct GoldValueRow: View {
+    let title: String
+    let value: String
+    var color = GoldTheme.text
+
+    var body: some View {
+        HStack {
+            Text(title).foregroundStyle(GoldTheme.textSecondary)
+            Spacer(minLength: 6)
+            Text(value).multilineTextAlignment(.trailing).monospacedDigit().foregroundStyle(color)
+        }
+        .font(.subheadline).frame(minHeight: 46).accessibilityElement(children: .combine)
+    }
+}

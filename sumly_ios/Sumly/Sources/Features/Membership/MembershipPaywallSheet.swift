@@ -239,20 +239,7 @@ struct MembershipPaywallContent: View {
 
     private var topBar: some View {
         HStack {
-            HStack(spacing: 6) {
-                Image(systemName: "crown.fill")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(GoldTheme.gold)
-                Text(MembershipCopy.title)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(GoldTheme.goldSoft)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(GoldTheme.gold.opacity(0.12), in: GoldTheme.capsuleShape)
-            .overlay(
-                GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.28), lineWidth: 0.8)
-            )
+            Text(MembershipCopy.title).font(GoldTheme.pageTitle).foregroundStyle(GoldTheme.text)
 
             Spacer()
 
@@ -285,7 +272,7 @@ struct MembershipPaywallContent: View {
             VStack(spacing: 3.5) {
                 if let badge = trigger.badgeTitle {
                     Text(badge)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 2.5)
@@ -325,7 +312,7 @@ struct MembershipPaywallContent: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.caption.weight(.bold))
                         Text(MembershipCopy.activeBadgeTitle)
-                            .font(.system(.caption, design: .rounded).weight(.bold))
+                            .font(.system(.caption).weight(.bold))
                     }
                     .foregroundStyle(GoldTheme.down)
                     .padding(.horizontal, 8)
@@ -379,7 +366,7 @@ struct MembershipPaywallContent: View {
 
                 if membership.entitlement.isSandbox {
                     Text(L10n.tr("沙盒环境"))
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -402,11 +389,11 @@ struct MembershipPaywallContent: View {
                 } else if let plan = membership.entitlement.activePlan {
                     if plan.isLifetime {
                         Text(MembershipCopy.lifetimePriceCaption)
-                            .font(.system(.subheadline, design: .rounded).bold())
+                            .font(.system(.subheadline).bold())
                             .foregroundStyle(GoldTheme.gold)
                     } else {
                         Text("\(membership.displayPrice(for: plan))/\(plan.billingUnit)")
-                            .font(.system(.subheadline, design: .rounded).bold())
+                            .font(.system(.subheadline).bold())
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                     }
@@ -533,9 +520,6 @@ struct MembershipPaywallContent: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
     }
 
     // MARK: - 三方案可选卡片（年度默认选中 + 早鸟终身 + 月度）
@@ -644,7 +628,7 @@ struct MembershipPaywallContent: View {
                         HStack(spacing: 5) {
                             if isYearly {
                                 Text(MembershipPricing.yearlyBadgeText(savingsPercent: savingsPercent))
-                                    .font(.system(.caption, design: .rounded).weight(.bold))
+                                    .font(.system(.caption).weight(.bold))
                                     .foregroundStyle(GoldTheme.onGold)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
@@ -652,7 +636,7 @@ struct MembershipPaywallContent: View {
                                     .fixedSize(horizontal: true, vertical: false)
                             } else if isLifetime {
                                 Text(MembershipCopy.lifetimeBadgeTitle)
-                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .font(.system(.caption).weight(.semibold))
                                     .foregroundStyle(GoldTheme.goldSoft)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
@@ -665,7 +649,7 @@ struct MembershipPaywallContent: View {
 
                             if let freeTrial {
                                 Text(freeTrial.badgeText)
-                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .font(.system(.caption).weight(.semibold))
                                     .foregroundStyle(GoldTheme.down)
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 2)
@@ -709,7 +693,7 @@ struct MembershipPaywallContent: View {
 
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(priceText)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.system(size: 20, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.text)
                     Text(isLifetime ? MembershipCopy.lifetimePriceCaption : "/ \(plan.billingUnit)")
@@ -902,7 +886,7 @@ struct MembershipPaywallContent: View {
                                 .font(.subheadline.weight(.semibold))
                         }
                         Text(MembershipCopy.manageSubscriptionsTitle)
-                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .font(.system(.subheadline).weight(.semibold))
                     }
                     .foregroundStyle(GoldTheme.goldSoft)
                     .frame(maxWidth: .infinity)

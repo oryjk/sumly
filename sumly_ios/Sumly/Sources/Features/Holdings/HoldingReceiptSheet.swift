@@ -129,72 +129,22 @@ struct HoldingReceiptCardView: View {
             // 顶部品牌抬头与攒金序号
             HStack(alignment: .center) {
                 HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(GoldTheme.gold)
                     Text(L10n.tr("记金 · 入库纪念卡"))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(GoldTheme.goldSoft)
                 }
                 Spacer(minLength: 8)
                 Text(L10n.fmt("第 %lld 次攒金", Int64(snapshot.purchaseSequence)))
-                    .font(.system(.footnote, design: .rounded).weight(.bold))
+                    .font(.system(.footnote).weight(.bold))
                     .monospacedDigit()
-                    .foregroundStyle(GoldTheme.onGold)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(
-                        LinearGradient(
-                            colors: [GoldTheme.goldSoft, GoldTheme.gold],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: GoldTheme.capsuleShape
-                    )
+                    .foregroundStyle(GoldTheme.gold)
             }
 
-            // 中央核心金属图标与入库克重
             VStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [GoldTheme.gold.opacity(0.24), GoldTheme.gold.opacity(0.05), .clear],
-                                center: .center,
-                                startRadius: 6,
-                                endRadius: 56
-                            )
-                        )
-                        .frame(width: 104, height: 104)
-
-                    Circle()
-                        .fill(GoldTheme.background)
-                        .frame(width: 78, height: 78)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [GoldTheme.goldSoft.opacity(0.75), GoldTheme.gold.opacity(0.25)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 1.2
-                                )
-                        )
-
-                    GoldAssetGlyph(type: snapshot.assetType, size: 54, emphasized: true)
-                }
-
                 Text(snapshot.addedGramsText)
-                    .font(.system(size: 38, weight: .bold, design: .rounded))
+                    .font(.system(size: 38, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [GoldTheme.goldSoft, GoldTheme.gold],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .foregroundStyle(GoldTheme.gold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
@@ -219,16 +169,7 @@ struct HoldingReceiptCardView: View {
                 }
             }
 
-            // 细金分隔线
-            Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [.clear, GoldTheme.gold.opacity(0.35), .clear],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-                .frame(height: 1)
+            Divider()
 
             // 累计持有与本次投入双栏指标
             HStack(spacing: 12) {
@@ -250,30 +191,15 @@ struct HoldingReceiptCardView: View {
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     Text("\(Int((snapshot.milestone.progressRatio * 100).rounded()))%")
-                        .font(.system(.caption, design: .rounded).bold())
+                        .font(.system(.caption).bold())
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.gold)
                 }
 
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        GoldTheme.capsuleShape.fill(GoldTheme.background)
-                        GoldTheme.capsuleShape
-                            .fill(
-                                LinearGradient(
-                                    colors: [GoldTheme.tempWarm, GoldTheme.gold, GoldTheme.goldSoft],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .frame(width: max(8, geo.size.width * snapshot.milestone.progressRatio))
-                    }
-                }
-                .frame(height: 7)
+                ProgressView(value: snapshot.milestone.progressRatio).tint(GoldTheme.gold)
             }
             .padding(12)
             .background(GoldTheme.background.opacity(0.85), in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
             // 底部纪念铭文与品牌角标水印
             HStack {
@@ -287,7 +213,7 @@ struct HoldingReceiptCardView: View {
                             .font(.caption.weight(.bold))
                             .foregroundStyle(GoldTheme.gold.opacity(0.85))
                         Text(L10n.tr("记金 App"))
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                            .font(.system(.caption).weight(.semibold))
                             .foregroundStyle(GoldTheme.goldSoft.opacity(0.88))
                     }
                     .padding(.horizontal, 7)
@@ -300,24 +226,7 @@ struct HoldingReceiptCardView: View {
             }
         }
         .padding(20)
-        .background(
-            LinearGradient(
-                colors: [GoldTheme.card, GoldTheme.background],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: GoldTheme.cardShape
-        )
-        .overlay(
-            GoldTheme.cardShape.strokeBorder(
-                LinearGradient(
-                    colors: [GoldTheme.goldSoft.opacity(0.65), GoldTheme.gold.opacity(0.28), GoldTheme.cardStroke],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 1.2
-            )
-        )
+        .background(GoldTheme.card, in: GoldTheme.cardShape)
     }
 
     private func receiptMetric(title: String, value: String, highlight: Bool) -> some View {
@@ -326,7 +235,7 @@ struct HoldingReceiptCardView: View {
                 .font(.caption)
                 .foregroundStyle(GoldTheme.textSecondary)
             Text(value)
-                .font(.system(.subheadline, design: .rounded).bold())
+                .font(.system(.subheadline).bold())
                 .monospacedDigit()
                 .foregroundStyle(highlight ? GoldTheme.gold : GoldTheme.text)
                 .lineLimit(1)
@@ -335,7 +244,6 @@ struct HoldingReceiptCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(11)
         .background(GoldTheme.background.opacity(0.85), in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 }
 
@@ -396,7 +304,6 @@ struct HoldingReceiptSheet: View {
                         maskSensitiveAmounts: maskSensitiveAmounts,
                         showWatermark: !removeWatermark
                     )
-                        .shadow(color: GoldTheme.tabBarShadow, radius: 18, y: 10)
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 12)
@@ -444,7 +351,6 @@ struct HoldingReceiptSheet: View {
                         .padding(.vertical, 7)
                     }
                     .background(GoldTheme.card, in: GoldTheme.subCardShape)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
                     if let shareItem, let previewUIImage {
                         ShareLink(
@@ -458,7 +364,7 @@ struct HoldingReceiptSheet: View {
                                 Image(systemName: "square.and.arrow.up")
                                 Text(L10n.tr("分享 / 保存纪念卡"))
                             }
-                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .font(.system(.subheadline).weight(.semibold))
                             .foregroundStyle(GoldTheme.gold)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)

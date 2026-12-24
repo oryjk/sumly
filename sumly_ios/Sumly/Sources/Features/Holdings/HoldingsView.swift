@@ -24,10 +24,12 @@ struct HoldingsView: View {
     @State private var model: HoldingsViewModel
     @State private var search = ""
     @State private var filter = HoldingFilter.all
+    @State private var showFilters = false
+    @State private var selectedKind: GoldAssetType?
+    @Environment(\.goldBasisSelection) private var basisSelection
     @State private var sort = HoldingSort.newest
     @State private var sheet: HoldingPageSheet?
-    @State private var newBook = ""
-    @State private var showingNewBook = false
+    @State private var showingBooks = false
     @State private var batch = false
     @State private var selection: Set<UUID> = []
     @State private var deleteTargets: [HoldingRecord] = []
@@ -87,20 +89,6 @@ struct HoldingsView: View {
         }
     }
 
-    private func requestCreateNewBook() {
-        switch MembershipGate.evaluateCreateLedger(
-            existingLedgerCount: books.count,
-            isMemberActive: isMemberActive,
-            proFeaturesGateEnabled: shouldEnforceProGates
-        ) {
-        case .allow:
-            newBook = ""
-            showingNewBook = true
-        case .openPaywall(let trigger):
-            triggerPaywall(trigger)
-        }
-    }
-
     private func requestAddHolding() {
         switch MembershipGate.evaluateCreateHolding(
             existingTotalHoldingCount: records.count,
@@ -118,7 +106,11 @@ struct HoldingsView: View {
     private var books: [String] { Array(Set(savedBooks.components(separatedBy: "\n") + records.map(\.bookName) + ["默认账本"])).sorted() }
     private var bookRecords: [HoldingRecord] { records.filter { $0.bookName == book } }
     private var activeRecords: [HoldingRecord] { bookRecords.filter { $0.disposition == "holding" } }
-    private var visibleRecords: [HoldingRecord] { HoldingsSelection.records(records, book: book, search: search, filter: filter, sort: sort, quote: model.quote?.cnyPerGram) }
+    private var visibleRecords: [HoldingRecord] {
+        let filtered = HoldingsSelection.records(records, book: book, search: search, filter: filter, sort: sort, quote: model.quote?.cnyPerGram)
+        guard let selectedKind else { return filtered }
+        return filtered.filter { $0.assetType == selectedKind.rawValue }
+    }
     private var quickStartState: QuickStartChecklistState {
         QuickStartChecklistState(
             hasRecordedHolding: !records.isEmpty,
@@ -157,49 +149,20 @@ struct HoldingsView: View {
         ZStack {
             GoldTheme.background.ignoresSafeArea()
             VStack(spacing: 0) {
-                header.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+                header.padding(.horizontal, GoldTheme.gutter)
                 List {
-                    if let cloud {
-                        HoldingsCloudStatusRow(cloud: cloud)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-                            .listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
-                    }
-                    if !HoldingsDesignPreview.isEnabled && quickStartState.shouldShowCard(dismissed: quickStartDismissed) {
-                        OnboardingQuickStartCard(
-                            state: quickStartState,
-                            onSelectAction: handleQuickStartAction,
-                            onDismiss: {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    quickStartDismissed = true
-                                }
-                            }
-                        )
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
-                        .listRowBackground(GoldTheme.background)
-                        .listRowSeparator(.hidden)
-                    }
-                    summary.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+                    summary.id(GoldPrimaryTab.holdings)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 0, trailing: 20))
                     GoldVaultCard(
                         summary: GoldVaultSummary(records: activeRecords),
                         hideAmounts: hideAmounts,
                         referencePrice: model.quote?.cnyPerGram,
                         onAddTap: { requestAddHolding() }
                     )
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 10, trailing: 20))
                     .listRowBackground(GoldTheme.background)
                     .listRowSeparator(.hidden)
-                    if !activeRecords.isEmpty {
-                        HoldingsInsightsSection(
-                            records: activeRecords,
-                            currentGrams: activeRecords.reduce(0) { $0 + $1.grams },
-                            referencePrice: model.quote?.cnyPerGram,
-                            hideAmounts: hideAmounts
-                        )
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
-                        .listRowBackground(GoldTheme.background)
-                        .listRowSeparator(.hidden)
-                    }
-                    filters.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+                    filters.listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                     if visibleRecords.isEmpty {
                         emptyState.listRowInsets(EdgeInsets(top: 25, leading: 16, bottom: 0, trailing: 16))
                     }
@@ -224,7 +187,7 @@ struct HoldingsView: View {
                                 HoldingRowView(record: record, result: GoldReturnCalculator.calculate(record.returnInput, referencePrice: model.quote?.cnyPerGram), hideAmounts: hideAmounts)
                             }.buttonStyle(.plain)
                         }
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+                            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                         .listRowBackground(GoldTheme.background)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) { deleteTargets = [record]; showingDelete = true } label: { Label(L10n.tr("删除"), systemImage: "trash") }
@@ -233,12 +196,24 @@ struct HoldingsView: View {
                         }
                     }
                     .listRowSeparator(.hidden)
+                    if !HoldingsDesignPreview.isEnabled && quickStartState.shouldShowCard(dismissed: quickStartDismissed) {
+                        OnboardingQuickStartCard(state: quickStartState, onSelectAction: handleQuickStartAction,
+                                                onDismiss: { quickStartDismissed = true })
+                            .listRowInsets(EdgeInsets(top: 18, leading: 20, bottom: 12, trailing: 20))
+                            .listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
+                    }
+                    if let cloud {
+                        HoldingsCloudStatusRow(cloud: cloud)
+                            .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20))
+                            .listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
+                    }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .environment(\.defaultMinListRowHeight, 0)
                 .listRowSpacing(0)
+                .modifier(GoldTabScrollToTop(tab: .holdings))
                 if batch { batchBar.padding(.horizontal, 16).padding(.bottom, 10) }
             }
         }
@@ -275,22 +250,21 @@ struct HoldingsView: View {
                 onRequireMembership: onRequireMembership
             )
         )
+        .sheet(isPresented: $showingBooks) {
+            GoldLedgerSheet(books: books, cloud: cloud, membership: membership, remoteConfig: remoteConfig)
+        }
         .modifier(
             HoldingsDialogsModifier(
                 book: $book,
-                savedBooks: $savedBooks,
                 search: $search,
                 filter: $filter,
                 selection: $selection,
-                newBook: $newBook,
-                showingNewBook: $showingNewBook,
                 showingDelete: $showingDelete,
                 showingTransfer: $showingTransfer,
                 error: $error,
                 books: books,
                 deleteTargets: deleteTargets,
                 transferTargets: transferTargets,
-                cloud: cloud,
                 onDelete: {
                     mutate { deleteTargets.forEach(context.delete) }
                     selection = []
@@ -300,157 +274,156 @@ struct HoldingsView: View {
                     selection = []
                 },
                 onRequestCreateNewBook: {
-                    requestCreateNewBook()
+                    showingBooks = true
                 }
             )
         )
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Menu {
-                ForEach(books, id: \.self) { name in Button { book = name } label: { Label(HoldingRecord.localizedBookName(name), systemImage: name == book ? "checkmark" : "book.closed") } }
-                Divider()
-                Button(L10n.tr("新建账本"), systemImage: "plus") { requestCreateNewBook() }
-            } label: {
-                HStack(spacing: 7) { Text(HoldingRecord.localizedBookName(book)).font(.system(size: 18, weight: .bold)).lineLimit(1); Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(GoldTheme.gold) }
-                .foregroundStyle(GoldTheme.text)
+        HStack(spacing: 10) {
+            Text(L10n.tr("我的黄金")).goldHeader()
+            Button { showingBooks = true } label: {
+                HStack(spacing: 6) {
+                    Text(HoldingRecord.localizedBookName(book)).lineLimit(1).truncationMode(.middle)
+                    Image(systemName: "chevron.down").font(.caption2)
+                }
+                .font(.subheadline).foregroundStyle(GoldTheme.serviceText).frame(maxWidth: 150, minHeight: 44, alignment: .trailing)
             }
-            Spacer(minLength: 0)
-            HStack(spacing: 5) {
-                Image(systemName: "magnifyingglass")
-                TextField(L10n.tr("搜索"), text: $search).accessibilityLabel(L10n.tr("搜索品牌或备注"))
-                if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(L10n.tr("清除搜索")) }
-            }
-            .font(.system(size: 13)).foregroundStyle(GoldTheme.textSecondary)
-            .padding(.horizontal, 12).frame(width: 132, height: 36).background(GoldTheme.card, in: GoldTheme.capsuleShape)
-        }.frame(minHeight: 34)
+        }
+    }
+
+    private var quoteLabel: some View {
+        HStack(spacing: 4) {
+            Text(marketBasis.goldTitle)
+            Text(model.quote?.cnyPerGram.moneyText ?? "—").monospacedDigit()
+            if basisSelection != nil { Image(systemName: "chevron.down").font(.caption2) }
+        }
+        .font(.caption).foregroundStyle(GoldTheme.serviceText)
+        .lineLimit(1).minimumScaleFactor(0.68).frame(minHeight: 32)
     }
 
     private var summary: some View {
         let stats = model.returns(for: activeRecords)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L10n.tr("现在卖预计到手")).font(.subheadline)
-                Text(L10n.tr("估算")).font(.caption.weight(.medium)).foregroundStyle(GoldTheme.goldSoft)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(GoldTheme.tabBarHighlight, in: GoldTheme.badgeShape)
-                Spacer()
-                Button { hideAmounts.toggle() } label: { Image(systemName: hideAmounts ? "eye.slash" : "eye") }
-                    .accessibilityLabel(hideAmounts ? L10n.tr("显示金额") : L10n.tr("隐藏金额")).frame(width: 44, height: 32)
-            }.foregroundStyle(GoldTheme.text)
-            Button { if !activeRecords.isEmpty { sheet = .overview } } label: {
-                Text(GoldReturnPresentation.money(stats?.proceeds, hidden: hideAmounts))
-                    .font(.system(size: 39, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(GoldTheme.gold)
-                    .contentTransition(.numericText())
-                    .animation(.easeOut(duration: 0.2), value: stats?.proceeds)
-                    .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity, alignment: .leading)
-            }.buttonStyle(.plain)
-            Button { if !activeRecords.isEmpty { profitBreakdown = true } } label: {
-                HStack(spacing: 8) {
-                    Text(L10n.fmt("真实盈亏 %@", GoldReturnPresentation.money(stats?.profit, hidden: hideAmounts, signed: true)))
-                    Spacer(minLength: 4)
-                    Text(GoldReturnPresentation.percent(stats?.profitPercent, hidden: hideAmounts))
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(GoldTheme.textSecondary)
-                }.font(.subheadline).foregroundStyle(hideAmounts ? GoldTheme.text : (stats?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
-                    .frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHint(L10n.tr("查看盈亏来源拆解"))
-            HStack {
-                Text(hideAmounts ? L10n.tr("总持有 •••• g") : L10n.fmt("总持有 %@ g", (stats?.grams ?? 0).moneyText))
-                Spacer()
-                Text(L10n.fmt("总投入 %@", GoldReturnPresentation.money(stats?.totalCost, hidden: hideAmounts)))
-            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-            if !activeRecords.isEmpty {
-                Button { explaining = true } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top) {
-                            Text(GoldReturnPresentation.status(price: model.quote?.cnyPerGram, breakEven: stats?.breakEvenPrice, hidden: hideAmounts)).font(.subheadline.bold())
-                            Spacer(minLength: 4); Image(systemName: "info.circle")
-                        }.foregroundStyle(GoldTheme.gold)
-                        Text(L10n.fmt("当前参考 %@ / g · 保本 %@ / g", GoldReturnPresentation.money(model.quote?.cnyPerGram, hidden: hideAmounts), GoldReturnPresentation.money(stats?.breakEvenPrice, hidden: hideAmounts)))
-                            .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
+        let tint = GoldTheme.change(stats?.profit, hidden: hideAmounts)
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Text(L10n.tr("预计到手（元）")).font(GoldTheme.caption).lineLimit(1).minimumScaleFactor(0.7)
+                    Button { hideAmounts.toggle() } label: {
+                        Image(systemName: hideAmounts ? "eye.slash" : "eye").font(.subheadline).frame(width: 32, height: 32)
+                    }.accessibilityLabel(hideAmounts ? L10n.tr("显示金额") : L10n.tr("隐藏金额"))
+                    Spacer(minLength: 0)
+                    if let basisSelection {
+                        Menu {
+                            ForEach(GoldMarketBasis.allCases) { basis in
+                                Button { basisSelection.wrappedValue = basis } label: {
+                                    Label(basis.goldTitle, systemImage: basis == marketBasis ? "checkmark" : "chart.xyaxis.line")
+                                }
+                            }
+                        } label: { quoteLabel }
+                    } else { quoteLabel }
+                }.foregroundStyle(GoldTheme.textSecondary)
+                Button { sheet = .overview } label: {
+                    Text(GoldTheme.amount(stats?.proceeds, hidden: hideAmounts))
+                        .font(GoldTheme.heroNumber).foregroundStyle(GoldTheme.gold)
+                        .contentTransition(.numericText()).animation(.easeOut(duration: 0.2), value: stats?.proceeds)
+                        .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity, alignment: .leading)
+                }.disabled(activeRecords.isEmpty)
+                Button { profitBreakdown = true } label: {
+                    HStack(spacing: 7) {
+                        Text(L10n.tr("持有盈亏")).font(GoldTheme.caption)
+                        Text(GoldTheme.amount(stats?.profit, hidden: hideAmounts, signed: true))
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                        if !hideAmounts {
+                            Text(GoldReturnPresentation.percent(stats?.profitPercent)).font(.footnote.weight(.medium)).foregroundStyle(tint)
+                        }
+                        Image(systemName: "chevron.right").font(.caption2)
                     }
-                }.buttonStyle(.plain)
-                Text(L10n.fmt("今日价格变化带来的持仓变化 %@", GoldReturnPresentation.money(stats?.todayChange, hidden: hideAmounts, signed: true)))
-                    .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
-            }
-            Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed)).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
-            HStack(spacing: 12) {
-                action(activeRecords.isEmpty ? L10n.tr("记第一笔黄金") : L10n.tr("记一笔"), filled: true) { requestAddHolding() }
-                action(L10n.tr("买前算一算"), filled: false) { sheet = .calculator }
-            }
-            HStack {
-                Button(L10n.tr("记金日历"), systemImage: "calendar") {
-                    visitedCalendar = true
-                    if let onOpenCalendar { onOpenCalendar() } else { sheet = .calendar }
+                    .lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
+                    .foregroundStyle(GoldTheme.textSecondary).frame(minHeight: 32)
+                }.disabled(activeRecords.isEmpty).accessibilityHint(L10n.tr("查看盈亏来源拆解"))
+                GoldTheme.cardStroke.frame(height: 1).padding(.vertical, 9)
+                HStack(alignment: .top, spacing: 6) {
+                    GoldMetric(label: L10n.tr("总持有"), value: hideAmounts ? "••••" : GoldVaultSummary.formatGrams(stats?.grams ?? 0) + " g")
+                    Spacer(minLength: 0)
+                    GoldMetric(label: L10n.tr("累计投入"), value: GoldTheme.amount(stats?.totalCost, hidden: hideAmounts))
+                    Spacer(minLength: 0)
+                    Button { explaining = true } label: {
+                        GoldMetric(label: L10n.tr("保本价 / 克"), value: GoldTheme.amount(stats?.breakEvenPrice, hidden: hideAmounts))
+                    }
                 }
-                Spacer()
-                Button(L10n.tr("赠卖记录"), systemImage: "clock") { sheet = .history }
-            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary).frame(minHeight: 32)
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .goldSummarySurface()
-            // Keep buttons independent within this List row.
-            .buttonStyle(.plain)
-            .listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
+                if model.quoteFailed || model.quote == nil {
+                    Text(GoldReturnPresentation.quoteStatus(model.quote, basis: marketBasis, failed: model.quoteFailed))
+                        .font(.caption).foregroundStyle(GoldTheme.textSecondary).padding(.top, 6)
+                }
+            }.padding(17).goldSummarySurface()
+            HStack(spacing: 0) {
+                Button { sheet = .calculator } label: { GoldShortcut(L10n.tr("算一算"), symbol: "plus.forwardslash.minus") }
+                Button { sheet = .overview } label: { GoldShortcut(L10n.tr("持仓分析"), symbol: "chart.pie") }
+                Button { sheet = .history } label: { GoldShortcut(L10n.tr("赠卖记录"), symbol: "clock.arrow.circlepath") }
+                Button { sheet = .alerts } label: { GoldShortcut(L10n.tr("价格提醒"), symbol: "bell") }
+            }.padding(.horizontal, -7).padding(.vertical, 17)
+        }.buttonStyle(.plain).listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
     }
 
-    private func action(_ title: String, filled: Bool, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72).frame(maxWidth: .infinity).frame(height: 44)
-            .foregroundStyle(filled ? GoldTheme.onGold : GoldTheme.gold)
-            .background(filled ? GoldTheme.gold : GoldTheme.card, in: GoldTheme.capsuleShape)
-            .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold, lineWidth: 1)) }.buttonStyle(.plain)
-    }
     private var filters: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    filterMenus
-                    Spacer(minLength: 8)
-                    batchToggle
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    filterMenus
-                    batchToggle.frame(maxWidth: .infinity, alignment: .trailing)
-                }
+        VStack(spacing: 9) {
+            HStack(spacing: 8) {
+                Text(L10n.tr("持仓明细")).font(GoldTheme.sectionTitle).foregroundStyle(GoldTheme.text)
+                Text(L10n.fmt("%lld 笔", Int64(visibleRecords.count))).font(.caption)
+                Spacer()
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { showFilters.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(showFilters ? L10n.tr("收起") : L10n.tr("筛选"))
+                        Image(systemName: "slider.horizontal.3")
+                    }.frame(minHeight: 40)
+                }.foregroundStyle(filtering ? GoldTheme.gold : GoldTheme.textSecondary)
             }
-            Text(batch ? L10n.tr("勾选记录后，可批量迁移或删除") : L10n.tr("左滑单条记录，可赠卖、迁移或删除"))
-                .font(.footnote).foregroundStyle(GoldTheme.textSecondary)
-        }.listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
-    }
-
-    private var filterMenus: some View {
-        HStack(spacing: 8) {
-            Menu { Picker(L10n.tr("筛选"), selection: $filter) { ForEach(HoldingFilter.allCases, id: \.self) { Text($0.localizedTitle).tag($0) } } } label: { filterLabel(filter == .all ? L10n.tr("筛选") : filter.localizedTitle) }
-            Menu { Picker(L10n.tr("排序"), selection: $sort) { ForEach(HoldingSort.allCases, id: \.self) { Text($0.localizedTitle).tag($0) } } } label: { filterLabel(L10n.tr("排序")) }
-        }.fixedSize(horizontal: true, vertical: false)
-    }
-
-    private var batchToggle: some View {
-        Button { batch.toggle(); selection = [] } label: {
-            HStack(spacing: 6) {
-                Image(systemName: batch ? "checkmark" : "checklist")
-                Text(batch ? L10n.tr("完成") : L10n.tr("批量管理")).lineLimit(1)
-            }.fixedSize(horizontal: true, vertical: false)
-                .font(.system(.subheadline).weight(.semibold))
-                .padding(.horizontal, 12).frame(minWidth: 92, minHeight: 44)
-                .foregroundStyle(batch ? GoldTheme.onGold : GoldTheme.goldSoft)
-                .background(batch ? GoldTheme.gold : GoldTheme.card, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(batch ? GoldTheme.gold : GoldTheme.cardStroke, lineWidth: 1))
-                .contentShape(GoldTheme.capsuleShape)
+            if showFilters {
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                    TextField(L10n.tr("搜索品牌或备注"), text: $search)
+                    if !search.isEmpty {
+                        Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .accessibilityLabel(L10n.tr("清除搜索"))
+                    }
+                }.goldCard(padding: 12)
+                HStack {
+                    Menu {
+                        Picker(L10n.tr("筛选"), selection: $filter) {
+                            ForEach(HoldingFilter.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
+                        }
+                        Divider()
+                        Picker(L10n.tr("黄金形态"), selection: $selectedKind) {
+                            Text(L10n.tr("全部")).tag(GoldAssetType?.none)
+                            ForEach(GoldAssetType.allCases) { Text($0.displayName).tag(Optional($0)) }
+                        }
+                    } label: { Text(selectedKind?.displayName ?? filter.localizedTitle) }
+                    Spacer()
+                    Menu {
+                        Picker(L10n.tr("排序"), selection: $sort) {
+                            ForEach(HoldingSort.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
+                        }
+                    } label: { Label(L10n.tr("排序"), systemImage: "arrow.up.arrow.down") }
+                    Spacer()
+                    Button(L10n.tr("批量管理")) { batch = true; selection = []; showFilters = false }
+                }.foregroundStyle(GoldTheme.gold).frame(minHeight: 38)
+            }
+            if filtering {
+                Button(L10n.tr("清除筛选")) { filter = .all; selectedKind = nil; search = ""; sort = .newest }
+            }
+            if batch {
+                Button(L10n.tr("完成批量管理")) { batch = false; selection = [] }.foregroundStyle(GoldTheme.gold)
+            }
         }
-        .buttonStyle(.plain)
-        .fixedSize(horizontal: true, vertical: false)
-        .accessibilityLabel(batch ? L10n.tr("完成批量管理") : L10n.tr("批量管理"))
-        .accessibilityHint(batch ? L10n.tr("退出批量管理并取消勾选") : L10n.tr("选择多条持仓进行迁移或删除"))
+        .buttonStyle(.plain).font(.footnote).foregroundStyle(GoldTheme.textSecondary)
+        .listRowBackground(GoldTheme.background).listRowSeparator(.hidden)
     }
 
-    private func filterLabel(_ title: String) -> some View {
-        HStack(spacing: 6) { Text(title); Image(systemName: "chevron.down").font(.footnote) }
-            .font(.system(.subheadline).weight(.medium)).foregroundStyle(GoldTheme.text)
-            .padding(.horizontal, 13).frame(minHeight: 44)
-            .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-            .contentShape(GoldTheme.capsuleShape)
-    }
+    private var filtering: Bool { !search.isEmpty || selectedKind != nil || filter != .all || sort != .newest }
     private var emptyState: some View {
         VStack(spacing: 10) {
             GoldMoneyBagShape().fill(GoldTheme.gold).frame(width: 30, height: 33)
@@ -513,41 +486,34 @@ private struct HoldingsCloudStatusRow: View {
     }
 }
 
-enum HoldingPageSheet: String, Identifiable { case add, calendar, history, calculator, overview; var id: String { rawValue } }
+enum HoldingPageSheet: String, Identifiable { case add, calendar, history, calculator, overview, alerts; var id: String { rawValue } }
 
 struct HoldingRowView: View {
     let record: HoldingRecord
     let result: GoldReturnResult?
     let hideAmounts: Bool
     var body: some View {
-        let assetType = GoldAssetType(rawValue: record.assetType) ?? .other
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                GoldAssetGlyph(type: assetType, size: 26, emphasized: true)
-                Text(record.displayName).font(.subheadline.bold()).lineLimit(1)
-                if let holder = record.holdingHolder {
-                    HoldingHolderAvatar(holder: holder, size: 24, emphasized: true)
-                }
-                Spacer()
-                Text(HoldingsSelection.dateText(record.timestamp)).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-                Image(systemName: "chevron.right").font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
+        let type = GoldAssetType(rawValue: record.assetType)?.displayName
+        let name = [record.displayName, type == record.displayName ? nil : type, record.holdingHolder?.displayName]
+            .compactMap { $0 }.joined(separator: " · ")
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(GoldTheme.text)
+                HStack(spacing: 12) {
+                    Text(record.timestamp, format: .dateTime.month(.twoDigits).day(.twoDigits).locale(AppLanguage.currentLocale))
+                    Text(hideAmounts ? "••••" : GoldVaultSummary.formatGrams(record.grams) + " g")
+                }.font(GoldTheme.caption).foregroundStyle(GoldTheme.textSecondary)
             }
-            HStack {
-                Text(hideAmounts ? L10n.tr("•••• g · 总投入 ••••") : L10n.fmt("%@ g · 总投入 ¥%@", record.grams.moneyText, record.totalPurchaseCost.moneyText))
-                Spacer(minLength: 0)
-            }.font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-            HStack {
-                Text(L10n.tr("现在卖预计到手")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-                Spacer(minLength: 4)
-                Text(GoldReturnPresentation.money(result?.proceeds, hidden: hideAmounts)).font(.subheadline.bold()).monospacedDigit()
-            }
-            HStack {
-                Text(L10n.fmt("真实盈亏 %@", GoldReturnPresentation.money(result?.profit, hidden: hideAmounts, signed: true)))
-                Spacer(minLength: 4)
-                Text(GoldReturnPresentation.percent(result?.profitPercent, hidden: hideAmounts))
-            }.font(.subheadline).foregroundStyle((result?.profit ?? 0) >= 0 ? GoldTheme.up : GoldTheme.down)
-        }.foregroundStyle(GoldTheme.text).padding(16)
-            .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(GoldTheme.amount(result?.proceeds, hidden: hideAmounts)).font(GoldTheme.number).foregroundStyle(GoldTheme.text)
+                Text(GoldTheme.amount(result?.profit, hidden: hideAmounts, signed: true))
+                    .font(GoldTheme.caption).foregroundStyle(GoldTheme.change(result?.profit, hidden: hideAmounts))
+            }.layoutPriority(1)
+        }
+        .lineLimit(1).minimumScaleFactor(0.75).monospacedDigit().padding(.vertical, 13)
+        .overlay(alignment: .bottom) { GoldTheme.cardStroke.frame(height: 0.5) }
+        .contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 }
 
@@ -580,6 +546,8 @@ private struct HoldingsSheetsModifier: ViewModifier {
         content
             .sheet(item: $sheet) { page in
                 switch page {
+                case .alerts:
+                    GoldAlertsList(basis: marketBasis, membership: membership, remoteConfig: remoteConfig)
                 case .add:
                     AddHoldingSheet(
                         defaultUnitPrice: model.quote?.cnyPerGram,
@@ -659,38 +627,21 @@ private struct HoldingsSheetsModifier: ViewModifier {
 
 private struct HoldingsDialogsModifier: ViewModifier {
     @Binding var book: String
-    @Binding var savedBooks: String
     @Binding var search: String
     @Binding var filter: HoldingFilter
     @Binding var selection: Set<UUID>
-    @Binding var newBook: String
-    @Binding var showingNewBook: Bool
     @Binding var showingDelete: Bool
     @Binding var showingTransfer: Bool
     @Binding var error: String?
     let books: [String]
     let deleteTargets: [HoldingRecord]
     let transferTargets: [HoldingRecord]
-    let cloud: HoldingsCloud?
     let onDelete: () -> Void
     let onTransfer: (String) -> Void
     let onRequestCreateNewBook: () -> Void
 
     func body(content: Content) -> some View {
         content
-            .alert(L10n.tr("新建账本"), isPresented: $showingNewBook) {
-                TextField(L10n.tr("账本名称"), text: $newBook)
-                Button(L10n.tr("取消"), role: .cancel) {}
-                Button(L10n.tr("创建")) {
-                    let name = newBook.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-                    guard !name.isEmpty else { return }
-                    savedBooks = (books + [name]).joined(separator: "\n")
-                    book = name
-                    search = ""
-                    selection = []
-                    cloud?.refreshLocalStatus()
-                }
-            }
             .confirmationDialog(L10n.tr("删除所选持仓？"), isPresented: $showingDelete, titleVisibility: .visible) {
                 Button(L10n.fmt("删除 %lld 条持仓", Int64(deleteTargets.count)), role: .destructive) {
                     onDelete()
@@ -719,6 +670,7 @@ private struct HoldingsDialogsModifier: ViewModifier {
                 Text(error ?? L10n.tr("请重试"))
             }
             .onChange(of: book) {
+                search = ""
                 selection = []
                 filter = .all
             }

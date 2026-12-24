@@ -33,7 +33,7 @@ struct GoldKnowledgeHubView: View {
                     categoryBar
                     articleListSection
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, GoldTheme.gutter)
                 .padding(.top, 10)
                 .padding(.bottom, 28)
             }
@@ -93,7 +93,6 @@ struct GoldKnowledgeHubView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 11)
         .background(GoldTheme.card, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private var hotKeywordBar: some View {
@@ -136,24 +135,7 @@ struct GoldKnowledgeHubView: View {
     }
 
     private func categoryChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .background(
-                    isSelected ? GoldTheme.gold : GoldTheme.card,
-                    in: GoldTheme.capsuleShape
-                )
-                .overlay(
-                    GoldTheme.capsuleShape.strokeBorder(
-                        isSelected ? Color.clear : GoldTheme.cardStroke,
-                        lineWidth: 1
-                    )
-                )
-        }
-        .buttonStyle(.plain)
+        Button(title, action: action).buttonStyle(GoldCapsuleStyle(isSelected: isSelected))
     }
 
     @ViewBuilder
@@ -205,9 +187,7 @@ private struct GoldKnowledgeArticleRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: article.systemImage)
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(GoldTheme.gold)
-                .frame(width: 38, height: 38)
-                .background(GoldTheme.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .foregroundStyle(GoldTheme.textSecondary).frame(width: 26, height: 26)
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
@@ -245,7 +225,8 @@ private struct GoldKnowledgeArticleRow: View {
                 }
             }
         }
-        .goldCard(padding: 16)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
     }
 }
@@ -389,7 +370,6 @@ private struct GoldKnowledgeHubContentView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 11)
                 .background(GoldTheme.card, in: GoldTheme.subCardShape)
-                .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

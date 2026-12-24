@@ -79,7 +79,7 @@ struct MacroChartScaleBar: View {
                     onSelect(scale)
                 } label: {
                     Text(scale.localizedTitle)
-                        .font(.system(.footnote, design: .rounded).weight(isSelected ? .bold : .semibold))
+                        .font(.system(.footnote).weight(isSelected ? .bold : .semibold))
                         .lineLimit(1)
                         .padding(.horizontal, 10)
                         .frame(minWidth: 42, minHeight: 26)
@@ -104,7 +104,6 @@ struct MacroChartScaleBar: View {
         }
         .padding(2)
         .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .fixedSize()
     }
 }

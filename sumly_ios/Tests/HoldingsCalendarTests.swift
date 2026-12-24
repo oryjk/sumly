@@ -48,3 +48,19 @@ import Testing
         #expect(HoldingCalendarLogic.stats(events, quote: nil).purchases.profitPercent == nil)
     }
 }
+
+@Test func monthGridStartsMondayAndKeepsSundaysAndLeapDays() throws {
+    let calendar = Calendar(identifier: .gregorian)
+    for (year, month, offset, count) in [(2025, 9, 0, 30), (2026, 3, 6, 31), (2024, 2, 3, 29)] {
+        let date = try #require(calendar.date(from: DateComponents(year: year, month: month, day: 15)))
+        let grid = HoldingCalendarLogic.monthGrid(date, calendar: calendar)
+        #expect(grid.offset == offset)
+        #expect(grid.days.map { calendar.component(.day, from: $0) } == Array(1...count))
+        #expect(grid.days.allSatisfy { calendar.component(.month, from: $0) == month })
+    }
+}
+
+@Test func calendarTrendSkipsUnavailableDaysWithoutInventingValues() {
+    #expect(HoldingCalendarLogic.cumulativeProfit([nil, 21, nil, -7, 0, .nan, -30]) == [21, 14, 14, -16])
+    #expect(HoldingCalendarLogic.cumulativeProfit([nil, nil]).isEmpty)
+}

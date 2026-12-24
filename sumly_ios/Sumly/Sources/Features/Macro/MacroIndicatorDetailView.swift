@@ -80,7 +80,7 @@ struct MacroIndicatorDetailView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(MacroPresentation.formatValue(model.latestValue, unit: model.displayUnit))
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: 32, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.gold)
                     .lineLimit(1)
@@ -234,7 +234,7 @@ struct MacroIndicatorDetailView: View {
                     Task { await model.selectRange(item) }
                 } label: {
                     Text(item.title)
-                        .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                        .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
@@ -260,11 +260,7 @@ struct MacroIndicatorDetailView: View {
                     yEnd: .value(L10n.tr("数值"), plotY)
                 )
                 .foregroundStyle(
-                    LinearGradient(
-                        colors: [GoldTheme.chartFill, GoldTheme.gold.opacity(0)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    GoldTheme.chartFill
                 )
                 .interpolationMethod(.monotone)
 
@@ -359,7 +355,7 @@ struct MacroIndicatorDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(MacroPresentation.formatDelta(value, unit: model.displayUnit))
-                .font(.system(.footnote, design: .rounded).weight(.semibold))
+                .font(.system(.footnote).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(MacroPresentation.changeColor(for: value))
                 .lineLimit(1)
@@ -368,7 +364,6 @@ struct MacroIndicatorDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     // MARK: - 多窗口历史分位数

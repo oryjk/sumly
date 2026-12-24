@@ -114,7 +114,6 @@ struct MacroTemperatureGuideSheet: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     // MARK: - 计算方法论
@@ -205,7 +204,7 @@ struct MacroTemperatureGuideSheet: View {
 
                 if isCurrent {
                     Text(L10n.tr("当前区间"))
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()
                         .foregroundStyle(GoldTheme.onGold)
@@ -297,7 +296,6 @@ struct MacroTemperatureGuideSheet: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
         .goldCard(padding: 14)
         .accessibilityIdentifier("macro.guideSheet.officialAccountCard")

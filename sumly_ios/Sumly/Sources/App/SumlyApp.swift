@@ -48,7 +48,15 @@ private struct GoldRootView: View {
 
     @State private var remoteConfig = RemoteAppConfigStore()
     @State private var languageStore = AppLanguageStore.shared
-    @State private var selectedTab = HoldingsDesignPreview.isEnabled ? 1 : 0
+    @State private var selectedTab: Int = {
+        #if DEBUG
+        if HoldingsDesignPreview.isEnabled {
+            let arguments = ProcessInfo.processInfo.arguments
+            return (0...3).first { arguments.contains("--preview-tab-\($0)") } ?? 1
+        }
+        #endif
+        return 0
+    }()
     @State private var pendingChanlunAfterLogin = false
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
@@ -150,7 +158,7 @@ private struct GoldWorkspaceView: View {
     @AppStorage(OnboardingStorageKey.visitedChartOverlay, store: .standard) private var visitedChartOverlay = false
     @AppStorage(OnboardingStorageKey.visitedCalendar, store: .standard) private var visitedCalendar = false
     @State private var quoteStore = LiveGoldQuoteStore()
-    @State private var showingAdd = false
+    @State private var showingAdd = HoldingsDesignPreview.isEnabled && ProcessInfo.processInfo.arguments.contains("--preview-tab-4")
     @State private var showingCalculator = false
     @State private var showingOnboarding = false
     @State private var onboardingWasAutoLaunchedForNewUser = false
@@ -444,6 +452,7 @@ private struct GoldWorkspaceTabsStage: View {
     let onOpenChanlun: () -> Void
     let onOpenOnboarding: () -> Void
     let onDismissChartOverlayHint: () -> Void
+    @State private var tabScrollRequests: [GoldPrimaryTab: Int] = [:]
 
     var body: some View {
         GeometryReader { geometry in
@@ -459,6 +468,8 @@ private struct GoldWorkspaceTabsStage: View {
                     HomeView(
                         marketBasis: marketBasisBinding,
                         quoteStore: quoteStore,
+                        membership: membership,
+                        remoteConfig: remoteConfig,
                         bottomTabBarInset: tabBarLayout.homeAdditionalBottomInset,
                         isActive: selectedTab == 0,
                         showsMacroMembershipLock: showsMacroMembershipLock,
@@ -503,26 +514,35 @@ private struct GoldWorkspaceTabsStage: View {
                     .allowsHitTesting(selectedTab == 2)
                     .accessibilityHidden(selectedTab != 2)
 
-                    AccountView(
-                        session: session,
-                        cloud: cloud,
-                        membership: membership,
-                        remoteConfig: remoteConfig,
-                        isActive: selectedTab == 3,
-                        onOpenMembership: onOpenMembership,
-                        onOpenChanlun: onOpenChanlun,
-                        onOpenOnboarding: onOpenOnboarding
-                    )
+                    AccountHoldingsProfileBridge { records in
+                        AccountView(
+                            session: session,
+                            cloud: cloud,
+                            membership: membership,
+                            remoteConfig: remoteConfig,
+                            quoteStore: quoteStore,
+                            onCalculator: onOpenCalculator,
+                            onAdd: onOpenAddHolding,
+                            records: records,
+                            isActive: selectedTab == 3,
+                            onOpenMembership: onOpenMembership,
+                            onOpenChanlun: onOpenChanlun,
+                            onOpenOnboarding: onOpenOnboarding
+                        )
+                    }
                     .opacity(selectedTab == 3 ? 1 : 0)
                     .allowsHitTesting(selectedTab == 3)
                     .accessibilityHidden(selectedTab != 3)
                 }
+                .environment(\.goldTabScrollRequests, tabScrollRequests)
+                .environment(\.goldBasisSelection, marketBasisBinding)
                 .environment(\.goldTabBarAdditionalBottomInset, tabBarLayout.additionalSafeAreaBottomInset)
 
                 GoldFloatingTabBar(
                     selectedTab: $selectedTab,
                     layout: tabBarLayout,
-                    onAdd: onOpenAddHolding
+                    onAdd: onOpenAddHolding,
+                    onReselect: { tabScrollRequests[$0, default: 0] += 1 }
                 )
 
                 if selectedTab == 0 && showingChartOverlayHint {
@@ -640,7 +660,7 @@ private struct GoldWorkspaceSheetsModifier: ViewModifier {
                     onDismiss: {
                         onboardingCompletedVersion = OnboardingGate.currentVersion
                         showingOnboarding = false
-                    }
+                    }, session: session
                 )
                 .presentationBackground(GoldTheme.background)
             }

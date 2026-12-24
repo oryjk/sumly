@@ -707,13 +707,13 @@ struct GoldCalculationSheet: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     if hideAmounts {
                         Text("••••")
-                            .font(.system(.title3, design: .rounded).bold())
+                            .font(.system(.title3).bold())
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.gold)
                     } else if let validPrice {
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(GoldCalculationFormatter.currency(validPrice))
-                                .font(.system(.title3, design: .rounded).bold())
+                                .font(.system(.title3).bold())
                                 .monospacedDigit()
                                 .foregroundStyle(GoldTheme.gold)
                             Text("/g")
@@ -768,7 +768,7 @@ struct GoldCalculationSheet: View {
                 }
                 Spacer(minLength: 8)
                 Text(breakdown.outcomeBadgeText(hidden: hideAmounts))
-                    .font(.system(.caption, design: .rounded).weight(.bold))
+                    .font(.system(.caption).weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(outcomeColor)
                     .padding(.horizontal, 10)
@@ -810,7 +810,7 @@ struct GoldCalculationSheet: View {
                             .lineLimit(1)
                         HStack(spacing: 4) {
                             Text(entry.amountText)
-                                .font(.system(.caption, design: .rounded).weight(.semibold))
+                                .font(.system(.caption).weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(legendValueColor(for: entry.kind))
                                 .lineLimit(1)
@@ -987,7 +987,7 @@ struct GoldCalculationSheet: View {
                     .minimumScaleFactor(0.8)
             }
             Text(value)
-                .font(.system(.footnote, design: .rounded).weight(emphasized ? .bold : .semibold))
+                .font(.system(.footnote).weight(emphasized ? .bold : .semibold))
                 .monospacedDigit()
                 .foregroundStyle(emphasized ? GoldTheme.gold : GoldTheme.text)
                 .lineLimit(1)
@@ -1006,7 +1006,7 @@ struct GoldCalculationSheet: View {
                 .foregroundStyle(GoldTheme.textSecondary)
                 .lineLimit(1)
             Text(value)
-                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .font(.system(.footnote).weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(accent)
                 .lineLimit(1)
@@ -1218,7 +1218,7 @@ struct GoldCalculationSheet: View {
                 .foregroundStyle(GoldTheme.textSecondary)
             Spacer(minLength: 8)
             Text(value)
-                .font(.system(.caption, design: .rounded).weight(emphasized ? .bold : .medium))
+                .font(.system(.caption).weight(emphasized ? .bold : .medium))
                 .monospacedDigit()
                 .foregroundStyle(valueColor ?? GoldTheme.text)
                 .multilineTextAlignment(.trailing)
@@ -1347,7 +1347,7 @@ private struct GoldComparisonStackedChart: View {
 
         return VStack(spacing: 6) {
             Text(topValue)
-                .font(.system(.caption, design: .rounded).weight(.bold))
+                .font(.system(.caption).weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.gold)
                 .lineLimit(1)
@@ -1388,7 +1388,7 @@ private struct GoldComparisonStackedChart: View {
             )
             VStack(spacing: 6) {
                 Text("••••")
-                    .font(.system(.caption, design: .rounded).weight(.bold))
+                    .font(.system(.caption).weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.goldSoft)
                 shape
@@ -1421,21 +1421,21 @@ private struct GoldComparisonStackedChart: View {
                 VStack(spacing: 2) {
                     if breakdown.profitState == .loss && (leftHeight - proceedsHeight) < 38 {
                         Text(L10n.fmt("浮亏 %@", GoldCalculationFormatter.currency(breakdown.profit, signed: true)))
-                            .font(.system(.caption2, design: .rounded).weight(.bold))
+                            .font(.system(.caption2).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.down)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     } else if breakdown.profitState == .profit && (proceedsHeight - leftHeight) < 34 {
                         Text(L10n.fmt("浮盈 %@", GoldCalculationFormatter.currency(breakdown.profit, signed: true)))
-                            .font(.system(.caption2, design: .rounded).weight(.bold))
+                            .font(.system(.caption2).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.up)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
                     Text(GoldCalculationFormatter.currency(proceeds))
-                        .font(.system(.caption, design: .rounded).weight(.bold))
+                        .font(.system(.caption).weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.goldSoft)
                         .lineLimit(1)
@@ -1495,7 +1495,7 @@ private struct GoldComparisonStackedChart: View {
                                                 .font(.footnote.weight(.semibold))
                                                 .foregroundStyle(GoldTheme.down)
                                             Text(GoldCalculationFormatter.currency(breakdown.profit, signed: true))
-                                                .font(.system(.caption2, design: .rounded).weight(.bold))
+                                                .font(.system(.caption2).weight(.bold))
                                                 .monospacedDigit()
                                                 .foregroundStyle(GoldTheme.down)
                                                 .lineLimit(1)
@@ -1532,7 +1532,7 @@ private struct GoldComparisonStackedChart: View {
                                                 .font(.footnote.weight(.semibold))
                                                 .foregroundStyle(GoldTheme.text)
                                             Text(GoldCalculationFormatter.currency(breakdown.profit, signed: true))
-                                                .font(.system(.caption2, design: .rounded).weight(.bold))
+                                                .font(.system(.caption2).weight(.bold))
                                                 .monospacedDigit()
                                                 .foregroundStyle(GoldTheme.text)
                                                 .lineLimit(1)
@@ -1582,7 +1582,7 @@ private struct GoldComparisonStackedChart: View {
             )
             VStack(spacing: 6) {
                 Text("—")
-                    .font(.system(.caption, design: .rounded).weight(.bold))
+                    .font(.system(.caption).weight(.bold))
                     .foregroundStyle(GoldTheme.textSecondary)
                 shape
                     .fill(GoldTheme.calendarCell.opacity(0.7))
@@ -1642,7 +1642,7 @@ private struct GoldBreakEvenRulerView: View {
                         .foregroundStyle(GoldTheme.textSecondary)
                     Spacer()
                     Text(GoldCalculationFormatter.unitPrice(breakdown.breakEvenPrice, hidden: hidden))
-                        .font(.system(.caption2, design: .rounded).weight(.bold))
+                        .font(.system(.caption2).weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.gold)
                 }
@@ -1698,7 +1698,7 @@ private struct GoldBreakEvenRulerView: View {
                             ? GoldCalculationFormatter.unitPrice(breakdown.referencePrice, hidden: hidden)
                             : (hidden ? "••••" : L10n.tr("暂不可用"))
                     )
-                    .font(.system(.caption2, design: .rounded).weight(.semibold))
+                    .font(.system(.caption2).weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.goldSoft)
                 }
@@ -1769,9 +1769,6 @@ private struct GoldBreakEvenRulerView: View {
         }
         .padding(12)
         .background(GoldTheme.background.opacity(0.55), in: GoldTheme.subCardShape)
-        .overlay(
-            GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
     }
 }
 

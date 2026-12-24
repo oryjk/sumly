@@ -19,7 +19,7 @@ struct AddHoldingSheet: View {
     @State private var advanced: Bool
     @State private var selectedSubPreset: HoldingAssetSubPreset?
     @State private var selectedBook: String
-    @State private var quickGramPulse = 0
+    @State private var showsTotal = false
     @State private var detailsFocusPulse = 0
     @State private var pendingExpandScroll = false
     @State private var highlightDetailsDrawer = false
@@ -69,7 +69,7 @@ struct AddHoldingSheet: View {
             values = seed
         } else {
             values = HoldingDraft()
-            values.selectAssetType(.bean, applyDefaults: true)
+            values.selectAssetType(.bar, applyDefaults: true)
         }
 
         let priceModel = HoldingPurchasePriceModel(
@@ -107,7 +107,15 @@ struct AddHoldingSheet: View {
                         coreInputCard {
                             focusDetailsParameters(using: scrollProxy)
                         }
-                        HoldingHolderSelectorCard(selected: $draft.holder)
+                    if let result {
+                        Text(L10n.tr("预计真实保本金价")).font(GoldTheme.sectionTitle)
+                        HStack {
+                            Text(L10n.tr("保本价 / 克")).foregroundStyle(GoldTheme.textSecondary)
+                            Spacer()
+                            Text(result.breakEvenPrice.moneyText).font(GoldTheme.number)
+                        }.goldCard()
+                    }
+                    HoldingHolderSelectorCard(selected: $draft.holder)
                         detailsDrawer
                             .id(Self.detailsParamsAnchorID)
                             .overlay {
@@ -124,7 +132,7 @@ struct AddHoldingSheet: View {
                                 .foregroundStyle(GoldTheme.up)
                         }
                     }
-                    .padding(16)
+                .padding(.horizontal, GoldTheme.gutter).padding(.vertical, 14)
                 }
                 .task(id: detailsFocusPulse) {
                     guard detailsFocusPulse > 0 else { return }
@@ -144,11 +152,17 @@ struct AddHoldingSheet: View {
             .goldKeyboardDismissable(showToolbar: false)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 GoldKeyboardActionBar {
-                    Button(editing == nil ? L10n.tr("确认入库") : L10n.tr("保存修改")) { save() }
-                        .buttonStyle(GoldPrimaryButtonStyle())
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.tr("买入总成本（元）")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                            Text(GoldTheme.amount(result?.totalCost, hidden: false)).font(.title3.weight(.semibold)).monospacedDigit()
+                        }.lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading)
+                        Button(editing == nil ? L10n.tr("确认入库") : L10n.tr("保存修改")) { save() }
+                            .buttonStyle(GoldPrimaryButtonStyle())
+                    }
                 }
             }
-            .navigationTitle(editing == nil ? L10n.tr("记一笔黄金") : L10n.tr("编辑持仓"))
+            .navigationTitle(editing == nil ? L10n.tr("记一笔") : L10n.tr("编辑持仓"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -160,7 +174,6 @@ struct AddHoldingSheet: View {
         .presentationBackground(GoldTheme.background)
         .sensoryFeedback(.selection, trigger: draft.assetType)
         .sensoryFeedback(.selection, trigger: draft.holder)
-        .sensoryFeedback(.selection, trigger: quickGramPulse)
         .sensoryFeedback(.selection, trigger: detailsFocusPulse)
         .sensoryFeedback(.selection, trigger: selectedSubPreset)
         .sensoryFeedback(.success, trigger: receipt?.id)
@@ -216,307 +229,92 @@ struct AddHoldingSheet: View {
     // MARK: - Step 1: 顶部 4 形态大视觉图标卡片 + 标题栏右侧「其他」小胶囊
 
     private var assetTypeSelector: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(L10n.tr("选择形态"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GoldTheme.textSecondary)
-                Spacer()
-                let isOtherSelected = draft.assetType == .other
-                Button {
-                    selectAssetType(.other)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "square.grid.2x2")
-                            .font(.caption.weight(.semibold))
-                        Text(GoldAssetType.other.displayName)
-                            .font(.footnote.weight(isOtherSelected ? .bold : .semibold))
-                    }
-                    .foregroundStyle(isOtherSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(
-                        isOtherSelected ? GoldTheme.gold : GoldTheme.card,
-                        in: GoldTheme.capsuleShape
-                    )
-                    .overlay(
-                        GoldTheme.capsuleShape.strokeBorder(
-                            isOtherSelected ? GoldTheme.gold : GoldTheme.cardStroke,
-                            lineWidth: 1
-                        )
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("切换其他黄金形态"))
-                .accessibilityAddTraits(isOtherSelected ? .isSelected : [])
-            }
-
-            HStack(spacing: 10) {
-                ForEach(GoldAssetType.primaryQuickTypes) { type in
-                    let isSelected = draft.assetType == type
-                    Button {
-                        selectAssetType(type)
-                    } label: {
-                        VStack(spacing: 7) {
-                            GoldAssetGlyph(type: type, size: 38, emphasized: isSelected)
-                            Text(type.displayName)
-                                .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
-                                .foregroundStyle(isSelected ? GoldTheme.goldSoft : GoldTheme.text)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                            Text(type.quickTagline)
-                                .font(.system(.caption, design: .rounded).weight(.medium))
-                                .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.textFaint)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 4)
-                        .background(
-                            ZStack {
-                                GoldTheme.holdingsCardShape.fill(GoldTheme.card)
-                                if isSelected {
-                                    GoldTheme.holdingsCardShape.fill(GoldTheme.gold.opacity(0.08))
-                                }
-                            }
-                        )
-                        .overlay(
-                            GoldTheme.holdingsCardShape.strokeBorder(
-                                isSelected ? GoldTheme.gold : GoldTheme.cardStroke,
-                                lineWidth: isSelected ? 1.5 : 1
-                            )
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-        }
+        GoldAssetSelector(selected: draft.assetType, select: selectAssetType)
     }
 
-    // MARK: - Step 2: 核心克重 + 一键克重胶囊 + 单价/总价实时联动卡片
-
+    private var profile: HoldingAssetFormProfile {
+        HoldingAssetFormProfile.profile(for: draft.assetType, draft: draft, legacy: legacyPresence)
+    }
+    @ViewBuilder
     private func coreInputCard(onFocusDetails: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // 克重标题与当前默认参数标签
-            HStack(alignment: .center) {
-                Text(L10n.tr("购入克重"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GoldTheme.textSecondary)
-                Spacer(minLength: 6)
-                Button {
-                    onFocusDetails()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(draft.defaultsSummaryText)
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(GoldTheme.goldSoft)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.28), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.tr("展开并定位到纯度与费用细节"))
-            }
-
-            // 大号克重输入框
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                TextField(
-                    "",
-                    text: Binding(
-                        get: { draft.gramsText },
-                        set: { draft.updateGrams($0) }
-                    ),
-                    prompt: Text("0.00").foregroundStyle(GoldTheme.textFaint)
-                )
-                .keyboardType(.decimalPad)
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(GoldTheme.gold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(L10n.tr("购入克重"))
-
-                Text("g")
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .foregroundStyle(GoldTheme.textSecondary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-
-            // 一键快捷克重胶囊（1g / 5g / 10g / 20g / 50g / 100g）
-            HStack(spacing: 6) {
-                ForEach(HoldingDraft.quickGramOptions, id: \.self) { grams in
-                    let isChosen = draft.parsedGrams.map { abs($0 - grams) < 0.0001 } ?? false
-                    Button {
-                        quickGramPulse += 1
-                        draft.applyQuickGrams(
-                            grams,
-                            fallbackUnitPrice: purchasePrice.validPrice ?? purchasePrice.reference?.price
-                        )
+        GoldWeightInput(draft: $draft, fallbackUnitPrice: purchasePrice.validPrice ?? purchasePrice.reference?.price,
+                        onFocusDetails: onFocusDetails)
+        VStack(spacing: 0) {
+            linkedPriceBox(L10n.tr("购买单价"), unit: L10n.tr("元/克"), text: Binding(
+                get: { purchasePrice.priceText },
+                set: { purchasePrice.editPrice($0); draft.updateUnitPrice($0) }
+            ))
+            if profile.showsLabor {
+                Divider()
+                HStack {
+                    Menu {
+                        Button(profile.laborPerGramOptionLabel) { draft.laborPerGram = true }
+                        Button(profile.laborTotalOptionLabel) { draft.laborPerGram = false }
                     } label: {
-                        Text("\(HoldingDraft.formatGrams(grams))g")
-                            .font(.system(.footnote, design: .rounded).weight(isChosen ? .bold : .semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .foregroundStyle(isChosen ? GoldTheme.onGold : GoldTheme.goldSoft)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 32)
-                            .background(
-                                isChosen ? GoldTheme.gold : GoldTheme.calendarCell,
-                                in: GoldTheme.capsuleShape
-                            )
-                            .overlay(
-                                GoldTheme.capsuleShape.strokeBorder(
-                                    isChosen ? GoldTheme.gold : GoldTheme.cardStroke,
-                                    lineWidth: 1
-                                )
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            Divider()
-                .overlay(GoldTheme.cardStroke)
-
-            // 单价 / 总价实时联动输入区
-            HStack(spacing: 10) {
-                linkedPriceBox(
-                    title: L10n.tr("单价（元/克）"),
-                    badge: draft.costMode == .unit ? (purchasePrice.isManual ? L10n.tr("手动") : L10n.tr("参考价")) : L10n.tr("参考基准"),
-                    badgeHighlighted: draft.costMode == .unit,
-                    placeholder: L10n.tr("元/克"),
-                    text: Binding(
-                        get: { purchasePrice.priceText },
-                        set: {
-                            purchasePrice.editPrice($0)
-                            draft.updateUnitPrice($0)
+                        HStack(spacing: 5) {
+                            Text(profile.laborModeTitle)
+                            Image(systemName: "chevron.down").font(.caption)
                         }
-                    )
-                )
-
-                linkedPriceBox(
-                    title: L10n.tr("总价（元）"),
-                    badge: draft.costMode == .total ? L10n.tr("实付总价") : L10n.tr("自动估算"),
-                    badgeHighlighted: draft.costMode == .total,
-                    placeholder: L10n.tr("自动算出"),
-                    text: Binding(
-                        get: { draft.totalText },
-                        set: { draft.updateTotalPrice($0) }
-                    )
-                )
-            }
-
-            priceReferenceStatus
-
-            // 即时保本金价摘要条
-            if let result {
-                HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.tr("预计真实保本金价"))
-                            .font(.footnote)
-                            .foregroundStyle(GoldTheme.textSecondary)
-                        Text(draft.costMode == .total
-                             ? L10n.fmt("综合单价 ¥%@ / g · 已含工费", result.comprehensiveUnitCost.moneyText)
-                             : L10n.fmt("总投入 ¥%@ · 按当前参数估算", result.totalCost.moneyText))
-                            .font(.footnote)
-                            .foregroundStyle(GoldTheme.textFaint)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
                     }
-                    Spacer(minLength: 6)
-                    Text("¥\(result.breakEvenPrice.moneyText)/g")
-                        .font(.system(.subheadline, design: .rounded).bold())
-                        .monospacedDigit()
-                        .foregroundStyle(GoldTheme.gold)
-                        .lineLimit(1)
+                    linkedPriceBox("", unit: draft.laborPerGram ? L10n.tr("元/克") : L10n.tr("元"),
+                                   text: $draft.laborText, accessibilityTitle: profile.laborModeTitle)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(GoldTheme.background, in: GoldTheme.subCardShape)
-                .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.gold.opacity(0.24), lineWidth: 1))
+            }
+            if profile.showsOtherCost || profile.showsLabor {
+                Divider()
+                linkedPriceBox(profile.otherCostFieldTitle, unit: L10n.tr("元"), text: $draft.otherText)
+            }
+            Divider()
+            DatePicker(L10n.tr("购买日期"), selection: $timestamp, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
+                .environment(\.locale, AppLanguage.currentLocale)
+                .onChange(of: timestamp) { _, date in purchasePrice.selectDate(date) }
+                .frame(minHeight: 54)
+            if showsTotal || advanced || draft.costMode == .total {
+                Divider()
+                linkedPriceBox(L10n.tr("实付总价"), unit: L10n.tr("元"), text: Binding(
+                    get: { draft.totalText }, set: { draft.updateTotalPrice($0) }
+                ))
+                if draft.costMode == .total {
+                    Text(L10n.tr("总价已含工费及其他费用")).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                }
             } else {
-                Text(L10n.tr("选好克重并核对单价或总价，即时显示预计真实保本金价。"))
-                    .font(.subheadline)
-                    .foregroundStyle(GoldTheme.textSecondary)
+                Divider()
+                Button(L10n.tr("实付总价")) { showsTotal = true }.font(.footnote).foregroundStyle(GoldTheme.gold)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .trailing)
             }
+            priceReferenceStatus.padding(.bottom, 9)
         }
-        .padding(16)
-        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
+        .font(.subheadline).padding(.horizontal, 16).goldCard(padding: 0)
+
+        VStack(spacing: 0) {
+            if profile.showsBrand {
+                HStack {
+                    Text(profile.brandFieldTitle).fixedSize(horizontal: true, vertical: false)
+                    TextField(L10n.tr("选填"), text: $draft.brand).multilineTextAlignment(.trailing)
+                }.frame(minHeight: 54)
+                Divider()
+            }
+            HStack {
+                Text(L10n.tr("备注"))
+                TextField(L10n.tr("添加备注"), text: $draft.note, axis: .vertical).lineLimit(1...4)
+                    .multilineTextAlignment(.trailing)
+            }.frame(minHeight: 54)
+        }
+        .font(.subheadline).padding(.horizontal, 16).goldCard(padding: 0)
     }
 
-    private func linkedPriceBox(
-        title: String,
-        badge: String,
-        badgeHighlighted: Bool,
-        placeholder: String,
-        text: Binding<String>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
-                Text(title)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(GoldTheme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 2)
-                Text(badge)
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .foregroundStyle(badgeHighlighted ? GoldTheme.goldSoft : GoldTheme.textFaint)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                        badgeHighlighted ? GoldTheme.gold.opacity(0.14) : GoldTheme.card,
-                        in: GoldTheme.capsuleShape
-                    )
-                    .lineLimit(1)
-            }
-
-            HStack(spacing: 4) {
-                Text("¥")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GoldTheme.textSecondary)
-                TextField(
-                    "",
-                    text: text,
-                    prompt: Text(placeholder).foregroundStyle(GoldTheme.textFaint)
-                )
-                .keyboardType(.decimalPad)
-                .font(.system(.body, design: .rounded).weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(GoldTheme.text)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 10)
-        .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(
-            GoldTheme.subCardShape.strokeBorder(
-                badgeHighlighted ? GoldTheme.gold.opacity(0.38) : GoldTheme.cardStroke,
-                lineWidth: 1
-            )
-        )
+    private func linkedPriceBox(_ title: String, unit: String, text: Binding<String>, accessibilityTitle: String? = nil) -> some View {
+        HStack(spacing: 10) {
+            if !title.isEmpty { Text(title).layoutPriority(1) }
+            TextField("0", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .font(GoldTheme.number).accessibilityLabel(accessibilityTitle ?? title)
+            Text(unit).font(GoldTheme.caption).foregroundStyle(GoldTheme.textSecondary)
+        }.frame(minHeight: 54)
     }
-
-    // MARK: - Step 3: 默认折叠的「补充细节」抽屉（随顶部黄金形态深度联动）
-
     private var detailsDrawer: some View {
         HoldingDetailsDrawerView(
             draft: $draft,
             isExpanded: $advanced,
-            timestamp: $timestamp,
             selectedBook: $selectedBook,
             selectedSubPreset: $selectedSubPreset,
             isEditing: editing != nil,
@@ -524,9 +322,7 @@ struct AddHoldingSheet: View {
             availableBooks: availableBooks,
             recentBrands: recentBrands,
             recentChannels: recentChannels
-        ) { newDate in
-            purchasePrice.selectDate(newDate)
-        }
+        )
     }
 
     private func focusDetailsParameters(using proxy: ScrollViewProxy) {

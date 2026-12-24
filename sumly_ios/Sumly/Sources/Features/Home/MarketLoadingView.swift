@@ -22,7 +22,7 @@ struct MarketLoadingView: View {
                         .tint(GoldTheme.gold)
                         .accessibilityHidden(true)
                     Text(L10n.tr("正在获取行情…"))
-                        .font(.system(.subheadline, design: .rounded))
+                        .font(.system(.subheadline))
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
             }

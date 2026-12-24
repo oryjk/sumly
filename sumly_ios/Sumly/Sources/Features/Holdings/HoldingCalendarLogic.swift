@@ -93,6 +93,20 @@ enum HoldingCalendarLogic {
         guard let interval = calendar.dateInterval(of: component, for: date) else { return [] }
         return events.filter { $0.date >= interval.start && $0.date < interval.end }
     }
+    static func cumulativeProfit(_ dailyValues: [Double?]) -> [Double] {
+        var total = 0.0
+        return dailyValues.compactMap { value in
+            guard let value, value.isFinite else { return nil }
+            total += value
+            return total
+        }
+    }
+    /// The monthly tab uses Monday as its first column, including six-week months.
+    static func monthGrid(_ date: Date, calendar: Calendar = .current) -> (offset: Int, days: [Date]) {
+        guard let month = calendar.dateInterval(of: .month, for: date) else { return (0, []) }
+        let offset = (calendar.component(.weekday, from: month.start) + 5) % 7
+        return (offset, days(in: date, calendar: calendar).filter(month.contains))
+    }
     static func days(in date: Date, calendar: Calendar = .current) -> [Date] {
         guard let month = calendar.dateInterval(of: .month, for: date)?.start,
               let start = calendar.date(byAdding: .day, value: 1 - calendar.component(.weekday, from: month), to: month) else { return [] }

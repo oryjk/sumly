@@ -22,12 +22,17 @@ enum GoldTheme {
     static let calendarCell = Color(hex: 0x242830)
     static let cardStroke = Color.white.opacity(0.08)
 
-    static let heroStroke = Color(hex: 0xF6C666).opacity(0.20)
-    static let heroSurface = LinearGradient(
-        colors: [Color(hex: 0x302A22), card, Color(hex: 0x1B1F27)],
-        startPoint: .topLeading, endPoint: .bottomTrailing
-    )
-    static let panelShadow = Color.black.opacity(0.15)
+    static let gutter: CGFloat = 20
+    static let selectedSurface = Color(hex: 0x393D45)
+    static let positiveCell = Color(hex: 0x40282D)
+    static let negativeCell = Color(hex: 0x17362F)
+    static let actionShape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+    static let tileShape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+    static let pageTitle = Font.system(size: 26, weight: .bold)
+    static let number = Font.system(size: 16, weight: .semibold).monospacedDigit()
+    static let caption = Font.system(size: 13)
+    static let sectionTitle = Font.system(size: 17, weight: .semibold)
+    static let heroNumber = Font.system(size: 40, weight: .semibold).monospacedDigit()
 
     // 强调
     static let gold = Color(hex: 0xF6C666)
@@ -36,12 +41,12 @@ enum GoldTheme {
 
     // 文字
     static let text = Color(hex: 0xF5F5F7)
-    static let textSecondary = Color(hex: 0xACB1BD)
+    static let textSecondary = Color(hex: 0xA8AEBC)
     static let textFaint = Color(hex: 0x9097A5)
 
     // 涨跌（国内习惯：红涨绿跌）
-    static let up = Color(hex: 0xFF7474)
-    static let down = Color(hex: 0x48D5A0)
+    static let up = Color(hex: 0xFF8178)
+    static let down = Color(hex: 0x56D9AC)
 
     // 温度与宏观语义色
     static let tempFreezing = Color(hex: 0x56B4E9)
@@ -55,17 +60,18 @@ enum GoldTheme {
     static let chartSecondary = Color(hex: 0x56B4E9)
     static let chartTertiary = Color(hex: 0xF59E0B)
 
-    static let holdingsCardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+    static let holdingsCardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     static let holdingPriceShape = UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 0, bottomTrailingRadius: 13, topTrailingRadius: 0)
     static let capsuleShape = Capsule()
     static let circleShape = Circle()
-    static let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+    static let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     static let subCardShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     static let badgeShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
     static let rangeShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
     static let serviceText = Color(hex: 0xCBD0DA)
     static let serviceStroke = Color.white.opacity(0.075)
     static let chartFill = gold.opacity(0.11)
+    static let allocationPalette = [gold, Color(hex: 0xD68A56), goldSoft, Color(hex: 0x999FD2), textSecondary]
 
     // 底部悬浮导航栏
     static let tabBarSurface = calendarCell.opacity(0.97)
@@ -102,74 +108,77 @@ struct GoldMoneyBagShape: Shape {
 // MARK: - 容器修饰符
 
 extension View {
-    /// 主卡右上角的弧线为装饰，保持正文对比度与点击区域。
     func goldSummarySurface() -> some View {
-        background {
-            GoldTheme.cardShape.fill(GoldTheme.heroSurface)
-                .overlay(alignment: .topTrailing) {
-                    ZStack {
-                        ForEach(0..<12, id: \.self) { index in
-                            let side = CGFloat(74 + index * 11)
-                            GoldTheme.circleShape.stroke(GoldTheme.goldSoft.opacity(0.085), lineWidth: 0.7)
-                                .frame(width: side, height: side)
-                        }
-                    }
-                    .offset(x: 72, y: -94)
-                    .accessibilityHidden(true)
-                }
-                .clipShape(GoldTheme.cardShape)
-                .overlay(GoldTheme.cardShape.strokeBorder(GoldTheme.heroStroke, lineWidth: 1))
-                .shadow(color: GoldTheme.panelShadow, radius: 8, y: 4)
-                .allowsHitTesting(false)
-        }
+        background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
     }
 
-    /// 深色软卡片：近黑卡底 + 极细描边。
     func goldCard(padding: CGFloat = 16) -> some View {
-        self
-            .padding(padding)
-            .background(GoldTheme.cardShape.fill(GoldTheme.card).shadow(color: GoldTheme.panelShadow, radius: 8, y: 3))
-            .overlay(GoldTheme.cardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
+        self.padding(padding).background(GoldTheme.card, in: GoldTheme.cardShape)
+    }
+
+    func goldHeader() -> some View {
+        font(GoldTheme.pageTitle).foregroundStyle(GoldTheme.text)
+            .lineLimit(1).minimumScaleFactor(0.72)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+    }
+
+}
+
+struct GoldShortcut: View {
+    let label: String
+    let symbol: String
+
+    init(_ label: String, symbol: String) {
+        self.label = label
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol).font(.system(size: 20)).frame(height: 23)
+            Text(label).font(.caption).lineLimit(1).minimumScaleFactor(0.68)
+        }
+        .foregroundStyle(GoldTheme.serviceText)
+        .frame(maxWidth: .infinity, minHeight: 59)
+        .contentShape(Rectangle())
     }
 }
 
-// MARK: - 按钮样式
+struct GoldMetric: View {
+    let label: String
+    let value: String
+    var color = GoldTheme.text
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+            Text(value).font(GoldTheme.number).foregroundStyle(color)
+        }
+        .lineLimit(1).minimumScaleFactor(0.62)
+        .accessibilityElement(children: .combine)
+    }
+}
 
-/// 胶囊按钮：选中态浅金底金字，未选中卡底灰字（对齐参考稿的分段选择器）。
 struct GoldCapsuleStyle: ButtonStyle {
     var isSelected = false
-
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.82)
+            .font(.subheadline.weight(isSelected ? .semibold : .medium))
+            .lineLimit(1).minimumScaleFactor(0.75)
             .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.textSecondary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(
-                isSelected ? AnyShapeStyle(GoldTheme.tabBarHighlight) : AnyShapeStyle(GoldTheme.card),
-                in: GoldTheme.capsuleShape
-            )
-            .overlay(
-                GoldTheme.capsuleShape.strokeBorder(
-                    isSelected ? GoldTheme.heroStroke : GoldTheme.cardStroke,
-                    lineWidth: 1
-                )
-            )
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .padding(.horizontal, 12).frame(minHeight: 35)
+            .background(isSelected ? GoldTheme.tabBarHighlight : Color.clear, in: GoldTheme.rangeShape)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
-/// 主操作按钮：金底深字、整宽胶囊（如「添加黄金」）。
 struct GoldPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.callout, design: .rounded).weight(.bold))
+            .font(.callout.weight(.semibold))
             .foregroundStyle(GoldTheme.onGold)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(GoldTheme.gold, in: GoldTheme.actionShape)
+            .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
     }
 }

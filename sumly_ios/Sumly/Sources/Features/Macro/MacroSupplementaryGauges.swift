@@ -451,18 +451,18 @@ struct MacroTreasuryPressureGauge: View {
             VStack(spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(g.hasScore ? String(format: "%.1f", g.clampedScore) : "—")
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .font(.system(size: 36, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.text)
                         .contentTransition(.numericText())
                     Text("/ 100")
-                        .font(.system(.caption, design: .rounded).weight(.medium))
+                        .font(.system(.caption).weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textFaint)
                 }
 
                 Text(level?.label ?? L10n.tr("待同步"))
-                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .font(.system(.footnote).weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .foregroundStyle(accentColor)
@@ -543,7 +543,7 @@ struct MacroTreasuryPressureCard: View {
                             .foregroundStyle(GoldTheme.text)
 
                         Text(L10n.tr("财政信用压力"))
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                            .font(.system(.caption).weight(.semibold))
                             .foregroundStyle(model.level?.color ?? GoldTheme.textSecondary)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2.5)
@@ -587,7 +587,7 @@ struct MacroTreasuryPressureCard: View {
                             .lineLimit(2)
                             .minimumScaleFactor(0.82)
                         Text(driver.valueText)
-                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                            .font(.system(.subheadline).weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(driver.hasValue ? GoldTheme.text : GoldTheme.textFaint)
                             .lineLimit(1)
@@ -604,7 +604,6 @@ struct MacroTreasuryPressureCard: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .background(GoldTheme.background, in: GoldTheme.subCardShape)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                 }
             }
 
@@ -622,7 +621,6 @@ struct MacroTreasuryPressureCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(11)
             .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
         .goldCard(padding: 16)
         .accessibilityElement(children: .contain)
@@ -664,7 +662,7 @@ struct MacroPanoramaThermometerCard: View {
                         if selectedSectionID != nil {
                             Button(action: onClearSelection) {
                                 Text(L10n.tr("查看全部"))
-                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .font(.system(.caption).weight(.semibold))
                                     .lineLimit(1)
                                     .foregroundStyle(GoldTheme.onGold)
                                     .padding(.horizontal, 8)
@@ -702,7 +700,7 @@ struct MacroPanoramaThermometerCard: View {
                 .foregroundStyle(GoldTheme.gold)
 
             Text(model.sourceBadgeText)
-                .font(.system(.caption, design: .rounded).weight(.semibold))
+                .font(.system(.caption).weight(.semibold))
                 .foregroundStyle(GoldTheme.goldSoft)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2.5)
@@ -729,7 +727,7 @@ struct MacroPanoramaThermometerCard: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(spacing: 4) {
                 Text(model.score.map { String(format: "%.1f", $0) } ?? "—")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: 32, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(GoldTheme.gold)
                 Text(model.levelLabel)
@@ -763,7 +761,7 @@ struct MacroPanoramaThermometerCard: View {
                     Spacer(minLength: 2)
 
                     Text(pillar.scoreText)
-                        .font(.system(.subheadline, design: .rounded).weight(.bold))
+                        .font(.system(.subheadline).weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(tint)
                         .fixedSize(horizontal: true, vertical: false)
@@ -796,7 +794,7 @@ struct MacroPanoramaThermometerCard: View {
 
                 HStack(spacing: 4) {
                     Text(pillar.shortStatusLabel)
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(tint)
@@ -956,7 +954,7 @@ struct MacroTreasuryPressureGuideSheet: View {
 
                 if isCurrent {
                     Text(L10n.tr("当前区间"))
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()
                         .foregroundStyle(GoldTheme.onGold)

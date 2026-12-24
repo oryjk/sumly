@@ -33,7 +33,7 @@ struct GoldProfitBreakdownCard: View {
             }
             if showTotal {
                 Text(GoldReturnPresentation.centsMoney(breakdown.map { Decimal($0.profitCents) }, hidden: hidden))
-                    .font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
+                    .font(.system(.largeTitle).bold()).monospacedDigit()
                     .foregroundStyle(color(breakdown?.profit ?? 0)).lineLimit(1).minimumScaleFactor(0.6)
             }
             Text(narrative).font(.subheadline).foregroundStyle(GoldTheme.textSecondary).fixedSize(horizontal: false, vertical: true)
@@ -83,7 +83,7 @@ struct GoldProfitBreakdownCard: View {
     private func referenceMetric(_ title: String, amount: Double?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-            Text(GoldReturnPresentation.money(amount, hidden: hidden)).font(.system(.subheadline, design: .rounded))
+            Text(GoldReturnPresentation.money(amount, hidden: hidden)).font(.system(.subheadline))
                 .monospacedDigit().foregroundStyle(GoldTheme.text).lineLimit(1).minimumScaleFactor(0.5)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

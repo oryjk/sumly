@@ -478,18 +478,11 @@ private struct HoldingsCalendarNavigationBody: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     GoldCalendarHeaderView(
-                        companionDays: calendarVM.companionStats.companionDays,
-                        hasRecords: calendarVM.hasAnyRecordsInScope,
-                        showTodayButton: !calendarVM.isViewingToday(),
                         hasActiveFilter: hasActiveFilter,
-                        onTodayTap: {
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                                calendarVM.jumpToToday()
-                            }
-                        },
                         onShareTap: onShareTap,
                         onFilterTap: onFilterTap
                     )
+                    .id(GoldPrimaryTab.calendar)
 
                     GoldCalendarSegmentedBar(activeTab: $calendarVM.activeTab)
 
@@ -508,10 +501,10 @@ private struct HoldingsCalendarNavigationBody: View {
                         onAddHolding: onAddHolding
                     )
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
+                .padding(.horizontal, GoldTheme.gutter)
                 .padding(.bottom, 16)
             }
+            .modifier(GoldTabScrollToTop(tab: .calendar))
             .background(GoldTheme.background)
             .navigationTitle(L10n.tr("攒金日历"))
             .navigationBarTitleDisplayMode(.inline)
@@ -601,19 +594,35 @@ private struct HoldingsCalendarMonthTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        HStack(spacing: 5) {
+            Button { calendarVM.shiftMonth(by: -1) } label: {
+                Image(systemName: "chevron.left").frame(width: 28, height: 36)
+            }.accessibilityLabel(L10n.tr("上一月"))
+            Button(action: onOpenYearMonthPicker) {
+                Text(L10n.fmt("%@年%lld月", String(calendarVM.focusedYear), Int64(calendarVM.focusedMonth)))
+                    .font(GoldTheme.sectionTitle)
+            }
+            Button { calendarVM.shiftMonth(by: 1) } label: {
+                Image(systemName: "chevron.right").frame(width: 28, height: 36)
+            }.accessibilityLabel(L10n.tr("下一月"))
+            Spacer()
+            Button { calendarVM.jumpToToday() } label: {
+                Text(L10n.tr("今天")).font(.footnote.weight(.medium)).foregroundStyle(GoldTheme.gold)
+                    .padding(.horizontal, 13).frame(height: 32).background(GoldTheme.card, in: GoldTheme.tileShape)
+            }
+        }.buttonStyle(.plain)
         if let monthSummary = calendarVM.focusedMonthSummary {
             GoldCalendarMonthReportCard(
                 summary: monthSummary,
                 companion: calendarVM.companionStats,
                 layer: calendarVM.effectiveLayer,
-                basis: marketBasis,
-                hideAmounts: hideAmounts
+                hideAmounts: hideAmounts,
+                days: HoldingCalendarLogic.monthGrid(calendarVM.focusedMonthDate).days
+                    .compactMap { calendarVM.daySnapshot(for: $0) }
             )
         }
 
         GoldCalendarMonthGridCard(
-            year: calendarVM.focusedYear,
-            month: calendarVM.focusedMonth,
             focusedMonthDate: calendarVM.focusedMonthDate,
             selectedDayKey: calendarVM.selectedDayKey,
             availableLayers: calendarVM.availableLayers,
@@ -631,7 +640,6 @@ private struct HoldingsCalendarMonthTabView: View {
                     calendarVM.shiftMonth(by: delta)
                 }
             },
-            onOpenYearMonthPicker: onOpenYearMonthPicker,
             onSelectDay: { day in
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
                     calendarVM.selectDate(day)
@@ -748,7 +756,7 @@ private struct HoldingsCalendarStatsTabView: View {
                         statsPeriod = scope
                     } label: {
                         Text(scope.localizedTitle)
-                            .font(.system(.caption, design: .rounded).weight(selected ? .bold : .medium))
+                            .font(.system(.caption).weight(selected ? .bold : .medium))
                             .foregroundStyle(selected ? GoldTheme.onGold : GoldTheme.textSecondary)
                             .padding(.horizontal, 14)
                             .frame(height: 32)
@@ -779,7 +787,7 @@ private struct HoldingsCalendarStatsTabView: View {
                         .accessibilityLabel(L10n.tr("上一期间"))
 
                         Text(statsTitle)
-                            .font(.system(.caption, design: .rounded).bold())
+                            .font(.system(.caption).bold())
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.text)
                             .lineLimit(1)
@@ -814,7 +822,6 @@ private struct HoldingsCalendarStatsTabView: View {
                 }
                 .padding(14)
                 .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-                .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
             } else {
                 Text(L10n.fmt("记录明细 · %lld 条", Int64(currentEvents.count)))
                     .font(.subheadline.bold())
@@ -881,7 +888,6 @@ private struct HoldingsCalendarStatsTabView: View {
         }
         .padding(16)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     @ViewBuilder
@@ -973,7 +979,6 @@ private struct HoldingsCalendarStatsTabView: View {
         }
         .padding(14)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
         if let record {
             NavigationLink {

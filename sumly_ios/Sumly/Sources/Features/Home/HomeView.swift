@@ -13,6 +13,9 @@ struct HomeView: View {
     private let macroOpenToken: Int
     private let onRequestOpenMacroDashboard: (() -> Void)?
     private let onOpenCalculator: (() -> Void)?
+    let membership: MembershipStore?
+    let remoteConfig: RemoteAppConfigStore?
+    @State private var showingAlerts = false
     @Query private var records: [HoldingRecord]
     @AppStorage("holdings.currentBook") private var currentBook = Self.defaultBookStorageName
     @AppStorage("holdings.hideAmounts") private var hideAmounts = false
@@ -28,7 +31,6 @@ struct HomeView: View {
     @State private var showingDates = false
     @State private var selectedPurchaseMarker: ChartHoldingMarkerResolver.ResolvedMarker?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var basisHighlight
     @State private var highlightedBasis: GoldMarketBasis
     @State private var pendingBasis: GoldMarketBasis?
     @State private var outgoing: MarketHomeViewModel?
@@ -40,6 +42,8 @@ struct HomeView: View {
     init(
         marketBasis: Binding<GoldMarketBasis>,
         quoteStore: LiveGoldQuoteStore? = nil,
+        membership: MembershipStore? = nil,
+        remoteConfig: RemoteAppConfigStore? = nil,
         macroService: any MacroServicing = BackendMacroService(),
         bottomTabBarInset: CGFloat? = nil,
         isActive: Bool = true,
@@ -51,6 +55,8 @@ struct HomeView: View {
         _highlightedBasis = State(initialValue: marketBasis.wrappedValue)
         _marketBasis = marketBasis
         self.quoteStore = quoteStore
+        self.membership = membership
+        self.remoteConfig = remoteConfig
         self.macroService = macroService
         self.bottomTabBarInset = bottomTabBarInset
         self.isActive = isActive
@@ -59,6 +65,7 @@ struct HomeView: View {
         self.onRequestOpenMacroDashboard = onRequestOpenMacroDashboard
         self.onOpenCalculator = onOpenCalculator
         let vm = MarketHomeViewModel(basis: marketBasis.wrappedValue)
+        vm.range = .realtime
         if let quoteStore {
             vm.applyExternalQuote(
                 quoteStore.quote(for: marketBasis.wrappedValue),
@@ -87,7 +94,7 @@ struct HomeView: View {
     }
 
     private var holdingOverlay: MarketHoldingOverlay? {
-        guard !activeBookRecords.isEmpty else { return nil }
+        guard !hideAmounts, !activeBookRecords.isEmpty else { return nil }
         // 组合保本价与买入打点均不依赖实时报价，传 nil 避免 HomeView.body 订阅高频 model.price。
         return HoldingsInsights.marketOverlay(
             entries: activeBookRecords.map(\.insightEntry),
@@ -99,6 +106,20 @@ struct HomeView: View {
     var body: some View {
         lifecycleContent
             .sensoryFeedback(.selection, trigger: highlightedBasis)
+            .onChange(of: marketBasis) { _, basis in
+                guard basis != model.basis || pendingBasis != nil else { return }
+                if pendingBasis != nil && pendingBasis != basis { stopBasisTransition() }
+                if isActive { switchBasis(to: basis) }
+            }
+            .onChange(of: isActive) { _, active in
+                if active { switchBasis(to: marketBasis) }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if isActive && phase == .active { switchBasis(to: marketBasis) }
+            }
+            .sheet(isPresented: $showingAlerts) {
+                GoldAlertsList(basis: model.basis, membership: membership, remoteConfig: remoteConfig)
+            }
             .sheet(isPresented: $showingDates) {
                 ChartDateRangeSheet(bounds: model.fullDomain, window: model.xDomain, apply: model.setDateWindow)
             }
@@ -194,82 +215,25 @@ struct HomeView: View {
             ).homeAdditionalBottomInset
             let availableChartContentHeight = max(0, geometry.size.height - bottomInset - 66)
             ScrollView {
-                VStack(spacing: 14) {
-                    ZStack {
-                        HStack {
-                            Button {
-                                openMacroDashboard()
-                            } label: {
-                                let hasScore = macroModel.temperature?.hasAvailableData == true
-                                let pillTint = hasScore
-                                    ? MacroPresentation.temperatureColor(for: macroModel.temperature?.level ?? .neutral)
-                                    : GoldTheme.goldSoft
-                                HStack(spacing: 4) {
-                                    Image(systemName: "thermometer.medium")
-                                        .font(.footnote.weight(.semibold))
-                                    Text(hasScore ? String(format: "%.0f°", macroModel.temperature?.clampedScore ?? 0) : L10n.tr("温度"))
-                                        .font(.footnote.weight(.semibold))
-                                        .lineLimit(1)
-                                        .monospacedDigit()
-                                    if showsMacroMembershipLock {
-                                        Image(systemName: "crown.fill")
-                                            .font(.caption2.weight(.bold))
-                                            .foregroundStyle(GoldTheme.gold)
-                                    }
-                                }
-                                .foregroundStyle(pillTint)
-                                .padding(.horizontal, showsMacroMembershipLock ? 9 : 10)
-                                .frame(height: 34)
-                                .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                                .overlay(
-                                    GoldTheme.capsuleShape.strokeBorder(
-                                        showsMacroMembershipLock ? GoldTheme.gold.opacity(0.32) : GoldTheme.cardStroke,
-                                        lineWidth: 1
-                                    )
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L10n.tr("查看黄金温度与美国国债"))
-                            .accessibilityIdentifier("home.macroEntryButton")
-                            Spacer()
+                VStack(spacing: 12) {
+                    HStack(spacing: 0) {
+                        Text(L10n.tr("黄金行情")).goldHeader()
+                        Button {
+                            if let onOpenCalculator { onOpenCalculator() }
+                            else { showingLocalCalculator = true }
+                        } label: {
+                            Image(systemName: "plus.forwardslash.minus").frame(width: 44, height: 44)
                         }
-
-                        marketBasisPicker
-
-                        HStack {
-                            Spacer()
-                            Button {
-                                if let onOpenCalculator {
-                                    onOpenCalculator()
-                                } else {
-                                    showingLocalCalculator = true
-                                }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "plus.forwardslash.minus")
-                                        .font(.footnote.weight(.semibold))
-                                    Text(L10n.tr("算一算"))
-                                        .font(.footnote.weight(.semibold))
-                                        .lineLimit(1)
-                                }
-                                .foregroundStyle(GoldTheme.goldSoft)
-                                .padding(.horizontal, 10)
-                                .frame(height: 34)
-                                .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                                .overlay(
-                                    GoldTheme.capsuleShape.strokeBorder(
-                                        GoldTheme.gold.opacity(0.32),
-                                        lineWidth: 1
-                                    )
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L10n.tr("买前算一算"))
-                            .accessibilityIdentifier("home.calculatorEntryButton")
+                        .accessibilityLabel(L10n.tr("买前算一算"))
+                        .accessibilityIdentifier("home.calculatorEntryButton")
+                        Button { showingAlerts = true } label: {
+                            Image(systemName: "bell").frame(width: 40, height: 44)
                         }
+                        .accessibilityLabel(L10n.tr("价格提醒"))
                     }
-                    .padding(.top, 8)
-
+                    .buttonStyle(.plain).foregroundStyle(GoldTheme.text)
+                    .id(GoldPrimaryTab.market)
+                    marketBasisPicker
                     MarketHomeChartContent(
                         model: model,
                         availableHeight: availableChartContentHeight,
@@ -302,6 +266,18 @@ struct HomeView: View {
                         }
                         .allowsHitTesting(outgoing == nil)
 
+                    Divider()
+                    HStack {
+                        let quote = model.quoteSnapshot
+                        GoldMetric(label: L10n.tr("今开"), value: quote?.openCNY?.moneyText ?? "—")
+                        Spacer()
+                        GoldMetric(label: L10n.tr("最高"), value: quote?.highCNY?.moneyText ?? "—", color: GoldTheme.up)
+                        Spacer()
+                        GoldMetric(label: L10n.tr("最低"), value: quote?.lowCNY?.moneyText ?? "—", color: GoldTheme.down)
+                        Spacer()
+                        GoldMetric(label: L10n.tr("昨收"), value: quote?.prevCloseCNY?.moneyText ?? "—")
+                    }.padding(.vertical, 4)
+                    Divider()
                     GoldTemperatureCard(
                         temperature: macroModel.temperature,
                         treasury: macroModel.treasury?.summary,
@@ -311,7 +287,7 @@ struct HomeView: View {
                         onRetry: { Task { await macroModel.loadSummary(force: true) } },
                         onOpenDashboard: openMacroDashboard
                     )
-                    .padding(.top, 14)
+                    .padding(.top, 8)
 
                     HomeMarketMetricsCard(
                         model: model,
@@ -322,51 +298,41 @@ struct HomeView: View {
                     HomeKnowledgeEntryCard {
                         showingKnowledgeHub = true
                     }
-                }.padding(.horizontal, 18).padding(.bottom, bottomInset)
+                }.padding(.horizontal, GoldTheme.gutter).padding(.bottom, bottomInset)
             }.scrollIndicators(.hidden).background(GoldTheme.background)
+            .modifier(GoldTabScrollToTop(tab: .market))
         }
     }
 
     private var marketBasisPicker: some View {
-        HStack(spacing: 4) {
-            ForEach(GoldMarketBasis.allCases) { basis in
-                Button { switchBasis(to: basis) } label: {
-                    Text(basis.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .foregroundStyle(highlightedBasis == basis ? GoldTheme.onGold : GoldTheme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 38)
-                        .background {
-                            if highlightedBasis == basis {
-                                if reduceMotion {
-                                    GoldTheme.capsuleShape.fill(GoldTheme.gold)
-                                } else {
-                                    GoldTheme.capsuleShape.fill(GoldTheme.gold)
-                                        .matchedGeometryEffect(id: "basisHighlight", in: basisHighlight)
-                                }
-                            }
-                        }
-                        .overlay(alignment: .trailing) {
-                            if pendingBasis == basis && outgoing == nil {
-                                ProgressView().controlSize(.mini).tint(GoldTheme.goldSoft)
-                                    .padding(.trailing, 6)
-                            }
-                        }
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(GoldMarketBasis.allCases) { basis in
+                    Button { switchBasis(to: basis) } label: {
+                        if basis == model.basis { Label(basis.goldTitle, systemImage: "checkmark") }
+                        else { Text(basis.goldTitle) }
+                    }
+                    .accessibilityIdentifier("market.basis.\(basis.rawValue)")
                 }
-                .buttonStyle(BasisPressStyle())
-                .disabled(pendingBasis != nil)
-                .accessibilityLabel(L10n.fmt("黄金口径，%@", basis.title))
-                .accessibilityAddTraits(model.basis == basis ? .isSelected : [])
-                .accessibilityValue(pendingBasis == basis ? L10n.tr("正在切换") : (model.basis == basis ? L10n.tr("已选中") : ""))
-                .accessibilityIdentifier("market.basis.\(basis.rawValue)")
-            }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(model.basis.goldTitle).font(.headline)
+                    Image(systemName: "chevron.down").font(.caption)
+                }.foregroundStyle(GoldTheme.text)
+            }.disabled(pendingBasis != nil)
+            Text(model.basis == .domestic ? "Au99.99" : "XAU/USD")
+            Spacer(minLength: 0)
+            if pendingBasis != nil {
+                ProgressView().controlSize(.small)
+                Text(L10n.tr("正在切换"))
+            } else if let snapshot = model.quoteSnapshot {
+                if model.quoteFailed { Image(systemName: "exclamationmark.circle") }
+                Text(snapshot.asOf, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute())
+                    .monospacedDigit()
+            } else { Text(L10n.tr("暂无报价")) }
         }
-        .padding(4)
-        .frame(width: 190)
-        .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-
+        .font(.caption).foregroundStyle(GoldTheme.textSecondary)
+        .lineLimit(1).minimumScaleFactor(0.7)
     }
 
     private func switchBasis(to basis: GoldMarketBasis) {
@@ -384,6 +350,7 @@ struct HomeView: View {
             guard !Task.isCancelled else { return }
             guard success else {
                 pendingBasis = nil; basisSwitchTask = nil; transitionID = nil
+                if marketBasis == basis { marketBasis = model.basis }
                 showingBasisError = true
                 return
             }
@@ -443,6 +410,14 @@ private struct HomeMarketMetricsCard: View {
     var body: some View {
         if let snapshot = model.quoteSnapshot {
             let spread = isActive ? quoteStore?.spread : nil
+            if spread != nil || (snapshot.usdPerOz != nil && snapshot.usdCNY != nil) {
+                metrics(snapshot, spread: spread)
+            }
+        }
+    }
+
+    private func metrics(_ snapshot: MarketQuoteSnapshot, spread: GoldMarketSpread?) -> some View {
+        Group {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(L10n.tr("今日盘口参考"))
@@ -452,12 +427,6 @@ private struct HomeMarketMetricsCard: View {
                     Text(L10n.fmt("%@ · 元/克", snapshot.basis.title))
                         .font(.footnote)
                         .foregroundStyle(GoldTheme.textSecondary)
-                }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    metricCell(L10n.tr("今开"), snapshot.openCNY.map { "¥" + $0.moneyText } ?? "—")
-                    metricCell(L10n.tr("昨收"), snapshot.prevCloseCNY.map { "¥" + $0.moneyText } ?? "—")
-                    metricCell(L10n.tr("最高"), snapshot.highCNY.map { "¥" + $0.moneyText } ?? "—", tint: GoldTheme.up)
-                    metricCell(L10n.tr("最低"), snapshot.lowCNY.map { "¥" + $0.moneyText } ?? "—", tint: GoldTheme.down)
                 }
                 if let spread {
                     GoldTheme.cardStroke.frame(height: 1)
@@ -521,21 +490,6 @@ private struct HomeMarketMetricsCard: View {
         return L10n.fmt("举例：当前%@ %@ 元/克（%@%%），意味着国内按此价差购买 100 克实物金条，相比国际伦敦金换算基准大约%@ %@ 元。", label, spread.spreadCNY.signedMoneyText, spread.spreadPercent.signedMoneyText, verb, diff100g)
     }
 
-    private func metricCell(_ title: String, _ value: String, tint: Color = GoldTheme.text) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(GoldTheme.textSecondary)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 private struct HomePollingKey: Equatable {

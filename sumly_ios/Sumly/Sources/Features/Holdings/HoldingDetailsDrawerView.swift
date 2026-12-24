@@ -4,7 +4,6 @@ import SwiftUI
 struct HoldingDetailsDrawerView: View {
     @Binding var draft: HoldingDraft
     @Binding var isExpanded: Bool
-    @Binding var timestamp: Date
     @Binding var selectedBook: String
     @Binding var selectedSubPreset: HoldingAssetSubPreset?
 
@@ -13,7 +12,6 @@ struct HoldingDetailsDrawerView: View {
     let availableBooks: [String]
     let recentBrands: [String]
     let recentChannels: [String]
-    let onDateChanged: (Date) -> Void
 
     private var profile: HoldingAssetFormProfile {
         HoldingAssetFormProfile.profile(
@@ -50,16 +48,11 @@ struct HoldingDetailsDrawerView: View {
                     metadataSection
                     sectionDivider
                     recoverySection
-                    sectionDivider
-                    noteSection
                 }
                 .padding(16)
             }
         }
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
     }
 
     // MARK: - Header
@@ -77,7 +70,7 @@ struct HoldingDetailsDrawerView: View {
                             .font(.subheadline.bold())
                             .foregroundStyle(GoldTheme.text)
                         Text(draft.assetType.displayName)
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                            .font(.system(.caption).weight(.semibold))
                             .foregroundStyle(GoldTheme.goldSoft)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -141,7 +134,7 @@ struct HoldingDetailsDrawerView: View {
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                 Text(preset.subtitle)
-                                    .font(.system(.caption, design: .rounded).weight(.medium))
+                                    .font(.system(.caption).weight(.medium))
                                     .monospacedDigit()
                                     .foregroundStyle(isSelected ? GoldTheme.onGold.opacity(0.82) : GoldTheme.textSecondary)
                                     .lineLimit(1)
@@ -198,7 +191,7 @@ struct HoldingDetailsDrawerView: View {
                                 }
                             } label: {
                                 Text("\(value)%")
-                                    .font(.system(.footnote, design: .rounded).weight(isChosen ? .bold : .semibold))
+                                    .font(.system(.footnote).weight(isChosen ? .bold : .semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(isChosen ? GoldTheme.onGold : GoldTheme.goldSoft)
                                     .frame(maxWidth: .infinity)
@@ -220,41 +213,6 @@ struct HoldingDetailsDrawerView: View {
                 }
             }
 
-            if profile.showsLabor {
-                HStack(spacing: 10) {
-                    Text(profile.laborModeTitle)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(GoldTheme.textSecondary)
-                    Spacer(minLength: 6)
-                    GoldFormCapsuleToggle(
-                        selection: $draft.laborPerGram,
-                        trueLabel: profile.laborPerGramOptionLabel,
-                        falseLabel: profile.laborTotalOptionLabel
-                    )
-                }
-
-                HStack(spacing: 10) {
-                    GoldFormNumberField(
-                        title: draft.laborPerGram ? profile.laborPerGramFieldTitle : profile.laborTotalFieldTitle,
-                        unit: draft.laborPerGram ? L10n.tr("元/克") : L10n.tr("元"),
-                        placeholder: "0",
-                        text: $draft.laborText
-                    )
-                    GoldFormNumberField(
-                        title: profile.otherCostFieldTitle,
-                        unit: L10n.tr("元"),
-                        placeholder: "0",
-                        text: $draft.otherText
-                    )
-                }
-            } else if profile.showsOtherCost {
-                GoldFormInlineNumberField(
-                    title: profile.otherCostFieldTitle,
-                    unit: L10n.tr("元"),
-                    placeholder: "0",
-                    text: $draft.otherText
-                )
-            }
         }
     }
 
@@ -278,11 +236,6 @@ struct HoldingDetailsDrawerView: View {
 
             if profile.showsBrand {
                 VStack(alignment: .leading, spacing: 8) {
-                    GoldFormTextField(
-                        title: profile.brandFieldTitle,
-                        placeholder: profile.brandPlaceholder,
-                        text: $draft.brand
-                    )
                     if !brandTags.isEmpty {
                         GoldFormTagStrip(tags: brandTags, selected: draft.brand) { tag in
                             draft.brand = tag
@@ -308,39 +261,6 @@ struct HoldingDetailsDrawerView: View {
 
             // 购买日期与归属账本统一收口在深底细描边分组卡片内
             VStack(spacing: 0) {
-                HStack(spacing: 6) {
-                    Image(systemName: "calendar")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(GoldTheme.goldSoft)
-                        .frame(width: 16)
-                    Text(L10n.tr("购买日期"))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(GoldTheme.text)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 4)
-                    DatePicker(
-                        L10n.tr("购买日期"),
-                        selection: Binding(
-                            get: { timestamp },
-                            set: { newDate in
-                                timestamp = newDate
-                                onDateChanged(newDate)
-                            }
-                        ),
-                        in: ...Date.now,
-                        displayedComponents: [.date, .hourAndMinute]
-                    )
-                    .labelsHidden()
-                    .environment(\.locale, AppLanguage.currentLocale)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-
-                Divider()
-                    .overlay(GoldTheme.cardStroke)
-                    .padding(.horizontal, 12)
-
                 HStack(spacing: 6) {
                     Image(systemName: "book.closed")
                         .font(.subheadline.weight(.semibold))
@@ -371,14 +291,12 @@ struct HoldingDetailsDrawerView: View {
                         .padding(.horizontal, 11)
                         .padding(.vertical, 6)
                         .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
             }
             .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -441,26 +359,6 @@ struct HoldingDetailsDrawerView: View {
 
     // MARK: - ⑤ 备注
 
-    private var noteSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader(title: L10n.tr("备注"), symbol: "note.text")
-
-            TextField(
-                "",
-                text: $draft.note,
-                prompt: Text(profile.notePlaceholder).foregroundStyle(GoldTheme.textFaint),
-                axis: .vertical
-            )
-            .lineLimit(2...4)
-            .font(.subheadline)
-            .foregroundStyle(GoldTheme.text)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(GoldTheme.background, in: GoldTheme.subCardShape)
-            .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-        }
-    }
-
     // MARK: - Helpers
 
     private var sectionDivider: some View {
@@ -484,7 +382,7 @@ struct HoldingDetailsDrawerView: View {
             Spacer(minLength: 4)
             if let badge {
                 Text(badge)
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.caption).weight(.semibold))
                     .foregroundStyle(badgeHighlighted ? GoldTheme.goldSoft : GoldTheme.textFaint)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
@@ -540,7 +438,7 @@ struct GoldFormNumberField: View {
                     prompt: Text(placeholder).foregroundStyle(GoldTheme.textFaint)
                 )
                 .keyboardType(.decimalPad)
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                .font(.system(.subheadline).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -591,7 +489,7 @@ struct GoldFormInlineNumberField: View {
             )
             .keyboardType(.decimalPad)
             .multilineTextAlignment(.trailing)
-            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .font(.system(.subheadline).weight(.semibold))
             .monospacedDigit()
             .foregroundStyle(GoldTheme.text)
             .frame(minWidth: 72, maxWidth: 120)
@@ -676,7 +574,6 @@ struct GoldFormCapsuleToggle: View {
         }
         .padding(3)
         .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func optionButton(label: String, value: Bool) -> some View {
@@ -687,7 +584,7 @@ struct GoldFormCapsuleToggle: View {
             }
         } label: {
             Text(label)
-                .font(.system(.footnote, design: .rounded).weight(isSelected ? .bold : .medium))
+                .font(.system(.footnote).weight(isSelected ? .bold : .medium))
                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.textSecondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
@@ -718,7 +615,7 @@ struct GoldFormTagStrip: View {
                         }
                     } label: {
                         Text(tag)
-                            .font(.system(.footnote, design: .rounded).weight(isChosen ? .bold : .medium))
+                            .font(.system(.footnote).weight(isChosen ? .bold : .medium))
                             .foregroundStyle(isChosen ? GoldTheme.onGold : GoldTheme.goldSoft)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)

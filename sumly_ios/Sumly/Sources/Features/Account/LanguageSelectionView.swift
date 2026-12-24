@@ -27,7 +27,6 @@ struct LanguageSelectionView: View {
                         }
                     }
                     .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-                    .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                 }
 
                 Text(L10n.tr("选择界面显示语言，切换后立即生效，无需重启应用。"))
@@ -35,7 +34,7 @@ struct LanguageSelectionView: View {
                     .foregroundStyle(GoldTheme.textFaint)
                     .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, GoldTheme.gutter)
             .padding(.vertical, 16)
         }
         .background(GoldTheme.background)

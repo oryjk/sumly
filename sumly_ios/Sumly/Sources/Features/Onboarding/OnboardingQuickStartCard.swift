@@ -18,9 +18,6 @@ struct OnboardingQuickStartCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
         // 避免 List 行默认整行点击吞掉单个按钮事件。
         .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
@@ -38,7 +35,7 @@ struct OnboardingQuickStartCard: View {
                 .foregroundStyle(GoldTheme.text)
 
             Text(state.progressBadgeText)
-                .font(.system(.caption2, design: .rounded).weight(.bold))
+                .font(.system(.caption2).weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.goldSoft)
                 .padding(.horizontal, 8)
@@ -113,7 +110,7 @@ struct OnboardingQuickStartCard: View {
                             .strokeBorder(GoldTheme.gold.opacity(0.65), lineWidth: 1.4)
                             .frame(width: 20, height: 20)
                         Text("\(item.stepNumber)")
-                            .font(.system(.footnote, design: .rounded).weight(.bold))
+                            .font(.system(.footnote).weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.goldSoft)
                     }

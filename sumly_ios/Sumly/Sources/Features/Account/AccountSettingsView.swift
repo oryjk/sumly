@@ -41,7 +41,7 @@ struct AccountSettingsView: View {
                     experimentalSection(onOpenChanlun: onOpenChanlun)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, GoldTheme.gutter)
             .padding(.vertical, 16)
         }
         .background(GoldTheme.background)
@@ -86,7 +86,7 @@ struct AccountSettingsView: View {
                     }
                     Spacer(minLength: 6)
                     Text(linked ? L10n.tr("已绑定") : L10n.tr("未绑定"))
-                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .font(.system(.caption).weight(.semibold))
                         .foregroundStyle(linked ? GoldTheme.down : GoldTheme.textSecondary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -114,7 +114,6 @@ struct AccountSettingsView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(GoldTheme.background, in: GoldTheme.subCardShape)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                 } else {
                     Button { selectedEmailLink = scope } label: {
                         HStack(spacing: 8) {
@@ -144,7 +143,6 @@ struct AccountSettingsView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -185,7 +183,6 @@ struct AccountSettingsView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.language")
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -237,7 +234,7 @@ struct AccountSettingsView: View {
                                 .tint(GoldTheme.gold)
                         } else {
                             Text(L10n.tr("清除"))
-                                .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                                .font(.system(.subheadline).weight(.semibold))
                                 .foregroundStyle(GoldTheme.goldSoft)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
@@ -258,7 +255,6 @@ struct AccountSettingsView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -296,7 +292,6 @@ struct AccountSettingsView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.feedback")
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -348,7 +343,6 @@ struct AccountSettingsView: View {
                 .accessibilityHint(L10n.tr("打开工信部备案查询系统"))
             }
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
             Text(AccountProfileCopy.disclaimer)
                 .font(.footnote)
@@ -375,7 +369,7 @@ struct AccountSettingsView: View {
                                 .foregroundStyle(GoldTheme.text)
                             if showsLock {
                                 Text(MembershipCopy.chanlunMemberBadge)
-                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .font(.system(.caption).weight(.semibold))
                                     .foregroundStyle(GoldTheme.gold)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
@@ -400,7 +394,6 @@ struct AccountSettingsView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.chanlun")
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -457,7 +450,6 @@ private struct AccountSettingsCloudSyncSection: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(GoldTheme.background, in: GoldTheme.subCardShape)
-                    .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
 
                 if let cloud, signedIn {
                     VStack(spacing: 10) {
@@ -535,7 +527,6 @@ private struct AccountSettingsCloudSyncSection: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -574,7 +565,7 @@ private struct AccountSettingsCloudSyncSection: View {
         return HStack(spacing: 5) {
             AccountCloudToneIndicator(tone: badge.tone)
             Text(badge.title)
-                .font(.system(.caption, design: .rounded).weight(.semibold))
+                .font(.system(.caption).weight(.semibold))
                 .foregroundStyle(foreground)
                 .lineLimit(1)
         }
@@ -635,12 +626,11 @@ private struct AccountSettingsCSVExportRow: View {
             Spacer(minLength: 8)
             if records.isEmpty {
                 Text(L10n.tr("暂无记录"))
-                    .font(.system(.footnote, design: .rounded).weight(.medium))
+                    .font(.system(.footnote).weight(.medium))
                     .foregroundStyle(GoldTheme.textFaint)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
             } else if case .openPaywall = csvAccessDecision {
                 Button {
                     showingCSVPaywall = true
@@ -650,7 +640,7 @@ private struct AccountSettingsCSVExportRow: View {
                             .font(.caption.weight(.bold))
                         Text(L10n.tr("导出"))
                     }
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                    .font(.system(.subheadline).weight(.semibold))
                     .foregroundStyle(GoldTheme.onGold)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -664,7 +654,7 @@ private struct AccountSettingsCSVExportRow: View {
                     preview: SharePreview(csvFile.filename, icon: Image(systemName: "tablecells"))
                 ) {
                     Text(L10n.tr("导出"))
-                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .font(.system(.subheadline).weight(.semibold))
                         .foregroundStyle(GoldTheme.onGold)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -701,12 +691,11 @@ private struct AccountSettingsCSVExportRowPlaceholder: View {
             }
             Spacer(minLength: 8)
             Text(L10n.tr("暂无记录"))
-                .font(.system(.footnote, design: .rounded).weight(.medium))
+                .font(.system(.footnote).weight(.medium))
                 .foregroundStyle(GoldTheme.textFaint)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
         }
     }
 }

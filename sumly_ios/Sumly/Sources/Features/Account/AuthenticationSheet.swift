@@ -34,7 +34,7 @@ struct AuthenticationSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(L10n.tr("欢迎来到记金")).font(.largeTitle.bold())
+                            Text(L10n.tr("登录 / 注册")).font(GoldTheme.pageTitle)
                             Text(L10n.tr("登录后，账户持仓可在设备间同步。"))
                                 .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                         }

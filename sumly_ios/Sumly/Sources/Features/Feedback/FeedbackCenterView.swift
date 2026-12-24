@@ -100,10 +100,10 @@ struct FeedbackCenterView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(tab.title)
-                            .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .medium))
+                            .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
                         if tab == .history, !model.items.isEmpty {
                             Text(verbatim: "\(model.items.count)")
-                                .font(.system(.caption, design: .rounded).weight(.bold))
+                                .font(.system(.caption).weight(.bold))
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? GoldTheme.gold : GoldTheme.goldSoft)
                                 .padding(.horizontal, 6)
@@ -129,7 +129,6 @@ struct FeedbackCenterView: View {
         }
         .padding(4)
         .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     // MARK: - Tab 1: 提交反馈
@@ -181,7 +180,7 @@ struct FeedbackCenterView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.gold)
                             Text(item.title)
-                                .font(.system(.subheadline, design: .rounded).weight(isSelected ? .bold : .semibold))
+                                .font(.system(.subheadline).weight(isSelected ? .bold : .semibold))
                                 .foregroundStyle(isSelected ? GoldTheme.onGold : GoldTheme.text)
                                 .lineLimit(1)
                             Spacer(minLength: 0)
@@ -269,7 +268,6 @@ struct FeedbackCenterView: View {
             }
             .padding(14)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -341,7 +339,6 @@ struct FeedbackCenterView: View {
             }
             .padding(14)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -463,7 +460,6 @@ struct FeedbackCenterView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
             .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-            .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         }
     }
 
@@ -508,7 +504,6 @@ struct FeedbackCenterView: View {
                 }
                 .padding(10)
                 .background(GoldTheme.background, in: GoldTheme.subCardShape)
-                .overlay(GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
             }
 
             HStack(alignment: .top, spacing: 6) {
@@ -525,7 +520,6 @@ struct FeedbackCenterView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private func diagnosticRow(label: String, value: String) -> some View {
@@ -658,7 +652,6 @@ struct FeedbackCenterView: View {
         .padding(24)
         .frame(maxWidth: .infinity)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .padding(.top, 24)
     }
 
@@ -699,7 +692,6 @@ struct FeedbackCenterView: View {
         .padding(.vertical, 36)
         .frame(maxWidth: .infinity)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .padding(.top, 24)
     }
 
@@ -795,7 +787,6 @@ struct FeedbackRecordCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
     }
 
     private var headerRow: some View {
@@ -804,7 +795,7 @@ struct FeedbackRecordCard: View {
                 Image(systemName: item.category.symbolName)
                     .font(.caption.weight(.semibold))
                 Text(item.category.title)
-                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .font(.system(.footnote).weight(.semibold))
             }
             .foregroundStyle(GoldTheme.goldSoft)
             .padding(.horizontal, 9)
@@ -852,7 +843,7 @@ struct FeedbackRecordCard: View {
         }()
 
         return Text(status.title)
-            .font(.system(.caption, design: .rounded).weight(.semibold))
+            .font(.system(.caption).weight(.semibold))
             .foregroundStyle(fg)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -892,7 +883,6 @@ struct FeedbackRecordCard: View {
                     }
                     .frame(width: 72, height: 72)
                     .clipShape(GoldTheme.badgeShape)
-                    .overlay(GoldTheme.badgeShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.tr("查看反馈截图"))
@@ -928,9 +918,6 @@ struct FeedbackRecordCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GoldTheme.background, in: GoldTheme.subCardShape)
-        .overlay(
-            GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
     }
 }
 

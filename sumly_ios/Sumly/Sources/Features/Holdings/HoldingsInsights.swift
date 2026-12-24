@@ -11,6 +11,7 @@ struct HoldingAllocationSlice: Identifiable, Equatable, Sendable {
     let gramShare: Double
     /// 占总投入比例（0...1）。
     let costShare: Double
+    var costPerGram: Double? { grams > 0 ? totalCost / grams : nil }
 }
 
 /// 攒金目标进度模型。
@@ -242,6 +243,17 @@ enum HoldingsInsights {
         }
     }
 
+    static func allocationLabel(for entry: Entry, grouping: Grouping) -> String {
+        switch grouping {
+        case .assetType:
+            let type = entry.assetType.trimmingCharacters(in: .whitespacesAndNewlines)
+            if type.isEmpty { return L10n.tr("其他") }
+            return GoldAssetType(rawValue: type)?.displayName ?? type
+        case .brand:
+            let brand = entry.brand.trimmingCharacters(in: .whitespacesAndNewlines)
+            return brand.isEmpty ? L10n.tr("未填品牌") : brand
+        }
+    }
     static func allocations(from entries: [Entry], grouping: Grouping) -> [HoldingAllocationSlice] {
         guard !entries.isEmpty else { return [] }
         let totalGrams = entries.reduce(0) { $0 + max(0, $1.grams) }
@@ -250,19 +262,7 @@ enum HoldingsInsights {
 
         var buckets: [String: (grams: Double, cost: Double, count: Int)] = [:]
         for entry in entries where entry.grams > 0 {
-            let key: String
-            switch grouping {
-            case .assetType:
-                let cleaned = entry.assetType.trimmingCharacters(in: .whitespacesAndNewlines)
-                if cleaned.isEmpty {
-                    key = L10n.tr("其他")
-                } else {
-                    key = GoldAssetType(rawValue: cleaned)?.displayName ?? cleaned
-                }
-            case .brand:
-                let cleaned = entry.brand.trimmingCharacters(in: .whitespacesAndNewlines)
-                key = cleaned.isEmpty ? L10n.tr("未填品牌") : cleaned
-            }
+            let key = allocationLabel(for: entry, grouping: grouping)
             var current = buckets[key] ?? (0, 0, 0)
             current.grams += entry.grams
             current.cost += max(0, entry.totalCost)

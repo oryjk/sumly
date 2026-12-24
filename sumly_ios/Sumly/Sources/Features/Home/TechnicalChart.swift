@@ -720,7 +720,7 @@ struct MarketRegimeBadgeLabel: View {
 
     var body: some View {
         Text(badge.text)
-            .font(.system(.caption, design: .rounded).weight(.semibold))
+            .font(.system(.caption).weight(.semibold))
             .foregroundStyle(badge.color)
             .lineLimit(1)
             .padding(.horizontal, 8)
@@ -754,10 +754,10 @@ struct MarketRegimeBanner: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(presentation.tint)
                     Text(heading)
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .font(.system(.footnote).weight(.semibold))
                         .foregroundStyle(GoldTheme.text)
                     Text(detail)
-                        .font(.system(.caption, design: .rounded).weight(.medium))
+                        .font(.system(.caption).weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(GoldTheme.textSecondary)
                     Image(systemName: "questionmark.circle")
@@ -785,7 +785,6 @@ struct MarketRegimeBanner: View {
         .padding(.trailing, canShowBox ? 3 : 10)
         .frame(minHeight: 34)
         .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-        .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .sheet(isPresented: $showingGuide) {
             GoldKnowledgeSheet(
                 article: GoldKnowledgeCatalog.marketRegimeArticle,
@@ -808,7 +807,7 @@ struct MarketRegimeBoxToggle: View {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.caption)
                 Text(L10n.tr("箱体线"))
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.caption).weight(.semibold))
             }
             .lineLimit(1)
             .padding(.horizontal, 9)
@@ -850,7 +849,7 @@ struct MarketRegimeBoxOverlay: View {
             func label(_ text: String, edgeY: CGFloat, above: Bool) {
                 let resolved = context.resolve(
                     Text(text)
-                        .font(.system(.caption2, design: .rounded).weight(.medium))
+                        .font(.system(.caption2).weight(.medium))
                         .foregroundStyle(GoldTheme.goldSoft.opacity(0.85))
                 )
                 let measured = resolved.measure(in: size)
@@ -898,7 +897,7 @@ struct IndicatorPlot {
                 MarketRegimeBadgeLabel(badge: badge)
             }
         }
-        .font(.system(.caption, design: .rounded).weight(.medium))
+        .font(.system(.caption).weight(.medium))
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 

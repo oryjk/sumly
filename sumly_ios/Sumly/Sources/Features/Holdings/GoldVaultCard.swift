@@ -290,6 +290,10 @@ struct GoldVaultCard: View {
     var onAddTap: (() -> Void)? = nil
 
     @AppStorage("holdings.savingGoalGrams") private var goalGrams: Double = 0
+    @State private var expanded = false
+    @State private var pendingAdd = false
+    var detailOnly = false
+    @Environment(\.dismiss) private var dismiss
     @State private var showingGoalEditor = false
     @State private var goalInputText = ""
 
@@ -301,25 +305,111 @@ struct GoldVaultCard: View {
         )
     }
 
+    private var target: Double? { customGoalProgress?.targetGrams ?? summary.milestone.next?.targetGrams }
+    private var fraction: Double { customGoalProgress?.clampedProgress ?? summary.milestone.progressRatio }
+    private var remaining: Double { customGoalProgress?.remainingGrams ?? summary.milestone.remainingToNext }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            headerRow
-            showcaseTray
-            if !summary.isEmpty {
-                categoryStrip
+        if detailOnly {
+            detail
+        } else {
+            Button { expanded = true } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(L10n.tr("攒金盒")).font(.subheadline.weight(.semibold)).foregroundStyle(GoldTheme.text)
+                        Spacer()
+                        Text(summary.formattedTotalGrams(hideAmounts: hideAmounts) +
+                             (hideAmounts ? "" : target.map { " / " + GoldVaultSummary.formatGrams($0) + " g" } ?? ""))
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(GoldTheme.text)
+                        Image(systemName: "chevron.right").font(.caption2).foregroundStyle(GoldTheme.textSecondary)
+                    }
+                    progress
+                    Text(progressText).font(.caption).foregroundStyle(GoldTheme.textSecondary)
+                }.goldCard(padding: 15).contentShape(Rectangle())
             }
-            if let goal = customGoalProgress {
-                customGoalSection(goal)
-            } else {
-                milestoneSection
-            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $expanded, onDismiss: {
+                if pendingAdd { pendingAdd = false; onAddTap?() }
+            }) { detail }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GoldTheme.card, in: GoldTheme.holdingsCardShape)
-        .overlay(
-            GoldTheme.holdingsCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-        )
+    }
+
+    private var progress: some View {
+        ProgressView(value: hideAmounts ? 0 : fraction).tint(GoldTheme.gold).progressViewStyle(.linear)
+    }
+
+    private var progressText: String {
+        if hideAmounts { return L10n.tr("隐私保护") }
+        if remaining <= 0 { return L10n.tr("已达成目标") }
+        if let budget = customGoalProgress?.estimatedRemainingCost {
+            return L10n.fmt("还差 %@ g ≈ ¥%@", GoldVaultSummary.formatGrams(remaining), budget.moneyText)
+        }
+        return L10n.fmt("还差 %@ g", GoldVaultSummary.formatGrams(remaining))
+    }
+
+    private func weight(_ type: GoldAssetType) -> Double {
+        switch type {
+        case .bar: summary.barGrams
+        case .bean: summary.beanGrams
+        case .jewelry: summary.jewelryGrams
+        case .accumulation: summary.accumulationGrams
+        case .other: summary.otherGrams
+        }
+    }
+    private var detail: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(spacing: 16) {
+                        Text(summary.formattedTotalGrams(hideAmounts: hideAmounts))
+                            .font(GoldTheme.heroNumber).foregroundStyle(GoldTheme.gold)
+                        Text(progressText).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
+                        progress
+                        Button { openGoalEditor() } label: {
+                            Label(L10n.tr("设定攒金目标"), systemImage: "pencil")
+                        }.foregroundStyle(GoldTheme.gold)
+                    }.goldCard(padding: 22)
+                    Text(L10n.tr("里程碑")).font(GoldTheme.sectionTitle)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
+                        ForEach(GoldMilestone.ladder) { goal in
+                            let active = !hideAmounts && summary.milestone.isUnlocked(goal)
+                            Text(goal.shortLabel).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(active ? GoldTheme.gold : GoldTheme.textSecondary)
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .background(active ? GoldTheme.tabBarHighlight : GoldTheme.card, in: GoldTheme.tileShape)
+                        }
+                    }
+                    if !summary.isEmpty {
+                        Text(L10n.tr("持仓结构")).font(GoldTheme.sectionTitle)
+                        VStack(spacing: 14) {
+                            let badges = summary.categoryBadges(hideAmounts: hideAmounts)
+                            if !hideAmounts { GoldAllocationBar(weights: badges.map { weight($0.type) }) }
+                            ForEach(Array(badges.enumerated()), id: \.element.id) { index, badge in
+                                HStack {
+                                    GoldTheme.circleShape.fill(GoldAllocationBar.color(index)).frame(width: 8, height: 8)
+                                    Text(badge.type.displayName).foregroundStyle(GoldTheme.textSecondary)
+                                    Spacer()
+                                    Text(badge.text).monospacedDigit()
+                                }
+                            }
+                        }.font(.subheadline).goldCard()
+                    }
+                    if let onAddTap {
+                        Button(L10n.tr("再记一笔")) {
+                            if detailOnly { onAddTap() }
+                            else { pendingAdd = true; expanded = false }
+                        }.buttonStyle(GoldPrimaryButtonStyle())
+                    }
+                }.padding(GoldTheme.gutter)
+            }
+            .foregroundStyle(GoldTheme.text).background(GoldTheme.background)
+            .navigationTitle(L10n.tr("我的攒金盒")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.tr("完成")) { if detailOnly { dismiss() } else { expanded = false } }
+                }
+            }
+        }.tint(GoldTheme.gold)
         .alert(L10n.tr("设定攒金目标"), isPresented: $showingGoalEditor) {
             TextField(L10n.tr("目标克数（例如 100）"), text: $goalInputText)
                 .keyboardType(.decimalPad)
@@ -343,288 +433,5 @@ struct GoldVaultCard: View {
             ? goalGrams.formatted(.number.grouping(.never).precision(.fractionLength(0...2)))
             : "100"
         showingGoalEditor = true
-    }
-
-    private var headerRow: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "shippingbox.fill")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(GoldTheme.gold)
-                Text(L10n.tr("我的攒金盒"))
-                    .font(.subheadline.bold())
-                    .foregroundStyle(GoldTheme.text)
-            }
-            if let unlocked = summary.milestone.current, !hideAmounts {
-                Text(unlocked.title)
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .foregroundStyle(GoldTheme.onGold)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(GoldTheme.goldSoft, in: GoldTheme.capsuleShape)
-            } else if hideAmounts, !summary.isEmpty {
-                Text(L10n.tr("隐私保护"))
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .foregroundStyle(GoldTheme.goldSoft)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(GoldTheme.calendarCell, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-            }
-            Spacer(minLength: 4)
-            Text(summary.formattedTotalGrams(hideAmounts: hideAmounts))
-                .font(.system(.subheadline, design: .rounded).bold())
-                .monospacedDigit()
-                .foregroundStyle(GoldTheme.gold)
-        }
-    }
-
-    private var showcaseTray: some View {
-        let tray = summary.visibleTrayTokens(limit: 7)
-        return ZStack {
-            // 暗黑金绒面展示盒背景
-            GoldTheme.subCardShape
-                .fill(GoldTheme.background)
-                .overlay(
-                    GoldTheme.subCardShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1)
-                )
-
-            if summary.isEmpty {
-                emptyTrayContent
-            } else if hideAmounts {
-                privacyTrayContent
-            } else {
-                HStack(spacing: 7) {
-                    ForEach(tray.tokens) { token in
-                        GoldAssetGlyph(type: token.type, size: 28, emphasized: true)
-                    }
-                    if tray.overflowCount > 0 {
-                        Text("+\(tray.overflowCount)")
-                            .font(.system(.footnote, design: .rounded).weight(.bold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .foregroundStyle(GoldTheme.goldSoft)
-                            .padding(.horizontal, 9)
-                            .frame(height: 26)
-                            .background(GoldTheme.card, in: GoldTheme.capsuleShape)
-                            .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.gold.opacity(0.45), lineWidth: 1))
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 12)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 58)
-    }
-
-    private var emptyTrayContent: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                GoldAssetGlyph(type: .bean, size: 24, emphasized: false).opacity(0.55)
-                GoldAssetGlyph(type: .bar, size: 24, emphasized: false).opacity(0.55)
-            }
-            Text(L10n.tr("存入第一颗金豆或金条，点亮专属攒金盒"))
-                .font(.footnote)
-                .foregroundStyle(GoldTheme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-            Spacer(minLength: 4)
-            if let onAddTap {
-                Button(L10n.tr("去入库"), action: onAddTap)
-                    .font(.caption.bold())
-                    .foregroundStyle(GoldTheme.onGold)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(GoldTheme.gold, in: GoldTheme.capsuleShape)
-                    .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
-    }
-
-    private var privacyTrayContent: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.fill")
-                .font(.footnote)
-                .foregroundStyle(GoldTheme.goldSoft)
-            Text(L10n.tr("隐私模式已开启 · 已隐藏藏品数量与克重"))
-                .font(.footnote)
-                .foregroundStyle(GoldTheme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 14)
-    }
-
-    private var categoryStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(summary.categoryBadges(hideAmounts: hideAmounts)) { badge in
-                    HStack(spacing: 5) {
-                        GoldAssetGlyph(type: badge.type, size: 15, emphasized: true)
-                        Text(badge.text)
-                            .font(.system(.footnote, design: .rounded).weight(.medium))
-                            .monospacedDigit()
-                            .foregroundStyle(GoldTheme.text)
-                    }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(GoldTheme.calendarCell, in: GoldTheme.capsuleShape)
-                    .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
-                }
-            }
-        }
-    }
-
-    private func customGoalSection(_ progress: GoldSavingGoalProgress) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 6) {
-                Label(L10n.tr("自定义目标"), systemImage: "flag.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(GoldTheme.goldSoft)
-                Spacer(minLength: 4)
-                Text(hideAmounts ? "••%" : "\(Int((progress.rawProgress * 100).rounded()))%")
-                    .font(.system(.caption, design: .rounded).bold())
-                    .monospacedDigit()
-                    .foregroundStyle(progress.isAchieved ? GoldTheme.down : GoldTheme.gold)
-                Button(L10n.tr("修改")) {
-                    openGoalEditor()
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(GoldTheme.textSecondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
-                .buttonStyle(.plain)
-            }
-
-            GeometryReader { geo in
-                let ratio = hideAmounts ? 0.0 : progress.clampedProgress
-                ZStack(alignment: .leading) {
-                    GoldTheme.capsuleShape
-                        .fill(GoldTheme.background)
-                    if ratio > 0 {
-                        GoldTheme.capsuleShape
-                            .fill(progress.isAchieved ? GoldTheme.down : GoldTheme.gold)
-                            .frame(width: max(8, geo.size.width * ratio))
-                    }
-                }
-            }
-            .frame(height: 7)
-            .animation(.easeOut(duration: 0.25), value: progress.clampedProgress)
-
-            HStack {
-                Text(hideAmounts
-                     ? L10n.tr("已攒 •••• g / 目标 •••• g")
-                     : L10n.fmt("已攒 %@ g / 目标 %@ g", progress.currentGrams.moneyText, progress.targetGrams.moneyText))
-                Spacer(minLength: 4)
-                if progress.isAchieved {
-                    Text(L10n.tr("已达成目标"))
-                        .foregroundStyle(GoldTheme.down)
-                } else if let budget = progress.estimatedRemainingCost {
-                    Text(hideAmounts ? L10n.tr("还差 •••• g") : L10n.fmt("还差 %@ g ≈ ¥%@", progress.remainingGrams.moneyText, budget.moneyText))
-                } else {
-                    Text(hideAmounts ? L10n.tr("还差 •••• g") : L10n.fmt("还差 %@ g", progress.remainingGrams.moneyText))
-                }
-            }
-            .font(.caption)
-            .monospacedDigit()
-            .foregroundStyle(GoldTheme.textSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-        }
-    }
-
-    private var milestoneSection: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 6) {
-                Text(summary.milestoneHeadline(hideAmounts: hideAmounts))
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(GoldTheme.goldSoft)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                Text(summary.progressPercentText(hideAmounts: hideAmounts))
-                    .font(.system(.caption, design: .rounded).bold())
-                    .monospacedDigit()
-                    .foregroundStyle(GoldTheme.gold)
-                Button(L10n.tr("定目标")) {
-                    openGoalEditor()
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(GoldTheme.textSecondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(GoldTheme.background, in: GoldTheme.capsuleShape)
-                .overlay(GoldTheme.capsuleShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 0.8))
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("vault.setGoalButton")
-            }
-
-            GeometryReader { geo in
-                let ratio = hideAmounts ? 0.0 : summary.milestone.progressRatio
-                ZStack(alignment: .leading) {
-                    GoldTheme.capsuleShape
-                        .fill(GoldTheme.background)
-                    if ratio > 0 {
-                        GoldTheme.capsuleShape
-                            .fill(
-                                LinearGradient(
-                                    colors: [GoldTheme.tempWarm, GoldTheme.gold, GoldTheme.goldSoft],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .frame(width: max(8, geo.size.width * ratio))
-                    }
-                }
-            }
-            .frame(height: 7)
-            .animation(.easeOut(duration: 0.25), value: summary.milestone.progressRatio)
-
-            // 6 档里程碑徽章条
-            HStack(spacing: 5) {
-                ForEach(GoldMilestone.ladder) { tier in
-                    let unlocked = !hideAmounts && summary.milestone.isUnlocked(tier)
-                    let isNext = !hideAmounts && summary.milestone.next?.id == tier.id
-                    HStack(spacing: 3) {
-                        if unlocked {
-                            Image(systemName: "sparkles")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(GoldTheme.gold)
-                        }
-                        Text(tier.shortLabel)
-                            .font(.system(.caption, design: .rounded).weight(unlocked ? .bold : .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    }
-                    .foregroundStyle(
-                        unlocked ? GoldTheme.goldSoft :
-                        isNext ? GoldTheme.text :
-                        GoldTheme.textFaint
-                    )
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .background(
-                        unlocked ? GoldTheme.gold.opacity(0.16) : GoldTheme.background,
-                        in: GoldTheme.rangeShape
-                    )
-                    .overlay(
-                        GoldTheme.rangeShape.strokeBorder(
-                            unlocked ? GoldTheme.gold.opacity(0.55) :
-                            isNext ? GoldTheme.goldSoft.opacity(0.32) :
-                            GoldTheme.cardStroke,
-                            lineWidth: unlocked ? 1 : 0.8
-                        )
-                    )
-                }
-            }
-        }
     }
 }

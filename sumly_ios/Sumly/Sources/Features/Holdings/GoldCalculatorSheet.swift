@@ -47,18 +47,34 @@ struct GoldCalculatorSheet: View {
     }
 
     private var result: GoldReturnResult? { draft.input.flatMap { GoldReturnCalculator.calculate($0, referencePrice: quote?.cnyPerGram) } }
+    private func inputRow(_ title: String, text: Binding<String>, unit: String) -> some View {
+        HStack {
+            Text(title).layoutPriority(1)
+            TextField("0.00", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .font(GoldTheme.number).accessibilityLabel(title)
+            Text(unit).font(GoldTheme.caption).foregroundStyle(GoldTheme.textSecondary)
+        }.font(.subheadline).frame(minHeight: 52)
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(L10n.tr("买之前，先算清这笔黄金的钱。")).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-                    Picker(L10n.tr("黄金类型"), selection: $draft.assetType) { ForEach(GoldAssetType.allCases) { Text($0.displayName).tag($0) } }.pickerStyle(.segmented)
-                    HStack {
-                        GoldInputField(title: L10n.tr("克重（g）"), text: $draft.gramsText, placeholder: L10n.tr("例如 30"))
-                        GoldInputField(title: L10n.tr("商家裸金报价（元/克）"), text: $draft.priceText, placeholder: L10n.tr("实际报价"))
-                    }
-                    Picker(L10n.tr("工费方式"), selection: $draft.laborPerGram) { Text(L10n.tr("按克")).tag(true); Text(L10n.tr("总额")).tag(false) }.pickerStyle(.segmented)
-                    GoldInputField(title: draft.laborPerGram ? L10n.tr("工费（元/克）") : L10n.tr("工费总额（元）"), text: $draft.laborText)
+                    GoldAssetSelector(selected: draft.assetType) { draft.assetType = $0 }
+                    GoldWeightInput(draft: $draft, fallbackUnitPrice: quote?.cnyPerGram)
+                    VStack(spacing: 0) {
+                        inputRow(L10n.tr("购买单价"), text: $draft.priceText, unit: L10n.tr("元/克"))
+                        Divider()
+                        HStack {
+                            Menu {
+                                Button(L10n.tr("按克")) { draft.laborPerGram = true }
+                                Button(L10n.tr("总额")) { draft.laborPerGram = false }
+                            } label: { Image(systemName: "chevron.down").font(.caption) }
+                            .accessibilityLabel(L10n.tr("工费方式"))
+                            inputRow(L10n.tr("工费方式"), text: $draft.laborText, unit: draft.laborPerGram ? L10n.tr("元/克") : L10n.tr("元"))
+                        }
+                        Divider()
+                        GoldValueRow(title: L10n.tr("卖出参考价"), value: quote?.cnyPerGram.moneyText ?? "—")
+                    }.padding(.horizontal, 16).goldCard(padding: 0)
                     DisclosureGroup(isExpanded: $rules) {
                         VStack(spacing: 14) {
                             GoldInputField(title: L10n.tr("纯度（%）"), text: $draft.purityText)
@@ -69,27 +85,41 @@ struct GoldCalculatorSheet: View {
                         Text(draft.input?.rule.isDefault == false ? L10n.tr("用户自定义回收估算 · 查看参数") : L10n.tr("当前使用 Sumly 默认回收估算"))
                             .font(.subheadline).foregroundStyle(GoldTheme.gold)
                     }
-                    if let result {
-                        GoldResultMetric(title: L10n.tr("预计总支出"), value: GoldReturnPresentation.money(result.totalCost, hidden: hidden), color: GoldTheme.gold)
-                        HStack {
-                            GoldResultMetric(title: L10n.tr("综合买入成本 / g"), value: GoldReturnPresentation.money(result.comprehensiveUnitCost, hidden: hidden))
-                            GoldResultMetric(title: L10n.tr("当前买入溢价 / g"), value: GoldReturnPresentation.money(result.premiumPerGram, hidden: hidden, signed: true))
+                    Text(L10n.tr("试算结果")).font(GoldTheme.sectionTitle)
+                    VStack(spacing: 0) {
+                        GoldValueRow(title: L10n.tr("买入总成本（元）"), value: GoldTheme.amount(result?.totalCost, hidden: hidden))
+                        Divider()
+                        GoldValueRow(title: L10n.tr("保本价 / 克"), value: GoldTheme.amount(result?.breakEvenPrice, hidden: hidden))
+                        Divider()
+                        GoldValueRow(title: L10n.tr("现在卖预计到手"), value: GoldTheme.amount(result?.proceeds, hidden: hidden))
+                        Divider()
+                        GoldValueRow(title: L10n.tr("预计盈亏"), value: GoldTheme.amount(result?.profit, hidden: hidden, signed: true),
+                                     color: GoldTheme.change(result?.profit, hidden: hidden))
+                        if rules {
+                            Divider()
+                            GoldValueRow(title: L10n.tr("综合买入成本 / g"), value: GoldTheme.amount(result?.comprehensiveUnitCost, hidden: hidden))
+                            Divider()
+                            GoldValueRow(title: L10n.tr("当前买入溢价 / g"), value: GoldTheme.amount(result?.premiumPerGram, hidden: hidden, signed: true))
                         }
-                        GoldResultMetric(title: L10n.tr("真实保本金价 / g"), value: GoldReturnPresentation.money(result.breakEvenPrice, hidden: hidden), color: GoldTheme.gold)
+                    }.padding(.horizontal, 16).goldCard(padding: 0)
+                    if let result {
                         Text(hidden ? L10n.tr("回本所需涨幅 ••••") : result.requiredRisePercent.map { $0 > 0 ? L10n.fmt("当前参考价还需上涨约 %@%%", $0.moneyText) : L10n.tr("当前参考价已达到预计保本线") } ?? L10n.tr("暂无参考金价，保本价仍可计算"))
                             .font(.subheadline).foregroundStyle(GoldTheme.text)
                     } else { Text(L10n.tr("填写有效克重与报价，结果立即更新。")) .font(.footnote).foregroundStyle(GoldTheme.textSecondary) }
                     Text(GoldReturnPresentation.quoteStatus(quote, basis: marketBasis, failed: quoteFailed)).font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
                     Text(L10n.tr("以上为估算，不代表渠道报价或购买建议。")) .font(.subheadline).foregroundStyle(GoldTheme.textSecondary)
-                }.padding(16)
+                }.padding(GoldTheme.gutter)
             }.background(GoldTheme.background)
                 .goldKeyboardDismissable(showToolbar: false)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     GoldKeyboardActionBar {
-                        Button(L10n.tr("保存为持仓")) { saving = true }
-                            .buttonStyle(GoldPrimaryButtonStyle())
-                            .disabled(result == nil)
-                            .opacity(result == nil ? 0.5 : 1)
+                        HStack {
+                            GoldMetric(label: L10n.tr("买入总成本（元）"), value: GoldTheme.amount(result?.totalCost, hidden: hidden))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button(L10n.tr("保存为持仓")) { saving = true }
+                                .buttonStyle(GoldPrimaryButtonStyle())
+                                .disabled(result == nil).opacity(result == nil ? 0.5 : 1)
+                        }
                     }
                 }
                 .navigationTitle(L10n.tr("买前算一算")).navigationBarTitleDisplayMode(.inline)

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// 方案 A：当日完整分时图（红涨绿跌情绪色 + 昨收基准虚线 + 3 档极简双侧刻度 + 国内日/夜盘无断档连续轴 + 尾端呼吸脉冲点）。
-/// 严格基于 `GoldTheme` 视觉令牌绘制，零硬编码颜色。
+/// 分时金线保留真实交易时段与昨收基准，缩放或打开图表设置时显示双侧刻度。
 struct RealtimeIntradayChartView: View {
     let points: [ProjectedIntradayPoint]
     let axis: RealtimeIntradayAxis
@@ -17,6 +16,7 @@ struct RealtimeIntradayChartView: View {
     let onSelectSlotFraction: (Double) -> Void
     let onReset: () -> Void
     let pointTimeLabel: (Date) -> String
+    var showsScale = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulseExpanded = false
@@ -65,10 +65,6 @@ struct RealtimeIntradayChartView: View {
         let domain = yDomain
         let slots = slotRange
         let ref = referenceClose
-        let segments: [IntradaySplitSegment] = {
-            guard let ref else { return [] }
-            return RealtimeIntradayAxis.splitSegments(points: points, referenceClose: ref)
-        }()
 
         VStack(spacing: 4) {
             GeometryReader { geo in
@@ -88,13 +84,13 @@ struct RealtimeIntradayChartView: View {
 
                 ZStack(alignment: .topLeading) {
                     Canvas { ctx, _ in
-                        // 1. 顶部与底部极细边界辅助线
-                        var borderGrid = Path()
-                        borderGrid.move(to: CGPoint(x: plot.minX, y: plot.minY))
-                        borderGrid.addLine(to: CGPoint(x: plot.maxX, y: plot.minY))
-                        borderGrid.move(to: CGPoint(x: plot.minX, y: plot.maxY))
-                        borderGrid.addLine(to: CGPoint(x: plot.maxX, y: plot.maxY))
-                        ctx.stroke(borderGrid, with: .color(GoldTheme.gridline), lineWidth: 1)
+                        var grid = Path()
+                        for i in 0...3 {
+                            let y = plot.minY + plot.height * CGFloat(i) / 3
+                            grid.move(to: CGPoint(x: plot.minX, y: y))
+                            grid.addLine(to: CGPoint(x: plot.maxX, y: y))
+                        }
+                        ctx.stroke(grid, with: .color(GoldTheme.gridline), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
 
                         // 2. 未到交易时段右侧轻留白提示（仅全天未缩放态）
                         if !isZoomed, let lastSlot = points.last?.slot {
@@ -145,65 +141,13 @@ struct RealtimeIntradayChartView: View {
                                 style: StrokeStyle(lineWidth: 1, dash: [4, 4])
                             )
                         }
-
-                        // 6. 方案 A 红涨绿跌曲线与向昨收线渐隐填充
-                        if let baseY, !segments.isEmpty {
-                            let clampedBaseY = min(max(baseY, plot.minY), plot.maxY)
-                            for segment in segments where !segment.vertices.isEmpty {
-                                let cgPoints = segment.vertices.map { CGPoint(x: xForSlot($0.slot), y: yForPrice($0.price)) }
-                                let strokeColor = segment.isAboveOrEqual ? GoldTheme.up : GoldTheme.down
-
-                                if cgPoints.count >= 2 {
-                                    var line = Path()
-                                    line.move(to: cgPoints[0])
-                                    for pt in cgPoints.dropFirst() { line.addLine(to: pt) }
-
-                                    var fill = line
-                                    fill.addLine(to: CGPoint(x: cgPoints.last!.x, y: clampedBaseY))
-                                    fill.addLine(to: CGPoint(x: cgPoints.first!.x, y: clampedBaseY))
-                                    fill.closeSubpath()
-
-                                    let gradient: Gradient = segment.isAboveOrEqual
-                                        ? Gradient(colors: [GoldTheme.up.opacity(0.32), GoldTheme.up.opacity(0.02)])
-                                        : Gradient(colors: [GoldTheme.down.opacity(0.02), GoldTheme.down.opacity(0.32)])
-                                    let startPoint = segment.isAboveOrEqual
-                                        ? CGPoint(x: plot.midX, y: plot.minY)
-                                        : CGPoint(x: plot.midX, y: clampedBaseY)
-                                    let endPoint = segment.isAboveOrEqual
-                                        ? CGPoint(x: plot.midX, y: clampedBaseY)
-                                        : CGPoint(x: plot.midX, y: plot.maxY)
-
-                                    ctx.fill(fill, with: .linearGradient(gradient, startPoint: startPoint, endPoint: endPoint))
-                                    ctx.stroke(
-                                        line,
-                                        with: .color(strokeColor),
-                                        style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
-                                    )
-                                } else if let single = cgPoints.first {
-                                    let dot = CGRect(x: single.x - 3, y: single.y - 3, width: 6, height: 6)
-                                    ctx.fill(Path(ellipseIn: dot), with: .color(strokeColor))
-                                }
-                            }
-                        } else if !points.isEmpty {
-                            // 无昨收基准时的安全回退（金色曲线）
+                        if !points.isEmpty {
                             let cgPoints = points.map { CGPoint(x: xForSlot($0.slot), y: yForPrice($0.price)) }
                             if cgPoints.count >= 2 {
                                 var line = Path()
                                 line.move(to: cgPoints[0])
                                 for pt in cgPoints.dropFirst() { line.addLine(to: pt) }
-                                var fill = line
-                                fill.addLine(to: CGPoint(x: cgPoints.last!.x, y: plot.maxY))
-                                fill.addLine(to: CGPoint(x: cgPoints.first!.x, y: plot.maxY))
-                                fill.closeSubpath()
-                                ctx.fill(
-                                    fill,
-                                    with: .linearGradient(
-                                        Gradient(colors: [GoldTheme.chartFill, GoldTheme.gold.opacity(0)]),
-                                        startPoint: CGPoint(x: plot.midX, y: plot.minY),
-                                        endPoint: CGPoint(x: plot.midX, y: plot.maxY)
-                                    )
-                                )
-                                ctx.stroke(line, with: .color(GoldTheme.gold), style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round))
+                                ctx.stroke(line, with: .color(GoldTheme.gold), style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round))
                             }
                         }
 
@@ -219,25 +163,11 @@ struct RealtimeIntradayChartView: View {
                                 with: .color(GoldTheme.goldSoft.opacity(0.55)),
                                 style: StrokeStyle(lineWidth: 0.9, dash: [2.5, 2.5])
                             )
-                            let dotColor: Color = ref.map { sel.price >= $0 ? GoldTheme.up : GoldTheme.down } ?? GoldTheme.gold
+                            let dotColor = GoldTheme.gold
                             let outer = CGRect(x: sx - 5, y: sy - 5, width: 10, height: 10)
                             let inner = CGRect(x: sx - 3.5, y: sy - 3.5, width: 7, height: 7)
                             ctx.fill(Path(ellipseIn: outer), with: .color(GoldTheme.background))
                             ctx.fill(Path(ellipseIn: inner), with: .color(dotColor))
-                        }
-                    }
-
-                    // 国内午休 / 20:00 夜盘微标（左对齐紧贴分界虚线右侧，不压线）
-                    ForEach(axis.dividers) { divider in
-                        if slots.contains(divider.slot) {
-                            let dx = xForSlot(divider.slot)
-                            Text(divider.label)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(GoldTheme.goldSoft.opacity(0.72))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .offset(x: min(dx + 4, plot.maxX - 64), y: plot.minY + 14)
-                                .allowsHitTesting(false)
                         }
                     }
 
@@ -247,7 +177,7 @@ struct RealtimeIntradayChartView: View {
                        domain.contains(scaledBE) {
                         let by = yForPrice(breakEven)
                         Text(L10n.fmt("保本 ¥%@", breakEven.moneyText))
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold))
                             .monospacedDigit()
                             .foregroundStyle(GoldTheme.onGold)
                             .padding(.horizontal, 6)
@@ -258,7 +188,9 @@ struct RealtimeIntradayChartView: View {
                     }
 
                     // 3 档极简双侧纵轴刻度（左价格 / 右涨跌幅 %）
-                    scaleLabelsOverlay(plot: plot, domain: domain, referenceClose: ref, yForPrice: yForPrice)
+                    if showsScale {
+                        scaleLabelsOverlay(plot: plot, domain: domain, referenceClose: ref, yForPrice: yForPrice)
+                    }
 
                     // 最高 / 最低微标（非查价态）
                     if selectedPoint == nil {
@@ -269,7 +201,7 @@ struct RealtimeIntradayChartView: View {
                     if let last = points.last {
                         let lx = xForSlot(last.slot)
                         let ly = yForPrice(last.price)
-                        let liveColor: Color = ref.map { last.price >= $0 ? GoldTheme.up : GoldTheme.down } ?? GoldTheme.gold
+                        let liveColor = GoldTheme.gold
                         ZStack {
                             if isLive && !reduceMotion {
                                 Circle()
@@ -338,7 +270,7 @@ struct RealtimeIntradayChartView: View {
                             .fontWeight(.semibold)
                     }
                 }
-                .font(.system(size: 11, design: .rounded))
+                .font(.system(size: 11))
                 .monospacedDigit()
                 .padding(.horizontal, 4)
                 .frame(width: plot.width)
@@ -354,7 +286,7 @@ struct RealtimeIntradayChartView: View {
                     Text("0.00%")
                         .foregroundStyle(GoldTheme.textSecondary)
                 }
-                .font(.system(size: 11, design: .rounded))
+                .font(.system(size: 11))
                 .monospacedDigit()
                 .padding(.horizontal, 4)
                 .frame(width: plot.width)
@@ -372,7 +304,7 @@ struct RealtimeIntradayChartView: View {
                             .fontWeight(.semibold)
                     }
                 }
-                .font(.system(size: 11, design: .rounded))
+                .font(.system(size: 11))
                 .monospacedDigit()
                 .padding(.horizontal, 4)
                 .frame(width: plot.width)
@@ -409,7 +341,7 @@ struct RealtimeIntradayChartView: View {
                 maxYInset: 18
             )
             Text(placement.text)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -432,7 +364,7 @@ struct RealtimeIntradayChartView: View {
                 maxYInset: 18
             )
             Text(placement.text)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 11, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
@@ -457,7 +389,7 @@ struct RealtimeIntradayChartView: View {
 
         VStack(alignment: .leading, spacing: 3) {
             Text("¥ " + point.price.moneyText)
-                .font(.system(.callout, design: .rounded).weight(.bold))
+                .font(.system(.callout).weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(GoldTheme.gold)
                 .lineLimit(1)
@@ -466,7 +398,7 @@ struct RealtimeIntradayChartView: View {
                 let diff = point.price - ref
                 let tint = diff > 0 ? GoldTheme.up : (diff < 0 ? GoldTheme.down : GoldTheme.textSecondary)
                 Text("\(signedMoney(diff)) (\(signedPercent(point.price, base: ref)))")
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .font(.system(.caption).weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(tint)
                     .lineLimit(1)
@@ -483,7 +415,6 @@ struct RealtimeIntradayChartView: View {
         .padding(.vertical, 7)
         .frame(width: cardW, alignment: .leading)
         .background(GoldTheme.card.opacity(0.96), in: GoldTheme.rangeShape)
-        .overlay(GoldTheme.rangeShape.strokeBorder(GoldTheme.cardStroke, lineWidth: 1))
         .offset(x: clampedLeft, y: plot.minY + 4)
         .allowsHitTesting(false)
     }
